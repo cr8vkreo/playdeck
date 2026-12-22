@@ -1,0 +1,4 @@
+a646be7d53fc7bf6c1bf78dd32d778a3b84888bd257358e881ff25f9c59544e5  Playdeck-Android.apk
+963a4bd9028816ef9f539b08bef7bf0fa5310ec2af881f50be83b90656ffe4ec  Playdeck-Windows.zip
+25b62404d514a4a8f07e4adc87a689249222650721ad26fce19110b8a1a13fa7  Playdeck-macOS.zip
+33eb4ba3c6ed89aa29ed278b437e88d989012fc156abad3ba8c33369c801d244  Playdeck-Ubuntu.tar.gz
