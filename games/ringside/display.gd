@@ -14,6 +14,24 @@ func _ready():
 func caption(x,y,w,value,size,color=Color.WHITE,alignment=HORIZONTAL_ALIGNMENT_CENTER):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),value,alignment,w,size,color)
 
+# Bare knuckle row: wound chips for each arm and the ribs, plus focus.
+func bare_status(f,x:int,i:int):
+	var labels:=["L ARM","RIBS","R ARM"]
+	var levels:=[f.wounds[0],f.ribs,f.wounds[1]]
+	var chips:=x+24+(0 if i==0 else 212)
+	var meter:=x+24+(208 if i==0 else 0)
+	var tones:=[Color("2b3a50"),Color("e08a2c"),Color("e0302c")]
+	for k in 3:
+		var cx:=chips+k*66
+		draw_rect(Rect2(cx,708,60,16),tones[levels[k]])
+		caption(cx,721,60,labels[k],11,Color.WHITE if levels[k] else Color("8c9ab0"))
+	draw_rect(Rect2(meter,712,196,9),Color("283548"))
+	var w:float=196.0*f.focus
+	var glow:=Color("ffe9a8") if f.focus>=1.0 else Color("c99a3a")
+	if f.focus>=1.0: glow=glow.lerp(Color.WHITE,0.5+0.5*sin(scene.frame*0.3))
+	draw_rect(Rect2(meter+i*(196-w),712,w,9),glow)
+	caption(meter,707,196,"FOCUS",11,Color("ffca64"),HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT)
+
 func update_bars():
 	for i in 2:
 		var fighter = scene.a if i==0 else scene.b
@@ -28,7 +46,8 @@ func _draw():
 	var ink := Color("090f1de8")
 	var gold := Color("ffca64")
 	var mode = ["VS CPU","TARGET","LOCAL VS","DEFENSE"][scene.mode]
-	var red:String=scene.Circuit.NAMES[scene.circuit.rival]
+	var red:String=scene.corner_name(1)
+	var blue:String=scene.corner_name(0)
 	if scene.circuit.chapter>=0: mode="LAST BELL   /   %02d"%(scene.circuit.chapter+1)
 	var seconds := ceili((10800-scene.frame)/60.0)
 	if scene.replay.playing:
@@ -91,7 +110,12 @@ func _draw():
 			if f.notice>0 and f.event=="THROUGH GUARD": info=f.event
 			if f.opening>0: info=("UPPERCUT CAUGHT" if f.caught_upper else "HOOK PARRIED") if f.event=="PARRY" and f.notice>0 else "COUNTER READY"
 			elif f.tick>=0 and f.timed_counter: info="COUNTER"
-			caption(x+24,700,404,"BRASS" if i==0 else red,19,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT)
+			if scene.bare:
+				if f.wound_time>0: info=f.wound_note
+				elif f.focus>=1.0: info="FOCUSED"
+				elif f.tick>=0 and f.focused: info="FOCUS STRIKE"
+				bare_status(f,x,i)
+			caption(x+24,700,404,blue if i==0 else red,19,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT)
 			caption(x+24,699,404,info,16,gold,HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT)
 			if scene.bare and f.chain>0:
 				var side:=HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT
@@ -165,10 +189,10 @@ func _draw():
 	if detail_note>0: msg="PICTURE     /     "+scene.perf.label()
 	if scene.paused: msg="PAUSED"
 	if scene.finished():
-		var result:="DRAW" if scene.a.hp==scene.b.hp else ("BRASS WINS" if scene.a.hp>scene.b.hp else red+" WINS")
+		var result:="DRAW" if scene.a.hp==scene.b.hp else (blue+" WINS" if scene.a.hp>scene.b.hp else red+" WINS")
 		if scene.bare:
 			if scene.a.finish!="" and scene.b.finish!="": result="DOUBLE KO"
-			elif scene.a.finish!="": result="BRASS WINS     /     "+scene.a.finish
+			elif scene.a.finish!="": result=blue+" WINS     /     "+scene.a.finish
 			else: result=red+" WINS     /     "+scene.b.finish
 		msg=result
 		draw_rect(Rect2(404,55,472,36),ink)

@@ -52,7 +52,7 @@ func form(color:Color,profile:Array,at:=Vector3.ZERO,n:=12,roundness:=1.0,tilt:=
 func detail(c:Color,p:Vector3,x:float,y:float,z:float,tilt:=0.0,n:=8):
 	form(c,[[-y,x*0.42,z*0.54,0,0.67],[-y*0.42,x*0.96,z*0.95],[y*0.37,x,z],[y,x*0.52,z*0.61]],p,n,0.81,tilt)
 
-func build(is_blue:bool,id:=0) -> Dictionary:
+func build(is_blue:bool,id:=0,alt:=false) -> Dictionary:
 	style=id
 	blue=is_blue
 	skin=Color("ad5f3d") if blue else Color("dd9467")
@@ -62,6 +62,8 @@ func build(is_blue:bool,id:=0) -> Dictionary:
 		skin=Color(["dd9467","ba704d","733d2b","d49d79","d08957","884934"][style])
 		cloth=Color(preload("circuit.gd").INK[style])
 		hair=Color(["401e16","231819","180f13","827875","100f1a","261b21"][style])
+	# Mirror matches: Brass wears red, a rival wears the blue corner's kit.
+	if alt: cloth=Color("cf2422") if blue else Color("2a62d8")
 	material.vertex_color_use_as_albedo=true
 	material.roughness=0.53
 	begin()

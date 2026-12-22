@@ -4,6 +4,8 @@ const Model = preload("model.gd")
 const BLUE = Color("1976ee")
 const RED = Color("db2036")
 const Circuit=preload("circuit.gd")
+const Roster=preload("roster.gd")
+var names:=["BRASS","FUSE"]
 var circuit:=Circuit.new()
 var pace_credit:=99
 var a = Fighter.new()
@@ -54,6 +56,7 @@ const CUE = 64
 
 func _ready():
 	circuit.restore()
+	for i in 2: sticks[i].layout=circuit.layouts[i]
 	add_child(arena)
 	add_child(cam)
 	add_child(hud)
@@ -168,9 +171,16 @@ func set_reduced(value:bool):
 	grade.visible=not reduced
 	menu.queue_redraw()
 
+func corner_name(i:int) -> String:
+	return names[i]
+
+# Story and rival bouts: Brass against a circuit fighter, neutral stats.
 func dress(id:int):
 	circuit.rival=id
+	a.get_child(0).dress(-1)
 	b.get_child(0).dress(id)
+	names=["BRASS",Circuit.NAMES[id]]
+	for f in [a,b]: Roster.neutral(f)
 	keys[1].light_color=Color("85d4ff").lerp(Color(Circuit.INK[id]),0.24 if id>0 else 0)
 	cam.environment.ambient_light_color=Color("98abd2").lerp(Color(Circuit.INK[id]),0.32 if id>0 else 0)
 
@@ -189,9 +199,24 @@ func main_menu():
 	menu.open(false)
 	present()
 
+# Exhibition bouts use the roster picks for both corners.
+func dress_roster():
+	var picks:Array=circuit.picks
+	var alt:bool=picks[0]==picks[1]
+	a.get_child(0).dress(Roster.look(picks[0]))
+	b.get_child(0).dress(Roster.look(picks[1]),alt)
+	circuit.rival=Roster.rival(picks[1])
+	names=[Roster.NAMES[picks[0]],Roster.NAMES[picks[1]]]
+	Roster.apply(a,picks[0])
+	Roster.apply(b,picks[1])
+	var ink:=Color(Roster.INK[picks[1]])
+	keys[1].light_color=Color("85d4ff").lerp(ink,0.24 if picks[1]>0 else 0)
+	cam.environment.ambient_light_color=Color("98abd2").lerp(ink,0.32 if picks[1]>0 else 0)
+
 func start_match(which:int,knuckles:bool,chapter:=-1):
 	circuit.chapter=chapter
-	dress(chapter if chapter>=0 else (circuit.selected if which in [0,2] else 0))
+	if chapter<0 and which in [0,2]: dress_roster()
+	else: dress(chapter if chapter>=0 else 0)
 	mode=which
 	bare=knuckles and mode in [0,2]
 	reset()
@@ -427,6 +452,9 @@ func cpu():
 			if b.gas>35 and a.guard: return [Vector3.ZERO,2,Fighter.LEAN]
 			return [Vector3.ZERO,3 if b.gas>28 else 1,Fighter.POWER if b.gas>28 else 0]
 		return [dir*0.52,-1,0]
+	if bare:
+		var tactic=bare_tactics(dir,dist)
+		if tactic!=null: return tactic
 	if circuit.chapter>=0 or circuit.rival>0: return circuit.corner(self,dir,dist)
 	# Approach, work behind a jab, reset the range. Vary the follow-up by exchange.
 	var cycle:=frame%212
@@ -456,6 +484,25 @@ func cpu():
 	if cycle==131 and pattern==0 and dist<1.0: punch=2
 	return [dir*0.56 if dist>0.89 else Vector3.ZERO,punch,flags]
 
+# Bare knuckle: answer a focused opponent, build focus at range and cash
+# it in with a single committed shot. Returns null to use the normal plan.
+func bare_tactics(dir:Vector3,dist:float):
+	var lateral:=dir.cross(Vector3.UP)*(1 if (frame/240)%2 else -1)
+	# A focused player is dangerous but wide open. Rush them with a jab or
+	# back out of range, depending on the rhythm of the bout.
+	if a.focus>=1.0:
+		if (frame/300)%2==0:
+			if dist>0.95: return [dir*0.9,-1,0]
+			if b.tick<0: return [Vector3.ZERO,0,0]
+		return [-dir*0.6+lateral*0.4,-1,Fighter.BLOCK]
+	if b.focus>=1.0:
+		if dist>0.86: return [dir*0.8,-1,0]
+		if b.tick<0: return [Vector3.ZERO,3 if frame%2 else 2,0]
+		return null
+	if dist>1.22 and b.gas>35 and frame%420<150 and a.tick<0:
+		return [Vector3.ZERO,-1,0]
+	return null
+
 func finished() -> bool:
 	if bare: return a.finish!="" or b.finish!=""
 	return minf(a.hp,b.hp)<=0 or frame>=10800
@@ -463,7 +510,7 @@ func finished() -> bool:
 # Stretch the plant on committed single shots. Never meter a jab,
 # a linked follow-up or a timed counter behind this preparation.
 func loading_shot(f) -> bool:
-	return f.tick>=1 and f.tick<8 and not (f.linked or f.timed_counter or f.quick_jab()) and (f.power or f.kind>=2)
+	return f.tick>=1 and f.tick<8 and not (f.linked or f.timed_counter or f.quick_jab()) and f.power
 
 func _physics_process(_dt):
 	pads=Input.get_connected_joypads()
@@ -638,8 +685,9 @@ func resolve(attacker,victim,slot):
 		hold=5
 		fx.play_clip("air",-9,0.30)
 		fx.cheer(0.5)
-	if not victim.defended() and victim.impact>=0.64:
-		impact_tail=maxi(impact_tail,14 if victim.impact>=0.87 or attacker.timed_counter else 8)
+	# Keep slow motion for the big moments so combinations stay crisp.
+	if not victim.defended() and (victim.impact>=0.87 or attacker.timed_counter):
+		impact_tail=maxi(impact_tail,14)
 	freeze=maxi(freeze,hold)
 	if victim.hp<=0 or attacker.finish!="":
 		freeze=5
@@ -672,7 +720,10 @@ func present():
 		var target:=pulse*smoothstep(0,25,hurt) if ending==0 else 0.0
 		set_intensity(move_toward(intensity,target,0.14 if target>intensity else 0.041))
 	if ending==0: axis=axis.lerp(a.position.direction_to(b.position),0.18).normalized()
-	if menu.visible and not paused and menu.page=="story":
+	if menu.visible and not paused and menu.page=="roster":
+		cam.position=Vector3(0.0,1.36,2.62+0.03*sin(a.breath*0.3))
+		cam.look_at(Vector3(0.0,1.12,0))
+	elif menu.visible and not paused and menu.page=="story":
 		cam.position=Vector3(-0.51,1.43,1.38)
 		cam.look_at(Vector3(0.015,1.37,0.0))
 	elif menu.visible and not paused:

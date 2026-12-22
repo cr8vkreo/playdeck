@@ -50,6 +50,7 @@ var shadow_nodes:=[]
 
 func prepare(is_blue:bool):
 	blue=is_blue
+	outfit=-2 if blue else 0
 	kit_meshes=preload("sculpt.gd").new().build(blue)
 	joints.resize(15)
 	face_pivot=Node3D.new()
@@ -77,10 +78,13 @@ func prepare(is_blue:bool):
 		shadow_nodes.append(shadow)
 
 var outfit:=0
-func dress(id:int):
-	if id==outfit or blue: return
-	outfit=id
-	kit_meshes=preload("sculpt.gd").new().build(false,id)
+# look -1 is Brass, 0-5 the rivals. alt swaps the kit colour for a mirror match.
+func dress(look:int,alt:=false):
+	var wanted:=look*2+int(alt)
+	if wanted==outfit: return
+	outfit=wanted
+	blue=look<0
+	kit_meshes=preload("sculpt.gd").new().build(blue,maxi(look,0),alt)
 	for key in ["head","body","hip","neck"]: rig[key].mesh=kit_meshes[key]
 	for i in 2:
 		for key in ["arm","fore","leg","shin","boot","glove"]:

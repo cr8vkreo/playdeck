@@ -20,6 +20,11 @@ const ROWS = [
 	["Pause / rematch","Options / Share","Esc / R","Esc / R"]
 ]
 const C=preload("circuit.gd")
+const R=preload("roster.gd")
+# Roster page: which bout it leads to, whose pick is active and the cursors.
+var roster_mode:=0
+var roster_side:=0
+var cursor:=[0,1]
 var page:=""
 var chapter:=0
 var guide=preload("stick_guide.gd").new()
@@ -63,7 +68,7 @@ func resume():
 func items() -> Array:
 	var pace:="PACE    %d%%"%scene.circuit.speed
 	if scene.paused: return ["RESUME","RESTART","CONTROLS","MAIN MENU",pace,"PUNCH CONTROL"]
-	return ["BARE KNUCKLE" if bare else "BOXING","PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","DEFENSE DRILL","RIVAL    "+C.NAMES[scene.circuit.selected],pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL"]
+	return ["BARE KNUCKLE" if bare else "BOXING","PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","DEFENSE DRILL",pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL"]
 
 func change_rules():
 	bare=not bare
@@ -85,15 +90,52 @@ func choose():
 	else:
 		match choice:
 			0: change_rules()
-			1: scene.start_match(0,bare)
-			2: scene.start_match(2,bare)
+			1: roster(0)
+			2: roster(2)
 			3: story(mini(scene.circuit.cleared,5))
 			4: scene.start_match(scene.DRILL,false)
-			5,6: adjust(1)
-			7: page="record"
-			8: help=true
-			9: guide.open()
+			5: adjust(1)
+			6: page="record"
+			7: help=true
+			8: guide.open()
 	queue_redraw()
+
+func roster(which:int):
+	page="roster"
+	roster_mode=which
+	roster_side=0
+	cursor=scene.circuit.picks.duplicate()
+	for i in 2:
+		if R.locked(cursor[i],scene.circuit): cursor[i]=i
+	scene.circuit.picks=cursor.duplicate()
+	scene.dress_roster()
+	scene.fx.play_clip("guard",-20,1.2)
+	queue_redraw()
+
+func roster_move(delta:int):
+	cursor[roster_side]=R.step(cursor[roster_side],delta,scene.circuit)
+	scene.circuit.picks=cursor.duplicate()
+	scene.dress_roster()
+	scene.fx.play_clip("shoe",-18,1.35)
+	queue_redraw()
+
+func roster_confirm():
+	scene.fx.play_clip("snap",-14,1.15)
+	if roster_side==0:
+		roster_side=1
+		queue_redraw()
+		return
+	scene.circuit.picks=cursor.duplicate()
+	scene.circuit.selected=R.rival(cursor[1])
+	scene.circuit.store_record()
+	scene.fx.bell(1)
+	scene.start_match(roster_mode,bare)
+
+func roster_back():
+	if roster_side==1:
+		roster_side=0
+		queue_redraw()
+	else: scene.main_menu()
 
 func story(id:int):
 	page="story"
@@ -122,6 +164,7 @@ func advance_page():
 	match page:
 		"record": scene.main_menu()
 		"story": scene.start_match(0,false,chapter)
+		"roster": roster_confirm()
 		"result":
 			if c.chapter>=0 and c.result==1:
 				var next:int=c.chapter+1
@@ -136,14 +179,14 @@ func adjust(delta:int):
 	if page=="story":
 		story(posmod(chapter+delta,mini(6,c.cleared+1)))
 		return
+	if page=="roster":
+		roster_move(delta)
+		return
 	if page!="": return
-	if (scene.paused and choice==4) or (not scene.paused and choice==6):
+	if (scene.paused and choice==4) or (not scene.paused and choice==5):
 		c.speed=C.SPEEDS[posmod(C.SPEEDS.find(c.speed)+delta,4)]
 		for f in [scene.a,scene.b]:
 			f.jab_delay=5 if c.speed<=75 else (2 if c.speed<100 else 0)
-	elif not scene.paused and choice==5:
-		c.selected=posmod(c.selected+delta,6)
-		scene.dress(c.selected)
 	elif not scene.paused:
 		change_rules()
 		return
@@ -171,6 +214,13 @@ func handle(e):
 		if page!="":
 			if click:
 				if e.position.y<100 and e.position.x>970: scene.main_menu()
+				elif page=="roster" and e.position.y>=612 and e.position.y<=716:
+					var tile:=clampi(int((e.position.x-RX)/RW),0,R.COUNT-1)
+					if not R.locked(tile,scene.circuit):
+						if tile==cursor[roster_side]: roster_confirm()
+						else:
+							cursor[roster_side]=tile
+							roster_move(0)
 				elif page=="story" and e.position.y<195 and e.position.x<685:
 					var id:=clampi(int((e.position.x-53)/102),0,5)
 					if id<=scene.circuit.cleared: story(id)
@@ -186,7 +236,7 @@ func handle(e):
 				choice=i
 				queue_redraw()
 				if click:
-					if e.position.x<110 and choice in ([4] if scene.paused else [0,5,6]): adjust(-1)
+					if e.position.x<110 and choice in ([4] if scene.paused else [0,5]): adjust(-1)
 					else: choose()
 		return
 	if e is InputEventJoypadMotion:
@@ -199,6 +249,9 @@ func handle(e):
 	if not e.is_pressed() or (e is InputEventKey and e.echo): return
 	var key:int=e.keycode if e is InputEventKey else -1
 	var button:int=e.button_index if e is InputEventJoypadButton else -1
+	if page=="roster" and (key in [KEY_ESCAPE,KEY_BACKSPACE] or button in [JOY_BUTTON_B,JOY_BUTTON_START]):
+		roster_back()
+		return
 	if page!="":
 		if key==KEY_ESCAPE or button in [JOY_BUTTON_B,JOY_BUTTON_START]: scene.main_menu()
 		elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or button==JOY_BUTTON_A: advance_page()
@@ -311,7 +364,7 @@ func score_sheet():
 	var id:int=c.rival
 	var win:bool=c.result==1
 	var story_win:bool=c.chapter>=0 and win
-	var head:String="DRAW" if c.result==0 else ("BRASS WINS" if win else C.NAMES[id]+" WINS")
+	var head:String="DRAW" if c.result==0 else (scene.corner_name(0)+" WINS" if win else scene.corner_name(1)+" WINS")
 	draw_rect(Rect2(0,0,1280,800),Color("050c17e8"))
 	brand(58,65,"O F F I C I A L     /     S C O R E C A R D")
 	label(52,159,head,76,Color.WHITE,poster)
@@ -319,8 +372,8 @@ func score_sheet():
 	if scene.bare: finish=scene.a.finish if win else scene.b.finish
 	label(57,203,finish+"     /     "+C.clock(c.elapsed)+"     /     "+("BARE KNUCKLE" if scene.bare else "BOXING"),18,GOLD,bold)
 	draw_rect(Rect2(54,239,625,470),Color("101d30"))
-	label(82,285,"BRASS",22,Color("61b9ff"),bold)
-	draw_string(bold,Vector2(464,285),C.NAMES[id],HORIZONTAL_ALIGNMENT_RIGHT,182,22,Color(C.INK[id]).lightened(0.32))
+	label(82,285,scene.corner_name(0),22,Color("61b9ff"),bold)
+	draw_string(bold,Vector2(464,285),scene.corner_name(1),HORIZONTAL_ALIGNMENT_RIGHT,182,22,Color(C.INK[id]).lightened(0.32))
 	for i in 10:
 		var y:=328+i*38
 		if i%2==0: draw_rect(Rect2(67,y-25,598,35),Color("1a293e"))
@@ -346,6 +399,74 @@ func score_sheet():
 	if story_win: next="FIGHT RECORD" if id==5 else "NEXT CHAPTER"
 	action(734,649,466,"CROSS  /  ENTER     "+next)
 	label(734,751,"Share / R     Rematch",16,PALE)
+
+const RX := 54
+const RW := 168
+
+func pips(x:int,y:int,value:int,ink:Color):
+	for k in 5:
+		draw_rect(Rect2(x+k*34,y,28,9),ink if k<value else Color("26354b"))
+
+func fighter_card(side:int,x:int):
+	var index:int=cursor[side]
+	var ink:=Color(R.INK[index])
+	var active:=roster_side==side
+	var ready:=side<roster_side
+	var corner:=Color("5fb6ff") if side==0 else Color("ff5f58")
+	draw_rect(Rect2(x,128,372,452),Color("08111fe8"))
+	draw_rect(Rect2(x,128,372,6),corner)
+	if active: draw_rect(Rect2(x,128,372,452),GOLD,false,3)
+	var who:="P1" if side==0 else ("P2" if roster_mode==2 else "CPU")
+	label(x+24,170,("BLUE" if side==0 else "RED")+" CORNER     /     "+who,15,corner,bold)
+	label(x+20,236,R.NAMES[index],60,Color.WHITE,poster)
+	label(x+24,268,R.FULL[index],17,ink.lightened(0.25),bold)
+	label(x+24,300,R.STYLE[index]+"     /     "+R.HOME[index],16,PALE)
+	for k in 4:
+		var y:=344+k*46
+		label(x+24,y,R.STAT_NAMES[k],15,PALE,bold)
+		pips(x+176,y-11,R.PIPS[index][k],ink.lightened(0.1))
+	var record:=""
+	if index>0 and scene.circuit.cleared>=index: record="BEATEN IN LAST BELL"
+	if record!="": label(x+24,548,record,14,GOLD,bold)
+	if ready:
+		draw_rect(Rect2(x+232,154,118,34),GOLD)
+		draw_string(bold,Vector2(x+232,178),"READY",HORIZONTAL_ALIGNMENT_CENTER,118,18,NIGHT)
+	elif active:
+		draw_string(bold,Vector2(x+24,548),"CHOOSING...",HORIZONTAL_ALIGNMENT_RIGHT,324,14,GOLD)
+
+func roster_card():
+	draw_rect(Rect2(0,0,1280,96),Color("060c18f0"))
+	draw_rect(Rect2(0,588,1280,212),Color("060c18f2"))
+	brand(54,58,"S E L E C T     F I G H T E R")
+	var rules:="BARE KNUCKLE" if bare else "BOXING"
+	var bout:="PLAYER VS PLAYER" if roster_mode==2 else "PLAYER VS CPU"
+	label(420,57,rules+"     /     "+bout,18,Color.WHITE,bold)
+	fighter_card(0,40)
+	fighter_card(1,868)
+	draw_string(poster,Vector2(540,150),"VS",HORIZONTAL_ALIGNMENT_CENTER,200,54,GOLD)
+	for i in R.COUNT:
+		var x:=RX+i*RW
+		var ink:=Color(R.INK[i])
+		var shut:=R.locked(i,scene.circuit)
+		var tile:=Rect2(x+4,622,RW-8,90)
+		draw_rect(tile,Color("111c2d") if shut else ink.darkened(0.72))
+		draw_rect(Rect2(x+4,622,RW-8,5),Color("2b3a50") if shut else ink)
+		if shut:
+			draw_string(poster,Vector2(x+4,676),"?",HORIZONTAL_ALIGNMENT_CENTER,RW-8,36,Color("4b5d77"))
+			draw_string(bold,Vector2(x+4,702),"WIN LAST BELL",HORIZONTAL_ALIGNMENT_CENTER,RW-8,11,PALE)
+		else:
+			draw_string(poster,Vector2(x+4,672),R.NAMES[i],HORIZONTAL_ALIGNMENT_CENTER,RW-8,26,Color.WHITE)
+			draw_string(bold,Vector2(x+4,700),R.STYLE[i].to_upper(),HORIZONTAL_ALIGNMENT_CENTER,RW-8,11,PALE)
+		for side in 2:
+			if cursor[side]!=i: continue
+			var corner:=Color("5fb6ff") if side==0 else Color("ff5f58")
+			var outline:=tile.grow(3 if side==0 else 7)
+			if roster_side==side or side<roster_side: draw_rect(outline,corner,false,3)
+			var tip:=Vector2(x+RW*0.5,614 if side==0 else 722)
+			var d:=1 if side==0 else -1
+			draw_colored_polygon(PackedVector2Array([tip,tip+Vector2(-9,-11*d),tip+Vector2(9,-11*d)]),corner)
+			draw_string(bold,tip+Vector2(-30,-15*d+(0 if side==0 else 10)),"P1" if side==0 else ("P2" if roster_mode==2 else "CPU"),HORIZONTAL_ALIGNMENT_CENTER,60,12,corner)
+	label(56,770,"Left / Right     Choose          CROSS / ENTER     Confirm          CIRCLE / ESC     Back",16,PALE,bold)
 
 func record_card():
 	var c=scene.circuit
@@ -379,6 +500,7 @@ func _draw():
 			"story": story_card()
 			"result": score_sheet()
 			"record": record_card()
+			"roster": roster_card()
 		draw_rect(Rect2(976,28,258,49),Color("09111fef"))
 		label(993,60,"CIRCLE  /  ESC     MENU",17,PALE,bold)
 		if not scene.circuit.valid_save: label(725,787,"Save unavailable. Progress is temporary.",16,GOLD)
@@ -393,7 +515,7 @@ func _draw():
 		var sel:=i==choice
 		var ink:=NIGHT if sel else Color.WHITE
 		draw_rect(Rect2(54,y,448,44),GOLD if sel else Color("17253b"))
-		if i in ([4] if scene.paused else [0,5,6]):
+		if i in ([4] if scene.paused else [0,5]):
 			label(72,y+29,"<",21,ink,bold)
 			draw_string(bold,Vector2(109,y+30),options[i],HORIZONTAL_ALIGNMENT_CENTER,332,20,ink)
 			label(461,y+29,">",21,ink,bold)
@@ -416,15 +538,14 @@ func _draw():
 	else:
 		pair=[
 			["BARE KNUCKLE" if bare else "BOXING","Win with one exposed power shot or a clean three-hit combination worth 17 damage." if bare else "Box for three minutes. Win by knockout or lead on health at the bell."],
-			["BRASS    /    "+C.NAMES[id],C.STYLE[id]+". "+C.TIP[id]],
+			["EXHIBITION","Pick any fighter from the roster for either corner, then fight the CPU."],
 			["LOCAL PLAY","One controller plays Red. With two, the first plays Blue. You can also share the keyboard."],
 			["LAST BELL    /    SIX FIGHTS","Save the gym that raised you. Follow Brass from his first qualifier to the city title."],
 			["DEFENSE DRILL","D-pad right or G for hooks. D-pad left or B for uppercuts."],
-			[C.FULL[id]+"    /    "+C.NAMES[id],C.STYLE[id]+". "+C.TIP[id]],
-			["FIGHT PACE","60% for practice, 75% for cinematic fights, 90% for a quicker exchange or 100% for classic timing."],
+			["FIGHT PACE","100% is full speed and the most responsive. Lower it for practice or slower, cinematic fights."],
 			["FIGHT RECORD","See your solo record, fastest knockout, chapter wins and optional bonuses."],
 			["CONTROLS","R1 blocks. Choose what right stick up does while you hold R1, or swap the power and push triggers."],
-			["PUNCH CONTROL","Pick FSPC flicks or TPC arcs for each fighter and practice on the dial."]
+			["PUNCH CONTROL","Classic uses three wide lanes. Full Spectrum adds angled punches. Total Control traces arcs. Practice on the dial."]
 		][choice]
 	draw_rect(Rect2(555,613,675,142),Color("08111ff2"))
 	draw_rect(Rect2(555,613,5,142),GOLD)

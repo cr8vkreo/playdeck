@@ -46,6 +46,24 @@ const FINISH_DAMAGE = 17
 const OPENING = 15
 const ROLL_TIME = 26
 var bare := false
+# Roster attributes. 1.0 / 0 is the neutral baseline.
+var power_rating := 1.0
+var chin := 1.0
+var hand_speed := 0
+var engine := 1.0
+# Bare knuckle wounds and focus. A blocked power shot hurts the arm that
+# took it. Clean power shots to the body hurt the ribs. Standing still with
+# the hands down builds focus; a focused clean head shot ends the fight.
+const FOCUS_START := 30
+const FOCUS_FULL := 90
+var wounds := [0,0]
+var ribs := 0
+var still := 0
+var focus := 0.0
+var focused := false
+var was_caught := false
+var wound_note := ""
+var wound_time := 0
 var chain := 0
 var total := 0
 var remaining := 0
@@ -192,7 +210,7 @@ func handoff() -> float:
 
 func wind() -> int:
 	if double_jab: return 6+fatigue
-	return START[kind] + (jab_wind if quick_jab() else 0) - (3 if linked else 0) + (2 if step_shot>0 else 0) + (5 if power else 0) + fatigue - (3 if timed_counter else 0)
+	return maxi(4,START[kind] + (jab_wind if quick_jab() else 0) - (3 if linked else 0) + (2 if step_shot>0 else 0) + (5 if power else 0) + fatigue - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
 
 func recovery() -> int:
 	var duration:int = RECOVERY[kind] + (9 if power else 0) + fatigue
@@ -218,6 +236,9 @@ func start_attack(gap:Vector3,dir:Vector3):
 	power = bool(mods & POWER)
 	body = bool(mods & LEAN)
 	timed_counter = opening > 0
+	focused = bare and focus>=1.0
+	focus = 0.0
+	still = 0
 	fake=0
 	step_shot=roundi((basis.inverse()*hop_dir).x) if hop>=0 and hop<10 else 0
 	double_jab=quick_jab() and not step_shot and clock-last_jab<=18+jab_delay
@@ -324,6 +345,7 @@ func stagger() -> Vector3:
 
 func step(foe, dir:Vector3, attack:int, flags:int):
 	notice -= 1
+	wound_time = maxi(0,wound_time-1)
 	recover_pressure()
 	if remaining>0:
 		remaining -= 1
@@ -394,11 +416,12 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 				low=false
 				start_attack(gap,dir)
 			elif roll_tick==0:
-				gas = minf(100,gas+(0.12 if guard else 0.31)*(0.55 if rocked else 1.0))
+				gas = minf(100,gas+(0.12 if guard else 0.31)*(0.55 if rocked else 1.0)*engine*(1.0-0.28*ribs))
 		var local := basis.inverse()*dir
 		var planted := defense(local,flags) or bool(flags&PLANTED_PUNCH) or (tick>=0 and bool(flags&LEAN))
 		var speed := 1.25 if local.x>0.3 else (0.98 if local.x < -0.3 else 1.08)
 		if rocked: speed *= 0.73
+		speed *= 1.0-0.09*ribs
 		if guard: speed *= 0.49 if low else 0.62
 		if tick>=0: speed *= 0.13 if power else 0.32
 		var desired := Vector3.ZERO if planted else dir*speed*(0.63+gas*0.0037)
@@ -419,6 +442,10 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 	cover = move_toward(cover,requested,0.33 if requested else 0.16)
 	guard_pose = absf(cover)
 	update_side(flags)
+	if bare:
+		var calm:bool=tick<0 and not guard and stun==0 and rocked==0 and roll_tick==0 and hop<0 and not tied and velocity.length()<0.14 and not evading
+		still = still+1 if calm else 0
+		focus = clampf(float(still-FOCUS_START)/(FOCUS_FULL-FOCUS_START),0,1)
 	# A separate impulse lets a planted boxer give ground even with guard held.
 	position += (velocity+impulse)/60
 	impulse *= 0.81
@@ -578,7 +605,11 @@ func score(victim, exposed:bool):
 	chain += 1
 	total += victim.last_damage
 	remaining = CHAIN_TIME
-	if power and not body and kind!=0 and (victim.event=="COUNTER" or (kind in [2,3,4,5] and exposed)):
+	if focused and not body and kind!=0:
+		finish = "FOCUS STRIKE"
+	elif power and not body and victim.was_caught:
+		finish = "CAUGHT"
+	elif power and not body and kind!=0 and (victim.event=="COUNTER" or (kind in [2,3,4,5] and exposed)):
 		finish = "ONE PUNCH"
 	elif chain>=3 and total>=FINISH_DAMAGE:
 		finish = "COMBINATION"
@@ -613,7 +644,7 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 	if counter: exposure+=0.34
 	elif caught: exposure+=0.24
 	if other.power and not folded and (other.rising() or other.kind in [2,3,8,9]): exposure+=0.19
-	shock+=weight*exposure
+	shock+=weight*exposure/chin
 	if shock>=1.28 and hp>0:
 		rocked=ROCK_TIME
 		shock=0
@@ -621,6 +652,9 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 
 func take_hit(other):
 	last_damage = 0
+	was_caught = tick>=0 and tick<wind() and not spent
+	still = 0
+	focus = 0.0
 	other.spent = true
 	var blocked:bool = protecting() and low==other.body
 	# The attacker's left hook arrives at the defender's right temple.
@@ -679,12 +713,20 @@ func take_hit(other):
 			clear_requests()
 		gas -= 3 if parried else 9
 		strength = maxf(0,strength-(4 if parried else 10+9*impact))
+		if bare and other.power and not parried:
+			var arm:int=1-other.kind%2
+			if abs(side_guard)==1: arm=1 if side_guard>0 else 0
+			if wounds[arm]<2:
+				wounds[arm]+=1
+				wound_note="LEFT ARM HURT" if arm==0 else "RIGHT ARM HURT"
+				wound_time=90
 		impact *= 0.28
 		reaction_length = 10
 		twist = 0
 		recoil = Vector3(-0.16,0,0)*impact
 	else:
-		var damage:float = DAMAGE[other.kind]*(0.75+0.0025*other.gas)*(1.65 if other.power else 1.0)*(1.3 if counter else 1.0)
+		var damage:float = DAMAGE[other.kind]*(0.75+0.0025*other.gas)*(1.65 if other.power else 1.0)*(1.3 if counter else 1.0)*other.power_rating
+		if other.bare: damage*=1.0-0.2*other.wounds[other.kind%2]
 		damage*=1.0-other.strain*0.32
 		if other.step_shot>0: damage*=1.10
 		if other.rocked>0: damage*=0.77
@@ -698,6 +740,10 @@ func take_hit(other):
 			bruises[cheek] = minf(1.0,bruises[cheek]+damage*0.058)
 			if impact>0.81 or bruises[cheek]>0.75: bleeding = true
 		if folded: gas = maxf(0,gas-damage*1.4)
+		if bare and folded and other.power and ribs<2:
+			ribs+=1
+			wound_note="RIBS HURT"
+			wound_time=90
 		check_stagger(other,counter,tick>=0 and tick<wind(),leaked)
 		clear_requests()
 		interrupt_motion()
@@ -729,6 +775,14 @@ func settle():
 
 func reset_state():
 	interrupt_motion()
+	wounds=[0,0]
+	ribs=0
+	still=0
+	focus=0.0
+	focused=false
+	was_caught=false
+	wound_note=""
+	wound_time=0
 	step_lock=0
 	grip_lock=0
 	cover_body=0

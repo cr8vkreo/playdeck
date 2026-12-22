@@ -31,7 +31,10 @@ const GOAL=["Land 4 jabs","Land 3 body shots","Land 2 uppercuts","Land a counter
 const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power hits","Parries"]
 const SAVE="user://last_bell_v1.cfg"
 var path:=SAVE
-var speed:=75
+var speed:=100
+# Roster picks for each corner and each player's right-stick layout.
+var picks:=[0,1]
+var layouts:=[2,2]
 var high_up:=0
 var cleared:=0
 var badges:=0
@@ -62,16 +65,27 @@ func restore():
 	for key in ["speed","high_up","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
+	# 0.3 defaulted to 75% pace. Move old saves to full speed once.
+	if cfg.get_value("career","pace_v",0)!=1 and speed==75: speed=100
+	for i in 2:
+		var p=cfg.get_value("career","pick%d"%i,picks[i])
+		if typeof(p)==TYPE_INT and p>=0 and p<7: picks[i]=p
+		var l=cfg.get_value("career","layout%d"%i,layouts[i])
+		if typeof(l)==TYPE_INT and l>=0 and l<3: layouts[i]=l
 	cleared=mini(6,cleared)
 	selected=mini(5,selected)
 	high_up=mini(high_up,1)
-	if speed not in SPEEDS: speed=75
+	if speed not in SPEEDS: speed=100
 
 func store_record():
 	if path=="" or not valid_save: return
 	var cfg:=ConfigFile.new()
 	for key in ["speed","high_up","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
 		cfg.set_value("career",key,get(key))
+	cfg.set_value("career","pace_v",1)
+	for i in 2:
+		cfg.set_value("career","pick%d"%i,picks[i])
+		cfg.set_value("career","layout%d"%i,layouts[i])
 	valid_save=cfg.save(path)==OK
 
 func reset():

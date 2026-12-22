@@ -31,7 +31,9 @@ func pick(i:int):
 	queue_redraw()
 
 func switch():
-	menu.scene.sticks[player].select(1-test.layout)
+	menu.scene.sticks[player].select((test.layout+1)%3)
+	menu.scene.circuit.layouts[player]=menu.scene.sticks[player].layout
+	menu.scene.circuit.store_record()
 	pick(player)
 
 func close():
@@ -91,10 +93,34 @@ func _draw():
 		draw_rect(Rect2(x,122,6,70),color)
 		if i==player: draw_rect(Rect2(x,122,570,70),GOLD,false,2)
 		label(x+25,166,"BLUE" if i==0 else "RED",21,color,true)
-		label(x+352,166,"<     FSPC     >" if menu.scene.sticks[i].layout==Stick.FSPC else "<      TPC      >",21,GOLD if i==player else LIGHT,true)
+		draw_string(menu.bold,Vector2(x+290,166),"<   "+Stick.LAYOUTS[menu.scene.sticks[i].layout]+"   >",HORIZONTAL_ALIGNMENT_CENTER,260,21,GOLD if i==player else LIGHT)
 	draw_circle(CENTER,RADIUS,Color("14243a"))
 	draw_arc(CENTER,RADIUS,0,TAU,96,LIGHT,2,true)
-	if test.layout==Stick.FSPC:
+	if test.layout==Stick.CLASSIC:
+		var lanes:=[[0.0,Stick.CLASSIC_EDGES[0],"STRAIGHT",Color("3a6fb0")],[Stick.CLASSIC_EDGES[0],Stick.CLASSIC_EDGES[1],"HOOK",Color("b0703a")],[Stick.CLASSIC_EDGES[1],180.0,"UPPER",Color("9c3a52")]]
+		for side in [-1,1]:
+			for lane in lanes:
+				var a0:float=deg_to_rad(lane[0])
+				var a1:float=deg_to_rad(lane[1])
+				var pts:=PackedVector2Array([CENTER])
+				for k in 13:
+					var a:=lerpf(a0,a1,k/12.0)
+					pts.append(CENTER+Vector2.UP.rotated(a*side)*(RADIUS-4))
+				var c:Color=lane[3]
+				c.a=0.38
+				draw_colored_polygon(pts,c)
+				var mid:=Vector2.UP.rotated((a0+a1)*0.5*side)
+				draw_string(menu.bold,CENTER+mid*(RADIUS*0.62)+Vector2(-40,6),lane[2],HORIZONTAL_ALIGNMENT_CENTER,80,14,Color.WHITE)
+		draw_line(CENTER+Vector2.UP*(RADIUS-4),CENTER+Vector2.DOWN*(RADIUS-4),LIGHT,1)
+		label(620,269,"CLASSIC",32,Color.WHITE,true)
+		label(620,312,"Three wide lanes. The side of the stick picks the hand.",20,LIGHT)
+		label(620,367,"STRAIGHT",17,GOLD,true)
+		label(620,398,"Flick anywhere in the top third.",21)
+		label(620,446,"HOOK",17,GOLD,true)
+		label(620,477,"Flick out to the side.",21)
+		label(620,525,"UPPERCUT",17,GOLD,true)
+		label(620,556,"Flick down. Roll across the top to switch hands.",21)
+	elif test.layout==Stick.FSPC:
 		for side in [-1,1]:
 			for i in 6:
 				var dir:=Vector2.UP.rotated(deg_to_rad([12,29,48,90,131,157][i])*side)
@@ -124,8 +150,8 @@ func _draw():
 		label(620,477,"Start sideways, then roll up along the rim.",21)
 		label(620,525,"UPPERCUT",17,GOLD,true)
 		label(620,556,"Start low, sweep out to the side and roll up.",21)
-	if test.layout==Stick.FSPC:
-		draw_arc(CENTER,RADIUS*Stick.START,0,TAU,80,Color("bc923a"),2,true)
+	if test.layout!=Stick.TPC:
+		draw_arc(CENTER,RADIUS*test.start_radius(),0,TAU,80,Color("bc923a"),2,true)
 	draw_circle(CENTER,32,Color("263b55"))
 	draw_circle(CENTER+pos*RADIUS,16,Color.WHITE)
 	draw_string(menu.bold,Vector2(60,642),result.to_upper(),HORIZONTAL_ALIGNMENT_CENTER,540,24,GOLD)
