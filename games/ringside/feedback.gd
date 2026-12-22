@@ -21,11 +21,44 @@ var crowd := AudioStreamPlayer.new()
 var bells := 0
 var bell_wait := 0
 
+# Impact bursts at the point of contact, pooled.
+var bursts:=[]
+var focus_ready:=[false,false]
+var burst_index:=0
+
+func make_bursts():
+	for i in 4:
+		var m:=MeshInstance3D.new()
+		var quad:=QuadMesh.new()
+		quad.size=Vector2.ONE
+		m.mesh=quad
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("burst.gdshader")
+		m.material_override=mat
+		m.visible=false
+		add_child(m)
+		bursts.append([m,0,0.0,0.0])
+
+func burst(at:Vector3,force:float,blocked:bool):
+	var b=bursts[burst_index]
+	burst_index=(burst_index+1)%bursts.size()
+	b[0].position=at
+	b[1]=7 if blocked else 9
+	b[2]=force
+	b[3]=0.24+0.3*force if not blocked else 0.18
+	var mat:ShaderMaterial=b[0].material_override
+	mat.set_shader_parameter("tint",Vector3(0.55,0.75,1.0) if blocked else Vector3(1.0,0.86,0.62))
+	mat.set_shader_parameter("spin",rng.randf()*TAU)
+	b[0].visible=true
+
 func _ready():
+	make_bursts()
 	rng.seed = 364
 	for sound in ["guard","body","snap","heavy","air","shoe","pulse"]:
 		clips[sound] = synth(sound)
 	clips["bell"] = synth_bell()
+	for sound in ["smack","thump","focus","tick","pick"]:
+		clips[sound] = synth_extra(sound)
 	clips["roar"] = synth_crowd(2.4,true)
 	crowd.stream = synth_crowd(3.0,false)
 	crowd.volume_db = -30
@@ -81,6 +114,41 @@ func synth(sound:String) -> AudioStreamWAV:
 	wav.mix_rate = rate
 	wav.data = data
 	return wav
+
+# Extra layers. smack: bare skin on skin, bright and short. thump: a sub
+# drop under heavy shots. focus: a rising metallic shimmer when a bare
+# knuckle fighter is set. tick and pick: menu cursor and confirm.
+func synth_extra(sound:String) -> AudioStreamWAV:
+	var rate := 24000
+	var seconds:float={"smack":0.16,"thump":0.42,"focus":0.7,"tick":0.05,"pick":0.22}[sound]
+	var samples := int(rate*seconds)
+	var data := PackedByteArray()
+	data.resize(samples*2)
+	var low := 0.0
+	var band := 0.0
+	for i in samples:
+		var t := float(i)/rate
+		var noise := rng.randf_range(-1,1)
+		low += (noise-low)*0.55
+		band += ((noise-low)-band)*0.35
+		var value := 0.0
+		match sound:
+			"smack":
+				value = band*2.2*exp(-t*70)+(noise-low)*0.9*exp(-t*190)
+				value += sin(TAU*180*t)*0.35*exp(-t*40)
+			"thump":
+				var f := 46.0+60.0*exp(-t*22)
+				value = sin(TAU*f*t)*exp(-t*7.5)*smoothstep(0,0.004,t)*1.3
+			"focus":
+				var rise := 520.0+380.0*smoothstep(0,0.45,t)
+				value = (sin(TAU*rise*t)+0.5*sin(TAU*rise*2.01*t)+0.25*sin(TAU*rise*3.03*t))*0.45
+				value *= smoothstep(0,0.08,t)*exp(-maxf(0,t-0.3)*6)
+			"tick":
+				value = sin(TAU*1850*t)*exp(-t*160)*0.8+band*0.4*exp(-t*300)
+			"pick":
+				value = (sin(TAU*660*t)*exp(-t*18)+sin(TAU*990*t)*exp(-maxf(0,t-0.06)*16)*float(t>0.06))*0.55
+		data.encode_s16(i*2,int(27000*tanh(value)*minf(1,(samples-i)/180.0)))
+	return wave(data,rate)
 
 # A struck ring bell: inharmonic partials with separate decay rates.
 func synth_bell() -> AudioStreamWAV:
@@ -166,6 +234,9 @@ func play_clip(key,volume,pitch):
 
 func clear():
 	for v in voices: v.stop()
+	for b in bursts:
+		b[1]=0
+		b[0].visible=false
 	for d in spray:
 		d[2]=0
 		d[0].hide()
@@ -180,12 +251,15 @@ func strike(attacker,victim,pads,slot):
 	var force:float = victim.impact
 	var push:Vector3 = attacker.position.direction_to(victim.position)
 	var blocked:bool = victim.defended()
+	burst(attacker.to_global(attacker.glove(attacker.kind%2)),minf(1.0,force),blocked)
 	var sound := "heavy" if force>0.69 else "snap"
 	if blocked: sound="guard"
 	elif victim.folded: sound="body"
 	play_clip(sound,-9+minf(1,force)*6,1.09-force*0.22)
+	if attacker.bare and not blocked: play_clip("smack",-11+force*5,1.0-force*0.15)
 	if force>0.69 and not blocked and not victim.folded:
 		play_clip("body",-18+force*3,0.68)
+	if force>0.8 and not blocked: play_clip("thump",-12+force*4,1.0)
 	if not blocked and force>0.69:
 		excitement=minf(1,excitement+0.14*force)
 		flash=maxf(flash,0.35*force)
@@ -210,6 +284,15 @@ func strike(attacker,victim,pads,slot):
 			d[0].show()
 
 func advance():
+	for b in bursts:
+		if b[1]<=0: continue
+		b[1]-=1
+		var life:float=b[1]/9.0
+		var mat:ShaderMaterial=b[0].material_override
+		mat.set_shader_parameter("strength",life*(0.55+0.6*b[2]))
+		var size:float=b[3]*(1.35-life*0.5)
+		b[0].scale=Vector3.ONE*size
+		if b[1]==0: b[0].visible=false
 	if bells>0:
 		bell_wait-=1
 		if bell_wait<=0:
@@ -217,6 +300,12 @@ func advance():
 			bells-=1
 			bell_wait=19
 	var scene=get_parent()
+	if scene.bare:
+		for k in 2:
+			var f=[scene.a,scene.b][k]
+			var ready:bool=f.focus>=1.0
+			if ready and not focus_ready[k]: play_clip("focus",-13,1.0 if k==0 else 0.9)
+			focus_ready[k]=ready
 	var target:float=maxf(CALM,scene.intensity*0.75)
 	excitement=move_toward(excitement,target,0.0035 if excitement>target else 0.02)
 	flash*=0.965

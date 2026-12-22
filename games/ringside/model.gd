@@ -47,8 +47,21 @@ var kit_meshes:={}
 var rig:={}
 var blue:=false
 var shadow_nodes:=[]
+# Speed smear behind the punching glove. Cosmetic only.
+var smear:MeshInstance3D
+var smear_mat:=ShaderMaterial.new()
+var last_glove:=[Vector3.ZERO,Vector3.ZERO]
 
 func prepare(is_blue:bool):
+	smear=MeshInstance3D.new()
+	var tube:=SphereMesh.new()
+	tube.radial_segments=8
+	tube.rings=6
+	smear.mesh=tube
+	smear_mat.shader=preload("smear.gdshader")
+	smear.material_override=smear_mat
+	smear.visible=false
+	add_child(smear)
 	blue=is_blue
 	outfit=-2 if blue else 0
 	kit_meshes=preload("sculpt.gd").new().build(blue)
@@ -170,7 +183,9 @@ func animate(f):
 	var wind:float=f.load_up()
 	var reaction:float=f.reaction()
 	var hand:=1 if f.kind%2 else -1
-	var yaw:float=hand*(t*0.74-wind*0.38)-f.twist*reaction
+	# Hooks and power shots turn the hips and shoulders further through.
+	var turn:float=0.74+(0.26 if f.kind in [2,3,8,9] else 0.0)+(0.12 if f.power else 0.0)
+	var yaw:float=hand*(t*turn-wind*0.44)-f.twist*reaction
 	var rise:float=f.drive_up()
 	yaw+=hand*(t*f.form*0.095+f.handoff()*0.22)
 	if f.fake: yaw+=0.32*f.gesture()
@@ -271,6 +286,10 @@ func pose(f):
 		var knuckles:=frame(g-elbow,shoulders)
 		if i==1: knuckles*=Basis(Vector3.UP,PI)
 		glove.transform=Transform3D(knuckles,g)
+		if f.tick>=0 and f.kind%2==i and not fall: update_smear(f,g)
+		last_glove[i]=g
+	if f.tick<0 or fall:
+		smear.visible=false
 	for i in 5:
 		var pt:=joints[[0,8,14,1,2][i]]
 		var shadow=shadow_nodes[i]
@@ -278,6 +297,25 @@ func pose(f):
 		var size:=1.16 if i==0 else (0.46 if i<=2 else 0.73)
 		shadow.visible=i<3 or fall!=null
 		shadow.scale=Vector3(size,1,size*0.76)
+
+func update_smear(f,g:Vector3):
+	var hand:int=f.kind%2
+	var motion:Vector3=g-last_glove[hand]
+	var speed:float=motion.length()*60.0
+	var outward:bool=f.tick<f.wind()
+	if not outward or speed<2.2:
+		smear.visible=false
+		return
+	var length:float=clampf(speed*0.03,0.08,0.34)*(1.25 if f.power else 1.0)
+	var dir:=motion.normalized()
+	var side:=dir.cross(Vector3.UP)
+	if side.length()<0.1: side=dir.cross(Vector3.RIGHT)
+	side=side.normalized()
+	var up:=side.cross(dir).normalized()
+	var width:=0.105 if f.bare else 0.15
+	smear.transform=Transform3D(Basis(side*width,-dir*length,up*width),g-dir*length*0.5)
+	smear_mat.set_shader_parameter("strength",clampf((speed-2.2)/4.0,0.2,1.0))
+	smear.visible=true
 
 func crowd(seed_value):
 	var rng := RandomNumberGenerator.new()
