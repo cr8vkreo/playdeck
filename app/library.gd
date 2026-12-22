@@ -239,6 +239,12 @@ func select(id):
 	refresh()
 
 func library():
+	if vault.installed.is_empty():
+		panel(43,121,1194,386,PANEL,18)
+		label(83,180,1100,40,"No games installed yet",30,Color.WHITE,true)
+		label(83,240,1100,80,"Connect to Wi-Fi and open Updates: Playdeck downloads its games by itself.",19,MUTED,false,true)
+		return
+	if not vault.installed.has(selected): selected=vault.installed.keys()[0]
 	var d=vault.installed[selected]
 	panel(43,121,1194,386,PANEL,18)
 	var art=ART.get(selected,ICON)
