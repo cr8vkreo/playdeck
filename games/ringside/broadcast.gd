@@ -44,8 +44,10 @@ func follow(a,b,axis:Vector3,fx):
 	var close := clampf((1.9-gap)/1.0,0,1)
 	var normal := axis.cross(Vector3.UP)
 	var aim := mid
-	var distance := maxf(3.95,1.55+gap*1.28)
-	var height := 1.65
+	# Broadcast framing like the console game: further back and a little
+	# higher, both fighters head to toe, steady through exchanges.
+	var distance := maxf(4.45,2.0+gap*1.3)
+	var height := 1.78
 	zoom = lerpf(zoom,1 if ringside and (a.opening>0 or b.opening>0) else 0,0.2 if a.opening>0 or b.opening>0 else 0.084)
 	if ringside:
 		# Start low during the load and track the reaction, easing out
@@ -59,17 +61,17 @@ func follow(a,b,axis:Vector3,fx):
 				turn+=hit*(1.0 if f==b else -1.0)
 		drive=lerpf(drive,blow,0.23 if blow>drive else 0.054)
 		swing=lerpf(swing,turn,0.115)
-		distance-=0.24*drive*close
-		height-=0.095*drive
+		distance-=0.14*drive*close
+		height-=0.06*drive
 		aim+=axis*swing*0.11
 		aim += normal*(a.lean.z-b.lean.z)*0.18
-		distance -= 0.21*close
+		distance -= 0.12*close
 		if not falling:
 			var threat:=smoothstep(0,28,maxi(a.rocked,b.rocked))
 			distance-=0.135*threat*close
 			height-=0.10*threat
 			aim+=axis*0.12*threat*signf(b.rocked-a.rocked)
-		height -= close*0.30
+		height -= close*0.18
 		aim += rush*0.064 + axis*exchange*0.032
 	if falling:
 		aim=target
@@ -79,7 +81,7 @@ func follow(a,b,axis:Vector3,fx):
 	elevation = lerpf(elevation,height,0.058)
 	range_m = lerpf(range_m,distance,0.055 if distance<range_m else 0.14)
 	focus = focus.lerp(aim,0.17)
-	var framing := 0.78+0.034*close if ringside else 0.75
+	var framing := 0.86+0.03*close if ringside else 0.75
 	framing=lerpf(framing,0.66,finish_mix)+headroom*0.84
 	var offset:Vector3 = fx.jolt if ringside else Vector3.ZERO
 	var kick:float = fx.kick if ringside else 0

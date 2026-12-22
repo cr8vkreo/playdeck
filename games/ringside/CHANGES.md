@@ -1,5 +1,9 @@
 # Ringside release notes
 
+## 0.5.1 (build 33)
+
+- The fight camera sits further back and a little higher, like a TV broadcast. Both fighters stay in view head to toe, and the camera no longer pushes in hard on every exchange.
+
 ## 0.5.0 (build 32)
 
 **Guard and parries, closer to the console game**
