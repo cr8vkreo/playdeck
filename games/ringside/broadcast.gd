@@ -48,7 +48,7 @@ func follow(a,b,axis:Vector3,fx):
 	# higher, both fighters head to toe, steady through exchanges.
 	var distance := maxf(4.45,2.0+gap*1.3)
 	var height := 1.78
-	zoom = lerpf(zoom,1 if ringside and (a.opening>0 or b.opening>0) else 0,0.2 if a.opening>0 or b.opening>0 else 0.084)
+	zoom = lerpf(zoom,1 if ringside and (a.opening>0 or b.opening>0) else 0,0.117 if a.opening>0 or b.opening>0 else 0.063)
 	if ringside:
 		# Start low during the load and track the reaction, easing out
 		# after contact. Keep the lens steady through a jab series.
@@ -65,7 +65,11 @@ func follow(a,b,axis:Vector3,fx):
 		height-=0.06*drive
 		aim+=axis*swing*0.11
 		aim += normal*(a.lean.z-b.lean.z)*0.18
-		distance -= 0.12*close
+		# Drift toward the open shoulder at pocket range, ease back
+		# when a boxer circles out. No additional camera on low settings.
+		var guard:float=a.guard_pose-b.guard_pose
+		distance -= 0.26*close
+		pressure+=close*(0.53*guard+0.39*(a.lean.z+b.lean.z))
 		if not falling:
 			var threat:=smoothstep(0,28,maxi(a.rocked,b.rocked))
 			distance-=0.135*threat*close
@@ -81,7 +85,7 @@ func follow(a,b,axis:Vector3,fx):
 	elevation = lerpf(elevation,height,0.058)
 	range_m = lerpf(range_m,distance,0.055 if distance<range_m else 0.14)
 	focus = focus.lerp(aim,0.17)
-	var framing := 0.86+0.03*close if ringside else 0.75
+	var framing := 0.80+0.04*close if ringside else 0.75
 	framing=lerpf(framing,0.66,finish_mix)+headroom*0.84
 	var offset:Vector3 = fx.jolt if ringside else Vector3.ZERO
 	var kick:float = fx.kick if ringside else 0

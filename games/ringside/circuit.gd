@@ -2,6 +2,7 @@ extends RefCounted
 
 # Last Bell. The opponent index is shared by the story, the exhibition
 # picker, the model builder and the corner's scouting report.
+const E=preload("edition.gd")
 const F=preload("fighter.gd")
 const SPEEDS=[60,75,90,100]
 const NAMES=["FUSE","KITE","OX","VESPER","SWITCH","CROWN"]
@@ -28,13 +29,13 @@ const AFTER=[
 ]
 const TIP=["Double the jab. Catch his right hook on your left glove.","Cut off his retreat. Step in as the second jab comes back.","Protect the ribs. Step back before the rising right.","Draw his reply with a single jab and catch the hook.","Cover through the burst. He pauses after the uppercut.","Watch the first shot. Reed changes his finish every exchange."]
 const GOAL=["Land 4 jabs","Land 3 body shots","Land 2 uppercuts","Land a counter","Land 2 power shots","Win by knockout"]
-const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power hits","Parries"]
+const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power hits","Parries" if E.FIRST else "Pump blocks"]
 const SAVE="user://last_bell_v1.cfg"
 var path:=SAVE
-var speed:=100
+var speed:=90
 # Roster picks for each corner and each player's right-stick layout.
 var picks:=[0,1]
-var layouts:=[2,2]
+var layouts:=[1,1] if E.FIRST else [0,0]
 var high_up:=1
 # Background music on (1) or off (0).
 var music:=1
@@ -74,7 +75,7 @@ func restore():
 	if cfg.get_value("career","guard_v",0)!=1: high_up=1
 	for i in 2:
 		var p=cfg.get_value("career","pick%d"%i,picks[i])
-		if typeof(p)==TYPE_INT and p>=0 and p<7: picks[i]=p
+		if typeof(p)==TYPE_INT and p>=0 and p<15: picks[i]=p
 		var l=cfg.get_value("career","layout%d"%i,layouts[i])
 		if typeof(l)==TYPE_INT and l>=0 and l<3: layouts[i]=l
 	cleared=mini(6,cleared)
@@ -105,7 +106,7 @@ func reset():
 func impact(i:int,attacker,victim):
 	if victim.defended():
 		stats[1-i][1]+=1
-		if victim.event=="PARRY": stats[1-i][7]+=1
+		if victim.event in ["PARRY","PUMP"]: stats[1-i][7]+=1
 		return
 	stats[i][0]+=1
 	if victim.event=="COUNTER": stats[i][2]+=1
@@ -125,6 +126,8 @@ func finalize(scene):
 	knockout=scene.bare or minf(scene.a.hp,scene.b.hp)<=0
 	if scene.bare:
 		result=int(scene.a.finish!="")-int(scene.b.finish!="")
+	elif not knockout and scene.round_scores.size()==E.ROUNDS:
+		result=signi(scene.cards[0]-scene.cards[1])
 	else:
 		result=signi(int(scene.a.hp>scene.b.hp)-int(scene.b.hp>scene.a.hp))
 	# Local matches have a scorecard, but only solo wins count on the record.
@@ -165,10 +168,11 @@ func corner(scene,dir:Vector3,dist:float):
 	var near:float=[0.94,1.04,0.81,0.94,0.87,0.93][id]
 	if f.gas<23: return [lateral*0.36-dir*0.44,-1,F.BLOCK]
 	if dist>near+0.21: return [dir*0.96,-1,0]
-	if id in [3,5] and scene.a.tick>=3 and not scene.a.spent and f.tick<0 and t%4!=0:
+	if id in [3,5] and scene.a.tick>=3 and not scene.a.spent and f.tick<0 and (lap+scene.frame-scene.a.tick)%5!=0:
 		var read:int=scene.a.read_direction()
-		var flag:=F.BLOCK|F.AUTO_GUARD
-		if lap%2==1: flag|={-1:F.LEFT_COVER,1:F.RIGHT_COVER,2:F.CHIN_COVER}.get(read,0)
+		var flag:=F.BLOCK
+		if E.FIRST and scene.a.body: flag|=F.LOW_COVER
+		elif E.FIRST and lap%2==1: flag|={-1:F.LEFT_COVER,1:F.RIGHT_COVER,2:F.CHIN_COVER}.get(read,0)
 		return [Vector3.ZERO,-1,flag]
 	for entry in PATTERNS[id]:
 		if entry[0]!=t: continue
@@ -179,5 +183,5 @@ func corner(scene,dir:Vector3,dist:float):
 	if id==1 and t in range(73,95): return [-dir*0.61+lateral*0.38,-1,0]
 	if id==3 and t==86: return [Vector3.ZERO,-1,F.ROLL_LEFT]
 	if dist>near: return [dir*0.63,-1,0]
-	if t<17 or (t>=81 and t<99 and id!=2): return [lateral*0.42,-1,F.BLOCK|F.AUTO_GUARD]
+	if t<17 or (t>=81 and t<99 and id!=2): return [lateral*0.42,-1,F.BLOCK]
 	return [lateral*0.19,-1,0]

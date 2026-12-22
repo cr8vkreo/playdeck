@@ -18,7 +18,7 @@ func finish(kind:int,flags:int,position:Vector3,dir:Vector3,bare:=false):
 	ring.a.rotation.y=atan2(-dir.z,dir.x)
 	ring.b.rotation.y=ring.a.rotation.y+PI
 	ring.axis=dir
-	if not bare: ring.b.hp=1
+	if not bare: ring.b.hp=0.1  # One clean touch from defeat at regulation damage.
 	for f in [ring.a,ring.b]: f.get_child(0).plant(f)
 	for i in 30:
 		ring.simulate([Vector3.ZERO,kind if i==0 else -1,flags],REST)

@@ -111,7 +111,7 @@ func add_mesh(id,key,parent):
 
 func stance(f,i:int) -> Vector3:
 	var side := 1 if i else -1
-	return f.to_global(Vector3(-side*0.254,0.076,side*0.167))
+	return f.to_global(Vector3(side*(0.254 if f.style_id==8 else -0.254),0.076,side*0.167))
 
 func plant(f):
 	fall=null
@@ -188,6 +188,9 @@ func animate(f):
 	var yaw:float=hand*(t*turn-wind*0.44)-f.twist*reaction
 	var rise:float=f.drive_up()
 	yaw+=hand*(t*f.form*0.095+f.handoff()*0.22)
+	if f.block_style()==f.SHELL: yaw-=0.45*f.guard_pose*(1.0-t)
+	yaw-=(f.shield_side*0.19+f.rib_side*0.24)*(1.0-t)
+	if f.style_id==8: yaw+=0.22*(1.0-t)
 	if f.fake: yaw+=0.32*f.gesture()
 	yaw+=hand*f.follow_through()*0.32-f.lean.z*1.48
 	# Damped follow on the torso and free hand. The head and striking
@@ -200,6 +203,7 @@ func animate(f):
 	hip.x+=0.032*rise
 	hip+=Vector3(f.lean.x*0.38,f.lean.y*0.63,f.lean.z*0.38)
 	hip+=Vector3(0.046,-0.051,0)*f.follow_through()
+	hip+=f.foot_load()*0.84
 	hip+=f.stagger()*0.68+f.hop_pose()*0.76
 	hip.x-=0.062*reaction*f.impact
 	if f.folded: hip.y-=0.13*reaction*f.impact
@@ -208,6 +212,9 @@ func animate(f):
 	var chest:Vector3=h-Vector3(0.095,0.30,0)-f.recoil*reaction*0.44+spring*0.58
 	chest.z+=sway*0.45-f.lean.z*0.28
 	chest.y-=f.lean.y*0.16
+	hip=hip.lerp(Vector3(-0.066,0.443,0.025),f.knee)
+	chest=chest.lerp(Vector3(0.162,0.836,0.016),f.knee)
+	h=h.lerp(Vector3(0.356,1.024,0.016),f.knee)
 	joints[0]=hip
 	joints[1]=chest
 	joints[2]=h
@@ -215,16 +222,19 @@ func animate(f):
 		var s:=1 if i else -1
 		var base:=3+6*i
 		var foot:Vector3=f.to_local(soles[i])
+		foot=foot.lerp(Vector3(-0.47 if i else 0.45,0.076,s*0.17),f.knee)
 		var pivot:float=(0.49 if i==1 else 0.27)*t if hand==s else 0.0
 		pivot+=maxf(0,-s*f.lean.z)*0.59
 		if hand==s: pivot+=0.19*rise
 		if i==swinging: pivot+=0.19*sin(PI*progress)
+		pivot+=f.on_toes*(0.13+0.118*cos(f.bounce*2.0+s*0.75))
 		heel[i]=lerpf(heel[i],pivot,0.53)
 		foot+=Vector3(0.108*(1-cos(heel[i])),0.117*sin(heel[i]),0)
 		var thigh:=hip+Vector3(0,0,s*0.105).rotated(Vector3.UP,yaw*0.43)
 		var bend:=sqrt(maxf(0.001,0.186-thigh.distance_squared_to(foot)*0.25))
 		var knee:=foot.lerp(thigh,0.49)+Vector3(1,0,s*0.39).slide(foot.direction_to(thigh)).normalized()*bend
-		var g:Vector3=f.glove(i)
+		if i: knee=knee.lerp(Vector3(-0.054,0.075,0.174),f.knee)
+		var g:Vector3=f.glove(i).lerp(Vector3(0.44 if i else 0.41,0.18 if i else 0.55,s*0.19),f.knee)
 		if not f.guard and (f.tick<0 or f.kind%2!=i): g+=spring*0.96
 		var shoulder:=chest+Vector3(0,0.033,s*(0.215 if blue else 0.234)).rotated(Vector3.UP,yaw)
 		if f.kind%2==i:
@@ -234,7 +244,19 @@ func animate(f):
 		if f.kind%2==i: lift+=t*(2.6 if f.kind in [2,3] else (1.5 if f.kind>=6 else 0.0))
 		var fold:=Vector3(-0.38,-1,s*lift).slide(shoulder.direction_to(g)).normalized()
 		var elbow:=shoulder.lerp(g,0.48)+fold*sqrt(maxf(0,0.108-shoulder.distance_squared_to(g)*0.25))
-		elbow=elbow.lerp(chest+Vector3(0.085,-0.255,s*0.225),f.arm_cover(i)*0.65*(1.0-t if f.kind%2==i else 1.0))
+		var flare:float=maxf(0,s*f.shield_side)+0.32*f.arm_kick[i]
+		shoulder.y+=f.arm_cover(i)*(0.054*flare+0.018)
+		if f.block_style()==f.SHELL and i==0:
+			shoulder.y+=0.084*f.guard_pose*(1.0-t)
+			shoulder.x+=0.049*f.guard_pose
+		var tuck:=Vector3(0.119-0.083*f.low_pose,-0.254-0.057*f.low_pose,s*(0.191+0.069*flare))
+		tuck.y+=0.112*flare-0.019*f.chin_pose
+		if f.block_style()==f.CROSS:
+			tuck=tuck.lerp(Vector3(0.16,-0.046 if i else -0.178,s*0.218),1.0-maxf(flare,f.low_pose))
+		if f.block_style()==f.SHELL and i==0:
+			tuck=tuck.lerp(Vector3(0.15,-0.21,-0.201),1.0-maxf(flare,f.low_pose))
+		tuck.x+=0.054*maxf(0,s*f.rib_side)
+		elbow=elbow.lerp(chest+tuck,f.arm_cover(i)*0.81*(1.0-f.knee)*(1.0-t if f.kind%2==i else 1.0))
 		joints[base]=shoulder
 		joints[base+1]=elbow
 		joints[base+2]=g
@@ -254,8 +276,10 @@ func pose(f):
 	var head:=joints[2]
 	bone("body",hip,chest,shoulders)
 	bone("neck",chest,head,shoulders)
+	rig.body.scale*=Vector3(1.065,1,1.07)
 	rig.hip.transform=Transform3D(lower,hip)
 	var tilt:float=-0.14+f.lean.y*0.42+f.reaction()*(-0.46 if f.folded else 0.49)*f.impact
+	tilt-=0.55*f.knee+0.14*f.guard_pose
 	var look:=Basis.from_euler(Vector3(0,-f.twist*f.reaction()+f.lean.z*0.58,tilt))
 	if fall: look=upper*Basis(Vector3.BACK,0.11)
 	face_pivot.transform=Transform3D(look,head)
@@ -278,6 +302,8 @@ func pose(f):
 		bone("fore"+k,g,elbow,shoulders)
 		bone("leg"+k,knee,thigh,pelvis)
 		bone("shin"+k,foot,knee,pelvis)
+		for limb in ["arm","fore","leg"]:
+			rig[limb+k].scale*=Vector3(1.05,1,1.05)
 		var boot:=Basis(Vector3.UP,foot_yaw[i]-f.rotation.y+heel[i]*(0.9 if i else -1.0))*Basis(Vector3.BACK,-heel[i])
 		if fall: boot=frame(knee-foot,pelvis)*Basis(Vector3.UP,(-0.53 if i else 0.53))
 		rig["boot"+k].transform=Transform3D(boot,foot)

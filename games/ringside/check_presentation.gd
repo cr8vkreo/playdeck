@@ -18,7 +18,7 @@ func knockout() -> bool:
 	ring.active=true
 	ring.b.position=Vector3.ZERO
 	ring.a.position=Vector3(-0.9,0,0)
-	ring.b.hp=1
+	ring.b.hp=0.1
 	for f in [ring.a,ring.b]: f.get_child(0).plant(f)
 	# Some ordinary footwork first so the replay has a lead-in.
 	for i in 60:
@@ -81,7 +81,7 @@ func replay_suite():
 	# A decision has no replay.
 	ring.start_match(0,false)
 	ring.active=true
-	ring.frame=10800
+	ring.frame=ring.E.ROUND*ring.E.ROUNDS
 	for i in 200: ring._physics_process(0)
 	check(not ring.replay.playing and ring.replay.finish_at<0,"Decision replay")
 	ring.reset()

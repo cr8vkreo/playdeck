@@ -10,6 +10,7 @@ var cloth:Color
 var hair:Color
 var blue:bool
 var style:=0
+var accessory:=0
 var tool:SurfaceTool
 var count:=0
 var surfaces:={}
@@ -29,11 +30,13 @@ static var fine:=true
 static func detail_texture() -> Texture2D:
 	if grain: return grain
 	var path:="res://tex/grain.jpg"
+	if ResourceLoader.exists(path):
+		grain=load(path)
+		return grain
 	var img:=Image.load_from_file(path) if FileAccess.file_exists(path) else null
 	if img:
 		img.generate_mipmaps()
 		grain=ImageTexture.create_from_image(img)
-	elif ResourceLoader.exists(path): grain=load(path)
 	return grain
 
 func kind_of(color:Color) -> float:
@@ -109,15 +112,19 @@ func detail(c:Color,p:Vector3,x:float,y:float,z:float,tilt:=0.0,n:=8):
 	form(c,[[-y,x*0.42,z*0.54,0,0.67],[-y*0.42,x*0.96,z*0.95],[y*0.37,x,z],[y,x*0.52,z*0.61]],p,n,0.81,tilt)
 
 func build(is_blue:bool,id:=0,alt:=false) -> Dictionary:
-	style=id
+	style=id if id<6 else [4,1,2,5,4,3,5,1][id-6]
 	blue=is_blue
 	skin=Color("ad5f3d") if blue else Color("dd9467")
 	cloth=Color("1687d4") if blue else Color("cf2422")
 	hair=Color("18141b") if blue else Color("401e16")
 	if not blue:
 		skin=Color(["dd9467","ba704d","733d2b","d49d79","d08957","884934"][style])
-		cloth=Color(preload("circuit.gd").INK[style])
+		cloth=Color(preload("roster.gd").INK[id+1])
 		hair=Color(["401e16","231819","180f13","827875","100f1a","261b21"][style])
+	if id>=6:
+		skin=Color(["754334","ba7552","bc896a","d19771","87442e","b88258","67372a","d69061"][id-6])
+		hair=Color(["d6c2a2","251620","32242a","252025","ab4227","201926","39343b","381f12"][id-6])
+	accessory=id
 	# Mirror matches: Brass wears red, a rival wears the blue corner's kit.
 	if alt: cloth=Color("cf2422") if blue else Color("2a62d8")
 	material.shader=preload("fighter.gdshader")
@@ -190,6 +197,12 @@ func head():
 			form(c,[[ -0.043,0.038,0.041],[0.012,0.035,0.037,-0.012],[0.06-i*0.002,0.012,0.029,-0.041]],pos,8)
 	detail(Color("4b211e"),Vector3(0.126,-0.088,0),0.013,0.008,0.039)
 	detail(skin.darkened(0.18),Vector3(0.128,-0.097,0),0.01,0.006,0.027)
+	if accessory in [6,9,11,13]:
+		form(cloth,[[0.048,0.146,0.117,-0.013],[0.078,0.147,0.119,-0.014]],Vector3.ZERO,18)
+		for side in [-1,1]: detail(BRASS,Vector3(-0.024,-0.05,side*0.123),0.009,0.012,0.009)
+	if accessory in [7,10,12]:
+		for n in 7:
+			detail(hair,Vector3(-0.075+0.031*n,0.173-0.003*(n-3)*(n-3),0),0.028,0.057,0.042)
 	finish("head")
 	other_kind=CLOTH
 
@@ -250,16 +263,22 @@ func limbs():
 	for i in 4: detail(cloth,Vector3(0.111-0.015*i,0.026+i*0.015,0),0.009,0.008,0.052)
 	finish("boot")
 	for bare in [false,true]:
-		var size:=0.68 if bare else 1.0
-		var c:=skin if bare else cloth
-		surface_kind=-1.0 if bare else LEATHER
-		form(c,[[-0.111*size,0.069*size,0.069*size],[-0.059*size,0.106*size,0.096*size],[0.045*size,0.118*size,0.102*size],[0.106*size,0.09*size,0.086*size],[0.119*size,0.062*size,0.062*size]],Vector3.ZERO,12,0.69)
-		detail(c.darkened(0.09),Vector3(0.037,-0.045,0.081)*size,0.071*size,0.056*size,0.04*size)
-		if bare:
-			for j in 4: detail(skin,Vector3(0.063,0.018,(j-1.5)*0.031),0.028,0.051,0.019)
-		else:
-			form(INK,[[-0.122,0.085,0.083],[-0.085,0.096,0.092]])
-			for s in [-1,1]: detail(IVORY,Vector3(-0.009,0.004,s*0.098),0.034,0.015,0.006,0.009)
+		# A closed fist, with separate curled fingers, thumb and a short wrist.
+		surface_kind=SKIN
+		form(skin,[[-0.079,0.051,0.047],[-0.038,0.064,0.059],[0.029,0.069,0.066],[0.071,0.055,0.055]],Vector3.ZERO,12,0.76)
+		for j in 4:
+			var z:float=(j-1.5)*0.031
+			detail(skin.darkened(0.04),Vector3(0.053,0.025-0.004*abs(j-1),z),0.024,0.051,0.016)
+		detail(skin,Vector3(0.054,-0.025,0.044),0.032,0.044,0.025,-0.019)
+		if not bare:
+			surface_kind=LEATHER
+			form(INK,[[-0.108,0.062,0.059],[-0.052,0.065,0.063]])
+			form(cloth,[[-0.096,0.064,0.061],[-0.073,0.066,0.064]])
+			form(cloth,[[-0.066,0.056,0.059,-0.013],[-0.018,0.071,0.073,-0.009],[0.043,0.075,0.075,-0.008],[0.082,0.058,0.063,-0.009],[0.09,0.032,0.049,-0.012]],Vector3.ZERO,14,0.71)
+			for j in 4:
+				detail(INK,Vector3(0.061,0.039,(j-1.5)*0.032),0.018,0.018,0.015)
+			for side in [-1,1]:
+				for j in 3: detail(IVORY,Vector3(-0.014+0.014*j,0.012,side*0.075),0.004,0.017,0.003,0.005)
 		surface_kind=-1.0
 		finish("fist" if bare else "glove")
 	other_kind=CLOTH

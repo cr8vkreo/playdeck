@@ -39,7 +39,10 @@ void fragment() {
 		float height = 0.0;
 		if (skin) {
 			ALBEDO = base * (0.9 + 0.18 * g.g) * (0.95 + 0.07 * g.r);
-			ROUGHNESS = 0.42 + 0.2 * g.r;
+			// Break the key light into beads of sweat along the silhouette.
+			float sweat=smoothstep(0.49,0.78,g.r);
+			ROUGHNESS = 0.47 - 0.19*sweat;
+			SPECULAR = 0.42 + 0.24*sweat;
 			height = g.r * 0.55;
 		} else if (cloth) {
 			ALBEDO = base * (0.86 + 0.22 * g.g);
@@ -63,6 +66,6 @@ void fragment() {
 		vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
 		NORMAL = normalize(abs(det) * NORMAL - slope);
 	}
-	RIM = skin ? 0.22 : cloth ? 0.45 : 0.15;
+	RIM = skin ? 0.34 : cloth ? 0.45 : 0.15;
 	RIM_TINT = skin ? 0.55 : 0.9;
 }

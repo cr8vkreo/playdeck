@@ -7,7 +7,21 @@ const Circuit=preload("circuit.gd")
 const Roster=preload("roster.gd")
 var names:=["BRASS","FUSE"]
 var circuit:=Circuit.new()
-var pace_credit:=99
+const E=preload("edition.gd")
+var street=preload("street.gd").new()
+var pace_credit:=99.0
+var rate:=1.0
+var round_no:=1
+var cards:=[0,0]
+var points:=[0,0]
+var round_scores:=[]
+var rest_ticks:=0
+var count_ticks:=0
+var grit:=false
+var curtain:=ColorRect.new()
+var previous_screen:=TextureRect.new()
+var dissolve:Tween
+var last_page:=""
 var a = Fighter.new()
 var b = Fighter.new()
 var cam := preload("broadcast.gd").new()
@@ -48,14 +62,15 @@ var axis := Vector3.RIGHT
 var pads := []
 var freeze := 0
 var impact_tail:=0
-var load_phase:=0
-var half_step := false
 var slow_tail := 0
 const DRILL = 3
 const LESSON_TIME = 126
 const CUE = 64
+var practice_result:=""
+var practice_time:=0
 
 func _ready():
+	if E.FIRST: call_deferred("setup_playdeck_controls")
 	circuit.restore()
 	for i in 2: sticks[i].layout=circuit.layouts[i]
 	add_child(arena)
@@ -82,6 +97,8 @@ func _ready():
 	noise.fractal_octaves=4
 	wear.noise=noise
 	wear.seamless=true
+	add_child(street)
+	street.build(wear)
 	var surface:=ShaderMaterial.new()
 	surface.shader=preload("canvas.gdshader")
 	surface.set_shader_parameter("wear",wear)
@@ -142,12 +159,35 @@ func _ready():
 	hud.add_child(menu)
 	hud.add_child(perf)
 	hud.add_child(card)
+	curtain.size=Vector2(1280,800)
+	curtain.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	curtain.color=Color("030710")
+	hud.add_child(curtain)
+	previous_screen.size=curtain.size
+	previous_screen.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	previous_screen.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	curtain.add_child(previous_screen)
+	if E.FIRST:
+		keys[0].light_color=Color("ffe9d2")
+		cam.fov=38
 	perf.visible=false
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	main_menu()
 
-# Android sends lifecycle events through notifications. Pause a live bout
-# when the app loses focus, and map the system back button to Esc.
+# Playdeck 0.3 assigns the boxing overlay only to the original library ID.
+# The launcher creates the pad after adding this scene.
+func setup_playdeck_controls():
+	var host=get_parent()
+	if not ("pad" in host and "low" in host) or not is_instance_valid(host.pad): return
+	if not host.pad.ring:
+		host.pad.ring=true
+		host.pad.with_touch=true
+		host.pad._ready() # Rebuild the pad's action list for boxing.
+	if host.low:
+		perf.level=5
+		perf.ceiling=5
+		perf.apply()
+
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		if in_bout(): menu.open(true)
@@ -189,8 +229,20 @@ func dress(id:int):
 	b.get_child(0).dress(id)
 	names=["BRASS",Circuit.NAMES[id]]
 	for f in [a,b]: Roster.neutral(f)
+	b.style_id=id+1
 	keys[1].light_color=Color("85d4ff").lerp(Color(Circuit.INK[id]),0.24 if id>0 else 0)
 	cam.environment.ambient_light_color=Color("98abd2").lerp(Color(Circuit.INK[id]),0.32 if id>0 else 0)
+
+func fade(seconds:=0.53):
+	if dissolve: dissolve.kill()
+	previous_screen.texture=null
+	# One capture on navigation only. In performance mode fade through black.
+	if not reduced and last_page!="" and DisplayServer.get_name()!="headless":
+		var still:=get_viewport().get_texture().get_image()
+		if still and not still.is_empty(): previous_screen.texture=ImageTexture.create_from_image(still)
+	curtain.modulate.a=1
+	dissolve=create_tween()
+	dissolve.tween_property(curtain,"modulate:a",0.0,seconds).set_trans(Tween.TRANS_SINE)
 
 func main_menu():
 	circuit.chapter=-1
@@ -202,8 +254,8 @@ func main_menu():
 	b.position.x = 0.49
 	for f in [a,b]:
 		f.get_child(0).plant(f)
-		f.cover=0.25
-		f.guard_pose=0.25
+		f.cover=0.63
+		f.guard_pose=0.88
 	menu.open(false)
 	present()
 
@@ -230,7 +282,7 @@ func start_match(which:int,knuckles:bool,chapter:=-1):
 	reset()
 	present()
 	if mode!=DRILL:
-		var title:="BARE KNUCKLE" if bare else "BOXING"
+		var title:String=E.RULES[menu.rules] if bare else "BOXING     /     3 ROUNDS"
 		if chapter>=0: title="LAST BELL     /     CHAPTER %02d"%(chapter+1)
 		elif mode==2: title+="     /     PLAYER VS PLAYER"
 		var rival:=Color(Roster.INK[circuit.picks[1]]) if chapter<0 and circuit.picks[1]>0 else Color("cf2422")
@@ -246,8 +298,18 @@ func pad_id(i:int) -> int:
 	return pads[i] if pads.size()>i else -1
 
 func reset():
+	practice_result=""
+	practice_time=0
 	circuit.reset()
-	pace_credit=99
+	pace_credit=10.0
+	rate=1.0
+	count_ticks=0
+	rest_ticks=0
+	round_no=1
+	round_scores.clear()
+	cards=[0,0]
+	points=[0,0]
+	grit=bare and menu.rules==2
 	menu.page=""
 	menu.hide()
 	overlay.show()
@@ -259,6 +321,7 @@ func reset():
 		f.reset_state()
 		f.jab_delay=5 if circuit.speed<=75 else (2 if circuit.speed<100 else 0)
 		f.bare=bare
+		f.grit=grit
 		f.get_child(0).plant(f)
 	cam.reset()
 	fx.clear()
@@ -274,8 +337,6 @@ func reset():
 	paused=false
 	freeze=0
 	impact_tail=0
-	load_phase=0
-	half_step=false
 	slow_tail=0
 	punches=[-1,-1]
 	held_mods=[0,0]
@@ -308,6 +369,9 @@ func _input(e):
 	if menu.visible:
 		menu.handle(e)
 		return
+	if rest_ticks>0 and rest_ticks<300 and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_ENTER) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A)):
+		rest_ticks=1
+		return
 	if replay.playing and e.is_pressed() and not (e is InputEventKey and (e.echo or e.keycode in [KEY_R,KEY_ESCAPE])) and not (e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_BACK,JOY_BUTTON_START]) and not e is InputEventJoypadMotion and not e is InputEventMouseMotion:
 		replay.skip()
 		return
@@ -317,7 +381,7 @@ func _input(e):
 			right_axes[slot][e.axis-JOY_AXIS_RIGHT_X]=e.axis_value
 			var point:Vector2=right_axes[slot]
 			var guarded:=Input.is_joy_button_pressed(e.device,JOY_BUTTON_RIGHT_SHOULDER)
-			sticks[slot].observe(point,guarded and not straight_lane(point) and point.length()>=Stick.NEUTRAL)
+			sticks[slot].observe(point,E.FIRST and guarded and not straight_lane(point) and point.length()>=Stick.NEUTRAL)
 		return
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		dragging=e.pressed
@@ -385,19 +449,18 @@ func straight_lane(point:Vector2) -> bool:
 	return not circuit.high_up and point.y< -0.12 and absf(point.x)< -point.y*0.365
 
 func stick_input(i:int,stick:Vector2,flags:int) -> int:
-	var guard:=bool(flags & Fighter.BLOCK)
-	# R1 reserves both sides and down. A fresh flick up can still jab.
+	var guard:=E.FIRST and bool(flags & Fighter.BLOCK)
+	# Only City Gloves reserves the stick for manual cover.
 	var straight:=straight_lane(stick) or (stick.length()<Stick.NEUTRAL and straight_lane(sticks[i].peak))
 	var attack:int=sticks[i].sample(stick,guard and not straight)
 	if attack>=0: punches[i]=attack
-	if guard and circuit.high_up and stick.y< -0.56 and absf(stick.x)< -stick.y:
-		flags&=~Fighter.AUTO_GUARD
+	if guard and circuit.high_up and stick.y< -0.56 and absf(stick.x)<0.52:
 		flags&=~Fighter.LEAN
 		flags|=Fighter.HIGH_COVER
-	elif guard and stick.y>0.56 and stick.y>absf(stick.x):
-		flags |= Fighter.CHIN_COVER
-	elif guard and absf(stick.x)>0.56 and absf(stick.x)>absf(stick.y):
-		flags |= Fighter.LEFT_COVER if stick.x<0 else Fighter.RIGHT_COVER
+	elif guard:
+		if stick.y>0.54: flags|=Fighter.LOW_COVER
+		if absf(stick.x)>0.52:
+			flags |= Fighter.LEFT_COVER if stick.x<0 else Fighter.RIGHT_COVER
 	return flags
 
 func read_controls(i):
@@ -406,8 +469,8 @@ func read_controls(i):
 	if i==0:
 		v=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 		flags=int(Input.is_key_pressed(KEY_SHIFT))+2*int(Input.is_key_pressed(KEY_SPACE))+4*int(Input.is_key_pressed(KEY_CTRL))
-		if Input.is_key_pressed(KEY_Q): flags |= Fighter.LEFT_COVER if flags & Fighter.BLOCK else Fighter.ROLL_LEFT
-		if Input.is_key_pressed(KEY_E): flags |= Fighter.RIGHT_COVER if flags & Fighter.BLOCK else Fighter.ROLL_RIGHT
+		if Input.is_key_pressed(KEY_Q): flags |= Fighter.LEFT_COVER if E.FIRST and flags & Fighter.BLOCK else Fighter.ROLL_LEFT
+		if Input.is_key_pressed(KEY_E): flags |= Fighter.RIGHT_COVER if E.FIRST and flags & Fighter.BLOCK else Fighter.ROLL_RIGHT
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_X): flags |= Fighter.CHIN_COVER
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_Z): flags |= Fighter.HIGH_COVER
 		if Input.is_key_pressed(KEY_H): flags|=Fighter.PUSH
@@ -433,9 +496,11 @@ func read_controls(i):
 			Input.get_joy_axis(p,JOY_AXIS_TRIGGER_RIGHT)>0.35,Input.get_joy_axis(p,JOY_AXIS_TRIGGER_LEFT)>0.35,left.y)
 		stick=Vector2(Input.get_joy_axis(p,JOY_AXIS_RIGHT_X),Input.get_joy_axis(p,JOY_AXIS_RIGHT_Y))
 		if flags&Fighter.BLOCK and Input.is_joy_button_pressed(p,JOY_BUTTON_RIGHT_SHOULDER):
-			flags|=Fighter.AUTO_GUARD
 			if flags&Fighter.GUARDED_LEAN and v.length()<0.3: flags|=Fighter.LEAN
 	if dragging and i==0: stick=mouse_stick
+	if flags&Fighter.BLOCK and not E.FIRST:
+		flags&=~Fighter.READ_MASK
+		if flags&Fighter.LEAN: flags|=Fighter.GUARDED_LEAN
 	flags=stick_input(i,stick,flags)
 	if p>=0 and punches[i]>=0 and Input.is_joy_button_pressed(p,JOY_BUTTON_LEFT_SHOULDER):
 		# Leaning away or sideways keeps the shot upstairs.
@@ -475,6 +540,13 @@ func cpu():
 	if bare:
 		var tactic=bare_tactics(dir,dist)
 		if tactic!=null: return tactic
+	if b.style_id==7 and a.tick>=2 and not a.spent and b.tick<0 and dist<1.14 and frame%60<46:
+		if not E.FIRST: return [Vector3.ZERO,-1,Fighter.BLOCK]
+		var face:int=a.read_direction()
+		var cover:int={-1:Fighter.LEFT_COVER,1:Fighter.RIGHT_COVER,2:Fighter.CHIN_COVER}.get(face,0)
+		return [Vector3.ZERO,-1,Fighter.BLOCK|(Fighter.LEAN if a.body else cover)]
+	if b.style_id==8 and dist<1.07 and b.gas>25 and frame%183 in [16,33,51,74]:
+		return [dir*0.35,{16:1,33:0,51:3,74:4}[frame%183],0]
 	if circuit.chapter>=0 or circuit.rival>0: return circuit.corner(self,dir,dist)
 	# Approach, work behind a jab, reset the range. Vary the follow-up by exchange.
 	var cycle:=frame%212
@@ -525,7 +597,113 @@ func bare_tactics(dir:Vector3,dist:float):
 
 func finished() -> bool:
 	if bare: return a.finish!="" or b.finish!=""
-	return minf(a.hp,b.hp)<=0 or frame>=10800
+	return minf(a.hp,b.hp)<=0 or frame>=(E.ROUND*E.ROUNDS if mode in [0,2] else E.ROUND)
+
+func at_bell():
+	if bare or mode not in [0,2] or frame!=E.ROUND*round_no or minf(a.hp,b.hp)<=0: return
+	if round_scores.size()>=round_no: return
+	var win:=signi(points[0]-points[1])
+	var score:=[10-int(win<0),10-int(win>0)]
+	for i in 2:
+		var f=[a,b][i]
+		score[i]=maxi(7,score[i]-f.drops)
+		cards[i]+=score[i]
+	round_scores.append(score)
+	if round_no<E.ROUNDS:
+		rest_ticks=420
+		fx.bell(2)
+		reset_sticks()
+
+func next_round():
+	round_no+=1
+	points=[0,0]
+	for f in [a,b]:
+		var health:float=minf(100,f.hp+9)
+		var fuel:float=minf(100,f.gas+60)
+		var marks:Array=f.bruises
+		var cut:bool=f.bleeding
+		f.reset_state()
+		f.hp=health
+		f.gas=fuel
+		f.bruises=marks
+		f.bleeding=cut
+		f.position=Vector3(-0.79 if f==a else 0.79,0,0)
+		f.rotation.y=0 if f==a else PI
+		f.get_child(0).plant(f)
+	reset_sticks()
+	axis=Vector3.RIGHT
+	cam.reset()
+	replay.clear()
+	rate=1.0
+	impact_tail=0
+	slow_tail=0
+	fx.bell(1)
+	fade(0.46)
+
+func start_count():
+	count_ticks=152
+	for f in [a,b]:
+		if f.buckled: f.drops+=1
+		f.clear_requests()
+		f.break_chain()
+		f.tick=-1
+		f.lean=Vector3.ZERO
+		f.guard=false
+		f.opening=0
+		f.cover=0
+		f.guard_pose=0
+		f.pump_ticks=0
+		f.cover_age=0
+		f.release_ticks=12
+		f.low_pose=0
+		f.rib_side=0
+		f.shield_side=0
+		f.read_pose=0
+		f.on_toes=0
+		f.rocked=0
+		f.shock=0
+		f.follow_damage=0
+		f.interrupt_motion()
+		f.velocity=Vector3.ZERO
+	reset_sticks()
+
+func count_step():
+	count_ticks-=1
+	var elapsed:=152-count_ticks
+	for f in [a,b]:
+		f.reaction_age+=1
+		f.impulse*=0.83
+		f.position+=f.impulse/60
+		if f.buckled:
+			f.knee=smoothstep(0,33,elapsed)*smoothstep(0,48,count_ticks)
+			if elapsed==31: fx.canvas_hit(0.68)
+		elif elapsed<40:
+			f.position-=f.basis.x*0.019
+			f.stride=0.68
+			f.phase+=0.12
+		if count_ticks==0:
+			f.buckled=false
+			f.stun=0
+			f.stride=0
+			f.notice=0
+			f.gas=maxf(f.gas,54)
+			f.strength=maxf(f.strength,72)
+	contain()
+	if count_ticks==0: reset_sticks()
+	present()
+
+func pace_step() -> bool:
+	# Bend real time smoothly, never shorten the fixed simulation tick.
+	var aim:=1.0
+	if a.opening>0 or b.opening>0 or slow_tail>0: aim=0.43 if not E.FIRST else 0.58
+	elif impact_tail>0: aim=lerpf(1.0,0.49,smoothstep(0,12,impact_tail))
+	elif loading_shot(a) or loading_shot(b): aim=0.81
+	rate=lerpf(rate,aim,0.19 if aim<rate else 0.095)
+	impact_tail=maxi(0,impact_tail-1)
+	pace_credit+=rate*circuit.speed
+	if pace_credit<100.0: return false
+	pace_credit-=100.0
+	return true
 
 # Stretch the plant on committed single shots. Never meter a jab,
 # a linked follow-up or a timed counter behind this preparation.
@@ -534,6 +712,10 @@ func loading_shot(f) -> bool:
 
 func _physics_process(_dt):
 	pads=Input.get_connected_joypads()
+	var screen:String=("help" if menu.help else "menu"+menu.page) if menu.visible else ("card" if card.holding() else "fight")
+	if screen!=last_page:
+		if last_page!="card" or screen!="fight": fade(0.88 if last_page=="" else 0.58)
+		last_page=screen
 	if card.holding():
 		present()
 		return
@@ -544,6 +726,16 @@ func _physics_process(_dt):
 			present()
 		return
 	if paused: return
+	if count_ticks:
+		count_step()
+		return
+	if rest_ticks:
+		rest_ticks-=1
+		if rest_ticks==0: next_round()
+		else:
+			for f in [a,b]: f.settle()
+		present()
+		return
 	if freeze>0:
 		# A hit pause freezes bodies only. Keep reading releases, modifiers
 		# and the next punch even when the physics step is skipped.
@@ -583,28 +775,8 @@ func _physics_process(_dt):
 	if not active and (x[0]!=Vector3.ZERO or x[1]>=0 or x[2] or (mode==2 and (y[0]!=Vector3.ZERO or y[1]>=0 or y[2]))):
 		active=true
 		if mode!=DRILL: fx.bell(1)
-	# Poll both controllers at 60 Hz even when the fight clock is slower.
-	# Initial credit lets the first move start without a pacing delay.
-	if active:
-		pace_credit+=circuit.speed
-		if pace_credit<100: return
-		pace_credit-=100
-	# Poll every real tick, preserving queued buttons and stick flicks.
-	# Only the fight clock slows, including attack and recovery windows.
-	if active and (a.opening>0 or b.opening>0 or slow_tail>0):
-		half_step = not half_step
-		if half_step: return
-		impact_tail=0
-	else:
-		half_step = false
-		if impact_tail>0:
-			# Half speed at contact, then two out of every three ticks.
-			impact_tail-=1
-			if impact_tail in [13,11,9,7,4,1]: return
-		elif active and (loading_shot(a) or loading_shot(b)):
-			load_phase=(load_phase+1)%4
-			if load_phase==0: return
-		else: load_phase=0
+	# Read and buffer inputs even on the frames between fight ticks.
+	if active and not pace_step(): return
 	if active:
 		prepare_moves(0,x)
 		if mode==2: prepare_moves(1,y)
@@ -656,12 +828,15 @@ func separate(f,other):
 
 func simulate(x,y):
 	frame+=1
+	practice_time=maxi(0,practice_time-1)
 	slow_tail=maxi(0,slow_tail-1)
 	if a.tied==1: separate(a,b)
 	inside_move(a,b,x[2])
 	inside_move(b,a,y[2])
 	a.step(b,x[0],x[1],x[2])
 	b.step(a,y[0],y[1],y[2])
+	a.track(b)
+	b.track(a)
 	if a.tick==0: circuit.thrown[0]+=1
 	if b.tick==0: circuit.thrown[1]+=1
 	if a.position.distance_to(b.position)<1.03:
@@ -689,19 +864,38 @@ func simulate(x,y):
 			if f.tick==f.wind()+3 and not f.spent: f.break_chain()
 		if hit and not b.defended() and b.finish=="": b.break_chain()
 		if reply and not a.defended() and a.finish=="": a.break_chain()
-	if a.escaped(b) or b.escaped(a):
+	var missed:bool=a.escaped(b)
+	if b.escaped(a) or missed:
 		fx.play_clip("air",-7,0.41)
 		fx.play_clip("body",-18,0.64)
 	for f in [a,b]:
 		if f.tick==0 and f.timed_counter: slow_tail=3
+	if not finished() and (a.buckled or b.buckled):
+		start_count()
+	at_bell()
 	if finished(): circuit.finalize(self)
 
 func resolve(attacker,victim,slot):
 	var exposed:bool = victim.wide_open()
 	victim.take_hit(attacker)
+	if mode==DRILL and victim==a:
+		practice_time=40
+		if a.event=="PARRY": practice_result="CLEAN CATCH    /    FIRE BACK"
+		elif a.event=="PUMP": practice_result="CLEAN BLOCK    /    PUNCH BACK"
+		elif a.defended():
+			practice_result="BLOCKED    /    AIM LATER TO PARRY" if E.FIRST and lesson()>=4 else ("BLOCKED" if E.FIRST else "BLOCKED    /    RELEASE AND TAP AGAIN")
+		elif a.event=="THROUGH GUARD": practice_result="ARM TIRED    /    RESET THE GUARD"
+		elif a.release_ticks==0 and not E.FIRST: practice_result="LATE    /    TAP AS THE PUNCH STARTS"
+		elif a.release_ticks==0 and (not a.guard_set or absf(a.cover)<0.8): practice_result="LATE    /    START THE CATCH EARLIER"
+		elif a.release_ticks==0 and a.low!=b.body: practice_result="CHECK YOUR GUARD HEIGHT"
+		elif a.release_ticks==0: practice_result="GUARD THE OTHER SIDE"
+		else: practice_result="OPEN    /    TRY AGAIN"
 	circuit.impact(1-slot,attacker,victim)
 	if bare: attacker.score(victim,exposed)
+	elif not victim.defended():
+		points[1-slot]+=victim.last_damage+2*int(victim.event=="COUNTER")+12*int(victim.buckled)
 	fx.strike(attacker,victim,pads,slot)
+	if victim.event=="PUMP": fx.play_clip("tap",-11,0.72)
 	if victim.event=="PARRY":
 		fx.play_clip("air",-7,0.41)
 		fx.play_clip("body",-16,0.59)
@@ -713,7 +907,7 @@ func resolve(attacker,victim,slot):
 	# Keep slow motion for the big moments so combinations stay crisp.
 	if not victim.defended() and (victim.impact>=0.87 or attacker.timed_counter):
 		impact_tail=maxi(impact_tail,14)
-	freeze=maxi(freeze,hold)
+	freeze=maxi(freeze,mini(hold,2))
 	if victim.hp<=0 or attacker.finish!="":
 		freeze=5
 		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-3 if fx.has_clip("ko") else -5,0.9 if fx.has_clip("ko") else 0.67)
@@ -731,11 +925,11 @@ func contain():
 # Reuse the existing three lights and vignette. The HUD stays ungraded.
 func set_intensity(value:float):
 	intensity=value
-	cam.environment.ambient_light_energy=0.26-0.14*value
-	keys[0].light_energy=1.55-0.27*value
-	keys[1].light_energy=2.65+1.13*value
-	keys[2].light_energy=0.63+0.82*value
-	keys[2].light_color=Color("ff8052").lerp(Color("ff4b29"),value)
+	cam.environment.ambient_light_energy=(0.175 if bare else 0.235)-0.11*value
+	keys[0].light_energy=(1.40 if bare else 1.54)-0.27*value
+	keys[1].light_energy=(3.95 if bare else 3.12)+1.13*value
+	keys[2].light_energy=(1.18 if bare else 0.72)+0.82*value
+	keys[2].light_color=Color("ff5231" if bare else "ff8052").lerp(Color("ff4b29"),value)
 	grade.material.set_shader_parameter("urgency",value)
 
 func present():
@@ -746,14 +940,14 @@ func present():
 		set_intensity(move_toward(intensity,target,0.14 if target>intensity else 0.041))
 	if ending==0: axis=axis.lerp(a.position.direction_to(b.position),0.18).normalized()
 	if menu.visible and not paused and menu.page=="roster":
-		cam.position=Vector3(0.0,1.36,2.62+0.03*sin(a.breath*0.3))
-		cam.look_at(Vector3(0.0,1.12,0))
+		cam.position=Vector3(0.0,1.45,2.92+0.03*sin(a.breath*0.3))
+		cam.look_at(Vector3(0.0,1.27,0))
 	elif menu.visible and not paused and menu.page=="story":
 		cam.position=Vector3(-0.51,1.43,1.38)
 		cam.look_at(Vector3(0.015,1.37,0.0))
 	elif menu.visible and not paused:
-		cam.position=Vector3(-0.57+0.05*sin(a.breath*0.39),1.31,2.13)
-		cam.look_at(Vector3(-0.455,1.31,0))
+		cam.position=Vector3(-0.57+0.05*sin(a.breath*0.39),1.31,2.13) if not E.FIRST else Vector3(0.57,1.52,2.51)
+		cam.look_at(Vector3(-0.455,1.31,0) if not E.FIRST else Vector3(-0.51,1.28,0))
 	else:
 		cam.follow(a,b,axis,fx)
 	fx.advance()
@@ -770,7 +964,10 @@ func present():
 
 # Hide the walls and stands between the camera and the ring.
 func cull():
+	street.visible=bare
+	arena.visible=not bare
+	if bare: street.cull(cam)
 	for wall in walls:
-		wall.visible=wall.to_local(cam.position).z > -3.16
+		wall.visible=not bare and wall.to_local(cam.position).z > -3.16
 	for stand in stands:
-		stand.visible=stand.to_local(cam.position).z > -5.4
+		stand.visible=not bare and stand.to_local(cam.position).z > -5.4

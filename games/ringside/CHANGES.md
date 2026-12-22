@@ -1,5 +1,14 @@
 # Ringside release notes
 
+## 0.9.0 • Playdeck editions
+
+- City Gloves has independent manual height, side and lean inputs. Angle the right stick down toward a body hook. Let the gloves settle before reversing.
+- After Dark uses reactive blocking. Releasing for three fight ticks rearms a fresh block. The first punch caught in the next twelve ticks costs less stamina. A continuous hold reduces reaction speed and risks guard penetration.
+- Both editions use textbook, cross-arm and shoulder-roll poses. In After Dark they also respond differently under pressure. The shell handles hooks better than straights. Cross-arm coverage struggles with body work. Textbook is vulnerable to the rising right.
+- Light stick pressure shifts weight in place. Committed steps carry more momentum. A near miss on a well-timed retreat or sidestep opens a counter.
+- Street spectators and worn surfaces share a mesh per wall. New menu ink, camera drift, skin highlights and street lighting.
+- Includes the 0.8.0 split, three rounds, two street rulesets, fifteen fighters and separate local saves.
+
 ## 0.7.0 (build 35)
 
 **The original fighters are back, sharper**

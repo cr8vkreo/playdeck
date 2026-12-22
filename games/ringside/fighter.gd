@@ -1,6 +1,93 @@
 extends Node3D
 
 # Local X is forward. Distances are metres, durations are ticks at 60 Hz.
+const E=preload("edition.gd")
+var style_id:=0
+var grit:=false
+var drops:=0
+var knee:=0.0
+var buckled:=false
+var read_pose:=0.0
+var high_pose:=0.0
+var low_pose:=0.0
+var shell_age:=0
+var catch_arm:=-1
+var catch_motion:=0.0
+var auto_cover:=false
+# A new block requires a real release. A brief return to guard after
+# throwing or a height change doesn't grant another perfect block.
+var release_ticks:=12
+var pump_ticks:=0
+var cover_age:=0
+var pump_hit:=false
+var bounce:=0.0
+var on_toes:=0.0
+var slip_launch:=Vector3.ZERO
+var shield_side:=0.0
+var rib_side:=0.0
+var last_line:=0
+const LOW_COVER=1048576
+enum { TEXTBOOK, CROSS, SHELL }
+const STYLES=[0,0,2,1,2,0,0,2,0,1,2,0,0,1,0]
+const GUARD_NAMES=["TEXTBOOK","CROSS ARM","SHOULDER ROLL"]
+const REFLEX=[3,2,3,2,4,3,4,5,4,2,5,3,4,2,4]
+
+func block_style() -> int:
+	return STYLES[style_id]
+
+func base_reflex() -> int:
+	return REFLEX[style_id]
+
+func pump_ready() -> bool:
+	return not E.FIRST and guard and pump_ticks>0 and not pump_hit and protecting()
+
+func rhythm(flags:int):
+	if flags&BLOCK:
+		if release_ticks>=3:
+			cover_age=0
+			pump_ticks=12 if tick<0 and not stun and not E.FIRST else 0
+			pump_hit=false
+		release_ticks=0
+		cover_age+=1
+	else:
+		pump_ticks=0
+		release_ticks+=1
+		if release_ticks>=3: cover_age=0
+
+# Evaluate only after both fighters advance, so identical inputs from the
+# two corners get identical reaction time. No reads of queued punches.
+func track(foe):
+	var line:=0.0
+	var rib:=0.0
+	var shield:=0.0
+	var rate:=0.23
+	auto_cover=not E.FIRST and guard
+	if auto_cover:
+		var fresh:=pump_ticks>0 and not pump_hit
+		var tired:=mini(4,cover_age/50)+int(rocked>0)+int(gas<25)
+		var lead:=5+base_reflex()-tired+(2 if fresh else 0)
+		rate=clampf(0.25+0.017*base_reflex()-0.026*tired+(0.09 if fresh else 0.0),0.14,0.43)
+		cover_body=maxi(0,cover_body-1)
+		if foe.tick>=1 and not foe.spent and foe.tick>=foe.wind()-lead:
+			cover_body=5 if foe.body else 0
+			last_line=1 if foe.kind%2==0 else -1
+			line=last_line
+			if not foe.body and foe.kind in [2,3,8,9]: shield=line
+		elif cover_body>0: line=last_line
+		low=cover_body>0
+		if low: rib=line
+	else:
+		cover_body=0
+		if guard and low: rib=side_pose
+		if guard and not low: shield=side_pose
+	var goal:=(-1.0 if low else 1.0) if guard else (1.0 if tick>=0 and release_ticks==0 else 0.0)
+	cover=move_toward(cover,goal,rate*1.35 if auto_cover else (0.33 if goal else 0.16))
+	guard_pose=move_toward(guard_pose,absf(goal),rate if auto_cover else (0.33 if goal else 0.16))
+	low_pose=move_toward(low_pose,float(low),rate*0.68)
+	read_pose=move_toward(read_pose,line,rate)
+	shield_side=move_toward(shield_side,shield,rate)
+	rib_side=move_toward(rib_side,rib,rate)
+
 const START = [8, 11, 12, 13, 13, 14, 10, 12, 14, 15, 12, 14]
 const RECOVERY = [12, 15, 16, 17, 17, 18, 14, 16, 19, 20, 17, 18]
 const REACH = [0.94, 1.0, 0.79, 0.82, 0.72, 0.75, 0.89, 0.94, 0.87, 0.91, 0.76, 0.79]
@@ -17,7 +104,7 @@ const READ_MASK = LEFT_COVER|RIGHT_COVER|CHIN_COVER|HIGH_COVER
 const SET_TICKS = 4
 # A parry only works this many ticks after the guard reaches its direction;
 # held any longer it is an ordinary directional block. Flick it on time.
-const PARRY_WINDOW = 16
+const PARRY_WINDOW = 9
 const RESET_TICKS = 3
 const LEAN = 1
 const BLOCK = 2
@@ -33,12 +120,12 @@ const WEAVE_STEP=4096
 const FEINT=8192
 const PUSH=16384
 const CLINCH=32768
-const AUTO_GUARD=65536
 const PLANTED_PUNCH=131072
 const FOOTWORK=ADVANCE|RETREAT|SIDE_UP|SIDE_DOWN|WEAVE_STEP
 const STEP_TIME=14
 var hop:=-1
 var hop_dir:=Vector3.ZERO
+var hop_origin:=Vector3.ZERO
 var hop_distance:=0.0
 var step_shot:=0
 var step_lock:=0
@@ -174,6 +261,7 @@ func begin_step(flags:int,attack:int):
 	if flags&RETREAT: unit=Vector3.LEFT
 	elif flags&SIDE_UP: unit=Vector3.FORWARD
 	elif flags&SIDE_DOWN: unit=Vector3.BACK
+	hop_origin=position
 	hop_dir=basis*unit
 	hop_distance=0.23 if weave else (0.385 if unit.x>0 else 0.31)
 	if rocked: hop_distance*=0.68
@@ -216,7 +304,7 @@ func handoff() -> float:
 
 func wind() -> int:
 	if double_jab: return 6+fatigue
-	return maxi(4,START[kind] + (jab_wind if quick_jab() else 0) - (3 if linked else 0) + (2 if step_shot>0 else 0) + (5 if power else 0) + fatigue - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
+	return maxi(4,START[kind] + (2 if E.FIRST and kind>1 and not linked else 0) + (jab_wind if quick_jab() else 0) - (3 if linked else 0) + (2 if step_shot>0 else 0) + (5 if power else 0) + fatigue - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
 
 func recovery() -> int:
 	var duration:int = RECOVERY[kind] + (9 if power else 0) + fatigue
@@ -241,6 +329,7 @@ func start_attack(gap:Vector3,dir:Vector3):
 	var mods:=request.y
 	power = bool(mods & POWER)
 	body = bool(mods & LEAN)
+	slip_launch=lean if E.FIRST else lean*0.48
 	timed_counter = opening > 0
 	focused = bare and focus>=1.0
 	focus = 0.0
@@ -291,6 +380,7 @@ func defense(local: Vector3, flags: int) -> bool:
 		evade_age = 0
 	roll_held = bool(pressed)
 	var planted := can_evade and not guard and bool(flags & LEAN)
+	var range_scale:=1.0 if E.FIRST else 0.76+0.064*base_reflex()
 	var tilt := Vector3.ZERO
 	if roll_tick > 0:
 		var t := float(roll_tick) / ROLL_TIME
@@ -300,20 +390,25 @@ func defense(local: Vector3, flags: int) -> bool:
 		planted = true
 	elif planted:
 		tilt = Vector3(local.x*0.32,-maxf(0,local.x)*0.29-absf(local.z)*0.085,local.z*0.355)
+		tilt*=range_scale
 		if not evading and lean.length()<0.09 and tilt.length()>0.12:
 			evade_age = 0
 	elif guard:
-		tilt = Vector3(0.035,-0.085 if low else -0.037,0)
+		tilt = Vector3(0.035,-0.037-0.048*low_pose,0)
 		if flags & GUARDED_LEAN:
-			planted = true
-			tilt += Vector3(local.x*0.19,-maxf(0,local.x)*0.16,local.z*0.23)
-	evading = planted and (not guard or roll_tick>0) and tilt.length_squared()>0.01
-	lean = lean.move_toward(tilt,0.034+gas*0.00047)
+			planted=true
+			tilt+=Vector3(local.x*0.282,-maxf(0,local.x)*0.223-absf(local.z)*0.065,local.z*0.317)*range_scale
+			if not evading and lean.length()<0.11 and local.length()>0.4: evade_age=0
+	elif tick>=0:
+		tilt=slip_launch*(1.0-smoothstep(0.4,1.6,float(tick)/wind()))
+	evading = planted and tilt.length_squared()>0.019
+	var agility:=0.032+gas*0.00036+(0.005*base_reflex() if E.FIRST else 0.012)
+	lean = lean.move_toward(tilt,agility)
 	return planted
 
 func update_side(flags:int):
 	var side:=0
-	if guard and not low:
+	if E.FIRST and guard:
 		match flags & READ_MASK:
 			LEFT_COVER: side=-1
 			RIGHT_COVER: side=1
@@ -332,7 +427,7 @@ func update_side(flags:int):
 	side_pose=pose.x
 	chin_pose=pose.y
 	guard_set=pose.is_equal_approx(goal) and (side==0 or side_age>=SET_TICKS)
-	parry_armed=guard_set and side!=0 and parry_lock==0 and opening==0 and side_age<=SET_TICKS+PARRY_WINDOW
+	parry_armed=E.FIRST and guard_set and side!=0 and parry_lock==0 and opening==0 and side_age<=SET_TICKS+PARRY_WINDOW
 
 # Whether the current directional guard stops, and can parry, a punch
 # arriving from this direction (see read_direction).
@@ -344,7 +439,7 @@ func parries(incoming:int) -> bool:
 
 func recover_pressure():
 	rocked = maxi(0,rocked-1)
-	shock = maxf(0,shock-0.011)
+	shock = maxf(0,shock-(0.011 if bare else 0.021))
 	if rocked==0: follow_damage=0
 	block_timer=maxi(0,block_timer-1)
 	if block_timer==0: block_run=0
@@ -389,6 +484,8 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 	catch_ticks=maxi(0,catch_ticks-1)
 	# Raising guard cancels an outstanding open attack. Inputs actually
 	# thrown from guard carry BLOCK in the queue so holding R1 keeps them.
+	pump_ticks=maxi(0,pump_ticks-1)
+	rhythm(flags)
 	var covering:=bool(flags&BLOCK)
 	if covering and not requests.is_empty() and not requests[0].y&BLOCK:
 		clear_requests()
@@ -408,9 +505,11 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 		if tick >= wind()+recovery():
 			jab_end=glove(0) if linking() else Vector3.ZERO
 			tick = -1
+	var prior_low:=low
 	guard = false
 	low = false
 	if stun > 0:
+		on_toes=move_toward(on_toes,0.0,0.24)
 		stun -= 1
 		velocity *= 0.65
 		lean *= 0.78
@@ -419,12 +518,10 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 			var gap:Vector3 = foe.position-position
 			rotation.y = rotate_toward(rotation.y,atan2(-gap.z,gap.x),0.14)
 			guard = covering
-			low = guard and bool(flags & LEAN) and not flags&READ_MASK
-			cover_body=maxi(0,cover_body-1)
-			if guard and flags&AUTO_GUARD and not flags&(READ_MASK|GUARDED_LEAN):
-				if foe.tick>=0 and not foe.spent and foe.body and foe.tick>=foe.wind()-8: cover_body=8
-				low=cover_body>0
-			else: cover_body=0
+			low=guard and E.FIRST and (bool(flags&LOW_COVER) or (bool(flags&LEAN) and not flags&HIGH_COVER))
+			if guard and E.FIRST and flags&GUARDED_LEAN and not flags&READ_MASK:
+				var shade:float=(basis.inverse()*dir).z
+				if absf(shade)>0.54: flags|=LEFT_COVER if shade<0 else RIGHT_COVER
 			var from_guard:=not requests.is_empty() and bool(requests[0].y&BLOCK)
 			if not catch_ticks and not requests.is_empty() and (roll_tick==0 or opening>0 or from_guard) and gas>=COST[requests[0].x]*(2 if requests[0].y & POWER else 1):
 				guard=false
@@ -437,9 +534,15 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 		var speed := 1.25 if local.x>0.3 else (0.98 if local.x < -0.3 else 1.08)
 		if rocked: speed *= 0.73
 		speed *= 1.0-0.09*ribs
-		if guard: speed *= 0.49 if low else 0.62
+		if guard: speed *= (0.56 if low else 0.66) if E.FIRST else 0.78
 		if tick>=0: speed *= 0.13 if power else 0.32
-		var desired := Vector3.ZERO if planted else dir*speed*(0.63+gas*0.0037)
+		# Light pressure shifts weight in place. Walking and the full
+		# stride blend continuously so circling across a threshold is quiet.
+		var amount:=dir.length()
+		var stride_speed:=0.46*smoothstep(0.29,0.59,amount)+0.30*smoothstep(0.53,0.8,amount)+0.32*smoothstep(0.79,1.0,amount)
+		on_toes=move_toward(on_toes,1.0 if not planted and tick<0 and amount>0.18 and amount<0.44 else 0.0,0.14)
+		bounce+=0.236
+		var desired := Vector3.ZERO if planted else dir.normalized()*stride_speed*speed*(0.63+gas*0.0037)
 		velocity = velocity.move_toward(desired,0.25 if planted else (0.17 if desired.is_zero_approx() else 0.091))
 	if linked and tick>=0 and tick<wind() and hop<0 and follow_distance>0:
 		var portion:=smoothstep(0,wind(),tick+1)-smoothstep(0,wind(),tick)
@@ -450,13 +553,10 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 	ready_pose=move_toward(ready_pose,1.0 if tick>=0 else 0.0,0.22 if tick>=0 else 0.095)
 	opening = maxi(0,opening-1)
 	strength = clampf(strength + (-0.23 if guard else 0.65),0,100)
-	# Switching heights passes through an exposed position.
-	# When attacking from cover, retain the non-striking glove and
-	# return the active hand to guard. A punch still exposes the boxer.
-	var requested := (-1.0 if low else 1.0) if guard else (1.0 if covering and tick>=0 else 0.0)
-	cover = move_toward(cover,requested,0.33 if requested else 0.16)
-	guard_pose = absf(cover)
+	high_pose=move_toward(high_pose,float(E.FIRST and guard and bool(flags&HIGH_COVER)),0.24)
+	catch_motion=move_toward(catch_motion,0.0,0.092)
 	update_side(flags)
+	shell_age=shell_age+1 if guard and low==prior_low and not side_guard else 0
 	if bare:
 		var calm:bool=tick<0 and not guard and stun==0 and rocked==0 and roll_tick==0 and hop<0 and not tied and velocity.length()<0.14 and not evading
 		still = still+1 if calm else 0
@@ -509,7 +609,10 @@ func drive_up() -> float:
 	return extension()*(1.12 if power else 1.0)
 
 func arm_cover(i:int) -> float:
-	return guard_pose*(1.0-maxf(0,side_pose if i==0 else -side_pose))
+	return guard_pose*(1.0-0.21*maxf(0,side_pose if i==0 else -side_pose))
+
+func foot_load() -> Vector3:
+	return Vector3(0.024*cos(bounce),0.027*sin(bounce*2)-0.012,0.036*sin(bounce))*on_toes
 
 func head() -> Vector3:
 	var reach := extension()
@@ -519,10 +622,10 @@ func head() -> Vector3:
 	shift.y -= (0.24 if body else 0.02)*reach + load_up()*(0.13 if rising() else 0.052)
 	shift += Vector3(0.054,-0.087,0.058 if kind%2 else -0.058)*follow_through()
 	shift+=hop_pose()+Vector3(0.04,-0.052,0.022)*gesture()
-	return shift+stagger()+lean+recoil*reaction()
+	return shift+foot_load()+stagger()+lean+recoil*reaction()
 
 func torso() -> Vector3:
-	return Vector3(0,1.13,0)+hop_pose()*0.72+stagger()*0.65+lean*0.56+recoil*reaction()*0.44
+	return Vector3(0,1.13,0)+foot_load()*0.75+hop_pose()*0.72+stagger()*0.65+lean*0.56+recoil*reaction()*0.44
 
 func glove(i:int) -> Vector3:
 	var side := 1 if i else -1
@@ -533,14 +636,27 @@ func glove(i:int) -> Vector3:
 	var home:=head()+relaxed.lerp(working,ready_pose)
 	if tick>=0 and i!=kind%2:
 		home+=Vector3(-0.065,0.047,-side*0.012)*extension()
-	var shell := Vector3(0.205 if i else 0.238,0.012,side*0.106)
-	if cover < 0: shell = Vector3(0.194,-0.343,side*0.124)
-	var outside := maxf(0.0,side_pose*side)
-	shell += Vector3(-0.108,0.021,side*0.087)*outside
-	home.y -= (guard_pose-arm_cover(i))*0.025
-	shell=shell.lerp(Vector3(0.19,-0.135,side*0.067),chin_pose)
-	shell += Vector3(-0.069,-0.051,side*0.048)*arm_kick[i]
-	shell += Vector3(0,-0.095,side*0.052)*arm_load[i]
+	# The lead hand probes ahead of the cheek, rear knuckles tuck under
+	# the eye. Move to a temple, close the middle, or pin the elbows low.
+	var shell:=Vector3(0.151 if i else 0.216,-0.031 if i else -0.007,side*0.109)
+	if block_style()==SHELL:
+		shell=Vector3(0.125,-0.046,0.11) if i else Vector3(0.184,-0.292,0.054)
+	elif block_style()==CROSS:
+		shell=Vector3(0.173,-0.05,-0.096) if i else Vector3(0.168,-0.221,0.106)
+	elif style_id==8: shell.x+=0.055*side
+	shell=shell.lerp(Vector3(0.151,0.039,side*0.077),high_pose)
+	var drop:=low_pose*(1.0-0.81*maxf(0,-side*rib_side))
+	shell=shell.lerp(Vector3(0.165,-0.294,side*0.134),drop)
+	var outside:=maxf(0.0,shield_side*side)
+	shell=shell.lerp(Vector3(0.043,0.024,side*0.166),outside)
+	shell=shell.lerp(Vector3(0.151,-0.107,side*0.072),chin_pose)
+	var meet:=maxf(0,read_pose*side)
+	shell=shell.lerp(Vector3(0.185,-0.027,side*0.082),meet*(1.0-absf(shield_side))*(1.0-low_pose))
+	shell+=Vector3(0.041,0.015,side*0.017)*meet
+	if i==catch_arm: shell+=Vector3(0.043,0.061,side*0.087)*sin(PI*catch_motion)
+	shell += Vector3(-0.049,-0.036,side*0.041)*arm_kick[i]
+	shell += Vector3(0,-0.081,side*0.042)*arm_load[i]
+	shell.y-=0.066*(1.0-strength/100.0)+0.028*wounds[i]
 	if rocked>0: home.y-=0.105*smoothstep(0,37,rocked)
 	home = home.lerp(head()+shell,arm_cover(i))
 	if tied: return Vector3(0.51,1.36,side*0.265)
@@ -554,7 +670,7 @@ func glove(i:int) -> Vector3:
 	var approach:=1.0 if tick<=wind() else 0.48
 	var offset := Vector3(-0.098*load_up(),-0.035*load_up(),0)
 	match kind:
-		0,1: offset+=Vector3(0,form*0.049,side*(0.032+form*0.036))*arc
+		0,1: offset+=Vector3(0,form*0.049+slip_launch.x*0.19,side*(0.032+form*0.036)+slip_launch.z*0.45)*arc
 		2,3: offset+=Vector3(0,arc*(0.06+0.10*form),side*((0.305+form*0.073)*arc*approach+0.094*load_up()))
 		4,5:
 			offset+=Vector3(-0.093, -0.27-0.05*form,side*0.058)*arc*approach
@@ -577,8 +693,8 @@ func glove(i:int) -> Vector3:
 
 func read_direction() -> int:
 	if body: return 0
-	if kind in [4,5]: return 2
-	return 1 if kind==2 else (-1 if kind==3 else 0)
+	if kind in [4,5,10,11]: return 2
+	return 1 if kind in [2,8] else (-1 if kind in [3,9] else 0)
 
 func contact(foe) -> bool:
 	if spent or tick < wind()-2 or tick > wind()+3: return false
@@ -589,24 +705,29 @@ func contact(foe) -> bool:
 	# Compare with this same opponent standing upright at the same range.
 	# A distant whiff or an already-held lean cannot earn a counter.
 	if not landed and not body and foe.evading and foe.evade_age>=3 and foe.evade_age<=13:
-		var allowed:bool=not foe.guard or (foe.protecting() and foe.parries(read_direction()))
+		var allowed:bool=not foe.guard or foe.protecting()
 		if allowed and fist.distance_to(foe.to_global(centre-foe.lean)) < reach:
 			near_miss = true
+	# Only actual displacement earns a step counter. A cornered fighter
+	# who fails to clear the punch, or a step from outside, gets none.
+	if not landed and foe.hop>=3 and foe.hop<14 and foe.tick<0 and foe.hop_dir.dot(foe.basis.x)<0.45:
+		var before:Vector3=foe.hop_origin+foe.basis*(centre-foe.hop_pose()*(0.72 if body else 1.0))
+		if fist.distance_to(before)<reach: near_miss=true
 	return landed
 
 func escaped(foe) -> bool:
 	if tick != wind()+3 or spent or not near_miss or foe.tick>=0 or foe.stun>0:
 		return false
-	if foe.guard and not (foe.protecting() and foe.parries(read_direction())): return false
+	if foe.guard and not foe.protecting(): return false
 	overextended = true
 	foe.opening = OPENING
 	return true
 
 func protecting() -> bool:
-	return guard and guard_set and gas>=9 and strength>=12 and (cover<=-0.8 if low else cover>=0.8)
+	return guard and guard_pose>=0.78 and guard_set and gas>=9 and strength>=12 and (cover<=-0.8 if low else cover>=0.8)
 
 func defended() -> bool:
-	return event=="BLOCK" or event=="PARRY"
+	return event in ["BLOCK","PARRY","PUMP"]
 
 func break_chain():
 	chain = 0
@@ -626,8 +747,22 @@ func score(victim, exposed:bool):
 		finish = "CAUGHT"
 	elif power and not body and kind!=0 and (victim.event=="COUNTER" or (kind in [2,3,4,5] and exposed)):
 		finish = "ONE PUNCH"
+	elif not grit and not body and kind!=0 and victim.event!="THROUGH GUARD" and (victim.was_caught or victim.event=="COUNTER" or (exposed and victim.impact>=0.57) or victim.impact>=1.0):
+		finish="CLEAN BREAK"
+	elif not grit and chain>=2 and total>=12:
+		finish="TWO PIECE"
 	elif chain>=3 and total>=FINISH_DAMAGE:
 		finish = "COMBINATION"
+
+	# Grit grants one recovery. Single body shots can drop an opponent
+	# without scoring an immediate KO. A second fall ends the bout.
+	if victim.folded and power and victim.event!="THROUGH GUARD" and (not grit or victim.ribs>=2):
+		finish="BODY STOPPAGE"
+	if grit and finish=="" and not body and kind!=0 and (victim.impact>=1.0 or (exposed and victim.impact>0.67)):
+		finish="CLEAN BREAK"
+	if grit and finish!="" and victim.drops==0:
+		victim.buckled=true
+		finish=""
 
 func wide_open() -> bool:
 	return not guard and stun==0 and tick<0 and lean.length()<0.1 and velocity.length()<0.28
@@ -638,10 +773,31 @@ func leak_chance(arm:int, heavy:bool) -> float:
 	if block_run<2: return 0
 	return clampf(0.035+arm_load[arm]*0.46+(100-strength)*0.0035+0.10*(block_run-2)+(0.14 if heavy else 0.0),0,0.88)
 
-func absorb(arm:int,heavy:bool) -> bool:
+func exposure(kind_in:int,body_in:bool,heavy:bool) -> float:
+	# Relative vulnerabilities once a guard is under pressure.
+	var value:=0.0
+	match block_style():
+		SHELL:
+			value=-0.14 if kind_in in [2,3,8,9] else (0.13 if kind_in<2 else 0.03)
+			if rocked: value+=0.22
+		CROSS:
+			value=0.12 if body_in or heavy else -0.065
+		TEXTBOOK:
+			value=0.085 if kind_in==5 or (body_in and kind_in<2) else (-0.08 if kind_in==2 else 0.0)
+	return value
+
+func absorb(arm:int,heavy:bool,kind_in:int,body_in:bool,fresh:bool) -> bool:
 	var odds:=leak_chance(arm,heavy)
+	if not E.FIRST:
+		var decay:=smoothstep(42,212,cover_age)
+		if fresh:
+			odds=0.0
+			block_run=0
+			pump_hit=true
+		elif block_run>=2 or decay>0.0:
+			odds=clampf(odds+decay*0.39+exposure(kind_in,body_in,heavy)+0.025*(3-base_reflex()),0.0,0.89)
 	arm_kick[arm]=minf(1,impact+0.35)
-	arm_load[arm]=minf(1,arm_load[arm]+0.20+impact*0.31)
+	arm_load[arm]=minf(1,arm_load[arm]+(0.10 if fresh else 0.20+impact*0.31))
 	block_timer=49
 	block_run+=1
 	return odds>0 and guard_roll.randf()<odds
@@ -652,7 +808,8 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 		follow_damage+=weight
 		if (not folded and not leaked and impact>=0.91) or follow_damage>=1.34:
 			if bare: other.finish="STOPPAGE"
-			else: hp=0
+			elif hp<36 or drops>=2: hp=0
+			else: buckled=true
 		return
 	# Shots during a windup, timed counters and low reserves magnify shock.
 	var exposure:=1.0+(100-gas)*0.003+(100-hp)*0.002
@@ -660,7 +817,8 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 	elif caught: exposure+=0.24
 	if other.power and not folded and (other.rising() or other.kind in [2,3,8,9]): exposure+=0.19
 	shock+=weight*exposure/chin
-	if shock>=1.28 and hp>0:
+	var limit:=1.28 if bare else lerpf(1.65,2.45,hp/100.0)
+	if shock>=limit and hp>0:
 		rocked=ROCK_TIME
 		shock=0
 		follow_damage=0
@@ -675,8 +833,13 @@ func take_hit(other):
 	# The attacker's left hook arrives at the defender's right temple.
 	var incoming:int=other.read_direction()
 	if side_guard!=0:
-		blocked=blocked and covers(incoming) and not other.body
+		if other.body: incoming=1 if other.kind%2==0 else -1
+		blocked=blocked and covers(incoming)
 	var parried:=blocked and side_guard!=0 and parries(incoming)
+	# City Gloves rewards meeting a straight or body shot with a fresh
+	# two-arm block. Holding it indefinitely still stops the blow.
+	if E.FIRST and blocked and side_guard==0 and incoming==0 and shell_age>=3 and shell_age<=8 and not parry_lock and not opening:
+		parried=true
 	var counter:bool = other.timed_counter or (tick>=0 and not spent and tick>wind()+3)
 	var push:Vector3 = other.position.direction_to(position)
 	var closing := clampf((other.velocity-velocity).dot(push),-1,1)
@@ -688,8 +851,9 @@ func take_hit(other):
 	if other.rocked>0: force*=0.77
 	impact = clampf(force,0.17,1.32)
 	var leaked:=false
+	var fresh:=blocked and pump_ready()
 	if blocked and not parried:
-		leaked=absorb(1-other.kind%2,other.power)
+		leaked=absorb(1-other.kind%2,other.power,other.kind,other.body,fresh)
 		if leaked:
 			blocked=false
 			strength=maxf(0,strength-8)
@@ -709,14 +873,16 @@ func take_hit(other):
 	# when the fighters have stepped closer since the punch began.
 	other.glove_compression = 0.024
 	if blocked:
-		var shield := to_global((glove(0)+glove(1))*0.5)
+		var shield := to_global(glove(1-other.kind%2))
 		if abs(side_guard)==1: shield=to_global(glove(1 if side_guard>0 else 0))
-		var stop:float = maxf(0.30,other.to_local(shield).x-0.164)
+		var stop:float = maxf(0.30,other.to_local(shield).x-(0.098 if bare else 0.126))
 		other.glove_compression = maxf(0,other.target.x-stop)
 	velocity *= 0.22
 	if blocked:
 		if parried:
 			event="PARRY"
+			catch_arm=1-other.kind%2
+			catch_motion=1.0
 			parry_armed=false
 			parry_lock=23
 			caught_upper=incoming==2
@@ -726,16 +892,22 @@ func take_hit(other):
 			other.deflected=true
 			other.clear_requests()
 			clear_requests()
-		gas -= 3 if parried else 9
-		strength = maxf(0,strength-(4 if parried else 10+9*impact))
-		if bare and other.power and not parried:
+		if fresh:
+			event="PUMP"
+			catch_arm=1-other.kind%2
+			catch_motion=0.85
+		elif not E.FIRST and not bare:
+			hp-=minf(maxf(0.0,hp-1.0),0.058*impact)
+		gas -= 3 if parried or fresh else 9
+		strength = maxf(0,strength-(4 if parried or fresh else 10+9*impact))
+		if bare and other.power and not parried and not fresh:
 			var arm:int=1-other.kind%2
 			if abs(side_guard)==1: arm=1 if side_guard>0 else 0
 			if wounds[arm]<2:
 				wounds[arm]+=1
 				wound_note="LEFT ARM HURT" if arm==0 else "RIGHT ARM HURT"
 				wound_time=90
-		impact *= 0.28
+		impact *= 0.17 if fresh else 0.28
 		reaction_length = 10
 		twist = 0
 		recoil = Vector3(-0.16,0,0)*impact
@@ -749,11 +921,13 @@ func take_hit(other):
 			event="THROUGH GUARD"
 			damage*=0.66
 		last_damage = roundi(damage)
-		if not bare: hp = maxf(0,hp-damage)
+		if not bare:
+			# Accumulated wear is separate from the short-lived shock of a clean hit.
+			hp=maxf(0,hp-damage*(0.043 if folded else 0.054)/chin)
 		if not folded:
 			var cheek:int = other.kind%2
-			bruises[cheek] = minf(1.0,bruises[cheek]+damage*0.058)
-			if impact>0.81 or bruises[cheek]>0.75: bleeding = true
+			bruises[cheek] = minf(1.0,bruises[cheek]+damage*(0.073 if grit else (0.052 if bare else 0.009)))
+			if (grit and impact>0.43) or bruises[cheek]>0.75: bleeding = true
 		if folded: gas = maxf(0,gas-damage*1.4)
 		if bare and folded and other.power and ribs<2:
 			ribs+=1
@@ -789,6 +963,28 @@ func settle():
 	stride*=0.81
 
 func reset_state():
+	release_ticks=12
+	pump_ticks=0
+	cover_age=0
+	pump_hit=false
+	on_toes=0
+	bounce=0
+	shield_side=0
+	rib_side=0
+	slip_launch=Vector3.ZERO
+	last_line=0
+	drops=0
+	knee=0
+	buckled=false
+	read_pose=0
+	high_pose=0
+	low_pose=0
+	shell_age=0
+	catch_arm=-1
+	catch_motion=0
+	auto_cover=false
+	catch_ticks=0
+	glove_compression=0
 	interrupt_motion()
 	wounds=[0,0]
 	ribs=0

@@ -50,10 +50,10 @@ func focus_suite():
 	check(ring.a.focus>=1.0,"Focus ready")
 	throw(2,0)
 	check(ring.a.finish=="FOCUS STRIKE","Focus strike finish, got '%s'"%ring.a.finish)
-	# The same hook without focus does not finish a moving opponent.
+	# In Flash KO the same clean hook can stop a stationary opponent.
 	bout()
 	throw(2,0)
-	check(ring.a.finish=="","Unfocused hook finished '%s'"%ring.a.finish)
+	check(ring.a.finish=="CLEAN BREAK","Exposed chin '%s'"%ring.a.finish)
 
 func caught_suite():
 	bout()
@@ -95,7 +95,7 @@ func wound_suite():
 func roster_suite():
 	ring.circuit.cleared=0
 	check(R.locked(6,ring.circuit),"Champion locked before Last Bell")
-	check(R.step(5,1,ring.circuit)==0,"Cursor skips the locked champion")
+	check(R.step(5,1,ring.circuit)==7,"Cursor skips the locked champion")
 	ring.circuit.cleared=6
 	check(not R.locked(6,ring.circuit),"Champion unlocks")
 	ring.circuit.cleared=0

@@ -1,1 +1,10 @@
-{"id": "ringside", "version": "0.7.0", "build": 35, "title": "Ringside", "genre": "3D BOXING", "players": "1 – 2 PLAYERS", "notes": "Pick your fighter from a seven-man roster, fight for Ward Nine in Last Bell, or go bare knuckle where one clean focused strike ends it.", "controls": "Move with WASD. J / K throw straights, U / I hooks, N / M uppercuts. Hold Space to guard. On a pad, flick the right stick: forward for straights, sideways for hooks, down for uppercuts. Hold R1 to block. See Controls in the game for advanced moves."}
+{
+  "id": "ringside",
+  "version": "0.9.0",
+  "build": 36,
+  "title": "Ringside II",
+  "genre": "3D BOXING",
+  "players": "1 – 2 PLAYERS",
+  "notes": "After Dark • Pump your guard between hits. Try three rounds of boxing or hit the street for Flash KO and Grit.",
+  "controls": "Flick the right stick to punch. Hold R1 to cover head and body. Release and tap again just before impact for a fresh block. L1 leans. R2 adds power. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks and N/M uppercuts."
+}

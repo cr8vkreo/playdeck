@@ -1,8 +1,8 @@
 #!/bin/bash
 # Run the Ringside module's check_*.gd suites in a temporary standalone
-# project that links to games/ringside. Usage: bash tests/ringside.sh [suite...]
+# project that links to games/ringside. Set RINGSIDE_MODULE=ringside_i for City Gloves. Usage: bash tests/ringside.sh [suite...]
 set -e
-module=$(realpath "$(dirname "$0")/../games/ringside")
+module=$(realpath "$(dirname "$0")/../games/${RINGSIDE_MODULE:-ringside}")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cat >"$work/project.godot" <<'EOF'

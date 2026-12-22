@@ -1,11 +1,12 @@
 extends Control
 # Fight card loading screen: shown when a fight is set up, holds the fight
 # while it fills its bar, then fades. Any button skips it after a moment.
-const HOLD := 1.6
-const FADE := 0.35
+const HOLD := 2.15
+const FADE := 0.7
+const E=preload("edition.gd")
 const TIPS := [
-	"Hold R1 and push up for a high guard. Flick it just as an uppercut comes to catch it.",
-	"Push R1 toward a hook's side as it lands to parry it, then counter while they are open.",
+	"Hold R1 and push up for a high guard. Flick it just as an uppercut comes to catch it." if E.FIRST else "Release R1 between punches. Tap again just before impact to save your arms.",
+	"Push R1 toward a hook's side as it lands to parry it, then counter while they are open." if E.FIRST else "Keep R1 held and flick the right stick to punch out of your guard.",
 	"Power punches drain your stamina. Mix in jabs to keep the pressure without gassing out.",
 	"Body shots slow a fighter down. Work the body early, go upstairs late.",
 	"A rocked fighter can't defend well. Press when you see them wobble.",

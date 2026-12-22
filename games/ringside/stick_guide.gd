@@ -156,7 +156,7 @@ func _draw():
 	draw_circle(CENTER+pos*RADIUS,16,Color.WHITE)
 	draw_string(menu.bold,Vector2(60,642),result.to_upper(),HORIZONTAL_ALIGNMENT_CENTER,540,24,GOLD)
 	label(620,606,"FROM GUARD",17,GOLD,true)
-	label(620,638,"R1 + up guards high. Use face buttons to punch." if menu.scene.circuit.high_up else "Hold R1. Flick up for a jab or use the face buttons.",20,LIGHT)
+	label(620,638,"Hold R1 and fire any punch with the stick." if not menu.E.FIRST else "R1 + up guards high. Use face buttons to punch." if menu.scene.circuit.high_up else "Hold R1. Flick up for a jab or use the face buttons.",20,LIGHT)
 	draw_line(Vector2(58,681),Vector2(1220,681),Color("34455c"),1)
 	label(59,730,"Up / Down   Player         Left / Right   Layout         Cross / Enter   Done",19,Color.WHITE,true)
 	label(59,766,"Return to center between punches. Face buttons work with either layout.",17,LIGHT)

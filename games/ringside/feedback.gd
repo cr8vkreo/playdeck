@@ -202,7 +202,18 @@ func bell(count:int):
 	bells = count
 	bell_wait = 0
 
+var silenced:=false
+
+func shutdown():
+	silenced=true
+	music.stop()
+	music.stream=null
+	for voice in voices:
+		voice.stop()
+		voice.stream=null
+
 func set_music(on:bool):
+	if silenced: return
 	if DisplayServer.get_name()=="headless" or music.stream==null: return
 	if on and get_parent().circuit.music:
 		if not music.playing: music.play()
@@ -213,6 +224,7 @@ func cheer(amount:float):
 	# Excitement still drives the crowd's bounce and photo flashes; no roar.
 
 func play_clip(key,volume,pitch):
+	if silenced: return
 	if DisplayServer.get_name()=="headless": return
 	var player = voices[channel]
 	channel = (channel+1)%voices.size()
@@ -268,10 +280,10 @@ func strike(attacker,victim,pads,slot):
 		kick = maxf(kick,force)
 		roll = force*signf(push.dot(get_parent().axis))*0.009
 	if not blocked and not victim.folded and force>0.48:
-		for i in roundi(11*force):
+		for i in roundi((20 if victim.grit else 11)*force):
 			var d = spray[spray_index]
 			spray_index=(spray_index+1)%spray.size()
-			var red:bool = victim.bleeding and i%3!=0
+			var red:bool = victim.bleeding and i%(5 if victim.grit else 3)!=0
 			d[0].material_override=blood if red else null
 			d[0].position = victim.to_global(victim.head()+Vector3(0.105,-0.055 if red else 0.073,0))
 			d[1]=push*rng.randf_range(0.65,2.45)+Vector3(rng.randf_range(-0.35,0.35),rng.randf_range(0.35,1.9),rng.randf_range(-1,1))

@@ -12,6 +12,7 @@ var floor_ticks:=0
 var landed:=false
 var thud:=0.0
 var rope:=false
+var street:=false
 
 func link(i:int,j:int,stiff:=1.0):
 	links.append(Vector4(i,j,points[i].distance_to(points[j]),stiff))
@@ -20,6 +21,7 @@ func brace(i:int,j:int,stiff:float):
 	braces.append(Vector4(i,j,points[i].distance_to(points[j]),stiff))
 
 func launch(f, pose:PackedVector3Array):
+	street=f.bare
 	points=f.global_transform*pose
 	previous=points.duplicate()
 	var push:Vector3=f.impulse.normalized()
@@ -110,10 +112,10 @@ func advance():
 					if i<3 and not landed and v.y< -0.043:
 						thud=maxf(thud,-v.y*60)
 					previous[i]=p-Vector3(v.x*0.72,-v.y*0.073,v.z*0.72)
-			var limit:=3.17-radius
+			var limit:=(4.82 if street else 3.17)-radius
 			for axis in [0,2]:
 				if absf(p[axis])>limit:
-					rope=true
+					rope=not street
 					p[axis]=signf(p[axis])*limit
 					previous[i][axis]=p[axis]+v[axis]*0.19
 			points[i]=p

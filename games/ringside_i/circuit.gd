@@ -1,0 +1,187 @@
+extends RefCounted
+
+# Last Bell. The opponent index is shared by the story, the exhibition
+# picker, the model builder and the corner's scouting report.
+const E=preload("edition.gd")
+const F=preload("fighter.gd")
+const SPEEDS=[60,75,90,100]
+const NAMES=["FUSE","KITE","OX","VESPER","SWITCH","CROWN"]
+const FULL=["MACK DOYLE","ELI SOTO","DARIUS HOLT","LEON VALE","REN ITO","AMOS REED"]
+const STYLE=["Pressure fighter","Outside boxer","Body puncher","Counterpuncher","Combination fighter","City champion"]
+const INK=["cf2422","19bca0","f38b2c","a574e8","e0e6eb","efb83e"]
+const PLACE=["WARD NINE GYM","PIER 14","THE FOUNDRY","NORTH HALL","STATION EAST","CIVIC ARENA"]
+const TITLE=["The spare key","On the ropes","Night shift","The old corner","A seat for two","Last bell"]
+const STORY=[
+"Coach left you the keys to Ward Nine and six weeks of unpaid rent. Mack, your old sparring partner, has a way into the city tournament. One problem. He wants the same spot.",
+"Mack rides with you to the docks. The purse here will keep the lights on for a week. Across the ring, Eli Soto is already moving. The boards squeak twice before every jab.",
+"The night crew have pooled their overtime to back Darius Holt. You used to work that line. When your name comes over the speakers, half the floor starts banging on the rails.",
+"Leon Vale once held the pads for both you and Amos Reed. Tonight he brings out Coach’s old towel. ‘You still drop that right when you get tired, Brass.’",
+"Two tickets for the final are taped inside your locker. One has your name on it. The other says Coach. Ren Ito is the last man between you and a chance to use them.",
+"Amos left Ward Nine with a title belt. You stayed to teach the kids. Now your old teammate waits under the house lights. On the empty seat beside Mack sits Coach’s towel."
+]
+const AFTER=[
+"Mack hands you the entry pass. ‘I’m driving. You never could park at the pier.’",
+"The first check clears. Back at the gym the old neon sign flickers on, one letter at a time.",
+"A steel lunch tin comes down from the stands. Inside are twenty folded bills and a note. ‘Buy the kids some gloves.’",
+"Vale throws you the towel. ‘He taught you both the same jab. You learned to wait.’",
+"Ito signs the second ticket. ‘Make him fight you in the middle.’ Mack slips it into his coat.",
+"Amos helps you buckle the belt. At dawn the rent is paid, the doors are open and two former rivals are holding pads for a line of kids. Mack finally gets his own key."
+]
+const TIP=["Double the jab. Catch his right hook on your left glove.","Cut off his retreat. Step in as the second jab comes back.","Protect the ribs. Step back before the rising right.","Draw his reply with a single jab and catch the hook.","Cover through the burst. He pauses after the uppercut.","Watch the first shot. Reed changes his finish every exchange."]
+const GOAL=["Land 4 jabs","Land 3 body shots","Land 2 uppercuts","Land a counter","Land 2 power shots","Win by knockout"]
+const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power hits","Parries" if E.FIRST else "Pump blocks"]
+const SAVE="user://last_bell_v1.cfg"
+var path:=SAVE
+var speed:=90
+# Roster picks for each corner and each player's right-stick layout.
+var picks:=[0,1]
+var layouts:=[1,1] if E.FIRST else [0,0]
+var high_up:=1
+# Background music on (1) or off (0).
+var music:=1
+var cleared:=0
+var badges:=0
+var wins:=0
+var losses:=0
+var draws:=0
+var kos:=0
+var lifetime_hits:=0
+var fastest:=0
+var selected:=0
+var chapter:=-1
+var rival:=0
+var completed:=false
+var valid_save:=true
+var result:=0
+var knockout:=false
+var medal:=false
+var elapsed:=0
+var stats:=[]
+var thrown:=[0,0]
+
+func restore():
+	if path=="" or not FileAccess.file_exists(path): return
+	var cfg:=ConfigFile.new()
+	if cfg.load(path)!=OK:
+		valid_save=false
+		return
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
+		var v=cfg.get_value("career",key,get(key))
+		if typeof(v)==TYPE_INT and v>=0: set(key,v)
+	# 0.3 defaulted to 75% pace. Move old saves to full speed once.
+	if cfg.get_value("career","pace_v",0)!=1 and speed==75: speed=100
+	# 0.5 makes R1 + right stick up the high guard by default, as in the
+	# console game. Move old saves over once; the drill menu can switch back.
+	if cfg.get_value("career","guard_v",0)!=1: high_up=1
+	for i in 2:
+		var p=cfg.get_value("career","pick%d"%i,picks[i])
+		if typeof(p)==TYPE_INT and p>=0 and p<15: picks[i]=p
+		var l=cfg.get_value("career","layout%d"%i,layouts[i])
+		if typeof(l)==TYPE_INT and l>=0 and l<3: layouts[i]=l
+	cleared=mini(6,cleared)
+	selected=mini(5,selected)
+	high_up=mini(high_up,1)
+	if speed not in SPEEDS: speed=100
+
+func store_record():
+	if path=="" or not valid_save: return
+	var cfg:=ConfigFile.new()
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
+		cfg.set_value("career",key,get(key))
+	cfg.set_value("career","pace_v",1)
+	cfg.set_value("career","guard_v",1)
+	for i in 2:
+		cfg.set_value("career","pick%d"%i,picks[i])
+		cfg.set_value("career","layout%d"%i,layouts[i])
+	valid_save=cfg.save(path)==OK
+
+func reset():
+	completed=false
+	result=0
+	medal=false
+	knockout=false
+	stats=[[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]]
+	thrown=[0,0]
+
+func impact(i:int,attacker,victim):
+	if victim.defended():
+		stats[1-i][1]+=1
+		if victim.event in ["PARRY","PUMP"]: stats[1-i][7]+=1
+		return
+	stats[i][0]+=1
+	if victim.event=="COUNTER": stats[i][2]+=1
+	if attacker.body: stats[i][3]+=1
+	if attacker.kind==0: stats[i][4]+=1
+	if attacker.kind in [4,5]: stats[i][5]+=1
+	if attacker.power: stats[i][6]+=1
+
+func goal(id:int) -> bool:
+	var row=stats[0]
+	return [row[4]>=4,row[3]>=3,row[5]>=2,row[2]>=1,row[6]>=2,knockout and result==1][id]
+
+func finalize(scene):
+	if completed: return
+	completed=true
+	elapsed=scene.frame
+	knockout=scene.bare or minf(scene.a.hp,scene.b.hp)<=0
+	if scene.bare:
+		result=int(scene.a.finish!="")-int(scene.b.finish!="")
+	elif not knockout and scene.round_scores.size()==E.ROUNDS:
+		result=signi(scene.cards[0]-scene.cards[1])
+	else:
+		result=signi(int(scene.a.hp>scene.b.hp)-int(scene.b.hp>scene.a.hp))
+	# Local matches have a scorecard, but only solo wins count on the record.
+	if scene.mode!=0: return
+	lifetime_hits+=stats[0][0]
+	if result==1:
+		wins+=1
+		if knockout:
+			kos+=1
+			if fastest==0 or elapsed<fastest: fastest=elapsed
+		if chapter>=0:
+			cleared=maxi(cleared,chapter+1)
+			medal=goal(chapter)
+			if medal: badges|=1<<chapter
+	elif result<0: losses+=1
+	else: draws+=1
+	store_record()
+
+static func clock(ticks:int) -> String:
+	return "%d:%02d"%[ticks/3600,(ticks/60)%60]
+
+# Each corner uses a different cycle, preferred range, defensive habit
+# and set of combinations. Entries are [time, punch, modifiers].
+const PATTERNS=[
+	[[34,0,0],[56,3,0],[111,2,1],[142,1,0]],
+	[[24,0,0],[41,0,0],[58,1,0],[119,0,0],[138,1,4]],
+	[[29,2,1],[54,3,1],[88,5,4],[144,1,1]],
+	[[36,0,0],[66,2,4],[122,1,0],[148,4,0]],
+	[[25,0,0],[40,0,0],[57,5,0],[106,1,0],[128,2,0],[151,5,4]],
+	[[22,0,0],[39,1,1],[63,3,4],[103,0,0],[119,0,0],[136,5,4]]]
+func corner(scene,dir:Vector3,dist:float):
+	var id:=rival
+	var f=scene.b
+	var period:int=[225,196,210,188,182,171][id]
+	var t:int=scene.frame%period
+	var lap:int=scene.frame/period
+	var lateral:=dir.cross(Vector3.UP)*(1 if lap%2 else -1)
+	var near:float=[0.94,1.04,0.81,0.94,0.87,0.93][id]
+	if f.gas<23: return [lateral*0.36-dir*0.44,-1,F.BLOCK]
+	if dist>near+0.21: return [dir*0.96,-1,0]
+	if id in [3,5] and scene.a.tick>=3 and not scene.a.spent and f.tick<0 and (lap+scene.frame-scene.a.tick)%5!=0:
+		var read:int=scene.a.read_direction()
+		var flag:=F.BLOCK
+		if E.FIRST and scene.a.body: flag|=F.LOW_COVER
+		elif E.FIRST and lap%2==1: flag|={-1:F.LEFT_COVER,1:F.RIGHT_COVER,2:F.CHIN_COVER}.get(read,0)
+		return [Vector3.ZERO,-1,flag]
+	for entry in PATTERNS[id]:
+		if entry[0]!=t: continue
+		var shot:int=entry[1]
+		if id==5 and t in [63,136]: shot=[3,4,2,5][(lap+int(t==136))%4]
+		return [dir*0.52 if dist>near else Vector3.ZERO,shot,entry[2]]
+	if t>period-23: return [lateral*0.57-dir*0.36,-1,F.BLOCK]
+	if id==1 and t in range(73,95): return [-dir*0.61+lateral*0.38,-1,0]
+	if id==3 and t==86: return [Vector3.ZERO,-1,F.ROLL_LEFT]
+	if dist>near: return [dir*0.63,-1,0]
+	if t<17 or (t>=81 and t<99 and id!=2): return [lateral*0.42,-1,F.BLOCK]
+	return [lateral*0.19,-1,0]

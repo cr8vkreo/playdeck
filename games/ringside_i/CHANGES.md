@@ -1,0 +1,74 @@
+# Ringside release notes
+
+## 0.9.0 • Playdeck editions
+
+- City Gloves has independent manual height, side and lean inputs. Angle the right stick down toward a body hook. Let the gloves settle before reversing.
+- After Dark uses reactive blocking. Releasing for three fight ticks rearms a fresh block. The first punch caught in the next twelve ticks costs less stamina. A continuous hold reduces reaction speed and risks guard penetration.
+- Both editions use textbook, cross-arm and shoulder-roll poses. In After Dark they also respond differently under pressure. The shell handles hooks better than straights. Cross-arm coverage struggles with body work. Textbook is vulnerable to the rising right.
+- Light stick pressure shifts weight in place. Committed steps carry more momentum. A near miss on a well-timed retreat or sidestep opens a counter.
+- Street spectators and worn surfaces share a mesh per wall. New menu ink, camera drift, skin highlights and street lighting.
+- Includes the 0.8.0 split, three rounds, two street rulesets, fifteen fighters and separate local saves.
+
+## 0.7.0 (build 35)
+
+**The original fighters are back, sharper**
+- The realistic bodies from 0.6.0 are gone; the sculpted Ringside fighters are back.
+- Smoother, more human shapes: every body part is rounded out, the pecs sit flat on the chest, and traps slope from the neck to the shoulders.
+- Real surface detail: skin has pores and natural tone variation, trunks have a satin sheen and a fine weave, gloves and boots look like glossy leather, and hair has strands. The PERFORMANCE graphics setting turns the detail off for speed.
+
+**Sound**
+- No more crowd noise.
+- A laid-back hip-hop beat plays instead: quiet during the fight, a little louder in the menus. Turn it on or off with MUSIC in the main or pause menu.
+
+**Loading screens**
+- A fight card shows before each fight with both fighters' names, the mode and a tip. Press any button to skip it.
+
+## 0.6.0 (build 34)
+
+**Real fighters instead of blocks**
+- Every fighter now has a realistic human body with a real face, skin texture, eyes and brows, built from MakeHuman's free CC0 models.
+- Each fighter has their own build: OX is heavy, KITE lean and tall, CROWN broad. Skin tones match the roster colours.
+- Bodies bend smoothly at the shoulders, elbows, hips and knees, and follow the same punches, slips and knockdowns as before.
+- Kept fast for the head unit: about 2,300 triangles per fighter, fewer than the old blocky model.
+
+## 0.5.1 (build 33)
+
+- The fight camera sits further back and a little higher, like a TV broadcast. Both fighters stay in view head to toe, and the camera no longer pushes in hard on every exchange.
+
+## 0.5.0 (build 32)
+
+**Guard and parries, closer to the console game**
+- Hold R1 and push the right stick up for a tight high guard. It no longer throws a jab.
+- The high guard blocks straights and uppercuts, and parries uppercuts. R1 + down still parries uppercuts too.
+- Parries are now timed: push the direction just as the punch comes. A parry is only live for about a quarter second after your guard gets there. Held longer, it is an ordinary block. The HUD shows PARRY while it is live.
+- On keyboard, Space + Z is the high guard.
+
+**Sound**
+- Recorded punch impacts and swings replace most of the synthesised sounds. Jabs, power shots, body shots and blocked punches each have their own hit. Knockdowns land with a deep thud. The sounds are CC0 (free for any use).
+
+## 0.4.0 (build 31)
+
+**Punching feels right**
+- New default stick layout, **Classic**: flick forward for a straight, sideways for a hook, down for an uppercut. Each lane is wide, so a punch counts even if your angle is off. Roll the stick from one side to the other to chain a jab into a cross.
+- A light flick is enough. Punches start within two frames.
+- Fight pace now defaults to full speed. Slow motion only kicks in on big shots and counters, so the action never stalls under your thumb.
+- Full Spectrum and Total Control are still available under Punch Control.
+
+**Roster select**
+- Player vs CPU and Player vs Player now open a fighter select screen with seven fighters: Brass, Fuse, Kite, Ox, Vesper, Switch and Crown.
+- Each fighter has their own power, hand speed, chin and stamina. The CPU fights in the style of the fighter it plays.
+- Crown unlocks when you finish Last Bell. Mirror matches give the second fighter a different kit colour.
+
+**Bare knuckle: one clean strike**
+- **Focus**: stand still with your hands down to build focus. The next clean head shot ends the fight (FOCUS STRIKE). Moving, guarding or getting hit breaks it.
+- **Caught**: land a power shot while your opponent is winding up and it ends the fight.
+- **Wounds**: blocking a power shot hurts that arm, and it punches slower and weaker. Clean power body shots crack ribs, which drain stamina and slow footwork.
+- A new HUD shows each fighter's arms, ribs and focus meter. A chime sounds when a fighter is fully focused.
+- The CPU now plays the standoff: it rushes you when you are focused and looks for its own opening.
+
+**Look and sound**
+- Bigger hip and shoulder turn on hooks and power shots. Speed smears trail fast punches, and an impact burst flashes at the point of contact.
+- New sound layers: bare skin smack, a deep thump under heavy shots, the focus chime, and menu clicks.
+
+**Launcher**
+- A loading splash, menu sounds, a slowly drifting hero image, and per-game play time with when you last played.
