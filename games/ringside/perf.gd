@@ -4,9 +4,8 @@ extends Control
 # frames miss the 60 Hz deadline and probes one step up after a long clean
 # run. A level that failed a probe becomes the ceiling for the session.
 
-# RETRO is a PS1-style look: low resolution, 15-bit colour, wobbly vertices.
-enum {AUTO, CINEMATIC, PERFORMANCE, RETRO}
-const NAMES := ["AUTO", "CINEMATIC", "PERFORMANCE", "RETRO"]
+enum {AUTO, CINEMATIC, PERFORMANCE}
+const NAMES := ["AUTO", "CINEMATIC", "PERFORMANCE"]
 # [3D render scale, reduced effects]. 0.667 of 1920 x 1200 is 1280 x 800.
 const LADDER := [[1.0, false], [0.85, false], [0.75, false], [0.667, false], [0.667, true], [0.55, true]]
 const DEADLINE := 1.0/60.0*1.45
@@ -37,7 +36,6 @@ func _ready():
 	scene = get_parent().get_parent()
 	mouse_filter = MOUSE_FILTER_IGNORE
 	if OS.has_feature("mobile"): level = 3
-	quality = clampi(scene.circuit.quality, AUTO, RETRO)
 	apply()
 
 func active() -> bool:
@@ -48,25 +46,19 @@ func label() -> String:
 	return NAMES[quality]
 
 func cycle():
-	set_quality((quality+1)%NAMES.size())
+	set_quality((quality+1)%3)
 
 func set_quality(value:int):
 	quality = value
-	scene.circuit.quality = value
-	scene.circuit.store_record()
 	settle = SETTLE
 	clean = 0
 	probing = 0
 	apply()
 
 func apply():
-	scene.set_retro(quality == RETRO)
 	match quality:
 		CINEMATIC: scene.set_reduced(false)
 		PERFORMANCE: scene.set_reduced(true)
-		RETRO:
-			scene.set_reduced(true)
-			get_viewport().scaling_3d_scale = 0.5
 		AUTO:
 			scene.set_reduced(LADDER[level][1])
 			get_viewport().scaling_3d_scale = LADDER[level][0]
