@@ -537,7 +537,7 @@ func _draw():
 		pair=["IN YOUR CORNER","Change pace here, or use Punch Control to try a different right-stick layout."]
 	else:
 		pair=[
-			["BARE KNUCKLE" if bare else "BOXING","Win with one exposed power shot or a clean three-hit combination worth 17 damage." if bare else "Box for three minutes. Win by knockout or lead on health at the bell."],
+			["BARE KNUCKLE" if bare else "BOXING","One clean strike ends it. Stand still to build focus, catch them winding up, or land a big combination. Blocked power shots wound arms." if bare else "Box for three minutes. Win by knockout or lead on health at the bell."],
 			["EXHIBITION","Pick any fighter from the roster for either corner, then fight the CPU."],
 			["LOCAL PLAY","One controller plays Red. With two, the first plays Blue. You can also share the keyboard."],
 			["LAST BELL    /    SIX FIGHTS","Save the gym that raised you. Follow Brass from his first qualifier to the city title."],

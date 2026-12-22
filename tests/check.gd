@@ -50,8 +50,9 @@ func run():
 		lib.select(id)
 		lib.low=true
 		lib.launch()
-		await process_frame
-		await process_frame
+		for f in 10:
+			await process_frame
+			if lib.game: break
 		check(lib.playing and lib.game!=null,id+" started")
 		if id=="ringside":
 			lib.game.start_match(0,false)

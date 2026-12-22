@@ -35,6 +35,13 @@ var picker:FileDialog
 var inbox:=""
 var next_scan:=0
 var stamps:={}
+# Interface sounds, synthesised so the launcher ships no audio files.
+var click:=AudioStreamPlayer.new()
+var tap:AudioStreamWAV
+var go:AudioStreamWAV
+var started_at:=0
+var hero:TextureRect
+var splash:Control
 
 
 func _ready():
@@ -57,7 +64,46 @@ func _ready():
 	inbox=wifi.config.get_value("host","inbox","")
 	low=wifi.config.get_value("display","low",low)
 	Engine.max_fps=30
+	tap=tone(1500.0,0.045,140.0)
+	go=tone(660.0,0.26,9.0,1.5)
+	click.volume_db=-17
+	add_child(click)
+	get_viewport().gui_focus_changed.connect(func(_c): sound(tap))
 	refresh()
+
+func tone(freq:float,seconds:float,decay:float,step:=1.0) -> AudioStreamWAV:
+	var rate:=22050
+	var count:=int(rate*seconds)
+	var data:=PackedByteArray()
+	data.resize(count*2)
+	for i in count:
+		var t:=float(i)/rate
+		var f:=freq*(step if t>seconds*0.3 else 1.0)
+		var v:=sin(TAU*f*t)*exp(-t*decay)*minf(1,t*800)*minf(1,(count-i)/120.0)
+		data.encode_s16(i*2,int(20000*v))
+	var wav:=AudioStreamWAV.new()
+	wav.format=AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate=rate
+	wav.data=data
+	return wav
+
+func sound(stream):
+	if playing or DisplayServer.get_name()=="headless": return
+	click.stream=stream
+	click.play()
+
+# Play time per game, kept beside the launcher settings.
+func stats(id) -> Dictionary:
+	return wifi.config.get_value("stats",id,{"last":0,"seconds":0,"plays":0})
+
+func played_text(id) -> String:
+	var st:=stats(id)
+	if st.plays==0: return "Not played yet"
+	var minutes:int=int(st.seconds/60)
+	var span:="%d h %02d m"%[minutes/60,minutes%60] if minutes>=60 else "%d min"%maxi(1,minutes)
+	var days:int=int((Time.get_unix_time_from_system()-st.last)/86400)
+	var when:="today" if days<1 else ("yesterday" if days<2 else "%d days ago"%days)
+	return "Played "+when+"     /     "+span
 
 func on_change():
 	if playing: return
@@ -195,7 +241,19 @@ func library():
 	var d=vault.installed[selected]
 	panel(43,121,1194,386,PANEL,18)
 	var art=ART.get(selected,ICON)
-	image_at(art,537,121,700,386)
+	var clip=Control.new()
+	clip.clip_contents=true
+	clip.position=Vector2(537,121)
+	clip.size=Vector2(700,386)
+	clip.mouse_filter=MOUSE_FILTER_IGNORE
+	ui.add_child(clip)
+	hero=image_at(art,0,0,700,386)
+	ui.remove_child(hero)
+	clip.add_child(hero)
+	hero.pivot_offset=Vector2(470,193)
+	var drift=hero.create_tween().set_loops()
+	drift.tween_property(hero,"scale",Vector2.ONE*1.06,9.0).set_trans(Tween.TRANS_SINE)
+	drift.tween_property(hero,"scale",Vector2.ONE,9.0).set_trans(Tween.TRANS_SINE)
 	var gradient=GradientTexture2D.new()
 	gradient.gradient=Gradient.new()
 	gradient.gradient.colors=PackedColorArray([PANEL,Color(PANEL,0)])
@@ -207,6 +265,7 @@ func library():
 	focus_target=button(83,403,185,65,"Play",launch,true)
 	button(282,403,162,65,"Controls",show_info)
 	label(465,405,122,60,"v"+d.version,18,MUTED)
+	label(84,470,450,30,played_text(selected),15,MUTED)
 	if wifi.pending.has(selected): button(1003,142,211,50,"Update ready",change.bind(1))
 	label(45,523,700,45,"My games",25,Color.WHITE,true)
 	var ids=vault.installed.keys()
@@ -450,13 +509,36 @@ func launch():
 		note="Installing an update. Wait for it to finish."
 		refresh()
 		return
+	sound(go)
 	playing=true
-	ui.hide()
 	get_viewport().gui_release_focus()
+	splash=Control.new()
+	splash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade=ColorRect.new()
+	shade.color=INK
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	splash.add_child(shade)
+	var name=Label.new()
+	name.text=vault.installed[selected].title.to_upper()
+	name.add_theme_font_override("font",title_font)
+	name.add_theme_font_size_override("font_size",64)
+	name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	name.position=Vector2(0,330)
+	name.size=Vector2(1280,90)
+	splash.add_child(name)
+	var bar=ColorRect.new()
+	bar.color=MINT
+	bar.position=Vector2(560,438)
+	bar.size=Vector2(160,4)
+	splash.add_child(bar)
+	add_child(splash)
 	call_deferred("start_game")
 
 func start_game():
+	await get_tree().process_frame
 	game=vault.open_game(selected)
+	if is_instance_valid(splash): splash.queue_free()
+	ui.hide()
 	if not game:
 		playing=false
 		note=vault.error
@@ -478,6 +560,7 @@ func start_game():
 	pad.with_touch=selected in ART
 	pad.leave.connect(leave)
 	overlay.add_child(pad)
+	started_at=Time.get_ticks_msec()
 
 func leave():
 	if not playing or not game or not pad.enabled: return
@@ -486,6 +569,12 @@ func leave():
 	call_deferred("finish_game")
 
 func finish_game():
+	var st:=stats(selected)
+	st.plays+=1
+	st.seconds+=int((Time.get_ticks_msec()-started_at)/1000)
+	st.last=int(Time.get_unix_time_from_system())
+	wifi.config.set_value("stats",selected,st)
+	wifi.config.save("user://wifi.cfg")
 	overlay.free()
 	game.free()
 	game=null

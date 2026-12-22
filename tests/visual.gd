@@ -17,7 +17,9 @@ func run():
 	await photo("wifi")
 	lib.change(0)
 	lib.launch()
-	await process_frame
+	for f in 10:
+		await process_frame
+		if lib.game: break
 	await process_frame
 	await photo("spar")
 	lib.leave()
@@ -25,7 +27,9 @@ func run():
 	lib.select("ringside")
 	lib.low=true
 	lib.launch()
-	await process_frame
+	for f in 10:
+		await process_frame
+		if lib.game: break
 	await process_frame
 	await photo("ring")
 	lib.game.start_match(0,false)
