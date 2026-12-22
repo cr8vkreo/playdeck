@@ -145,11 +145,17 @@ jobs:
         run: |
           out="$RUNNER_TEMP/launcher"
           tag="v${{ steps.launcher.outputs.version }}"
-          files=$(ls "$out"/Playdeck-Android.apk "$out"/Playdeck-Linux.x86_64 "$out"/Playdeck-Ubuntu.tar.gz \
-            "$out"/Playdeck-Windows.zip "$out"/Playdeck-macOS.zip 2>/dev/null)
+          # Upload whichever builds exist: Android needs the optional keystore
+          # secrets, and Windows or macOS may fail to export.
+          files=()
+          for name in Playdeck-Android.apk Playdeck-Linux.x86_64 Playdeck-Ubuntu.tar.gz Playdeck-Windows.zip Playdeck-macOS.zip; do
+            if [ -f "$out/$name" ]; then files+=("$out/$name"); fi
+          done
+          if [ ${#files[@]} -eq 0 ]; then echo "::error::No launcher builds were produced."; exit 1; fi
+          echo "Uploading: ${files[*]##*/}"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Playdeck $tag" --notes "Playdeck launcher $tag" --latest
-          gh release upload "$tag" $files --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Build the feed
         run: |
