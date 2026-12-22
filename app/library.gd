@@ -9,7 +9,6 @@ const ICON=preload("icon.svg")
 var vault=preload("vault.gd").new()
 var wifi=preload("wifi.gd").new()
 var releases=preload("releases.gd").new()
-var repo_edit:LineEdit
 var playing=false
 var game
 var overlay
@@ -55,7 +54,7 @@ func _ready():
 	add_child(wifi)
 	wifi.setup(vault)
 	add_child(releases)
-	releases.setup(wifi.config)
+	releases.setup(wifi.config,vault)
 	releases.changed.connect(on_change)
 	last_ip=wifi.address
 	last_code=wifi.code
@@ -108,7 +107,6 @@ func played_text(id) -> String:
 func on_change():
 	if playing: return
 	if tab==2 and is_instance_valid(ip) and (ip.has_focus() or pin.has_focus()): return
-	if tab==3 and is_instance_valid(repo_edit) and repo_edit.has_focus(): return
 	call_deferred("refresh")
 
 func _notification(what):
@@ -208,7 +206,10 @@ func refresh():
 	panel(0,0,1280,800,INK,0)
 	image_at(ICON,38,17,66,66)
 	label(108,15,245,66,"PLAYDECK",32,Color.WHITE,true).add_theme_font_override("font",title_font)
-	var total=wifi.pending.size()+int(releases.latest!="")
+	var waiting=wifi.pending.keys()
+	for id in releases.offers:
+		if not waiting.has(id): waiting.append(id)
+	var total=waiting.size()+int(releases.latest!="")
 	for i in 3:
 		var x=407+i*151
 		button(x,21,143,56,["Library","Updates"+("  "+str(total) if total else ""),"Wi-Fi"][i],change.bind(i),false,true)
@@ -266,7 +267,7 @@ func library():
 	button(282,403,162,65,"Controls",show_info)
 	label(465,405,122,60,"v"+d.version,18,MUTED)
 	label(84,470,450,30,played_text(selected),15,MUTED)
-	if wifi.pending.has(selected): button(1003,142,211,50,"Update ready",change.bind(1))
+	if wifi.pending.has(selected) or releases.offers.has(selected): button(1003,142,211,50,"Update ready",change.bind(1))
 	label(45,523,700,45,"My games",25,Color.WHITE,true)
 	var ids=vault.installed.keys()
 	var pages=ceili(ids.size()/3.0)
@@ -279,7 +280,7 @@ func library():
 		panel(x,581,386,121,CARD if id==selected else PANEL)
 		image_at(ART.get(id,ICON),x+13,594,132,95)
 		label(x+161,598,216,46,data.title,23,Color.WHITE,true)
-		label(x+161,645,216,34,"Update ready" if wifi.pending.has(id) else "v"+data.version,17,MINT if id==selected else MUTED)
+		label(x+161,645,216,34,"Update ready" if wifi.pending.has(id) or releases.offers.has(id) else "v"+data.version,17,MINT if id==selected else MUTED)
 		var target=button(x,581,386,121,"",select.bind(id),false,true)
 		target.add_theme_stylebox_override("normal",box(Color.TRANSPARENT,13,MINT if id==selected else Color.TRANSPARENT,2))
 		target.add_theme_stylebox_override("hover",box(Color("ffffff0c"),13,MINT,2))
@@ -313,35 +314,30 @@ func flip(update,pages):
 	refresh()
 
 func launcher_updates():
-	label(45,120,900,66,"Playdeck   /   Launcher updates",36,Color.WHITE,true)
+	label(45,120,900,66,"Playdeck   /   Online updates",36,Color.WHITE,true)
 	button(982,127,253,56,"Game updates",change.bind(1))
 	panel(45,211,1190,337,PANEL)
 	label(78,237,1040,44,"Installed   v"+releases.installed+"      /      "+OS.get_name(),23,MINT,true)
-	label(78,292,1010,38,"GitHub repository",19,MUTED)
-	repo_edit=edit(78,338,763,"owner/repository",releases.repo)
-	repo_edit.max_length=160
-	repo_edit.text=releases.repo
-	repo_edit.text_submitted.connect(func(_text): check_launcher())
-	focus_target=button(869,338,322,65,"Checking…" if releases.busy else "Save and check",check_launcher,true)
-	focus_target.disabled=releases.busy
-	if releases.busy: focus_target=null
-	label(78,418,1080,92,releases.info,21,Color.WHITE,false,true)
-	if releases.repo!="":
-		if releases.asset!="": button(45,572,313,63,"Download v"+releases.latest,releases.browse.bind(true),true)
-		button(377,572,259,63,"Open Releases",releases.browse.bind(false))
-		button(655,572,250,63,"Disconnect",releases.clear)
-	label(47,659,1170,106,"Use a trusted Playdeck repository. Public releases are checked when Playdeck opens. Private releases require browser sign-in. Install over the existing app to keep local data.",19,MUTED,false,true)
-
-func check_launcher():
-	repo_edit.release_focus()
-	releases.check(repo_edit.text)
+	label(78,292,1080,110,releases.info,22,Color.WHITE,false,true)
+	if releases.restart_ready:
+		focus_target=button(78,428,330,65,"Restart Playdeck",releases.restart,true)
+	elif releases.latest!="":
+		var word="Download and install" if OS.get_name()=="Android" else ("Update and restart" if OS.get_name()=="Linux" else "Download")
+		focus_target=button(78,428,380,65,word+"   v"+releases.latest,releases.download_launcher,true)
+	else:
+		focus_target=button(78,428,300,65,"Checking…" if releases.busy else "Check now",releases.check,true)
+	if releases.busy: focus_target.disabled=true
+	button(478,428,420,65,"Automatic game updates   /   "+("On" if releases.auto else "Off"),func(): releases.set_auto(not releases.auto))
+	label(47,580,1170,170,"Playdeck checks for updates on its own whenever this device is online. Game updates install in the background and never interrupt a fight. Every download is checked against your publisher signature before it is used. Undo any game update under Game updates. On Android, Playdeck updates need one tap on Install. Your games and saves stay.",19,MUTED,false,true)
 
 func updates():
-	button(680,132,310,59,"Launcher"+("   •   v"+releases.latest if releases.latest!="" else " updates"),change.bind(3),releases.latest!="")
+	button(680,132,310,59,"Playdeck"+("   •   v"+releases.latest if releases.latest!="" else " online"),change.bind(3),releases.latest!="")
 	label(44,124,520,65,"Game updates",38,Color.WHITE,true)
 	label(45,193,1180,46,wifi.status,20,MUTED)
 	focus_target=button(1009,132,226,59,"Check for updates" if wifi.address!="" else "Connect host",check_feed,true)
 	var ids=wifi.pending.keys()
+	for id in releases.offers:
+		if not ids.has(id): ids.append(id)
 	for id in vault.installed:
 		if not ids.has(id): ids.append(id)
 	var pages=ceili(ids.size()/3.0)
@@ -349,14 +345,17 @@ func updates():
 	for i in mini(3,ids.size()-update_page*3):
 		var id=ids[update_page*3+i]
 		var cur=vault.installed.get(id)
-		var d=wifi.pending.get(id,cur)
+		var online=releases.offers.has(id) and not wifi.pending.has(id)
+		var d=wifi.pending.get(id,releases.offers.get(id,cur))
 		var y=253+i*147
 		panel(45,y,1190,134,PANEL)
 		image_at(ART.get(id,ICON),60,y+15,145,104)
 		label(228,y+10,315,45,d.title,24,Color.WHITE,true)
-		label(545,y+12,409,44,("Installed  "+cur.version if cur else "New game")+("     /     Available  "+d.version if wifi.pending.has(id) else ""),18,MINT)
+		label(545,y+12,409,44,("Installed  "+cur.version if cur else "New game")+("     /     Available  "+d.version if wifi.pending.has(id) or online else ""),18,MINT)
 		label(228,y+55,710,69,d.notes,18,MUTED,false,true)
-		if wifi.pending.has(id):
+		if online:
+			button(983,y+37,225,58,("Downloading…" if releases.current==id and releases.stage=="game" else ("Update" if cur else "Install")+"   "+String.humanize_size(d.size)),releases.get_game.bind(id),true)
+		elif wifi.pending.has(id):
 			button(983,y+37,225,58,("Update" if cur else "Install")+"   "+String.humanize_size(d.size),wifi.check.bind(id),true)
 		elif cur.path.begins_with("user://"):
 			button(980,y+37,230,58,("Confirm removal" if confirm_id==id else ("Undo update" if id in ART else "Remove build")),undo.bind(id))

@@ -1,0 +1,155 @@
+# Publishes signed updates to the public update repository on every push to
+# main. Players' launchers read that repository and update themselves.
+#
+# Games: every game whose build number went up is packed, signed and added to
+# the feed. Launcher: when config/version in app/project.godot is newer than
+# the published one, Android, Linux, Windows and macOS builds are exported,
+# signed and attached to a release.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   PLAYDECK_KEY               contents of DeckPrivate/catalog.pem
+#   ANDROID_KEYSTORE_BASE64    DeckPrivate/playdeck.p12, base64 encoded
+#   ANDROID_KEYSTORE_PASSWORD  contents of DeckPrivate/password
+#   UPDATES_TOKEN              token that can write to the update repository
+name: Publish updates
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: publish-updates
+env:
+  UPDATES_REPO: cr8vkreo/playdeck-updates
+  GODOT_VERSION: 4.7.2
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          PLAYDECK_KEY: ${{ secrets.PLAYDECK_KEY }}
+          UPDATES_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+        run: |
+          if [ -z "$PLAYDECK_KEY" ] || [ -z "$UPDATES_TOKEN" ]; then
+            echo "::error::Add the PLAYDECK_KEY and UPDATES_TOKEN repository secrets. See START-HERE.md, Online updates."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$PLAYDECK_KEY" > "$RUNNER_TEMP/catalog.pem"
+
+      - name: Get the update repository
+        env:
+          UPDATES_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+        run: |
+          git clone "https://x-access-token:${UPDATES_TOKEN}@github.com/${UPDATES_REPO}.git" updates
+          cd updates
+          git checkout -B main
+          git config user.name "Playdeck publisher"
+          git config user.email "actions@users.noreply.github.com"
+
+      - name: Is there a new launcher version?
+        id: launcher
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import base64, json, pathlib, re
+          version = re.search(r'config/version="([0-9.]+)"', pathlib.Path('app/project.godot').read_text()).group(1)
+          feed = pathlib.Path('updates/feed.json')
+          old = "0.0.0"
+          if feed.exists():
+              line = json.loads(feed.read_text()).get("launcher", "")
+              if line:
+                  old = json.loads(base64.b64decode(line.split('.')[0]))["version"]
+          newer = tuple(map(int, version.split('.'))) > tuple(map(int, old.split('.')))
+          print(f"version={version}")
+          print(f"build={'yes' if newer else 'no'}")
+          EOF
+
+      - name: Install Godot
+        if: steps.launcher.outputs.build == 'yes'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q godot.zip && sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          unzip -q templates.tpz
+          mv templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          short=$(echo "$GODOT_VERSION" | cut -d. -f1,2)
+          mkdir -p "$HOME/.config/godot"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+          cat > "$HOME/.config/godot/editor_settings-${short}.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          export/android/debug_keystore = "$RUNNER_TEMP/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Build the launcher
+        if: steps.launcher.outputs.build == 'yes'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -eu
+          out="$RUNNER_TEMP/launcher"
+          mkdir -p "$out/Windows" "$out/Ubuntu"
+          cd app
+          godot --headless --import >/dev/null 2>&1 || true
+          godot --headless --export-release Linux "$out/Ubuntu/Playdeck.x86_64"
+          cp "$out/Ubuntu/Playdeck.x86_64" "$out/Playdeck-Linux.x86_64"
+          cp ../START-HERE.md "$out/Ubuntu/"
+          (cd "$out" && tar -czf Playdeck-Ubuntu.tar.gz Ubuntu)
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+            umask 077
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/playdeck.p12"
+            godot --headless --export-release 'Android ATOTO' "$RUNNER_TEMP/unsigned.apk"
+            "$bt/zipalign" -f -P 16 4 "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" sign --ks "$RUNNER_TEMP/playdeck.p12" --ks-key-alias playdeck \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$out/Playdeck-Android.apk" "$RUNNER_TEMP/aligned.apk"
+            "$bt/apksigner" verify "$out/Playdeck-Android.apk"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, so no Android launcher was built."
+          fi
+          if godot --headless --export-release 'Windows Desktop' "$out/Windows/Playdeck.exe"; then
+            (cd "$out" && zip -qr Playdeck-Windows.zip Windows)
+          else echo "::warning::Windows export failed."; fi
+          godot --headless --export-release macOS "$out/Playdeck-macOS.zip" || echo "::warning::macOS export failed."
+          ls -la "$out"
+
+      - name: Publish the launcher release
+        if: steps.launcher.outputs.build == 'yes'
+        env:
+          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+        run: |
+          out="$RUNNER_TEMP/launcher"
+          tag="v${{ steps.launcher.outputs.version }}"
+          files=$(ls "$out"/Playdeck-Android.apk "$out"/Playdeck-Linux.x86_64 "$out"/Playdeck-Ubuntu.tar.gz \
+            "$out"/Playdeck-Windows.zip "$out"/Playdeck-macOS.zip 2>/dev/null)
+          gh release view "$tag" --repo "$UPDATES_REPO" >/dev/null 2>&1 || \
+            gh release create "$tag" --repo "$UPDATES_REPO" --title "Playdeck $tag" --notes "Playdeck launcher $tag" --latest
+          gh release upload "$tag" $files --repo "$UPDATES_REPO" --clobber
+
+      - name: Build the feed
+        run: |
+          args=()
+          if [ "${{ steps.launcher.outputs.build }}" = yes ]; then args=(--launcher "$RUNNER_TEMP/launcher"); fi
+          python3 tools/publish.py updates "${args[@]}" --key "$RUNNER_TEMP/catalog.pem"
+
+      - name: Push the feed
+        run: |
+          cd updates
+          [ -f README.md ] || printf '# Playdeck updates\n\nSigned game packages and launcher builds for Playdeck. Playdeck checks this repository on its own and verifies every file before using it.\n' > README.md
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing new to publish."; exit 0; fi
+          git commit -qm "Publish ${GITHUB_SHA::7}"
+          git push origin main
+
+      - name: Remove secrets from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/catalog.pem" "$RUNNER_TEMP/playdeck.p12"

@@ -1,0 +1,77 @@
+"""Build the online update feed in a checkout of the public update repository.
+
+  python3 tools/publish.py OUT [--launcher DIR] [--key PEM]
+
+Packs the newest build of every game under games/ into OUT/decks/, keeps the
+launcher entry already in OUT/feed.json unless --launcher names a folder of
+freshly built launcher files, and writes OUT/feed.json. It stops if a game's
+files changed but its build number did not, because players who already have
+that build would never receive the change.
+"""
+import argparse, base64, hashlib, json, os, pathlib, re, subprocess, sys
+P = pathlib.Path
+ROOT = P(__file__).resolve().parent.parent
+FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64",
+         "Windows": "Playdeck-Windows.zip", "macOS": "Playdeck-macOS.zip"}
+
+ap = argparse.ArgumentParser()
+ap.add_argument('out', type=P)
+ap.add_argument('--launcher', type=P)
+ap.add_argument('--key', type=P, default=P(os.environ.get('PLAYDECK_KEY', '../DeckPrivate/catalog.pem')))
+args = ap.parse_args()
+
+def sign(meta: bytes) -> str:
+    sig = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(args.key)], input=meta,
+                         stdout=subprocess.PIPE, check=True).stdout
+    return (base64.b64encode(meta) + b'.' + base64.b64encode(sig)).decode()
+
+def header(path: P) -> dict:
+    line = path.read_bytes().split(b'\n', 1)[0].decode()
+    meta = json.loads(base64.b64decode(line.split('.')[0]))
+    meta['line'] = line
+    return meta
+
+feed_path = args.out / 'feed.json'
+old = json.loads(feed_path.read_text()) if feed_path.exists() else {"format": 1, "games": [], "launcher": ""}
+published = {}
+for line in old.get("games", []):
+    m = json.loads(base64.b64decode(line.split('.')[0]))
+    published[m['id']] = m
+
+newest = {}
+for spec in sorted(ROOT.glob('games/*/game.json')):
+    d = json.loads(spec.read_text())
+    if d['id'] not in newest or newest[d['id']][1]['build'] < d['build']:
+        newest[d['id']] = (spec.parent, d)
+
+decks = args.out / 'decks'
+decks.mkdir(parents=True, exist_ok=True)
+lines = []
+for gid, (folder, d) in sorted(newest.items()):
+    target = decks / f"{gid}-{d['build']}.deck"
+    subprocess.run([sys.executable, str(ROOT / 'tools/pack.py'), str(folder), str(target), '--key', str(args.key)],
+                   check=True, stdout=subprocess.DEVNULL)
+    meta = header(target)
+    before = published.get(gid)
+    if before and before['build'] > meta['build']:
+        sys.exit(f"{gid}: build {meta['build']} is older than the published build {before['build']}.")
+    if before and before['build'] == meta['build'] and before['sha256'] != meta['sha256']:
+        sys.exit(f"{gid}: files changed but build is still {meta['build']}. Raise build in game.json.")
+    lines.append(meta['line'])
+    print(f"{gid} {meta['version']} build {meta['build']}")
+
+launcher = old.get("launcher", "")
+if args.launcher:
+    version = re.search(r'config/version="([0-9.]+)"', (ROOT / 'app/project.godot').read_text()).group(1)
+    files = {}
+    for platform, name in FILES.items():
+        f = args.launcher / name
+        if f.is_file():
+            files[platform] = {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(), "size": f.stat().st_size}
+    assert files, "no launcher files found"
+    meta = {"format": 2, "kind": "launcher", "version": version, "files": files}
+    launcher = sign(json.dumps(meta, separators=(',', ':'), sort_keys=True).encode())
+    print(f"launcher {version} {', '.join(files)}")
+
+feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher}, indent=1) + '\n')
+print(feed_path)

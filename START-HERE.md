@@ -1,6 +1,6 @@
 # Playdeck • Local playtest library
 
-Ringside 0.3.0 and Corner 0.1.0 are included. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
+Ringside 0.3.0 and Corner 0.1.0 are included, and newer builds arrive through online updates. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
 
 ## Install
 
@@ -13,13 +13,31 @@ Use touch or a mouse, keyboard or controller. On a pad use the D-pad to select a
 
 On Android, touch buttons appear during fights when no controller is connected. Use a controller for full analog controls. Low graphics is the default on mobile. It reduces 3D resolution, spectators and effects in Ringside. Use Graphics on the library screen to change it. Corner is a 2D game.
 
-## Update Playdeck itself
+## Online updates
 
-Install 0.2.0 over 0.1.0 once. On Android, keep the app installed and accept Update when opening the new signed APK. Uninstalling or clearing app data can erase local games and saves. On desktop close Playdeck, extract the new package into a fresh folder and open the new executable. Keep the Windows EXE and PCK together.
+Playdeck 0.3.0 and newer update themselves. Whenever the device is online, Playdeck checks the public update repository (github.com/cr8vkreo/playdeck-updates) at startup and every 30 minutes while you are in the library. Nothing needs to be typed in.
 
-In **Updates → Launcher updates**, enter the trusted GitHub repository as owner/repo, then select **Save and check**. Public stable releases are checked once at startup and on demand. The Download button opens your browser for the correct platform. You approve the installation yourself. The app never runs a downloaded installer automatically.
+- **Games** download and install in the background, never during a fight. A message appears when an update is ready. Turn this off with **Updates → Playdeck online → Automatic game updates**. Undo an update under **Game updates**.
+- **Playdeck itself**: when a new version is out, **Updates** shows **Playdeck • v…**. On Android, tap **Download and install**, then **Install** on the Android screen. The first time, Android asks you to allow Playdeck to install apps. On Ubuntu, tap **Update and restart**. On Windows and macOS the download opens in your browser.
 
-For a private repository, choose **Open Releases**, sign into GitHub in the browser and select the file matching your device. Automatic version detection needs a publicly readable release. No GitHub token is stored in Playdeck. Disconnect stops startup checks. Saving the repository sends its name to GitHub. Wi-Fi game updates stay separate.
+Every file is checked against your publisher signature before it is used. A file from anyone else is refused. Games and saves stay when Playdeck updates.
+
+Install 0.3.0 over 0.2.0 once by hand. Updates after that arrive on their own. On Android keep the app installed and accept **Update**. Uninstalling or clearing app data can erase local games and saves.
+
+### How updates get published
+
+Pushing to the main branch of the private playdeck repository runs **.github/workflows/publish.yml** on GitHub. It packs and signs every game whose build number went up. When `config/version` in app/project.godot goes up, it also builds and signs the launcher for every platform. It publishes the result to the public update repository. Only signed files go there, never source code or keys.
+
+One-time setup, done in the private repository under **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | What to paste |
+| --- | --- |
+| `PLAYDECK_KEY` | the whole text of DeckPrivate/catalog.pem |
+| `ANDROID_KEYSTORE_BASE64` | DeckPrivate/playdeck.p12 as base64 (`base64 -w0 playdeck.p12`) |
+| `ANDROID_KEYSTORE_PASSWORD` | the text in DeckPrivate/password |
+| `UPDATES_TOKEN` | a fine-grained GitHub token with **Contents: Read and write** on playdeck-updates only |
+
+Create the public repository **playdeck-updates** first. It can stay empty. To publish again without a code change, open **Actions → Publish updates → Run workflow**.
 
 ## Try an individual update
 

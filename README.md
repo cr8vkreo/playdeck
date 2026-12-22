@@ -1,12 +1,14 @@
-# Playdeck 0.2.0
+# Playdeck 0.3.0
 
 Read START-HERE.md for installation and local sharing. The Godot 4.7.2 Standard project is in app/. The Windows, Linux, macOS and Android presets share the same launcher and portable game modules. No browser or external runtime is used.
 
-## Release the launcher
+## Release the launcher and games
 
-Use a dedicated GitHub repository for Playdeck. Set visibility deliberately. Public repositories make both code and releases public. A private repository limits downloads to people with access. Use a conventional stable vMAJOR.MINOR.PATCH tag and the exact asset names Playdeck-Android.apk, Playdeck-Windows.zip, Playdeck-macOS.zip and Playdeck-Ubuntu.tar.gz. Keep other games on the .deck channel. The updater queries the latest stable release only and never downloads from a URL supplied in metadata.
+Releases are automatic. On every push to main, .github/workflows/publish.yml signs new game builds and, when the version in app/project.godot is newer than the published one, exports and signs the launcher. It publishes both to the public repository cr8vkreo/playdeck-updates: feed.json, decks/<id>-<build>.deck and launcher release assets named Playdeck-Android.apk, Playdeck-Linux.x86_64, Playdeck-Ubuntu.tar.gz, Playdeck-Windows.zip and Playdeck-macOS.zip. START-HERE.md lists the four repository secrets it needs. Keys live only in those secrets.
 
-Increment the version in app/project.godot and app/export_presets.cfg, including Android version code, then run tools/export.sh and tools/bundle.sh. The local build scripts expect a Linux workspace with DeckBuild and DeckPrivate as siblings to this checkout. Run the release test with `godot --headless --path app -s "$(realpath tests/releases.gd)"` on Linux. It uses example release metadata and makes no GitHub requests with a fresh data directory. Run the LAN test described below as well. Publish the files produced under Playdeck-v0.2.0 as release assets after pushing the source commit. Do not place signing keys in the repository.
+The launcher reads that repository through app/releases.gd. Every game header and the launcher entry in feed.json are signed with the publisher key in app/catalog.pub. Launcher downloads must match the signed size and SHA-256. Download addresses come from the fixed repository name, never from the feed. tools/publish.py builds the feed. It refuses to publish changed game files under an existing build number.
+
+To release a launcher change, increment config/version in app/project.godot and version/code and version/name in app/export_presets.cfg, then push. tools/export.sh and tools/bundle.sh still work for local builds with DeckPrivate beside this checkout. Run `bash tests/online.sh` to test the online path against a local feed signed with a throwaway key, and `godot --headless --path app -s "$(realpath tests/releases.gd)"` for the offline checks.
 
 ## Work on a game
 

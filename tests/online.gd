@@ -1,0 +1,65 @@
+extends SceneTree
+# Online updates against a feed served from this machine.
+# Run with tests/online.sh, which builds the feed with a throwaway key.
+var failures=0
+func expect(ok:bool,story):
+	if not ok:
+		push_error(story)
+		failures+=1
+	else: print("PASS ",story)
+func _initialize(): call_deferred("run")
+
+func wait(r):
+	for i in 600:
+		await process_frame
+		if not r.busy: return
+
+func run():
+	var args=OS.get_cmdline_user_args()
+	var url=args[0]
+	var pub=args[1]
+	var app=load("res://Library.tscn").instantiate()
+	root.add_child(app)
+	var r=app.releases
+	r.online=false
+	r.base=url
+	r.downloads=url+"releases/"
+	expect(r.installed=="0.3.0","launcher version")
+	r.check()
+	await wait(r)
+	expect(r.offers.is_empty() and "different publisher" in r.info,"feed from another publisher rejected")
+	var key=CryptoKey.new()
+	expect(key.load(pub,true)==OK,"test key loaded")
+	# Bundled games are signed with the real key, so with the test key the
+	# library starts empty and both games arrive as new installs.
+	app.change(3)
+	app.vault.key=key
+	app.vault.scan()
+	expect(app.vault.installed.is_empty(),"real-key bundles ignored under the test key")
+	r.installed="0.2.0"
+	r.set_auto(false)
+	r.check()
+	await wait(r)
+	expect(r.offers.has("ringside") and r.offers.has("corner"),"newer games offered")
+	expect(r.latest=="0.3.0","newer launcher offered for "+r.platform)
+	r.set_auto(true)
+	for i in 4: await wait(r)
+	expect(app.vault.installed.ringside.build==31 and app.vault.installed.corner.build==2,"games installed automatically")
+	expect(r.offers.is_empty(),"nothing left to install")
+	r.download_launcher()
+	await wait(r)
+	expect(not "did not match" in r.info,"launcher download matches its signature")
+	r.latest=""
+	r.check()
+	await wait(r)
+	r.launcher.files[r.platform].sha256="0".repeat(64)
+	r.download_launcher()
+	await wait(r)
+	expect("did not match" in r.info,"altered launcher download discarded")
+	r.check()
+	await wait(r)
+	expect(r.offers.is_empty() and "Playdeck 0.3.0" in r.info,"up to date after install")
+	var ok=r.read_feed(JSON.stringify({"format":1,"games":["eyJ4IjoxfQ==.AAAA"],"launcher":""}))
+	expect(not ok,"forged game entry rejected")
+	print("Online failures ",failures)
+	quit(failures)
