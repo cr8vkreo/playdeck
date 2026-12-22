@@ -1,0 +1,16 @@
+.godot/
+*.pem
+*.p12
+*.jks
+*.keystore
+*.key
+.env*
+password
+export_credentials.cfg
+*.apk
+*.idsig
+*.exe
+*.zip
+*.pck
+*.tar.gz
+.DS_Store

@@ -1,0 +1,178 @@
+extends Control
+
+var scene
+var trailing := [100.0,100.0]
+var view_note := 0
+var detail_note:=0
+var pad_note:=0
+var pad_text:=""
+
+func _ready():
+	scene = get_parent().get_parent()
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+func caption(x,y,w,value,size,color=Color.WHITE,alignment=HORIZONTAL_ALIGNMENT_CENTER):
+	draw_string(ThemeDB.fallback_font,Vector2(x,y),value,alignment,w,size,color)
+
+func update_bars():
+	for i in 2:
+		var fighter = scene.a if i==0 else scene.b
+		trailing[i]=move_toward(trailing[i],fighter.hp,0.29)
+	view_note-=1
+	detail_note-=1
+	pad_note-=1
+	queue_redraw()
+
+func _draw():
+	var dim := Color("adbbce")
+	var ink := Color("090f1de8")
+	var gold := Color("ffca64")
+	var mode = ["VS CPU","TARGET","LOCAL VS","DEFENSE"][scene.mode]
+	var red:String=scene.Circuit.NAMES[scene.circuit.rival]
+	if scene.circuit.chapter>=0: mode="LAST BELL   /   %02d"%(scene.circuit.chapter+1)
+	var seconds := ceili((10800-scene.frame)/60.0)
+	if scene.replay.playing:
+		draw_rect(Rect2(0,0,1280,64),Color.BLACK)
+		draw_rect(Rect2(0,736,1280,64),Color.BLACK)
+		draw_rect(Rect2(56,22,8,26),Color("db2036"))
+		caption(76,44,300,"REPLAY",24,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
+		caption(0,776,1280,"PRESS ANY BUTTON TO SKIP",14,dim)
+		return
+	if scene.finished() and scene.ending<51 and (scene.bare or minf(scene.a.hp,scene.b.hp)<=0):
+		var band:=smoothstep(0,15,scene.ending)*27.0
+		draw_rect(Rect2(0,0,1280,band),Color.BLACK)
+		draw_rect(Rect2(0,800-band,1280,band),Color.BLACK)
+		return
+	if scene.ending<12:
+		draw_set_transform(Vector2(0,152),0,Vector2(1,0.8))
+		draw_rect(Rect2(524,672,232,83),ink)
+		caption(524,698,232,mode,15,gold)
+		if scene.bare:
+			caption(524,735,232,"BARE KNUCKLE",22)
+		else:
+			caption(524,740,232,"%d:%02d" % [seconds/60,seconds%60],36)
+		for i in 2:
+			var f = scene.a if i==0 else scene.b
+			var x := 60 if i==0 else 768
+			var c := Color("50b3ff") if i==0 else Color("ff534e")
+			draw_rect(Rect2(x,672,452,83),ink)
+			draw_rect(Rect2(x+444*i,672,8,83),c)
+			var stamina:=gold
+			if f.rocked>0:
+				var pulse:=0.5+0.5*cos((f.ROCK_TIME-f.rocked)*TAU/38)
+				stamina=Color("d31324").lerp(Color("ff9975"),pulse)
+				draw_rect(Rect2(x,629,452,41),Color("480c14ed"))
+				caption(x,657,452,"STUNNED",21)
+				var left:float=452.0*f.rocked/f.ROCK_TIME
+				draw_rect(Rect2(x+i*(452-left),666,left,4),stamina)
+			var info:String = f.event if f.notice>0 else ""
+			if f.guard:
+				var height := "LOW" if f.low else "HIGH"
+				if f.side_guard!=0: height="RIGHT" if f.side_guard>0 else "LEFT"
+				if f.side_guard==2: height="CHIN"
+				if not f.guard_set: height="SHIFTING"
+				elif f.roll_tick: height+=" ROLL"
+				if f.gas<9 or f.strength<12: height = "EXHAUSTED"
+				var prefix := "BLOCK   /   " if info=="BLOCK" else ""
+				info = prefix + height + " GUARD   %02d" % f.strength
+			elif f.roll_tick>0: info="WEAVE"
+			elif f.evading: info="SLIP" if absf(f.lean.z)>0.12 else "LEAN"
+			elif info=="" and f.arm_effort.max()>1.95:
+				info="LEFT ARM TIRED" if f.arm_effort[0]>f.arm_effort[1] else "RIGHT ARM TIRED"
+			elif info=="" and f.tick<0: info="OPEN"
+			if f.hop>=0:
+				var forward:float=f.hop_dir.dot(f.basis.x)
+				info="STEP IN" if forward>0.6 else ("STEP BACK" if forward< -0.6 else "SIDE STEP")
+				if f.roll_tick>0: info="WEAVE"
+				elif f.tick>=0 and f.kind==0: info+="  /  JAB"
+			if f.fake: info="FEINT"
+			if f.shove: info="PUSH"
+			if f.tied: info="CLINCH"
+			if f.notice>0 and f.event=="THROUGH GUARD": info=f.event
+			if f.opening>0: info=("UPPERCUT CAUGHT" if f.caught_upper else "HOOK PARRIED") if f.event=="PARRY" and f.notice>0 else "COUNTER READY"
+			elif f.tick>=0 and f.timed_counter: info="COUNTER"
+			caption(x+24,700,404,"BRASS" if i==0 else red,19,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT)
+			caption(x+24,699,404,info,16,gold,HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT)
+			if scene.bare and f.chain>0:
+				var side:=HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT
+				caption(x+24,729,404,"%d %s     /     %d DAMAGE" % [f.chain,"HIT" if f.chain==1 else "HITS",f.total],18,c,side)
+			for j in 2:
+				if scene.bare and j==0: continue
+				var y := 711+20*j
+				var h := 13 if j==0 else 8
+				draw_rect(Rect2(x+24,y,404,h),Color("283548"))
+				if scene.bare:
+					caption(x+24,749,404,"STAMINA",12,gold,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT)
+					draw_rect(Rect2(x+24,y,404,h),ink)
+					var start:=x+24+(76 if i==0 else 0)
+					draw_rect(Rect2(start,y,328,h),Color("283548"))
+					var gas:float=3.28*f.gas
+					draw_rect(Rect2(start+i*(328-gas),y,gas,h),stamina)
+					continue
+				var length:float = 4.04*(f.hp if j==0 else f.gas)
+				if j==0:
+					var trail:float=4.04*trailing[i]
+					draw_rect(Rect2(x+24+i*(404-trail),y,trail,h),Color.WHITE)
+				draw_rect(Rect2(x+24+i*(404-length),y,length,h),c if j==0 else stamina)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	draw_rect(Rect2(0,764,1280,36),ink)
+	var pad:bool = scene.pads.size()>0
+	var controls := "WASD  Move     J K  Straight     U I  Hook     N M  Upper     Shift  Lean / Body     Space  Guard     Space + Q/E  Side guard     Q E  Weave     Ctrl  Power     Esc  Menu"
+	if pad: controls="LS  Move / Flick step     RS  Punch     L1  Lean / Body     R1  Block     L1 + R1  Low / Lean     %s  Power     %s  Push     L2 + R2  Clinch     Options  Pause" % (["L2","R2"] if scene.left_power else ["R2","L2"])
+	if scene.mode==scene.DRILL:
+		controls="D-pad right   Hooks     /     D-pad left   Uppercuts     /     R1 + RS left, right or down     /     Counter with a face button" if pad else "G   Hooks     /     B   Uppercuts     /     Space + Q or E   Side guard     /     Space + X   Chin guard     /     Punch from guard"
+	if scene.ending>=22:
+		controls="RINGSIDE"
+		if scene.bare:
+			var winner=scene.a if scene.a.finish!="" else scene.b
+			controls="BARE KNUCKLE     /     %d %s     /     %d DAMAGE" % [winner.chain,"HIT" if winner.chain==1 else "HITS",winner.total]
+	caption(0,788,1280,controls,14,dim)
+	if scene.dragging and not scene.finished():
+		draw_circle(scene.mouse_origin,92,Color("00000045"))
+		draw_arc(scene.mouse_origin,92,0,TAU,48,dim,2,true)
+		draw_circle(scene.mouse_origin+scene.mouse_stick*92,10,gold)
+	var msg := ""
+	if not scene.active: msg="MOVE TO BEGIN"
+	if scene.circuit.chapter>=0 and not scene.finished() and not scene.paused:
+		var id:int=scene.circuit.chapter
+		var done:bool=scene.circuit.goal(id)
+		draw_rect(Rect2(38,28,316,62),ink)
+		caption(54,53,286,"BONUS   /   "+("COMPLETE" if done else "CHAPTER %02d"%(id+1)),14,gold,HORIZONTAL_ALIGNMENT_LEFT)
+		caption(54,78,286,scene.Circuit.GOAL[id],17,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
+	if scene.mode==scene.DRILL:
+		var step:int=scene.lesson()
+		var beat:int=scene.frame%scene.LESSON_TIME
+		var prompts := ["HIGH GUARD     Space","LOW GUARD     Shift + Space","SLIP     Shift + W or S","WEAVE     Q or E","RIGHT GUARD     Space + E","LEFT GUARD     Space + Q","CHIN GUARD     Space + X","CHIN GUARD     Space + X"]
+		if pad: prompts = ["HIGH GUARD     R1","LOW GUARD     L1 + R1","SLIP     L1 + stick up or down","WEAVE     Quarter turn toward rival","RIGHT GUARD     R1 + RS right","LEFT GUARD     R1 + RS left","CHIN GUARD     R1 + RS down","CHIN GUARD     R1 + RS down"]
+		msg=prompts[step]
+		if not scene.active: msg="DEFENSE DRILL     /     MOVE TO START"
+		elif scene.a.tick>=0 and scene.a.timed_counter: msg="FOLLOW WITH THE OTHER HAND"
+		elif beat>=scene.CUE+18: msg=""
+		elif beat>=scene.CUE-(4 if step>=2 else 10): msg="NOW     /     "+msg
+		elif step>=2: msg="GET READY     /     "+msg
+	var fighter = scene.a if scene.a.opening>0 else scene.b
+	var ready:bool = fighter.opening>0 and not scene.finished() and not scene.paused
+	if ready:
+		msg=("BLUE" if fighter==scene.a else "RED")+"     /     COUNTER NOW"
+		if fighter.event=="PARRY" and fighter.notice>0: msg="CATCH    /    PRESS A PUNCH" if fighter.catch_ticks>0 else "PARRY    /    COUNTER NOW"
+		var fraction:float = float(fighter.opening)/fighter.OPENING
+		draw_rect(Rect2(404,62,472,4),ink)
+		draw_rect(Rect2(640-236*fraction,62,472*fraction,4),gold)
+		for side in 2:
+			draw_rect(Rect2(1274*side,0,6,764),gold)
+	if view_note>0 and not ready: msg="RINGSIDE CAMERA" if scene.cam.ringside else "STEADY CAMERA"
+	if pad_note>0: msg=pad_text
+	if detail_note>0: msg="PICTURE     /     "+scene.perf.label()
+	if scene.paused: msg="PAUSED"
+	if scene.finished():
+		var result:="DRAW" if scene.a.hp==scene.b.hp else ("BRASS WINS" if scene.a.hp>scene.b.hp else red+" WINS")
+		if scene.bare:
+			if scene.a.finish!="" and scene.b.finish!="": result="DOUBLE KO"
+			elif scene.a.finish!="": result="BRASS WINS     /     "+scene.a.finish
+			else: result=red+" WINS     /     "+scene.b.finish
+		msg=result
+		draw_rect(Rect2(404,55,472,36),ink)
+		caption(404,79,472,"CROSS   Scorecard     SHARE   Rematch" if pad else "ENTER   Scorecard     R   Rematch",16,gold)
+	if msg!="":
+		draw_rect(Rect2(404,16,472,39),ink)
+		caption(404,42,472,msg,18,gold if ready else Color.WHITE)
