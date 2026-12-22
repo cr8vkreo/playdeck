@@ -1,5 +1,6 @@
-# Publishes signed updates to the public update repository on every push to
-# main. Players' launchers read that repository and update themselves.
+# Publishes signed updates on every push to main. Game packages and feed.json
+# go to the updates branch of this repository; launcher builds go to a
+# release. Players' launchers read both and update themselves.
 #
 # Games: every game whose build number went up is packed, signed and added to
 # the feed. Launcher: when config/version in app/project.godot is newer than
@@ -10,15 +11,15 @@
 #   PLAYDECK_KEY               contents of DeckPrivate/catalog.pem
 #   ANDROID_KEYSTORE_BASE64    DeckPrivate/playdeck.p12, base64 encoded
 #   ANDROID_KEYSTORE_PASSWORD  contents of DeckPrivate/password
-#   UPDATES_TOKEN              token that can write to the update repository
 name: Publish updates
 on:
   push:
     branches: [main]
   workflow_dispatch:
 concurrency: publish-updates
+permissions:
+  contents: write
 env:
-  UPDATES_REPO: cr8vkreo/playdeck-updates
   GODOT_VERSION: 4.7.2
 jobs:
   publish:
@@ -29,22 +30,26 @@ jobs:
       - name: Check secrets
         env:
           PLAYDECK_KEY: ${{ secrets.PLAYDECK_KEY }}
-          UPDATES_TOKEN: ${{ secrets.UPDATES_TOKEN }}
         run: |
-          if [ -z "$PLAYDECK_KEY" ] || [ -z "$UPDATES_TOKEN" ]; then
-            echo "::error::Add the PLAYDECK_KEY and UPDATES_TOKEN repository secrets. See START-HERE.md, Online updates."
+          if [ -z "$PLAYDECK_KEY" ]; then
+            echo "::error::Add the PLAYDECK_KEY repository secret. See START-HERE.md, Online updates."
             exit 1
           fi
           umask 077
           printf '%s\n' "$PLAYDECK_KEY" > "$RUNNER_TEMP/catalog.pem"
 
-      - name: Get the update repository
+      - name: Get the updates branch
         env:
-          UPDATES_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git clone "https://x-access-token:${UPDATES_TOKEN}@github.com/${UPDATES_REPO}.git" updates
+          git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" updates
           cd updates
-          git checkout -B main
+          if git ls-remote --exit-code --heads origin updates >/dev/null; then
+            git checkout updates
+          else
+            git checkout --orphan updates
+            git rm -rfq . 2>/dev/null || true
+          fi
           git config user.name "Playdeck publisher"
           git config user.email "actions@users.noreply.github.com"
 
@@ -125,15 +130,15 @@ jobs:
       - name: Publish the launcher release
         if: steps.launcher.outputs.build == 'yes'
         env:
-          GH_TOKEN: ${{ secrets.UPDATES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           out="$RUNNER_TEMP/launcher"
           tag="v${{ steps.launcher.outputs.version }}"
           files=$(ls "$out"/Playdeck-Android.apk "$out"/Playdeck-Linux.x86_64 "$out"/Playdeck-Ubuntu.tar.gz \
             "$out"/Playdeck-Windows.zip "$out"/Playdeck-macOS.zip 2>/dev/null)
-          gh release view "$tag" --repo "$UPDATES_REPO" >/dev/null 2>&1 || \
-            gh release create "$tag" --repo "$UPDATES_REPO" --title "Playdeck $tag" --notes "Playdeck launcher $tag" --latest
-          gh release upload "$tag" $files --repo "$UPDATES_REPO" --clobber
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Playdeck $tag" --notes "Playdeck launcher $tag" --latest
+          gh release upload "$tag" $files --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Build the feed
         run: |
@@ -144,11 +149,11 @@ jobs:
       - name: Push the feed
         run: |
           cd updates
-          [ -f README.md ] || printf '# Playdeck updates\n\nSigned game packages and launcher builds for Playdeck. Playdeck checks this repository on its own and verifies every file before using it.\n' > README.md
+          [ -f README.md ] || printf '# Playdeck updates\n\nPublished automatically from main. Signed game packages for Playdeck, which checks this branch on its own and verifies every file before using it.\n' > README.md
           git add -A
           if git diff --cached --quiet; then echo "Nothing new to publish."; exit 0; fi
           git commit -qm "Publish ${GITHUB_SHA::7}"
-          git push origin main
+          git push origin updates
 
       - name: Remove secrets from the runner
         if: always()

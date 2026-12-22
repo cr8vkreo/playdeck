@@ -1,15 +1,15 @@
 extends Node
-# Online updates from the public Playdeck update repository.
+# Online updates from the public Playdeck repository.
 #
-# The repository holds feed.json, the signed game packages under decks/ and
-# launcher builds as release assets. Nothing in it is trusted on its own:
+# Its updates branch holds feed.json and the signed game packages under
+# decks/; launcher builds are release assets. Nothing in it is trusted on its own:
 # every game header and the launcher entry are signed with the publisher key
 # in catalog.pub, game packages are checked again by the vault, and launcher
 # downloads must match the signed size and SHA-256. Download addresses are
 # built here from the fixed repository name, never read from the feed.
 signal changed
-const REPO="cr8vkreo/playdeck-updates"
-const RAW="https://raw.githubusercontent.com/"+REPO+"/main/"
+const REPO="cr8vkreo/playdeck"
+const RAW="https://raw.githubusercontent.com/"+REPO+"/updates/"
 const DOWNLOADS="https://github.com/"+REPO+"/releases/download/"
 const FILES={"Android":"Playdeck-Android.apk","Linux":"Playdeck-Linux.x86_64","Windows":"Playdeck-Windows.zip","macOS":"Playdeck-macOS.zip"}
 const EVERY:=30*60*1000

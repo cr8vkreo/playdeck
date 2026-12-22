@@ -15,7 +15,7 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 ## Online updates
 
-Playdeck 0.3.0 and newer update themselves. Whenever the device is online, Playdeck checks the public update repository (github.com/cr8vkreo/playdeck-updates) at startup and every 30 minutes while you are in the library. Nothing needs to be typed in.
+Playdeck 0.3.0 and newer update themselves. Whenever the device is online, Playdeck checks this public repository (the updates branch of github.com/cr8vkreo/playdeck) at startup and every 30 minutes while you are in the library. Nothing needs to be typed in.
 
 - **Games** download and install in the background, never during a fight. A message appears when an update is ready. Turn this off with **Updates → Playdeck online → Automatic game updates**. Undo an update under **Game updates**.
 - **Playdeck itself**: when a new version is out, **Updates** shows **Playdeck • v…**. On Android, tap **Download and install**, then **Install** on the Android screen. The first time, Android asks you to allow Playdeck to install apps. On Ubuntu, tap **Update and restart**. On Windows and macOS the download opens in your browser.
@@ -26,18 +26,17 @@ Install 0.3.0 over 0.2.0 once by hand. Updates after that arrive on their own. O
 
 ### How updates get published
 
-Pushing to the main branch of the private playdeck repository runs **.github/workflows/publish.yml** on GitHub. It packs and signs every game whose build number went up. When `config/version` in app/project.godot goes up, it also builds and signs the launcher for every platform. It publishes the result to the public update repository. Only signed files go there, never source code or keys.
+Pushing to the main branch of the playdeck repository runs **.github/workflows/publish.yml** on GitHub. It packs and signs every game whose build number went up. When `config/version` in app/project.godot goes up, it also builds and signs the launcher for every platform. It publishes the signed game packages to the **updates** branch and launcher builds to a GitHub release. Keys never leave GitHub's encrypted secrets.
 
-One-time setup, done in the private repository under **Settings → Secrets and variables → Actions → New repository secret**:
+One-time setup, done in the playdeck repository under **Settings → Secrets and variables → Actions → New repository secret**:
 
 | Secret | What to paste |
 | --- | --- |
 | `PLAYDECK_KEY` | the whole text of DeckPrivate/catalog.pem |
 | `ANDROID_KEYSTORE_BASE64` | DeckPrivate/playdeck.p12 as base64 (`base64 -w0 playdeck.p12`) |
 | `ANDROID_KEYSTORE_PASSWORD` | the text in DeckPrivate/password |
-| `UPDATES_TOKEN` | a fine-grained GitHub token with **Contents: Read and write** on playdeck-updates only |
 
-Create the public repository **playdeck-updates** first. It can stay empty. To publish again without a code change, open **Actions → Publish updates → Run workflow**.
+Only `PLAYDECK_KEY` is required. Without the two Android secrets, games still publish but no Android launcher is built. To publish again without a code change, open **Actions → Publish updates → Run workflow**.
 
 ## Try an individual update
 
