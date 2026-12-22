@@ -36,6 +36,8 @@ var speed:=100
 var picks:=[0,1]
 var layouts:=[2,2]
 var high_up:=1
+# Background music on (1) or off (0).
+var music:=1
 var cleared:=0
 var badges:=0
 var wins:=0
@@ -62,7 +64,7 @@ func restore():
 	if cfg.load(path)!=OK:
 		valid_save=false
 		return
-	for key in ["speed","high_up","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
 	# 0.3 defaulted to 75% pace. Move old saves to full speed once.
@@ -83,7 +85,7 @@ func restore():
 func store_record():
 	if path=="" or not valid_save: return
 	var cfg:=ConfigFile.new()
-	for key in ["speed","high_up","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
 		cfg.set_value("career",key,get(key))
 	cfg.set_value("career","pace_v",1)
 	cfg.set_value("career","guard_v",1)

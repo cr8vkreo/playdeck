@@ -52,7 +52,10 @@ func run():
 		root.add_child(game)
 		await process_frame
 		expect(game.fx.has_clip("jab") and game.fx.has_clip("swing"),"recorded sounds load from the package")
-		expect(game.a.get_child(0).realistic and game.a.get_child(0).body.mesh!=null,"realistic bodies load from the package")
+		expect(game.fx.music.stream!=null,"music loads from the package")
+		var glove:Mesh=game.a.get_child(0).kit_meshes.glove
+		var mat=glove.surface_get_material(0)
+		expect(mat is ShaderMaterial and mat.get_shader_parameter("grain")!=null,"fighter detail texture loads from the package")
 		game.free()
 	r.download_launcher()
 	await wait(r)

@@ -48,17 +48,6 @@ var rig:={}
 var blue:=false
 var shadow_nodes:=[]
 # Speed smear behind the punching glove. Cosmetic only.
-# Realistic body: a skinned CC0 MakeHuman mesh (body/*.res) on a flat
-# skeleton whose bones copy the rigid rig pieces each frame.
-const SKINS=["skin_african","skin_caucasian","skin_asian","skin_african","skin_caucasian_older","skin_caucasian","skin_african_older"]
-var skeleton:Skeleton3D
-var body:MeshInstance3D
-var realistic:=false
-var neck_reach:=0.3
-# Girth per skeleton bone (lateral, depth): a fighter's thickness on the CC0 base.
-# The chest bone follows the torso piece like the waist, only broader.
-const GIRTH=[Vector2(1.06,1.06),Vector2(1.08,1.06),Vector2(1.45,1.35),Vector2(1,1),Vector2(1.45,1.45),Vector2(1.28,1.28),Vector2(1.14,1.14),Vector2(1.12,1.12),Vector2(1,1),Vector2(1.45,1.45),Vector2(1.28,1.28),Vector2(1.14,1.14),Vector2(1.12,1.12),Vector2(1,1),Vector2(1.36,1.2)]
-var girth:=1.0
 var smear:MeshInstance3D
 var smear_mat:=ShaderMaterial.new()
 var last_glove:=[Vector3.ZERO,Vector3.ZERO]
@@ -75,13 +64,7 @@ func prepare(is_blue:bool):
 	add_child(smear)
 	blue=is_blue
 	outfit=-2 if blue else 0
-	skeleton=Skeleton3D.new()
-	for name in bone_nodes(): skeleton.add_bone(name)
-	add_child(skeleton)
-	body=MeshInstance3D.new()
-	skeleton.add_child(body)
-	body.skeleton=NodePath("..")
-	kit_meshes=build_kit(-1 if blue else 0,false)
+	kit_meshes=preload("sculpt.gd").new().build(blue)
 	joints.resize(15)
 	face_pivot=Node3D.new()
 	add_child(face_pivot)
@@ -114,82 +97,11 @@ func dress(look:int,alt:=false):
 	if wanted==outfit: return
 	outfit=wanted
 	blue=look<0
-	kit_meshes=build_kit(look,alt)
+	kit_meshes=preload("sculpt.gd").new().build(blue,maxi(look,0),alt)
 	for key in ["head","body","hip","neck"]: rig[key].mesh=kit_meshes[key]
 	for i in 2:
 		for key in ["arm","fore","leg","shin","boot","glove"]:
 			rig[key+str(i)].mesh=kit_meshes[key]
-
-func bone_nodes() -> Array:
-	return ["hip","body","neck","head","arm0","fore0","leg0","shin0","boot0","arm1","fore1","leg1","shin1","boot1","chest"]
-
-func build_kit(look:int,alt:bool) -> Dictionary:
-	var path:="res://body/body_brass.res" if look<0 else "res://body/body_%d.res"%look
-	realistic=ResourceLoader.exists(path)
-	var sculpt=preload("sculpt.gd").new()
-	var kit:Dictionary=sculpt.build(look<0,maxi(look,0),alt,realistic)
-	if realistic: wear_body(load(path),look,sculpt.skin)
-	elif body: body.mesh=null
-	return kit
-
-func wear_body(mesh:ArrayMesh,look:int,skin_color:Color):
-	var rest:PackedVector3Array=mesh.get_meta("rest")
-	neck_reach=rest[1].distance_to(rest[2])*1.12
-	var skin:=Skin.new()
-	var transforms:=rest_transforms(rest)
-	for b in transforms.size(): skin.add_named_bind(bone_nodes()[b],transforms[b].affine_inverse())
-	var tex:Texture2D=load("res://body/"+SKINS[look+1]+".res")
-	var average:Color=tex.get_meta("average",Color(0.6,0.45,0.35))
-	var flesh:=StandardMaterial3D.new()
-	flesh.albedo_texture=tex
-	flesh.albedo_color=Color(clampf(skin_color.r/average.r,0.3,1.6),clampf(skin_color.g/average.g,0.3,1.6),clampf(skin_color.b/average.b,0.3,1.6))
-	flesh.roughness=0.58
-	flesh.metallic_specular=0.42
-	flesh.rim_enabled=true
-	flesh.rim=0.22
-	flesh.rim_tint=0.6
-	var eyes:=StandardMaterial3D.new()
-	eyes.albedo_texture=load("res://body/eyes.res")
-	eyes.roughness=0.2
-	var brows:=StandardMaterial3D.new()
-	brows.albedo_texture=load("res://body/brows.res")
-	brows.albedo_color=Color(0.16,0.11,0.1)
-	brows.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	brows.alpha_scissor_threshold=0.4
-	brows.cull_mode=BaseMaterial3D.CULL_DISABLED
-	body.mesh=mesh
-	body.skin=skin
-	for i in mesh.get_surface_count(): body.set_surface_override_material(i,[flesh,eyes,brows][mini(i,2)])
-
-# The same placement pose() gives the rig pieces, from the body's rest joints.
-func rest_transforms(j:PackedVector3Array) -> Array:
-	var shoulders:=j[9]-j[3]
-	var pelvis:=j[12]-j[6]
-	var out:=[Transform3D(frame(j[1]-j[0],pelvis),j[0]),placed(j[0],j[1],shoulders),placed(j[1],j[2],shoulders),Transform3D(Basis(),j[2])]
-	for i in 2:
-		var idx:=3+i*6
-		out+=[placed(j[idx+1],j[idx],shoulders),placed(j[idx+2],j[idx+1],shoulders),placed(j[idx+4],j[idx+3],pelvis),placed(j[idx+5],j[idx+4],pelvis),Transform3D(Basis(),j[idx+5])]
-	out.append(out[1])
-	return out
-
-func placed(a:Vector3,b:Vector3,across:Vector3) -> Transform3D:
-	var basis3:=frame(b-a,across)
-	basis3.y*=(b-a).length()
-	return Transform3D(basis3,a)
-
-func skin_pose():
-	if not realistic: return
-	var names:=bone_nodes()
-	for b in names.size():
-		var node:Node3D=face_pivot if b==3 else rig["body" if b==14 else names[b]]
-		var t:Transform3D=node.transform
-		var g:Vector2=GIRTH[b]
-		if b!=3 and b!=8 and b!=13: g=Vector2.ONE+(g-Vector2.ONE)*girth
-		t.basis.x*=g.y
-		t.basis.z*=g.x
-		skeleton.set_bone_pose_position(b,t.origin)
-		skeleton.set_bone_pose_rotation(b,t.basis.get_rotation_quaternion())
-		skeleton.set_bone_pose_scale(b,t.basis.get_scale())
 
 func add_mesh(id,key,parent):
 	var node:=MeshInstance3D.new()
@@ -340,8 +252,6 @@ func pose(f):
 	var upper:=frame(chest-hip,shoulders)
 	var lower:=frame(chest-hip,pelvis)
 	var head:=joints[2]
-	# The real neck is shorter than the rig's; keep the head on it.
-	if realistic: head=chest+(head-chest).limit_length(neck_reach)
 	bone("body",hip,chest,shoulders)
 	bone("neck",chest,head,shoulders)
 	rig.hip.transform=Transform3D(lower,hip)
@@ -380,7 +290,6 @@ func pose(f):
 		last_glove[i]=g
 	if f.tick<0 or fall:
 		smear.visible=false
-	skin_pose()
 	for i in 5:
 		var pt:=joints[[0,8,14,1,2][i]]
 		var shadow=shadow_nodes[i]

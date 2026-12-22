@@ -25,6 +25,7 @@ var keys:Array[DirectionalLight3D]=[]
 var intensity:=0.0
 var extras:=[]
 var menu = preload("match_menu.gd").new()
+var card = preload("card.gd").new()
 var replay = preload("replay.gd").new()
 var perf = preload("perf.gd").new()
 var bare := false
@@ -140,6 +141,7 @@ func _ready():
 	hud.add_child(overlay)
 	hud.add_child(menu)
 	hud.add_child(perf)
+	hud.add_child(card)
 	perf.visible=false
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	main_menu()
@@ -169,6 +171,12 @@ func set_reduced(value:bool):
 	for lamp in lamps: lamp.visible=not reduced
 	for crowd in extras: crowd.multimesh.visible_instance_count=120 if reduced else -1
 	grade.visible=not reduced
+	preload("sculpt.gd").fine=not reduced
+	for f in [a,b]:
+		if f==null: continue
+		for mesh in f.get_child(0).kit_meshes.values():
+			var mat=mesh.surface_get_material(0) if mesh.get_surface_count() else null
+			if mat is ShaderMaterial: mat.set_shader_parameter("detail",0.0 if reduced else 1.0)
 	menu.queue_redraw()
 
 func corner_name(i:int) -> String:
@@ -221,6 +229,12 @@ func start_match(which:int,knuckles:bool,chapter:=-1):
 	bare=knuckles and mode in [0,2]
 	reset()
 	present()
+	if mode!=DRILL:
+		var title:="BARE KNUCKLE" if bare else "BOXING"
+		if chapter>=0: title="LAST BELL     /     CHAPTER %02d"%(chapter+1)
+		elif mode==2: title+="     /     PLAYER VS PLAYER"
+		var rival:=Color(Roster.INK[circuit.picks[1]]) if chapter<0 and circuit.picks[1]>0 else Color("cf2422")
+		card.open(corner_name(0),corner_name(1),title,Color("2a62d8"),rival)
 
 func pad_slot(device:int) -> int:
 	var devices:=Input.get_connected_joypads()
@@ -278,6 +292,10 @@ func reset_sticks():
 	mouse_stick=Vector2.ZERO
 
 func _input(e):
+	if card.shown and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or e is InputEventMouseButton) and e.is_pressed():
+		card.skip()
+		get_viewport().set_input_as_handled()
+		return
 	if (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_STICK):
 		perf.cycle()
 		overlay.detail_note=85
@@ -516,6 +534,9 @@ func loading_shot(f) -> bool:
 
 func _physics_process(_dt):
 	pads=Input.get_connected_joypads()
+	if card.holding():
+		present()
+		return
 	if menu.visible:
 		if not paused:
 			a.breath+=0.05

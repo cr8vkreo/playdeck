@@ -1,8 +1,0 @@
-The fighter bodies and textures in this folder are built from MakeHuman data
-(base mesh, shape targets, skeleton weights, the male1591 game body, eyes,
-eyebrows and skin textures). Data Collection AB, Joel Palmius and Jonas
-Hauquier released it under CC0 1.0 Universal (public domain) in September 2020.
-http://www.makehumancommunity.org
-https://creativecommons.org/publicdomain/zero/1.0/
-It was read from the ara3d-data npm package, which repackages the same CC0 data.
-See tools/bodies/README.md to rebuild.

@@ -17,7 +17,8 @@ var enabled := true
 const CALM := 0.12
 var excitement := CALM
 var flash := 0.0
-var crowd := AudioStreamPlayer.new()
+# Background music: an original lo-fi hip-hop loop (sfx/music.ogg).
+var music := AudioStreamPlayer.new()
 var bells := 0
 var bell_wait := 0
 
@@ -60,11 +61,16 @@ func _ready():
 	for sound in ["smack","thump","focus","tick","pick"]:
 		clips[sound] = synth_extra(sound)
 	load_recorded()
-	clips["roar"] = synth_crowd(2.4,true)
-	crowd.stream = synth_crowd(3.0,false)
-	crowd.volume_db = -30
-	add_child(crowd)
-	if DisplayServer.get_name()!="headless": crowd.play()
+	# No crowd murmur: the arena is quiet apart from the fight and the music.
+	var path:="res://sfx/music.ogg"
+	var beat=AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
+	if not beat and ResourceLoader.exists(path): beat=load(path)
+	if beat:
+		beat.loop=true
+		music.stream=beat
+	music.volume_db=-15
+	add_child(music)
+	set_music.call_deferred(true)
 	for i in 10:
 		var v := AudioStreamPlayer.new()
 		add_child(v)
@@ -184,45 +190,6 @@ func synth_bell() -> AudioStreamWAV:
 		data.encode_s16(i*2,int(21000*tanh(value*0.7)*minf(1,(samples-i)/400.0)))
 	return wave(data,rate)
 
-# Arena crowd from shaped noise. The murmur loops seamlessly through a
-# crossfade. The roar is a one-shot swell for knockdowns and big moments.
-func synth_crowd(seconds:float,roar:bool) -> AudioStreamWAV:
-	var rate := 22050
-	var samples := int(rate*seconds)
-	var fade := 0 if roar else int(rate*0.4)
-	var raw := PackedFloat32Array()
-	raw.resize(samples+fade)
-	var low := 0.0
-	var slow := 0.0
-	var chat := 0.0
-	var phases := []
-	for i in 6: phases.append(rng.randf()*TAU)
-	for i in raw.size():
-		var t := float(i)/rate
-		var noise := rng.randf_range(-1,1)
-		low += (noise-low)*(0.42 if roar else 0.26)
-		slow += (low-slow)*0.03
-		chat += (noise-chat)*0.6
-		var sway := 0.0
-		for j in 4: sway += sin(TAU*[0.7,1.3,2.9,4.7][j]*t+phases[j])
-		var talk := 0.5+0.5*sin(TAU*6.3*t+phases[4])*sin(TAU*8.9*t+phases[5])
-		var value := (low-slow)*(0.75+0.09*sway)+(chat-low)*0.18*talk
-		if roar: value *= 1.7*smoothstep(0,0.3,t)*exp(-maxf(0,t-0.45)*1.5)
-		raw[i] = value
-	var data := PackedByteArray()
-	data.resize(samples*2)
-	for i in samples:
-		var value := raw[i]
-		if i<fade:
-			var w := float(i)/fade
-			value = raw[i]*w+raw[samples+i]*(1-w)
-		data.encode_s16(i*2,int(26000*tanh(value*1.6)))
-	var stream := wave(data,rate)
-	if not roar:
-		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		stream.loop_end = samples
-	return stream
-
 func wave(data:PackedByteArray,rate:int) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -235,10 +202,15 @@ func bell(count:int):
 	bells = count
 	bell_wait = 0
 
+func set_music(on:bool):
+	if DisplayServer.get_name()=="headless" or music.stream==null: return
+	if on and get_parent().circuit.music:
+		if not music.playing: music.play()
+	else: music.stop()
+
 func cheer(amount:float):
 	excitement = minf(1,excitement+amount)
-	if amount>=0.5:
-		play_clip("roar",-15+amount*7,rng.randf_range(0.92,1.05))
+	# Excitement still drives the crowd's bounce and photo flashes; no roar.
 
 func play_clip(key,volume,pitch):
 	if DisplayServer.get_name()=="headless": return
@@ -334,7 +306,8 @@ func advance():
 	excitement=move_toward(excitement,target,0.0035 if excitement>target else 0.02)
 	flash*=0.965
 	var quiet:bool=scene.menu.visible
-	crowd.volume_db=move_toward(crowd.volume_db,(-34.0 if quiet else lerpf(-27,-12,excitement)),0.6)
+	# Music sits back during the fight and comes up in the menus.
+	music.volume_db=move_toward(music.volume_db,-11.0 if quiet else -17.0,0.25)
 	for c in scene.extras:
 		var mat:ShaderMaterial=c.multimesh.mesh.material
 		mat.set_shader_parameter("excite",excitement)

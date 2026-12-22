@@ -67,8 +67,9 @@ func resume():
 
 func items() -> Array:
 	var pace:="PACE    %d%%"%scene.circuit.speed
-	if scene.paused: return ["RESUME","RESTART","CONTROLS","MAIN MENU",pace,"PUNCH CONTROL"]
-	return ["BARE KNUCKLE" if bare else "BOXING","PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","DEFENSE DRILL",pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL"]
+	var tune:="MUSIC    "+("ON" if scene.circuit.music else "OFF")
+	if scene.paused: return ["RESUME","RESTART","CONTROLS","MAIN MENU",pace,"PUNCH CONTROL",tune]
+	return ["BARE KNUCKLE" if bare else "BOXING","PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","DEFENSE DRILL",pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL",tune]
 
 func change_rules():
 	bare=not bare
@@ -87,6 +88,7 @@ func choose():
 			3: scene.main_menu()
 			4: adjust(1)
 			5: guide.open()
+			6: toggle_music()
 	else:
 		match choice:
 			0: change_rules()
@@ -98,7 +100,13 @@ func choose():
 			6: page="record"
 			7: help=true
 			8: guide.open()
+			9: toggle_music()
 	queue_redraw()
+
+func toggle_music():
+	scene.circuit.music=1-scene.circuit.music
+	scene.circuit.store_record()
+	scene.fx.set_music(true)
 
 func roster(which:int):
 	page="roster"

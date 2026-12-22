@@ -1,5 +1,19 @@
 # Ringside release notes
 
+## 0.7.0 (build 35)
+
+**The original fighters are back, sharper**
+- The realistic bodies from 0.6.0 are gone; the sculpted Ringside fighters are back.
+- Smoother, more human shapes: every body part is rounded out, the pecs sit flat on the chest, and traps slope from the neck to the shoulders.
+- Real surface detail: skin has pores and natural tone variation, trunks have a satin sheen and a fine weave, gloves and boots look like glossy leather, and hair has strands. The PERFORMANCE graphics setting turns the detail off for speed.
+
+**Sound**
+- No more crowd noise.
+- A laid-back hip-hop beat plays instead: quiet during the fight, a little louder in the menus. Turn it on or off with MUSIC in the main or pause menu.
+
+**Loading screens**
+- A fight card shows before each fight with both fighters' names, the mode and a tip. Press any button to skip it.
+
 ## 0.6.0 (build 34)
 
 **Real fighters instead of blocks**
