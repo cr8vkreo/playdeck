@@ -18,10 +18,10 @@ buf=io.BytesIO()
 with zipfile.ZipFile(buf,'w') as z:
  for f in sorted(args.game.rglob('*')):
   name=f.relative_to(args.game).as_posix()
-  if not f.is_file() or f.suffix not in ('.gd','.tscn','.gdshader','.tres','.json','.txt','.ogg') or name=='game.json' or f.name.startswith('check_') or name.startswith('.'):continue
+  if not f.is_file() or f.suffix not in ('.gd','.tscn','.gdshader','.tres','.json','.txt','.ogg','.res') or name=='game.json' or f.name.startswith('check_') or name.startswith('.'):continue
   if name==entry: name="Ring.tscn"
   # Sounds are stored as they are; the game loads them at run time.
-  if f.suffix=='.ogg':
+  if f.suffix in ('.ogg','.res'):
    z.writestr(zipfile.ZipInfo(base+name),f.read_bytes(),compress_type=zipfile.ZIP_STORED)
    continue
   text=f.read_text().replace('res://','res://'+base).replace('user://','user://saves/'+d['id']+'/')

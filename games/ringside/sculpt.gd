@@ -14,6 +14,9 @@ var tool:SurfaceTool
 var count:=0
 var surfaces:={}
 var material:=StandardMaterial3D.new()
+# With a realistic body (body/*.res) only the kit is sculpted: trunks,
+# boots, gloves and bare fists. Skin and the head come from the body mesh.
+var kit_only:=false
 
 func begin():
 	tool=SurfaceTool.new()
@@ -21,12 +24,17 @@ func begin():
 	count=0
 
 func finish(key):
+	if count==0:
+		surfaces[key]=ArrayMesh.new()
+		begin()
+		return
 	tool.generate_normals()
 	tool.set_material(material)
 	surfaces[key]=tool.commit()
 	begin()
 
-func form(color:Color,profile:Array,at:=Vector3.ZERO,n:=12,roundness:=1.0,tilt:=0.0):
+func form(color:Color,profile:Array,at:=Vector3.ZERO,n:=12,roundness:=1.0,tilt:=0.0,keep:=false):
+	if kit_only and not keep and (color.is_equal_approx(skin) or color.is_equal_approx(skin.darkened(0.04)) or color.is_equal_approx(skin.darkened(0.13))): return
 	for j in profile.size():
 		var row=profile[j]
 		var cx:float=row[3] if row.size()>3 else 0.0
@@ -52,7 +60,8 @@ func form(color:Color,profile:Array,at:=Vector3.ZERO,n:=12,roundness:=1.0,tilt:=
 func detail(c:Color,p:Vector3,x:float,y:float,z:float,tilt:=0.0,n:=8):
 	form(c,[[-y,x*0.42,z*0.54,0,0.67],[-y*0.42,x*0.96,z*0.95],[y*0.37,x,z],[y,x*0.52,z*0.61]],p,n,0.81,tilt)
 
-func build(is_blue:bool,id:=0,alt:=false) -> Dictionary:
+func build(is_blue:bool,id:=0,alt:=false,only_kit:=false) -> Dictionary:
+	kit_only=only_kit
 	style=id
 	blue=is_blue
 	skin=Color("ad5f3d") if blue else Color("dd9467")
@@ -67,7 +76,8 @@ func build(is_blue:bool,id:=0,alt:=false) -> Dictionary:
 	material.vertex_color_use_as_albedo=true
 	material.roughness=0.53
 	begin()
-	head()
+	if kit_only: finish("head")
+	else: head()
 	body()
 	limbs()
 	return surfaces
@@ -160,7 +170,8 @@ func limbs():
 	var bulk:float=0.0 if blue else [0.009,-0.004,0.023,0.005,-0.002,0.015][style]
 	form(skin,[[-0.13,0.045,0.041],[-0.035,0.064,0.061],[0.21,0.068,0.069],[0.49,0.09+bulk,0.085+bulk],
 		[0.62,0.086+bulk,0.079+bulk],[0.85,0.107+bulk,0.108+bulk],[1.06,0.11+bulk,0.102+bulk],[1.24,0.082,0.078],[1.32,0.036,0.037]])
-	if blue:
+	if kit_only: pass   # arm bands would float off the slimmer real arm
+	elif blue:
 		for y in [0.35,0.45]:
 			form(Color("30202a"),[[y,0.095,0.089],[y+0.054,0.096,0.09]])
 	else:
@@ -187,6 +198,8 @@ func limbs():
 	form(IVORY,[[-0.073,0.142,0.074,0.047],[-0.046,0.148,0.075,0.047]],Vector3.ZERO,12,0.7)
 	for i in 4: detail(cloth,Vector3(0.111-0.015*i,0.026+i*0.015,0),0.009,0.008,0.052)
 	finish("boot")
+	var kit:=kit_only
+	kit_only=false   # bare fists keep their sculpted skin
 	for bare in [false,true]:
 		var size:=0.68 if bare else 1.0
 		var c:=skin if bare else cloth
@@ -198,3 +211,4 @@ func limbs():
 			form(INK,[[-0.122,0.085,0.083],[-0.085,0.096,0.092]])
 			for s in [-1,1]: detail(IVORY,Vector3(-0.009,0.004,s*0.098),0.034,0.015,0.006,0.009)
 		finish("fist" if bare else "glove")
+	kit_only=kit

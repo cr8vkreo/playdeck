@@ -44,7 +44,7 @@ func run():
 	expect(r.latest=="0.3.0","newer launcher offered for "+r.platform)
 	r.set_auto(true)
 	for i in 4: await wait(r)
-	expect(app.vault.installed.ringside.build==31 and app.vault.installed.corner.build==2,"games installed automatically")
+	expect(app.vault.installed.ringside.build==int(JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../games/ringside/game.json"))).build) and app.vault.installed.corner.build==2,"games installed automatically")
 	expect(r.offers.is_empty(),"nothing left to install")
 	var game=app.vault.open_game("ringside")
 	expect(game!=null,"downloaded Ringside opens")
@@ -52,6 +52,7 @@ func run():
 		root.add_child(game)
 		await process_frame
 		expect(game.fx.has_clip("jab") and game.fx.has_clip("swing"),"recorded sounds load from the package")
+		expect(game.a.get_child(0).realistic and game.a.get_child(0).body.mesh!=null,"realistic bodies load from the package")
 		game.free()
 	r.download_launcher()
 	await wait(r)

@@ -1,5 +1,13 @@
 # Ringside release notes
 
+## 0.6.0 (build 34)
+
+**Real fighters instead of blocks**
+- Every fighter now has a realistic human body with a real face, skin texture, eyes and brows, built from MakeHuman's free CC0 models.
+- Each fighter has their own build: OX is heavy, KITE lean and tall, CROWN broad. Skin tones match the roster colours.
+- Bodies bend smoothly at the shoulders, elbows, hips and knees, and follow the same punches, slips and knockdowns as before.
+- Kept fast for the head unit: about 2,300 triangles per fighter, fewer than the old blocky model.
+
 ## 0.5.1 (build 33)
 
 - The fight camera sits further back and a little higher, like a TV broadcast. Both fighters stay in view head to toe, and the camera no longer pushes in hard on every exchange.
