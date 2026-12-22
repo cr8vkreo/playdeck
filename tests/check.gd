@@ -44,7 +44,7 @@ func run():
 			if FileAccess.file_exists(opts[-2]): break
 		quit(failures)
 		return
-	check(v.installed.size()==2 and v.installed.corner.build==1,"two built-in games")
+	check(v.installed.size()==3 and v.installed.corner.build==1 and v.installed.has("ringside_i"),"three built-in games")
 	var initial=v.installed.ringside.sha256
 	for id in ["corner","ringside"]:
 		lib.select(id)

@@ -24,7 +24,8 @@ func run():
 	r.online=false
 	r.base=url
 	r.downloads=url+"releases/"
-	expect(r.installed=="0.3.0","launcher version")
+	var current:String=ProjectSettings.get_setting("application/config/version")
+	expect(r.installed==current,"launcher version")
 	r.check()
 	await wait(r)
 	expect(r.offers.is_empty() and "different publisher" in r.info,"feed from another publisher rejected")
@@ -41,7 +42,7 @@ func run():
 	r.check()
 	await wait(r)
 	expect(r.offers.has("ringside") and r.offers.has("corner"),"newer games offered")
-	expect(r.latest=="0.3.0","newer launcher offered for "+r.platform)
+	expect(r.latest==current,"newer launcher offered for "+r.platform)
 	r.set_auto(true)
 	for i in 4: await wait(r)
 	expect(app.vault.installed.ringside.build==int(JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../games/ringside/game.json"))).build) and app.vault.installed.corner.build==2,"games installed automatically")
@@ -69,7 +70,7 @@ func run():
 	expect("did not match" in r.info,"altered launcher download discarded")
 	r.check()
 	await wait(r)
-	expect(r.offers.is_empty() and "Playdeck 0.3.0" in r.info,"up to date after install")
+	expect(r.offers.is_empty() and "Playdeck "+current in r.info,"up to date after install")
 	var ok=r.read_feed(JSON.stringify({"format":1,"games":["eyJ4IjoxfQ==.AAAA"],"launcher":""}))
 	expect(not ok,"forged game entry rejected")
 	print("Online failures ",failures)

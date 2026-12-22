@@ -10,5 +10,6 @@ key=$1
 app=${2:-app}
 feed=${3:-feed}
 python3 tools/pack.py games/ringside "$app/ringside.deck" --key "$key" >/dev/null
+python3 tools/pack.py games/ringside_i "$app/ringside_i.deck" --key "$key" >/dev/null
 python3 tools/pack.py games/corner "$app/corner.deck" --key "$key" >/dev/null
 python3 tools/pack.py games/corner_plus "$feed/Corner-0.2.0.deck" --key "$key" >/dev/null

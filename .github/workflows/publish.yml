@@ -105,6 +105,25 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+      - name: Get the WebRTC add-on
+        # Online matches need Godot's official WebRTC add-on (MIT). It is
+        # fetched for each build rather than stored in this repository.
+        if: steps.launcher.outputs.build == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tmp="$RUNNER_TEMP/webrtc"
+          mkdir -p "$tmp/x"
+          gh release download --repo godotengine/webrtc-native --pattern '*.zip' --dir "$tmp"
+          for z in "$tmp"/*.zip; do unzip -qo "$z" -d "$tmp/x"; done
+          ext=$(find "$tmp/x" -name '*.gdextension' | head -1)
+          if [ -z "$ext" ]; then echo "::error::No add-on found in the godotengine/webrtc-native release."; exit 1; fi
+          rm -rf app/addons/webrtc_native
+          mkdir -p app/addons
+          cp -r "$(dirname "$ext")" app/addons/webrtc_native
+          ls app/addons/webrtc_native
+
       - name: Build the launcher
         if: steps.launcher.outputs.build == 'yes'
         env:
@@ -119,6 +138,8 @@ jobs:
           godot --headless --export-release Linux "$out/Ubuntu/Playdeck.x86_64"
           cp "$out/Ubuntu/Playdeck.x86_64" "$out/Playdeck-Linux.x86_64"
           cp ../START-HERE.md "$out/Ubuntu/"
+          cp addons/webrtc_native/LICENSE* "$out/Ubuntu/" 2>/dev/null || true
+          cp OpenSans-LICENSE.txt "$out/Ubuntu/"
           (cd "$out" && tar -czf Playdeck-Ubuntu.tar.gz Ubuntu)
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"

@@ -13,8 +13,8 @@ func _init():
 
 func scan():
 	installed.clear()
-	for path in ["res://ringside.deck","res://corner.deck"]:
-		register(path)
+	for path in ["res://ringside.deck","res://corner.deck","res://ringside_i.deck"]:
+		if FileAccess.file_exists(path): register(path)
 	for file in DirAccess.get_files_at(ROOT):
 		if file.ends_with(".deck"): register(ROOT+file)
 

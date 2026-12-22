@@ -13,7 +13,7 @@ func run():
 	var app=load("res://Library.tscn").instantiate()
 	root.add_child(app)
 	var release=app.releases
-	expect(release.installed=="0.3.0","current version")
+	expect(release.installed==ProjectSettings.get_setting("application/config/version"),"current version")
 	expect(R.newer("0.10.0","0.2.0"),"numeric version order")
 	expect(not R.newer("0.2.0-beta","0.1.0"),"non-stable version")
 	expect(R.RAW.begins_with("https://raw.githubusercontent.com/") and R.DOWNLOADS.begins_with("https://github.com/"),"fixed GitHub addresses")

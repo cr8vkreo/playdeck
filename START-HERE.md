@@ -1,17 +1,40 @@
 # Playdeck • Local playtest library
 
-Ringside 0.3.0 and Corner 0.1.0 are included, and newer builds arrive through online updates. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
+Playdeck 0.5.0 includes Ringside I City Gloves, Ringside II After Dark and Corner, and newer builds arrive through online updates. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
 
 ## Install
 
 - **Android** — Open Playdeck-Android.apk on your ARM device. This is a self-signed test build. Android may ask for permission to install apps from the source you used. Only install builds you trust. Android 7 or newer and OpenGL ES 3 support are the baseline. Screen size, memory and GPU drivers affect gameplay. Test only while parked on a head unit.
 - **Windows** — Extract the ZIP first. Keep Playdeck.exe and Playdeck.pck together. Windows may warn about the unsigned executable.
 - **macOS** — Unzip and move Playdeck.app to Applications. The universal app targets Intel Macs on macOS 11+ and Apple silicon Macs on macOS 13+. It is ad hoc signed and has not been notarized.
-- **Ubuntu** — Extract the archive and run `./Playdeck.x86_64` from the Ubuntu folder.
+- **Ubuntu** — Extract the archive and run `./Playdeck.x86_64` from the Ubuntu folder. Keep the WebRTC .so file next to it: online matches need it.
 
 Use touch or a mouse, keyboard or controller. On a pad use the D-pad to select a game, Cross or A to confirm and shoulder buttons to switch tabs. Hold Options / Start for 1.2 seconds, press F10 or tap Library to leave a game. Android Back returns to the library. Game progress is stored locally and separately from the standalone Ringside app. Exiting a bout loses that unfinished bout.
 
 On Android, touch buttons appear during fights when no controller is connected. Use a controller for full analog controls. Low graphics is the default on mobile. It reduces 3D resolution, spectators and effects in Ringside. Use Graphics on the library screen to change it. Corner is a 2D game.
+
+## Private matches in Ringside I and II
+
+For two players on the same device, choose Play → Player vs Player. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
+
+For two devices, both players need the 0.5.0 Ubuntu folder, including the WebRTC .so file next to Playdeck.x86_64. Both players select the same Ringside edition, version 0.9.0, then Netplay. The separate standalone boxing executables do not include this feature.
+
+1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs a friend account or manual IP entry.
+2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 12-character code with one trusted opponent. Waiting rooms expire after five minutes.
+3. On the other device, enter the code and choose Join room. Check the opponent, select a fighter and press Ready on both devices.
+4. Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10 or holding Start leaves a bout. Create another room for a rematch.
+
+Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. It cannot read Wi-Fi signal strength. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement cancels the fight. Online exhibitions do not change the solo record.
+
+Internet mode uses the public PeerJS service for introductions plus Google and Cloudflare STUN for discovering possible routes. The service sees connection metadata. The players exchange encrypted WebRTC data directly. Your opponent may see your IP address. Display names are self-selected. Keep codes private and play with people you trust. Same Wi-Fi mode uses local broadcast discovery on UDP 46943 and can run offline.
+
+There is no TURN relay in this build. Some carrier networks, strict routers, firewalls and guest Wi-Fi networks block direct connections. Try a different network or Same Wi-Fi. Do not open inbound internet ports or disable your firewall. A VPN is optional and may interfere with discovery. The separate Friends list remains a LAN feature.
+
+## Friends on private Wi-Fi
+
+On both devices open Friends, save a display name and select Go online. Choose the private address for your Wi-Fi if several are available. Enter the other player's full address-code in Send request. The other person must accept within one minute. You can see when a friend is online and which game they are playing. Go offline to stop presence. Remove a contact to stop sharing with that player. Pair again if the network address changes.
+
+Use trusted private networks only. Friends uses UDP 46941. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. The two features are independent. Local traffic is unencrypted. Never forward these ports to the internet. Guest Wi-Fi isolation or a firewall can prevent connections. Friends has no central account service, internet matchmaking or online bouts.
 
 ## Online updates
 

@@ -16,3 +16,4 @@ export_credentials.cfg
 .DS_Store
 *.import
 __pycache__/
+app/addons/webrtc_native/
