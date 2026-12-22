@@ -32,11 +32,11 @@ One-time setup, done in the playdeck repository under **Settings → Secrets and
 
 | Secret | What to paste |
 | --- | --- |
-| `PLAYDECK_KEY` | the whole text of DeckPrivate/catalog.pem |
+| `PLAYDECK_KEY` | the whole text of DeckPrivate/catalog.pem (the private key; app/catalog.pub is its public half) |
 | `ANDROID_KEYSTORE_BASE64` | DeckPrivate/playdeck.p12 as base64 (`base64 -w0 playdeck.p12`) |
 | `ANDROID_KEYSTORE_PASSWORD` | the text in DeckPrivate/password |
 
-Only `PLAYDECK_KEY` is required. Without the two Android secrets, games still publish but no Android launcher is built. To publish again without a code change, open **Actions → Publish updates → Run workflow**.
+Only `PLAYDECK_KEY` is required. The workflow checks it matches app/catalog.pub, then re-signs the games built into the launcher with it (tools/sign_bundled.sh), so the copies of app/*.deck in the repository don't need to be signed by hand. Without the two Android secrets, games still publish but no Android launcher is built. To publish again without a code change, open **Actions → Publish updates → Run workflow**.
 
 ## Try an individual update
 

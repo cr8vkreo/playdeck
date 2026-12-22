@@ -37,6 +37,17 @@ jobs:
           fi
           umask 077
           printf '%s\n' "$PLAYDECK_KEY" > "$RUNNER_TEMP/catalog.pem"
+          if ! openssl pkey -in "$RUNNER_TEMP/catalog.pem" -pubout -out "$RUNNER_TEMP/secret.pub" 2>/dev/null; then
+            echo "::error::PLAYDECK_KEY is not a private key. Paste the whole of DeckPrivate/catalog.pem (it starts with -----BEGIN PRIVATE KEY-----), not catalog.pub."
+            exit 1
+          fi
+          if ! cmp -s <(openssl pkey -pubin -in "$RUNNER_TEMP/secret.pub" -outform DER) <(openssl pkey -pubin -in app/catalog.pub -outform DER); then
+            echo "::error::PLAYDECK_KEY does not match app/catalog.pub, the key the launcher trusts."
+            exit 1
+          fi
+
+      - name: Sign the games built into the launcher
+        run: tools/sign_bundled.sh "$RUNNER_TEMP/catalog.pem"
 
       - name: Get the updates branch
         env:
