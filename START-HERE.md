@@ -17,7 +17,7 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 For two players on the same device, choose Play → Player vs Player. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need the 0.5.0 Ubuntu folder, including the WebRTC .so file next to Playdeck.x86_64. Both players select the same Ringside edition, version 0.9.0, then Netplay. The separate standalone boxing executables do not include this feature.
+For two devices, both players need Playdeck 0.5.1 or newer (the Ubuntu folder), including the WebRTC .so file next to Playdeck.x86_64. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
 1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs a friend account or manual IP entry.
 2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 12-character code with one trusted opponent. Waiting rooms expire after five minutes.

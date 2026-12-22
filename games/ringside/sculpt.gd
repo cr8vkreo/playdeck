@@ -26,6 +26,8 @@ var other_kind:=CLOTH    # kind of anything that isn't skin or hair
 static var grain:Texture2D
 # Off in PERFORMANCE quality: plain colours, no texture reads.
 static var fine:=true
+# On in RETRO quality: PS1 vertex snapping.
+static var retro:=false
 
 static func detail_texture() -> Texture2D:
 	if grain: return grain
@@ -130,6 +132,7 @@ func build(is_blue:bool,id:=0,alt:=false) -> Dictionary:
 	material.shader=preload("fighter.gdshader")
 	material.set_shader_parameter("grain",detail_texture())
 	material.set_shader_parameter("detail",1.0 if fine else 0.0)
+	material.set_shader_parameter("snap",1.0 if retro else 0.0)
 	begin()
 	head()
 	body()

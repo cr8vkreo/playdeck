@@ -1,5 +1,12 @@
 # Ringside release notes
 
+## 0.9.1 (build 2)
+
+**New: RETRO graphics**
+- A fourth graphics setting gives the fight a PS1 look: chunky low-resolution pixels, 15-bit colour with dithering, and the wobbly vertices of 90s consoles. The HUD stays sharp.
+- Click the right stick (or press P) to cycle AUTO, CINEMATIC, PERFORMANCE and RETRO. Your choice is now remembered.
+- RETRO also renders at half resolution, so it runs light on the car head unit.
+
 ## 0.9.0 • Playdeck editions
 
 - City Gloves has independent manual height, side and lean inputs. Angle the right stick down toward a body hook. Let the gloves settle before reversing.

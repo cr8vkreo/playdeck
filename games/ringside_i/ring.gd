@@ -34,6 +34,8 @@ var hud := CanvasLayer.new()
 var arena = Model.new()
 var reduced:=false
 var grade:=ColorRect.new()
+var retro:=ColorRect.new()
+var retro_on:=false
 var lamps:=[]
 var keys:Array[DirectionalLight3D]=[]
 var intensity:=0.0
@@ -112,6 +114,12 @@ func _ready():
 	grade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	grade.material=ShaderMaterial.new()
 	grade.material.shader=preload("grade.gdshader")
+	retro.size=Vector2(1280,800)
+	retro.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	retro.material=ShaderMaterial.new()
+	retro.material.shader=preload("retro.gdshader")
+	retro.visible=false
+	hud.add_child(retro)
 	hud.add_child(grade)
 	for i in 4:
 		var pivot := Node3D.new()
@@ -218,6 +226,17 @@ func set_reduced(value:bool):
 			var mat=mesh.surface_get_material(0) if mesh.get_surface_count() else null
 			if mat is ShaderMaterial: mat.set_shader_parameter("detail",0.0 if reduced else 1.0)
 	menu.queue_redraw()
+
+# PS1-style look for RETRO graphics. Runs after set_reduced in perf.apply().
+func set_retro(value:bool):
+	retro_on=value
+	retro.visible=value
+	preload("sculpt.gd").retro=value
+	for f in [a,b]:
+		if f==null: continue
+		for mesh in f.get_child(0).kit_meshes.values():
+			var mat=mesh.surface_get_material(0) if mesh.get_surface_count() else null
+			if mat is ShaderMaterial: mat.set_shader_parameter("snap",1.0 if value else 0.0)
 
 func corner_name(i:int) -> String:
 	return names[i]

@@ -603,8 +603,8 @@ func open_room(creator):
 		room_edit.clear()
 	room_draft = ""
 	var d = vault.installed[selected]
-	if d.version != "0.9.0":
-		duel.info = "This netplay build supports Ringside 0.9.0. Check your installed version."
+	if not str(d.version).begins_with("0.9."):
+		duel.info = "This netplay build supports Ringside 0.9. Check your installed version."
 		refresh()
 		return
 	duel.begin(creator, code, selected, d.sha256, friends.nickname)

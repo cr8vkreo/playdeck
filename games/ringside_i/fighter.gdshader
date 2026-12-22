@@ -12,9 +12,18 @@ uniform float bump = 0.0012;
 varying vec3 here;
 varying vec3 facing;
 
+// RETRO graphics: snap vertices to a coarse screen grid like the PS1 did.
+// Based on godot-psx-style-demo (MIT), see tex/LICENSE-PSX.txt.
+uniform float snap = 0.0;
 void vertex() {
 	here = VERTEX;
 	facing = NORMAL;
+	if (snap > 0.0) {
+		vec4 p = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+		vec2 grid = vec2(213.0, 133.0);
+		p.xy = floor(p.xy / p.w * grid + 0.5) / grid * p.w;
+		POSITION = p;
+	}
 }
 
 vec3 triplanar(vec3 p, vec3 n, float scale) {
