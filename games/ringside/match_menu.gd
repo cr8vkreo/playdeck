@@ -116,11 +116,11 @@ func roster_move(delta:int):
 	cursor[roster_side]=R.step(cursor[roster_side],delta,scene.circuit)
 	scene.circuit.picks=cursor.duplicate()
 	scene.dress_roster()
-	scene.fx.play_clip("tick",-14,1.0)
+	scene.fx.play_clip("tap" if scene.fx.has_clip("tap") else "tick",-12,1.0)
 	queue_redraw()
 
 func roster_confirm():
-	scene.fx.play_clip("pick",-12,1.0)
+	scene.fx.play_clip("pick_rec" if scene.fx.has_clip("pick_rec") else "pick",-10,1.0)
 	if roster_side==0:
 		roster_side=1
 		queue_redraw()
@@ -197,7 +197,7 @@ func adjust(delta:int):
 
 func navigate(delta:int):
 	choice=posmod(choice+delta,items().size())
-	scene.fx.play_clip("tick",-16,1.0)
+	scene.fx.play_clip("tap" if scene.fx.has_clip("tap") else "tick",-14,1.0)
 	queue_redraw()
 
 func switch_triggers():

@@ -10,8 +10,14 @@ const DAMAGE = [5,6,7,8,9,10,6,7,9,10,8,9]
 const LEFT_COVER = 64
 const RIGHT_COVER = 128
 const CHIN_COVER = 262144
-const READ_MASK = LEFT_COVER|RIGHT_COVER|CHIN_COVER
+# R1 + right stick up: the tight high guard. Blocks straights and uppercuts
+# and parries uppercuts.
+const HIGH_COVER = 524288
+const READ_MASK = LEFT_COVER|RIGHT_COVER|CHIN_COVER|HIGH_COVER
 const SET_TICKS = 4
+# A parry only works this many ticks after the guard reaches its direction;
+# held any longer it is an ordinary directional block. Flick it on time.
+const PARRY_WINDOW = 16
 const RESET_TICKS = 3
 const LEAN = 1
 const BLOCK = 2
@@ -312,6 +318,7 @@ func update_side(flags:int):
 			LEFT_COVER: side=-1
 			RIGHT_COVER: side=1
 			CHIN_COVER: side=2
+			HIGH_COVER: side=3
 	parry_lock=maxi(0,parry_lock-1)
 	if side_guard!=side:
 		side_guard=side
@@ -320,12 +327,20 @@ func update_side(flags:int):
 	side_age+=1
 	# Travel continuously between the temples and the split chin catch.
 	# Reversing the read cannot instantly activate another defense.
-	var goal:=Vector2.DOWN if side==2 else Vector2(side,0)
+	var goal:=Vector2.DOWN if side==2 else (Vector2.ZERO if side==3 else Vector2(side,0))
 	var pose:=Vector2(side_pose,chin_pose).move_toward(goal,1.0/SET_TICKS)
 	side_pose=pose.x
 	chin_pose=pose.y
 	guard_set=pose.is_equal_approx(goal) and (side==0 or side_age>=SET_TICKS)
-	parry_armed=guard_set and side!=0 and parry_lock==0 and opening==0
+	parry_armed=guard_set and side!=0 and parry_lock==0 and opening==0 and side_age<=SET_TICKS+PARRY_WINDOW
+
+# Whether the current directional guard stops, and can parry, a punch
+# arriving from this direction (see read_direction).
+func covers(incoming:int) -> bool:
+	return side_guard==incoming or (side_guard==3 and incoming in [0,2])
+
+func parries(incoming:int) -> bool:
+	return parry_armed and (side_guard==incoming or (side_guard==3 and incoming==2))
 
 func recover_pressure():
 	rocked = maxi(0,rocked-1)
@@ -574,7 +589,7 @@ func contact(foe) -> bool:
 	# Compare with this same opponent standing upright at the same range.
 	# A distant whiff or an already-held lean cannot earn a counter.
 	if not landed and not body and foe.evading and foe.evade_age>=3 and foe.evade_age<=13:
-		var allowed:bool=not foe.guard or (foe.protecting() and foe.parry_armed and foe.side_guard==read_direction())
+		var allowed:bool=not foe.guard or (foe.protecting() and foe.parries(read_direction()))
 		if allowed and fist.distance_to(foe.to_global(centre-foe.lean)) < reach:
 			near_miss = true
 	return landed
@@ -582,7 +597,7 @@ func contact(foe) -> bool:
 func escaped(foe) -> bool:
 	if tick != wind()+3 or spent or not near_miss or foe.tick>=0 or foe.stun>0:
 		return false
-	if foe.guard and not (foe.protecting() and foe.parry_armed and foe.side_guard==read_direction()): return false
+	if foe.guard and not (foe.protecting() and foe.parries(read_direction())): return false
 	overextended = true
 	foe.opening = OPENING
 	return true
@@ -658,10 +673,10 @@ func take_hit(other):
 	other.spent = true
 	var blocked:bool = protecting() and low==other.body
 	# The attacker's left hook arrives at the defender's right temple.
+	var incoming:int=other.read_direction()
 	if side_guard!=0:
-		var incoming:int=other.read_direction()
-		blocked=blocked and side_guard==incoming and not other.body
-	var parried:=blocked and side_guard!=0 and parry_armed
+		blocked=blocked and covers(incoming) and not other.body
+	var parried:=blocked and side_guard!=0 and parries(incoming)
 	var counter:bool = other.timed_counter or (tick>=0 and not spent and tick>wind()+3)
 	var push:Vector3 = other.position.direction_to(position)
 	var closing := clampf((other.velocity-velocity).dot(push),-1,1)
@@ -704,7 +719,7 @@ func take_hit(other):
 			event="PARRY"
 			parry_armed=false
 			parry_lock=23
-			caught_upper=side_guard==2
+			caught_upper=incoming==2
 			catch_ticks=RESET_TICKS+1
 			opening=OPENING
 			other.overextended=true

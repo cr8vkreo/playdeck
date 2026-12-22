@@ -375,6 +375,7 @@ func stick_input(i:int,stick:Vector2,flags:int) -> int:
 	if guard and circuit.high_up and stick.y< -0.56 and absf(stick.x)< -stick.y:
 		flags&=~Fighter.AUTO_GUARD
 		flags&=~Fighter.LEAN
+		flags|=Fighter.HIGH_COVER
 	elif guard and stick.y>0.56 and stick.y>absf(stick.x):
 		flags |= Fighter.CHIN_COVER
 	elif guard and absf(stick.x)>0.56 and absf(stick.x)>absf(stick.y):
@@ -390,6 +391,7 @@ func read_controls(i):
 		if Input.is_key_pressed(KEY_Q): flags |= Fighter.LEFT_COVER if flags & Fighter.BLOCK else Fighter.ROLL_LEFT
 		if Input.is_key_pressed(KEY_E): flags |= Fighter.RIGHT_COVER if flags & Fighter.BLOCK else Fighter.ROLL_RIGHT
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_X): flags |= Fighter.CHIN_COVER
+		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_Z): flags |= Fighter.HIGH_COVER
 		if Input.is_key_pressed(KEY_H): flags|=Fighter.PUSH
 		if Input.is_key_pressed(KEY_V): flags|=Fighter.GUARDED_LEAN
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_BRACKETLEFT): flags|=Fighter.ROLL_LEFT
@@ -650,7 +652,9 @@ func simulate(x,y):
 		b.position-=close
 	contain()
 	for f in [a,b]:
-		if f.tick==f.wind()-5: fx.play_clip("air",-17 if f.power else -22,0.91 if f.power else 1.19)
+		if f.tick==f.wind()-5:
+			if fx.has_clip("swing"): fx.play_clip("swing_hard" if f.power else ("swish" if f.kind<2 else "swing"),-15 if f.power else -19,1.0 if f.power else 1.12)
+			else: fx.play_clip("air",-17 if f.power else -22,0.91 if f.power else 1.19)
 	var hit=a.contact(b)
 	var reply=b.contact(a)
 	var hurt:=maxi(a.rocked,b.rocked)
@@ -691,7 +695,7 @@ func resolve(attacker,victim,slot):
 	freeze=maxi(freeze,hold)
 	if victim.hp<=0 or attacker.finish!="":
 		freeze=5
-		fx.play_clip("heavy",-5,0.67)
+		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-3 if fx.has_clip("ko") else -5,0.9 if fx.has_clip("ko") else 0.67)
 		fx.cheer(1.0)
 		fx.flash=1.0
 		replay.mark_finish()

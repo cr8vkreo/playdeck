@@ -46,6 +46,13 @@ func run():
 	for i in 4: await wait(r)
 	expect(app.vault.installed.ringside.build==31 and app.vault.installed.corner.build==2,"games installed automatically")
 	expect(r.offers.is_empty(),"nothing left to install")
+	var game=app.vault.open_game("ringside")
+	expect(game!=null,"downloaded Ringside opens")
+	if game:
+		root.add_child(game)
+		await process_frame
+		expect(game.fx.has_clip("jab") and game.fx.has_clip("swing"),"recorded sounds load from the package")
+		game.free()
 	r.download_launcher()
 	await wait(r)
 	expect(not "did not match" in r.info,"launcher download matches its signature")

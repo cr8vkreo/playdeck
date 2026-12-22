@@ -1,5 +1,16 @@
 # Ringside release notes
 
+## 0.5.0 (build 32)
+
+**Guard and parries, closer to the console game**
+- Hold R1 and push the right stick up for a tight high guard. It no longer throws a jab.
+- The high guard blocks straights and uppercuts, and parries uppercuts. R1 + down still parries uppercuts too.
+- Parries are now timed: push the direction just as the punch comes. A parry is only live for about a quarter second after your guard gets there. Held longer, it is an ordinary block. The HUD shows PARRY while it is live.
+- On keyboard, Space + Z is the high guard.
+
+**Sound**
+- Recorded punch impacts and swings replace most of the synthesised sounds. Jabs, power shots, body shots and blocked punches each have their own hit. Knockdowns land with a deep thud. The sounds are CC0 (free for any use).
+
 ## 0.4.0 (build 31)
 
 **Punching feels right**

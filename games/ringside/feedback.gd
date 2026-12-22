@@ -59,12 +59,13 @@ func _ready():
 	clips["bell"] = synth_bell()
 	for sound in ["smack","thump","focus","tick","pick"]:
 		clips[sound] = synth_extra(sound)
+	load_recorded()
 	clips["roar"] = synth_crowd(2.4,true)
 	crowd.stream = synth_crowd(3.0,false)
 	crowd.volume_db = -30
 	add_child(crowd)
 	if DisplayServer.get_name()!="headless": crowd.play()
-	for i in 6:
+	for i in 10:
 		var v := AudioStreamPlayer.new()
 		add_child(v)
 		voices.append(v)
@@ -149,6 +150,22 @@ func synth_extra(sound:String) -> AudioStreamWAV:
 				value = (sin(TAU*660*t)*exp(-t*18)+sin(TAU*990*t)*exp(-maxf(0,t-0.06)*16)*float(t>0.06))*0.55
 		data.encode_s16(i*2,int(27000*tanh(value)*minf(1,(samples-i)/180.0)))
 	return wave(data,rate)
+
+# Recorded impacts and whooshes (CC0, see sfx/LICENSE-SOUNDS.txt). A raw
+# .ogg loads from inside a launcher package; an exported standalone build
+# only has the imported copy, so fall back to load(). Missing files keep
+# the synthesised sound under the same name.
+const RECORDED := {"jab":"jab","cross":"cross","heavy_rec":"heavy","body_rec":"body","guard_rec":"guard","light":"light","ko":"ko","drop":"drop","swing":"swing_fast","swing_hard":"swing_hard","swish":"swish","tap":"tap","pick_rec":"pick"}
+
+func load_recorded():
+	for key in RECORDED:
+		var path:String="res://sfx/"+RECORDED[key]+".ogg"
+		var stream=AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
+		if not stream and ResourceLoader.exists(path): stream=load(path)
+		if stream: clips[key]=stream
+
+func has_clip(key:String) -> bool:
+	return clips.has(key)
 
 # A struck ring bell: inharmonic partials with separate decay rates.
 func synth_bell() -> AudioStreamWAV:
@@ -255,7 +272,14 @@ func strike(attacker,victim,pads,slot):
 	var sound := "heavy" if force>0.69 else "snap"
 	if blocked: sound="guard"
 	elif victim.folded: sound="body"
-	play_clip(sound,-9+minf(1,force)*6,1.09-force*0.22)
+	# Recorded hit on top, the synthesised leather crack underneath for bite.
+	var recorded:="heavy_rec" if force>0.69 else ("jab" if attacker.kind<2 else "cross")
+	if blocked: recorded="guard_rec"
+	elif victim.folded: recorded="body_rec"
+	if clips.has(recorded):
+		play_clip(recorded,-4+minf(1,force)*5,1.06-force*0.14)
+		play_clip(sound,-17+minf(1,force)*5,1.09-force*0.22)
+	else: play_clip(sound,-9+minf(1,force)*6,1.09-force*0.22)
 	if attacker.bare and not blocked: play_clip("smack",-11+force*5,1.0-force*0.15)
 	if force>0.69 and not blocked and not victim.folded:
 		play_clip("body",-18+force*3,0.68)
@@ -328,7 +352,7 @@ func advance():
 
 func canvas_hit(speed:float):
 	var force:=clampf(speed/6.0,0.4,1.2)
-	play_clip("body",-9+force*5,0.59)
+	play_clip("drop" if clips.has("drop") else "body",-6+force*4,0.9 if clips.has("drop") else 0.59)
 	play_clip("shoe",-13,0.57)
 	if enabled:
 		jolt=Vector3.DOWN*force*0.083

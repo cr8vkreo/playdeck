@@ -89,8 +89,10 @@ func _draw():
 				var height := "LOW" if f.low else "HIGH"
 				if f.side_guard!=0: height="RIGHT" if f.side_guard>0 else "LEFT"
 				if f.side_guard==2: height="CHIN"
+				if f.side_guard==3: height="HIGH"
 				if not f.guard_set: height="SHIFTING"
 				elif f.roll_tick: height+=" ROLL"
+				elif f.parry_armed: height+=" PARRY"
 				if f.gas<9 or f.strength<12: height = "EXHAUSTED"
 				var prefix := "BLOCK   /   " if info=="BLOCK" else ""
 				info = prefix + height + " GUARD   %02d" % f.strength
