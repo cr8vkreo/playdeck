@@ -1,9 +1,12 @@
 extends Control
-const MINT = Color("68f6c0")
-const INK = Color("101a29")
-const PANEL = Color("192839")
-const CARD = Color("263b52")
-const MUTED = Color("a6b9cf")
+# White and turquoise home screen, in the spirit of a console dashboard.
+const MINT = Color("13bfb2")
+const INK = Color("ffffff")
+const TEXT = Color("15212c")
+const PANEL = Color(1, 1, 1, 0.82)
+const CARD = Color("e7eff2")
+const MUTED = Color("6b7d8c")
+const LINE = Color("d5e2e7")
 const ART = {"ringside_i": preload("city.jpg"), "ringside": preload("dark.jpg"), "corner": preload("corner.jpg")}
 const ICON = preload("icon.svg")
 var vault = preload("vault.gd").new()
@@ -54,6 +57,9 @@ var go: AudioStreamWAV
 var started_at := 0
 var hero: TextureRect
 var splash: Control
+var backdrop = preload("backdrop.gd").new()
+var clock_label: Label
+var tile_focus := false
 
 
 func _ready():
@@ -62,6 +68,7 @@ func _ready():
 	title_font.base_font = ThemeDB.fallback_font
 	title_font.variation_embolden = 1.08
 	title_font.variation_transform = Transform2D(Vector2(0.88, 0), Vector2(-0.1, 1), Vector2.ZERO)
+	add_child(backdrop)
 	add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(wifi)
@@ -85,12 +92,15 @@ func _ready():
 	inbox = wifi.config.get_value("host", "inbox", "")
 	low = wifi.config.get_value("display", "low", low)
 	Engine.max_fps = 30
-	tap = tone(1500.0, 0.045, 140.0)
+	tap = tone(2300.0, 0.035, 160.0)
 	go = tone(660.0, 0.26, 9.0, 1.5)
 	click.volume_db = -17
 	add_child(click)
 	get_viewport().gui_focus_changed.connect(func (_c): sound(tap))
+	backdrop.still = low
 	refresh()
+	if DisplayServer.get_name() != "headless":
+		add_child(preload("boot.gd").new())
 
 func tone(freq: float, seconds: float, decay: float, step := 1.0) -> AudioStreamWAV:
 	var rate := 22050
@@ -168,11 +178,16 @@ func panel(x, y, w, h, col, r := 13):
 	p.mouse_filter = MOUSE_FILTER_IGNORE
 	p.position = Vector2(x, y)
 	p.size = Vector2(w, h)
-	p.add_theme_stylebox_override("panel", box(col, r))
+	var style = box(col, r)
+	if col.a > 0.5 and col.a < 0.99 or col == PANEL:
+		style.shadow_color = Color(0.05, 0.3, 0.33, 0.10)
+		style.shadow_size = 18
+		style.shadow_offset = Vector2(0, 6)
+	p.add_theme_stylebox_override("panel", style)
 	ui.add_child(p)
 	return p
 
-func label(x, y, w, h, s, sz, col = Color.WHITE, bold = false, wrap = false):
+func label(x, y, w, h, s, sz, col = TEXT, bold = false, wrap = false):
 	var l = Label.new()
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 	l.position = Vector2(x, y)
@@ -196,12 +211,20 @@ func button(x, y, w, h, s, fn, accent = false, subtle = false):
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_override("font", font)
 	b.add_theme_font_size_override("font_size", 19)
-	for state in ["normal", "hover", "pressed", "focus"]:
-		var c = MINT if accent else (Color.TRANSPARENT if subtle else CARD)
-		if state == "hover" or state == "pressed": c = Color("95ffdb") if accent else Color("36526c")
-		b.add_theme_stylebox_override(state, box(c, 6) if state != "focus" else box(Color.TRANSPARENT, 6, Color("9dceff"), 2))
+	var r = mini(int(h / 2), 30)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var c = MINT if accent else (Color.TRANSPARENT if subtle else Color(1, 1, 1, 0.9))
+		if state == "hover" or state == "pressed": c = Color("2fd3c6") if accent else (Color(0.08, 0.75, 0.7, 0.10) if subtle else Color("f2fbfa"))
+		if state == "disabled": c = Color("b7c9cf") if accent else Color(1, 1, 1, 0.5)
+		var style = box(c, r) if state != "focus" else box(Color.TRANSPARENT, r, Color("0aa79b"), 3)
+		if state == "normal" and not subtle:
+			style.shadow_color = Color(0.05, 0.3, 0.33, 0.12)
+			style.shadow_size = 8
+			style.shadow_offset = Vector2(0, 3)
+		b.add_theme_stylebox_override(state, style)
 	for role in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(role, INK if accent else Color.WHITE)
+		b.add_theme_color_override(role, INK if accent else TEXT)
+	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.9) if accent else MUTED)
 	b.pressed.connect(fn)
 	ui.add_child(b)
 	return b
@@ -215,6 +238,14 @@ func image_at(tex, x, y, w, h):
 	img.mouse_filter = MOUSE_FILTER_IGNORE
 	img.texture = tex
 	ui.add_child(img)
+	return img
+
+func art(tex, x, y, w, h, r := 18.0):
+	var img = image_at(tex, x, y, w, h)
+	img.material = ShaderMaterial.new()
+	img.material.shader = preload("round.gdshader")
+	img.material.set_shader_parameter("size", Vector2(w, h))
+	img.material.set_shader_parameter("radius", r)
 	return img
 
 func mark(id, x, y, sz, col = MUTED):
@@ -241,8 +272,9 @@ func heading(x, y, w, h, s, sz):
 
 func link(x, y, w, h, fn):
 	var hit = button(x, y, w, h, "", fn, false, true)
-	hit.add_theme_stylebox_override("hover", box(Color("ffffff0b"), 5))
-	hit.add_theme_stylebox_override("pressed", box(Color("ffffff14"), 5))
+	hit.add_theme_stylebox_override("hover", box(Color(0.08, 0.75, 0.7, 0.08), 12))
+	hit.add_theme_stylebox_override("pressed", box(Color(0.08, 0.75, 0.7, 0.16), 12))
+	hit.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 12, Color("0aa79b"), 3))
 	return hit
 
 func badge(x, y, s, col = MINT):
@@ -269,35 +301,37 @@ func refresh():
 		ui.remove_child(n)
 		n.queue_free()
 	focus_target = null
-	panel(0, 0, 1280, 800, INK, 0)
-	panel(0, 0, 1280, 80, Color("0e1623"), 0)
-	image_at(ICON, 23, 14, 52, 52)
-	heading(86, 10, 178, 58, "PLAYDECK", 32)
-	link(19, 9, 211, 62, change.bind(0))
+	clock_label = null
+	panel(0, 0, 1280, 80, Color(1, 1, 1, 0.55), 0)
+	panel(0, 79, 1280, 1, LINE, 0)
+	image_at(ICON, 28, 18, 44, 44)
+	heading(84, 12, 178, 56, "PLAYDECK", 28)
+	link(19, 10, 230, 60, change.bind(0))
 	var waiting = wifi.pending.keys()
 	for id in releases.offers:
 		if not waiting.has(id): waiting.append(id)
 	var total = waiting.size() + int(releases.latest != "")
-	var offset = 228
+	var offset = 258
 	for id in TABS:
-		var w = [145, 166, 122, 161, 153][id]
+		var w = [136, 150, 112, 140, 140][id]
 		var active = tab == id
 		var colour = MINT if active else MUTED
-		mark(["games", "download", "wifi", "friends", "play"][id], offset + 16, 29, 22, colour)
-		label(offset + 47, 13, w - 44, 54, ["Library", "Updates", "Wi-Fi", "Friends", "Netplay"][id], 19, colour, true)
+		if active: panel(offset, 18, w - 10, 44, Color(0.07, 0.75, 0.70, 0.13), 22)
+		mark(["games", "download", "wifi", "friends", "play"][id], offset + 15, 30, 20, colour)
+		label(offset + 43, 18, w - 50, 44, ["Library", "Updates", "Wi-Fi", "Friends", "Netplay"][id], 17, colour if active else TEXT, true)
 		if (id == 1 and total) or (id == 3 and not friends.incoming.is_empty()):
-			panel(offset + 132, 28, 24, 24, MINT, 12)
-			label(offset + 132, 27, 24, 25, str(total) if id == 1 else "1", 14, INK, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		link(offset, 10, w - 8, 59, change.bind(id))
-		if active: panel(offset + 12, 76, w - 32, 4, MINT, 2)
+			panel(offset + w - 30, 14, 20, 20, MINT, 10)
+			label(offset + w - 30, 13, 20, 21, str(total) if id == 1 else "1", 12, INK, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		link(offset, 18, w - 10, 44, change.bind(id))
 		offset += w
-	panel(1040, 19, 42, 42, Color("284860"), 9)
-	label(1040, 19, 42, 42, friends.nickname.left(1).to_upper(), 23, Color("a5deff"), true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel(1073, 52, 10, 10, MINT if friends.active() else MUTED, 5)
-	label(1095, 14, 160, 27, friends.nickname, 17, Color.WHITE, true)
-	label(1095, 40, 160, 24, "Online on LAN" if friends.active() else "Offline", 14, MINT if friends.active() else MUTED)
-	link(1031, 11, 224, 58, change.bind(3))
-	panel(0, 79, 1280, 1, CARD, 0)
+	panel(1000, 20, 40, 40, MINT, 20)
+	label(1000, 20, 40, 40, friends.nickname.left(1).to_upper(), 20, INK, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel(1030, 50, 11, 11, Color("2fe08a") if friends.active() else Color("b7c6ce"), 6)
+	label(1050, 16, 120, 26, friends.nickname, 16, TEXT, true)
+	label(1050, 40, 120, 22, "Online on LAN" if friends.active() else "Offline", 13, MUTED)
+	link(992, 12, 180, 56, change.bind(3))
+	clock_label = label(1170, 18, 86, 44, Time.get_time_string_from_system().left(5), 22, TEXT, true)
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	match tab:
 		0: library()
 		1: updates()
@@ -315,6 +349,7 @@ func change(id):
 	refresh()
 
 func select(id):
+	tile_focus = false
 	selected = id
 	wifi.config.set_value("display", "last", id)
 	wifi.config.save("user://wifi.cfg")
@@ -344,93 +379,108 @@ func library():
 	ids.sort_custom(func (a, b):
 		if (a in favorites) != (b in favorites): return a in favorites
 		return vault.installed[a].title.naturalnocasecmp_to(vault.installed[b].title) < 0)
-	panel(0, 80, 276, 664, Color("121e2c"), 0)
-	badge(24, 105, "MY GAMES", MUTED)
-	label(216, 102, 34, 28, str(ids.size()), 16, MUTED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var pages = ceili(ids.size() / 6.0)
-	page = clampi(page, 0, pages - 1)
-	for i in mini(6, ids.size() - page * 6):
-		var id = ids[page * 6 + i]
-		var data = vault.installed[id]
-		var y = 146 + 78 * i
+	# Game row: console-style tiles, the selected one larger with a glow.
+	var at = ids.find(selected)
+	var first = clampi(at - 3, 0, maxi(0, ids.size() - 7))
+	var x = 48
+	var tile_button
+	for i in range(first, mini(first + 7, ids.size())):
+		var id = ids[i]
 		var active = id == selected
+		var s = 150 if active else 112
+		var y = 100 if active else 119
 		if active:
-			panel(12, y, 252, 70, Color("233e50"), 6)
-			panel(12, y + 9, 4, 52, MINT, 2)
-		image_at(ART.get(id, ICON), 27, y + 12, 56, 46)
-		label(97, y + 7, 140, 31, data.title, 17, Color.WHITE, true)
+			panel(x - 6, y - 6, s + 12, s + 12, Color.WHITE, 26)
+			panel(x - 6, y - 6, s + 12, s + 12, Color.TRANSPARENT, 26).add_theme_stylebox_override("panel", box(Color.TRANSPARENT, 26, MINT, 3))
+		art(ART.get(id, ICON), x, y, s, s, 20 if active else 16)
+		if id in favorites: mark("filled", x + s - 26, y + 8, 18, Color("ffd36b"))
 		var pending = wifi.pending.has(id) or releases.offers.has(id)
-		label(97, y + 35, 155, 26, "Update ready" if pending else "v" + data.version, 14, MINT if pending or active else MUTED)
-		if id in favorites: mark("filled", 236, y + 15, 15, Color("ffce72"))
-		link(12, y, 252, 70, select.bind(id))
-	if pages > 1: button(19, 619, 235, 43, "More games   %d / %d" % [page + 1, pages], flip.bind(false, pages))
-	panel(24, 668, 224, 1, CARD, 0)
-	mark("settings", 29, 696, 20)
-	label(62, 684, 191, 44, "Graphics   ·   " + ("Low" if low else "Auto"), 17, MUTED, true)
-	link(15, 679, 244, 55, toggle_low)
-	var art = ART.get(selected, ICON)
-	var backdrop = Color("101a29")
-	panel(276, 80, 1004, 348, backdrop, 0)
-	hero = image_at(art, 508, 80, 772, 348)
-	gradient(507, 80, 777, 348, [backdrop, Color("101a29b5"), Color("101a2900")], [0, 0.2, 0.59])
-	gradient(276, 80, 1004, 348, [Color("101a2900"), Color("101a2933"), backdrop], [0, 0.72, 1], true)
+		if pending: panel(x + 8, y + 8, 12, 12, MINT, 6)
+		var hit = link(x - 4, y - 4, s + 8, s + 8, tile_pressed.bind(id))
+		hit.focus_entered.connect(tile_focused.bind(id))
+		if active: tile_button = hit
+		x += s + 22
+	label(x + 4, 140, 1232 - x, 40, d.title, 24, TEXT, true)
+	label(x + 4, 176, 1232 - x, 30, "Update ready" if wifi.pending.has(selected) or releases.offers.has(selected) else d.genre.capitalize() + "   ·   v" + d.version, 16, MINT if wifi.pending.has(selected) or releases.offers.has(selected) else MUTED)
+	if ids.size() > 7: label(48, 262, 400, 24, "%d games   ·   move left or right for more" % ids.size(), 14, MUTED)
+	# Hero card: art on the right fading into white glass on the left.
+	var card_y = 292
+	panel(48, card_y, 1184, 270, PANEL, 28)
+	var hero_art = art(ART.get(selected, ICON), 470, card_y, 762, 270, 28)
+	hero = hero_art
+	gradient(462, card_y, 430, 270, [Color(1, 1, 1, 1), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)], [0, 0.4, 1])
 	var sub = {"ringside_i": "CITY GLOVES", "ringside": "AFTER DARK", "corner": "SPARRING CLUB"}.get(selected, d.genre)
-	var accent = Color("ffbb63") if selected == "ringside_i" else MINT
-	panel(323, 161, 29, 3, accent, 0)
-	label(366, 144, 340, 36, d.genre, 15, accent, true)
+	panel(88, card_y + 40, 26, 3, MINT, 2)
+	label(124, card_y + 24, 330, 34, d.genre, 14, MINT, true)
 	var title = d.title.to_upper()
-	heading(317, 173, 492, 118, title, 88 if title.length() <= 11 else 53)
+	heading(84, card_y + 52, 520, 92, title, 70 if title.length() <= 11 else 46)
 	var spaced = FontVariation.new()
 	spaced.base_font = font
-	spaced.spacing_glyph = 4
-	label(323, 287, 431, 43, sub, 21, accent).add_theme_font_override("font", spaced)
-	panel(276, 428, 1004, 104, Color("18283a"), 0)
-	focus_target = button(315, 449, 184, 62, "    PLAY", launch, true)
-	focus_target.add_theme_font_size_override("font_size", 22)
-	mark("play", 354, 469, 21, INK)
+	spaced.spacing_glyph = 5
+	label(88, card_y + 138, 400, 34, sub, 18, Color("0aa79b")).add_theme_font_override("font", spaced)
+	focus_target = button(88, card_y + 186, 190, 58, "    PLAY", launch, true)
+	focus_target.add_theme_font_size_override("font_size", 21)
+	mark("play", 124, card_y + 205, 19, INK)
+	var bx = 292
 	if selected in ["ringside", "ringside_i"]:
-		button(515, 449, 139, 62, "Netplay", change.bind(4))
-		button(580, 552, 200, 49, "Controls", show_info)
-	else: button(515, 449, 139, 62, "Controls", show_info)
-	var star = button(668, 449, 61, 62, "", favorite)
+		button(bx, card_y + 186, 132, 58, "Netplay", change.bind(4))
+		bx += 146
+	button(bx, card_y + 186, 132, 58, "Controls", show_info)
+	bx += 146
+	var star = button(bx, card_y + 186, 58, 58, "", favorite)
 	star.tooltip_text = "Remove from favorites" if selected in favorites else "Add to favorites"
-	mark("filled" if selected in favorites else "star", 685, 466, 27, Color("ffce72") if selected in favorites else MUTED)
-	mark("clock", 777, 455, 18)
-	badge(804, 452, "PLAY TIME", MUTED)
+	mark("filled" if selected in favorites else "star", bx + 16, card_y + 202, 26, Color("f2b632") if selected in favorites else MUTED)
+	if tile_focus and tile_button:
+		focus_target = tile_button
+	# Activity cards.
+	var cy = 584
+	panel(48, cy, 600, 132, PANEL, 22)
+	label(76, cy + 14, 400, 34, "What’s new", 19, TEXT, true)
+	label(76, cy + 50, 548, 74, d.notes, 16, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	panel(664, cy, 250, 132, PANEL, 22)
+	mark("clock", 692, cy + 22, 18, MINT)
+	badge(720, cy + 18, "PLAY TIME", MUTED)
 	var st = stats(selected)
 	var mins = int(st.seconds / 60)
-	label(778, 478, 190, 36, ("%dh %02dm" % [mins / 60, mins % 60] if mins >= 60 else ("%d min" % mins if mins else ("< 1 min" if st.plays else "0 min"))), 19, Color.WHITE, true)
-	mark("friends", 1010, 455, 20)
-	badge(1039, 452, "LOCAL PLAY", MUTED)
-	label(1011, 478, 221, 36, d.players.to_lower(), 19, Color.WHITE, true)
-	label(317, 552, 487, 43, "What’s new", 23, Color.WHITE, true)
-	label(318, 601, 506, 101, d.notes, 18, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	panel(852, 568, 1, 140, CARD, 0)
-	label(893, 553, 359, 42, "Installation", 22, Color.WHITE, true)
-	panel(894, 615, 9, 9, MINT, 5)
-	label(914, 598, 330, 43, "Installed   ·   v" + d.version + "   ·   Build " + str(d.build), 17, MUTED)
+	heading(690, cy + 50, 210, 48, ("%dh %02dm" % [mins / 60, mins % 60] if mins >= 60 else ("%d min" % mins if mins else ("< 1 min" if st.plays else "0 min"))), 34)
+	label(692, cy + 96, 210, 26, d.players.to_lower(), 15, MUTED)
+	panel(930, cy, 302, 132, PANEL, 22)
+	panel(958, cy + 29, 10, 10, MINT, 5)
+	label(978, cy + 16, 240, 34, "Installed   ·   v" + d.version + "   ·   Build " + str(d.build), 15, MUTED)
 	var waiting = wifi.pending.has(selected) or releases.offers.has(selected)
-	button(892, 654, 277, 51, "Update available" if waiting else "Manage updates", change.bind(1), waiting)
-	panel(0, 744, 1280, 56, Color("0c1420"), 0)
-	mark("download", 26, 762, 20, MINT)
+	button(956, cy + 62, 250, 50, "Update available" if waiting else "Manage updates", change.bind(1), waiting)
+	# Status line.
+	mark("download", 50, 748, 18, MINT)
 	var status = note if note != "" else releases.info
 	if releases.restart_ready: status = "Restart Playdeck to finish updating."
 	elif releases.latest != "" and not releases.busy: status = "Playdeck " + releases.latest + " available. Open Updates to install."
-	progress_label = label(58, 750, 783, 43, status, 16, MUTED if note == "" else Color("ffcb84"))
-	link(12, 749, 832, 46, change.bind(1))
-	label(875, 750, 374, 43, "Playdeck v" + releases.installed + "    /    " + system_name(), 16, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	link(902, 750, 361, 44, change.bind(1))
+	progress_label = label(78, 734, 640, 46, status, 15, MUTED if note == "" else Color("c97a12"))
+	link(40, 736, 690, 42, change.bind(1))
+	button(780, 734, 200, 44, "Graphics   ·   " + ("Low" if low else "Auto"), toggle_low, false, true).add_theme_font_size_override("font_size", 15)
+	label(990, 734, 242, 44, "Playdeck v" + releases.installed + "   /   " + system_name(), 14, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if details:
 		for n in ui.get_children():
 			if n is Button:
 				n.focus_mode = Control.FOCUS_NONE
 				n.mouse_filter = MOUSE_FILTER_IGNORE
-		panel(0, 0, 1280, 800, Color("080c14e5"), 0)
-		panel(223, 146, 834, 510, PANEL, 14)
-		label(266, 176, 734, 64, d.title + "   /   Controls", 31, Color.WHITE, true)
-		label(266, 244, 740, 192, d.controls, 22, Color.WHITE, false, true)
-		label(266, 439, 734, 89, "Press F10, hold Options / Start or tap Library to return. Touch controls appear during fights on mobile without a controller.", 18, MUTED, false, true)
+		panel(0, 0, 1280, 800, Color(0.93, 0.97, 0.97, 0.85), 0)
+		panel(223, 146, 834, 510, Color.WHITE, 28)
+		label(266, 176, 734, 64, d.title + "   /   Controls", 31, TEXT, true)
+		label(266, 244, 740, 192, d.controls, 21, TEXT, false, true)
+		label(266, 439, 734, 89, "Press F10, hold Options / Start or tap Library to return. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
+
+# Moving along the game row changes the selection, like a console home screen.
+func tile_focused(id):
+	if id == selected or playing: return
+	tile_focus = true
+	selected = id
+	wifi.config.set_value("display", "last", id)
+	call_deferred("refresh")
+
+func tile_pressed(id):
+	if id == selected: launch()
+	else: select(id)
 
 func show_info():
 	details = not details
@@ -456,7 +506,7 @@ func updates():
 	focus_target.disabled = releases.busy or releases.restart_ready
 	panel(45, 177, 1190, 148, PANEL, 9)
 	image_at(ICON, 66, 198, 56, 56)
-	label(142, 193, 670, 42, "Playdeck   ·   " + system_name() + "   ·   v" + releases.installed, 23, Color.WHITE, true)
+	label(142, 193, 670, 42, "Playdeck   ·   " + system_name() + "   ·   v" + releases.installed, 23, TEXT, true)
 	label(143, 231, 760, 34, "GitHub   /   " + releases.REPO + "   /   Signed updates", 16, MUTED)
 	progress_label = label(73, 268, 1127, 42, releases.info, 17, MINT)
 	if releases.restart_ready:
@@ -468,7 +518,7 @@ func updates():
 		label(924, 204, 281, 51, "Last checked   " + releases.checked, 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	else:
 		label(930, 204, 276, 51, "Checks every 30 minutes", 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label(45, 335, 508, 58, "Game downloads", 24, Color.WHITE, true)
+	label(45, 335, 508, 58, "Game downloads", 24, TEXT, true)
 	button(887, 338, 348, 50, "Automatic updates   ·   " + ("On" if releases.auto else "Off"), func (): releases.set_auto(not releases.auto))
 	var ids = releases.offers.keys()
 	for id in wifi.pending:
@@ -488,7 +538,7 @@ func updates():
 		var y = 401 + i * 88
 		panel(45, y, 1190, 80, PANEL, 6)
 		image_at(ART.get(id, ICON), 57, y + 9, 105, 62)
-		label(183, y + 5, 400, 38, d.title, 20, Color.WHITE, true)
+		label(183, y + 5, 400, 38, d.title, 20, TEXT, true)
 		var version = "Installed   v" + cur.version + "   ·   Build " + str(cur.build) if cur else "New game"
 		label(184, y + 40, 408, 29, version, 15, MUTED)
 		if online or lan:
@@ -521,7 +571,7 @@ func room_page():
 	var direct = "Wi-Fi" if duel.lan else "Internet"
 	panel(45, 217, 555, 496, PANEL, 10)
 	image_at(ART[selected], 45, 217, 555, 165)
-	gradient(45, 217, 555, 165, [PANEL, Color("192839af"), Color("19283900")], [0, 0.42, 1])
+	gradient(45, 217, 555, 165, [Color(1, 1, 1, 0.95), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)], [0, 0.42, 1])
 	badge(74, 249, "DIRECT   /   " + direct.to_upper())
 	heading(71, 276, 415, 73, match_game.title.to_upper(), 52)
 	badge(74, 405, "YOUR FIGHTER", MUTED)
@@ -534,7 +584,7 @@ func room_page():
 		button(74, 566, 491, 57, duel.RULES[duel.rules] + "     ›", rule_next)
 		label(74, 636, 500, 52, "The room creator chooses the rules.", 17, MUTED)
 	else:
-		label(74, 568, 491, 52, duel.RULES[duel.rules], 23, Color.WHITE, true)
+		label(74, 568, 491, 52, duel.RULES[duel.rules], 23, TEXT, true)
 		label(74, 635, 495, 49, ("Blue corner" if duel.side == 0 else "Red corner") + "    /    " + direct, 17, MINT)
 	panel(619, 217, 616, 496, PANEL, 10)
 	if idle:
@@ -549,7 +599,7 @@ func room_page():
 		label(651, 562, 539, 109, "Both devices need the same game and Wi-Fi network. No internet or account is needed." if duel.lan else "PeerJS introduces the players. WebRTC encrypts the fight. Play with trusted people, as direct connections reveal your network address.", 17, MUTED, false, true)
 	elif lobby or duel.phase == "loading":
 		badge(653, 247, "OPPONENT")
-		label(653, 284, 545, 45, duel.peer_name, 26, Color.WHITE, true)
+		label(653, 284, 545, 45, duel.peer_name, 26, TEXT, true)
 		heading(651, 338, 515, 70, duel.PICKS[duel.opponent], 45)
 		label(653, 412, 502, 40, "Ready" if duel.other_ready else "Choosing a fighter…", 19, MINT)
 		label(653, 464, 530, 43, "Ping   " + str(duel.latency) + " ms      /      Host   " + ("You" if duel.host else duel.peer_name), 18, MUTED)
@@ -627,7 +677,7 @@ func friends_page():
 	var interfaces = wifi.addresses()
 	var addr = friends.address if friends.active() else (interfaces[friend_index % interfaces.size()] if interfaces.size() else "")
 	badge(74, 368, "YOUR FRIEND CODE" if friends.active() else "LOCAL ADDRESS")
-	label(74, 398, 495, 58, (addr + "-" + friends.pin if friends.active() else (addr if addr != "" else "No private Wi-Fi address")), 26, Color.WHITE, true)
+	label(74, 398, 495, 58, (addr + "-" + friends.pin if friends.active() else (addr if addr != "" else "No private Wi-Fi address")), 26, TEXT, true)
 	if friends.active():
 		button(74, 472, 210, 54, "Go offline", friends.disable)
 		button(302, 472, 266, 54, "New code", new_code)
@@ -636,7 +686,7 @@ func friends_page():
 		focus_target.disabled = addr == ""
 		if interfaces.size() > 1: button(302, 472, 266, 54, "Switch address", switch_friend_ip)
 	label(74, 545, 489, 164, "Use this on trusted private Wi-Fi. Friends can see when you’re online and which game you’re playing. Game sharing is separate. This doesn’t start an online match.", 18, MUTED, false, true)
-	label(649, 232, 535, 51, "Add a friend", 25, Color.WHITE, true)
+	label(649, 232, 535, 51, "Add a friend", 25, TEXT, true)
 	if not friends.incoming.is_empty():
 		var req = friends.incoming
 		label(650, 282, 550, 47, req.name + "   ·   " + req.ip, 18, MINT, true)
@@ -664,7 +714,7 @@ func friends_page():
 		var online = friends.seen.has(id)
 		var y = 455 + i * 75
 		panel(649, y + 26, 11, 11, MINT if online else MUTED, 6)
-		label(677, y, 337, 34, friends.peers[id].name, 18, Color.WHITE, true)
+		label(677, y, 337, 34, friends.peers[id].name, 18, TEXT, true)
 		var title = friends.seen[id].game if online else ""
 		label(678, y + 33, 332, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
 		button(1032, y + 7, 172, 49, "Confirm" if confirm_id == id else "Remove", remove_friend.bind(id))
@@ -726,8 +776,11 @@ func edit(x, y, w, placeholder, value, limit = 15):
 	e.text = value
 	if w < 200: e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	e.add_theme_font_size_override("font_size", 24)
-	e.add_theme_stylebox_override("normal", box(INK, 10))
-	e.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 10, MINT, 2))
+	e.add_theme_stylebox_override("normal", box(Color.WHITE, 14, LINE, 2))
+	e.add_theme_stylebox_override("focus", box(Color.WHITE, 14, MINT, 3))
+	e.add_theme_color_override("font_color", TEXT)
+	e.add_theme_color_override("font_placeholder_color", Color("9aabb6"))
+	e.add_theme_color_override("caret_color", MINT)
 	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(e)
 	return e
@@ -737,7 +790,7 @@ func network():
 	label(46, 158, 1190, 42, wifi.status, 18, MUTED)
 	panel(44, 256, 578, 491, PANEL)
 	panel(642, 256, 593, 491, PANEL)
-	label(78, 279, 516, 56, "Join a library", 28, Color.WHITE, true)
+	label(78, 279, 516, 56, "Join a library", 28, TEXT, true)
 	label(78, 341, 492, 94, "Connect both devices to the same Wi-Fi.\nEnter the address and code on the host.", 20, MUTED, false, true)
 	label(78, 451, 285, 36, "Host address", 18, MINT, true)
 	label(412, 451, 178, 36, "Pairing code", 18, MINT, true)
@@ -745,15 +798,15 @@ func network():
 	pin = edit(410, 496, 173, "6 digits", last_code, 6)
 	focus_target = button(78, 603, 216, 63, "Connect", connect_host, true)
 	if wifi.address != "": button(312, 603, 216, 63, "Forget host", forget)
-	label(678, 279, 522, 56, "Share this library", 28, Color.WHITE, true)
+	label(678, 279, 522, 56, "Share this library", 28, TEXT, true)
 	label(678, 341, 510, 94, "Share only on trusted Wi-Fi. Anyone on this\nnetwork with your code can get your games.", 20, MUTED, false, true)
 	var list = wifi.addresses()
 	var live = wifi.server.is_listening()
 	var addr = wifi.host_ip if live else (list[host_index % list.size()] if list.size() else "")
 	label(678, 451, 280, 36, "This address", 18, MINT, true)
 	label(991, 451, 207, 36, "Pairing code", 18, MINT, true)
-	label(678, 493, 304, 66, addr if addr != "" else "No local IP", 26, Color.WHITE, true)
-	label(991, 493, 202, 66, wifi.host_code if live else "– – – – – –", 27, Color.WHITE, true)
+	label(678, 493, 304, 66, addr if addr != "" else "No local IP", 26, TEXT, true)
+	label(991, 493, 202, 66, wifi.host_code if live else "– – – – – –", 27, TEXT, true)
 	button(678, 603, 235, 63, "Stop sharing" if live else "Start sharing", wifi.share.bind(addr))
 	if not live and list.size() > 1: button(930, 603, 268, 63, "Switch address", switch_ip)
 	label(679, 682, 520, 50, "Keep the host awake and Playdeck open.", 17, MUTED)
@@ -795,6 +848,7 @@ func set_inbox(path: String):
 	wifi.notice("Watching for signed updates in " + path if path != "" else "Folder watching stopped.")
 
 func _process(_dt):
+	if is_instance_valid(clock_label): clock_label.text = Time.get_time_string_from_system().left(5)
 	if not playing and releases.busy and is_instance_valid(progress_label):
 		var size = releases.client.get_body_size()
 		if size > 0 and releases.stage != "feed":
@@ -858,6 +912,7 @@ func launch():
 	var name = Label.new()
 	name.text = vault.installed[selected].title.to_upper()
 	name.add_theme_font_override("font", title_font)
+	name.add_theme_color_override("font_color", TEXT)
 	name.add_theme_font_size_override("font_size", 64)
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name.position = Vector2(0, 330)
