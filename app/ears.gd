@@ -20,11 +20,13 @@ func _input(e):
 		if e.pressed and clipping.call():
 			down_at = Time.get_ticks_msec()
 			pad_id = e.device
-			return get_viewport().set_input_as_handled()
+			get_viewport().set_input_as_handled()
+			return
 		if not e.pressed and down_at != -1:
 			if down_at >= 0: short_press.call_deferred()
 			down_at = -1
-			return get_viewport().set_input_as_handled()
+			get_viewport().set_input_as_handled()
+			return
 	if wants.call(e): get_viewport().set_input_as_handled()
 
 func _process(_dt):
