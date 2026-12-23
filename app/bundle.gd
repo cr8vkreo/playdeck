@@ -6,7 +6,7 @@ extends RefCounted
 # settings, saves of beta builds. What comes back in is checked like a backup.
 const Keep = preload("keep.gd")
 const Backup = preload("backup.gd")
-const FRIENDS := ["name", "picture", "code", "secret", "contacts", "asked"]
+const FRIENDS := ["name", "picture", "code", "secret", "contacts", "asked", "card"]
 const LARGEST := 1400000
 const SPARE := "user://before_account/"
 
@@ -84,6 +84,7 @@ static func fits(me: ConfigFile) -> bool:
 			if not id is String or not all[id] is Dictionary: return false
 			for part in ["name", "peer", "key"] if k == "contacts" else ["peer", "key"]:
 				if not all[id].get(part) is String: return false
+	if not me.get_value("friends", "card", {}) is Dictionary: return false
 	if me.has_section("stats"):
 		for k in me.get_section_keys("stats"):
 			if not me.get_value("stats", k) is Dictionary: return false

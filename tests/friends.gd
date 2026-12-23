@@ -64,7 +64,11 @@ func run():
 	a.trophies = func (): return {ringside = ["first_win", "city"]}
 	a.share_trophies()
 	await till("a friend sees what we won", func (): return b.trophies_of(o) == {ringside = ["first_win", "city"]})
+	a.card = func (): return {line = "up for one", bio = "southpaw", when = 3, colour = 4, fav = "Ringside II", hide = false, games = [{id = "ringside", title = "Ringside II", secs = 60, last = 5}]}
+	a.share_card()
+	await till("a friend reads our profile", func (): return b.peers[o].get("card", {}).get("bio") == "southpaw" and b.peers[o].card.games.size() == 1)
 	b.disable()
 	await till("going offline is noticed", func (): return not a.seen.has(o))
+	expect(absi(a.last_of(o) - int(Time.get_unix_time_from_system())) < 5, "and we know when they were last here")
 	print("Friends failures ", failures)
 	quit(failures)

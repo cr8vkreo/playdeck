@@ -108,6 +108,33 @@ func go():
 		lib.wifi.config.set_value("look", "theme", t); lib.change(0); await process_frame
 		lib.change(13); await process_frame
 		expect(lib.focus_target != null, "opens from the theme " + t)
+	# Your profile, and a friend's.
+	var now_ := int(Time.get_unix_time_from_system())
+	var pf = lib.profile
+	lib.change(3); pf.open(); pf.start(); await process_frame
+	var fields = lib.ui.get_children().filter(func (n): return n is LineEdit)
+	expect(fields.size() == 2, "the profile can be written")
+	fields[1].text = "I like racers."; fields[1].text_changed.emit("I like racers.")
+	pf.turn("when", 3, 0, 0); await process_frame
+	pf.back(); await process_frame
+	expect(not pf.editing and "I like racers." in words() and "Evenings" in words(), "and shows what was written")
+	var kept := ConfigFile.new(); kept.load("user://wifi.cfg")
+	expect(kept.get_value("friends", "card", {}).get("bio") == "I like racers.", "it is kept on disk")
+	pf.back(); await process_frame
+	expect(lib.tab == 3, "back goes where we came from")
+	lib.wifi.config.set_value("stats", "puzzle", {last = now_ - 50, seconds = 700, plays = 2})
+	expect(pf.card().games.size() == 1 and pf.card().games[0].last == now_ - 50 and pf.card().fav != "", "friends get what we play")
+	pf.write(pf.mine().merged({hide = true}, true))
+	expect(pf.card().hide and pf.card().games[0].last == 0, "hidden: no times at all")
+	pf.write(pf.mine().merged({quiet = true}, true))
+	expect(pf.card().games.is_empty() and pf.card().fav == "", "hidden: no games")
+	lib.friends.peers["f"] = {name = "Tay", plain = "Tay", peer = "p", key = "k", last = now_ - 7200, card = {line = "yo", bio = "hello there", when = 1}}
+	lib.change(3); await process_frame
+	expect("Last online 2 hours ago" in words(), "the friends page says when they were last online")
+	pf.open("f"); await process_frame
+	expect("hello there" in words() and "Mornings" in words() and "Last online 2 hours ago" in words(), "a friend's profile opens")
+	lib.friends.peers.erase("f"); lib.refresh(); await process_frame
+	expect(pf.who == "", "a removed friend's profile closes")
 	lib.change(0); await process_frame
 	print("Store failures ", bad)
 	quit(bad)

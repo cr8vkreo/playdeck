@@ -10,6 +10,7 @@ signal changed
 signal message_in(id, text)
 signal party_note(id, note)   # an invite to a party, or the answer to one
 const Picture = preload("picture.gd")
+const Profile = preload("profile.gd")
 const Trophies = preload("trophies.gd")
 const Link = preload("duel_link.gd")
 const Wires = preload("wires.gd")
@@ -48,6 +49,7 @@ var tick := 0
 var retry := 0
 var party_size := func (): return 0
 var trophies := func (): return {}   # what friends may see of ours
+var card := func () -> Dictionary: return {}   # what our profile says
 var store := "user://messages.cfg"
 var circles := {}             # party id -> who reads notes sealed with its key
 var circle_peers := func (): return []   # people we only know from a party
@@ -230,6 +232,15 @@ func change_picture(value: String):
 func share_trophies():
 	for id in seen: tell(id, {type = "trophies", won = trophies.call()})
 
+func share_card():
+	for id in seen: tell(id, {type = "card", card = card.call()})
+
+# When a friend was last here, as far as this device saw it. 0 when nobody
+# knows or they would rather not say.
+func last_of(id: String) -> int:
+	if not peers.has(id) or Profile.clean(peers[id].get("card")).hide: return 0
+	return Profile.whole(peers[id].get("last"), 0, int(Time.get_unix_time_from_system()), 0)
+
 func trophies_of(id: String) -> Dictionary:
 	return peers[id].get("trophies", {}) if peers.has(id) else {}
 
@@ -334,7 +345,7 @@ func befriend(id: String, peer: String, key: String, who: String):
 		if peers[other].peer == peer: peers.erase(other)
 	for other in outgoing.keys():
 		if outgoing[other].peer == peer: outgoing.erase(other)
-	peers[id] = {name = who, plain = who, peer = peer, key = key}
+	peers[id] = {name = who, plain = who, peer = peer, key = key, since = int(Time.get_unix_time_from_system())}
 	relabel()
 	if not chats.has(id): chats[id] = []
 	wanted = true
@@ -437,6 +448,8 @@ func receive_ask(src: String, p: Dictionary):
 	incoming[id] = {name = apart(who, src, everybody()), peer = src, key = key}
 	message(incoming[id].name + " wants to be friends.")
 
+var noted := 0
+
 func heard(id: String, p: Dictionary, now: int):
 	var kind = p.get("type")
 	if not kind is String: return
@@ -444,6 +457,11 @@ func heard(id: String, p: Dictionary, now: int):
 		var gone: String = peers[id].name
 		forget(id)
 		return message(gone + " removed you from their friends.")
+	peers[id].last = int(Time.get_unix_time_from_system())
+	# Not written to disk with every sign of life, only now and then.
+	if kind == "away" or not seen.has(id) or now - noted > 300000:
+		noted = now
+		save()
 	if kind == "away":
 		seen.erase(id)
 		changed.emit()
@@ -464,15 +482,17 @@ func heard(id: String, p: Dictionary, now: int):
 			var game := clean(p.get("game"), 24)
 			if seen.has(id) and seen[id].game != game:
 				seen[id].game = game
+				if game != "": peers[id].did = game
 				redraw = true
 			var with := clampi(int(p.party), 0, 99) if p.get("party") is float else 0
 			if seen.has(id) and seen[id].party != with:
 				seen[id].party = with
 				redraw = true
-			if p.get("hello") == true:
+			if p.get("hello") is bool and p.hello:
 				ping(id)
 				tell(id, {type = "pic", pic = pic})
 				tell(id, {type = "trophies", won = trophies.call()})
+				tell(id, {type = "card", card = card.call()})
 		"pic":
 			var shown = p.get("pic")
 			if shown is String and (shown == "" or Picture.valid(shown)) and picture_of(id) != shown:
@@ -483,6 +503,12 @@ func heard(id: String, p: Dictionary, now: int):
 			var theirs := Trophies.clean(p.get("won"))
 			if theirs != trophies_of(id):
 				peers[id].trophies = theirs
+				save()
+				redraw = true
+		"card":
+			var theirs := Profile.clean(p.get("card"))
+			if theirs != Profile.clean(peers[id].get("card")):
+				peers[id].card = theirs
 				save()
 				redraw = true
 		"msg":
@@ -505,6 +531,7 @@ func heard(id: String, p: Dictionary, now: int):
 		resend(id)
 		tell(id, {type = "pic", pic = pic})
 		tell(id, {type = "trophies", won = trophies.call()})
+		tell(id, {type = "card", card = card.call()})
 	if redraw: changed.emit()
 
 # ---- Connection ------------------------------------------------------------
@@ -592,6 +619,7 @@ func _process(_dt):
 	for id in seen.keys():
 		if now - seen[id].time > STALE:
 			seen.erase(id)
+			save()
 			changed.emit()
 	if now >= retry:
 		retry = now + 6000

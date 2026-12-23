@@ -32,6 +32,8 @@ var wifi = preload("wifi.gd").new()
 var releases = preload("releases.gd").new()
 var studio = preload("studio.gd").new()
 var store = preload("store.gd").new(self)
+const Profile = preload("profile.gd")
+var profile = Profile.new(self)
 var door_edit: LineEdit
 var comebacks = 0
 var duel = preload("duel.gd").new()
@@ -161,6 +163,7 @@ func _ready():
 	wifi.setup(vault)
 	trophies.setup(vault)
 	friends.trophies = trophies.told
+	friends.card = profile.card
 	Look.setup(wifi.config)
 	emblem.paint()
 	make_home()
@@ -643,6 +646,10 @@ func _input(e):
 	if tab == 13 and store.handle(e):
 		get_viewport().set_input_as_handled()
 		return
+	if tab == 14 and e.is_action_pressed("ui_cancel"):
+		profile.back()
+		get_viewport().set_input_as_handled()
+		return
 	if tab == 0:
 		if home.handle(e): get_viewport().set_input_as_handled()
 		return
@@ -810,6 +817,7 @@ func refresh():
 		11: persona_editor()
 		12: account_page()
 		13: store.page()
+		14: profile.page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -818,6 +826,7 @@ func refresh():
 
 func change(id):
 	if tab == 11 and id != 11: persona_done()
+	if tab == 14 and id != 14: profile.finish()
 	if tab == 12 and id != 12: account.left()
 	if id == 13 and tab != 13: store.open = ""
 	tab = id
@@ -998,13 +1007,13 @@ func columns() -> Array:
 	var together = [{title = ("Party   ·   %d in" % party.size()) if party.live() else "Party", sub = "Talk, and play together", act = change.bind(6)}]
 	if table.on() and table.obstacle() == "": together.push_front({title = "Go to " + party.table.title, sub = seat_word(), act = go_in})
 	for g in party_games(): together.append({title = "Play " + party_games()[g].title + " together", sub = "Takes your whole party in" if party.live() else "Pick who to invite", act = bring_party.bind(g)})
-	var people = [{title = "Friend code and requests", sub = "Add someone, answer requests", act = change.bind(3)}]
+	var people = [{title = "Your profile", sub = profile.mine().line if profile.mine().line != "" else "Status, bio, what you play", pic = friends.pic, act = profile.open}, {title = "Friend code and requests", sub = "Add someone, answer requests", act = change.bind(3)}]
 	var ids = friends.peers.keys()
 	ids.sort_custom(func (a, b): return int(friends.seen.has(a)) > int(friends.seen.has(b)))
 	for id in ids:
 		var on = friends.seen.has(id)
 		var busy = friends.seen[id].game if on else ""
-		var word = ("Playing " + busy if busy != "" else "Online") if on else "Offline"
+		var word = ("Playing " + busy if busy != "" else "Online") if on else friend_line(id)
 		var new = friends.unread.get(id, 0)
 		if on and friends.seen[id].party > 1: word += ", in a party"
 		people.append({title = friends.peers[id].name, sub = word + ("   ·   %d new" % new if new else ""), pic = friends.picture_of(id), act = open_guide.bind("friend:" + id)})
@@ -1356,7 +1365,9 @@ func member_line(peer) -> String:
 	return "Playing " + m.game if m.game != "" else "In CR8V Station"
 
 func friend_line(f) -> String:
-	if not friends.seen.has(f): return "Offline"
+	if not friends.seen.has(f):
+		var last = friends.last_of(f)
+		return "Last online " + Profile.ago(last) if last > 0 else "Offline"
 	var s = friends.seen[f]
 	var where = "Playing " + s.game if s.game != "" else "Online"
 	return where + ("   ·   party of %d" % s.party if s.party > 1 else "")
@@ -1398,11 +1409,12 @@ func guide_rows(page_now) -> Array:
 	for list in [on, off]: list.sort_custom(func (a, b): return friends.peers[a].name.naturalnocasecmp_to(friends.peers[b].name) < 0)
 	out.append({head = "FRIENDS    /    %d ONLINE" % friends.seen.size()})
 	for f in on: out.append({title = friends.peers[f].name, sub = "Invited…" if party.invites.has(f) else friend_line(f), pic = friends.picture_of(f), dot = Color("3dffa0"), signs = ["chat"] if friends.unread.has(f) else [], into = "friend:" + f})
-	for f in off: out.append({title = friends.peers[f].name, sub = "Offline", pic = friends.picture_of(f), quiet = true, signs = ["chat"] if friends.unread.has(f) else [], into = "friend:" + f})
+	for f in off: out.append({title = friends.peers[f].name, sub = friend_line(f), pic = friends.picture_of(f), quiet = true, signs = ["chat"] if friends.unread.has(f) else [], into = "friend:" + f})
 	if friends.wanted and friends.peers.is_empty(): out.append({title = "Nobody here yet", sub = "Your code: " + friends.shown_code(), icon = "friends", act = to_page.bind(3)})
 	out.append({title = "Add a friend", sub = "With their friend code", icon = "add", act = open_adder})
 	if not playing:
 		out.append({head = "YOU"})
+		out.append({title = "Your profile", sub = profile.mine().line if profile.mine().line != "" else "Status, bio, what you play", icon = "friends", act = profile.open})
 		out.append({title = "Name, picture and theme", icon = "star", act = to_page.bind(5)})
 		out.append({title = "Avatar", sub = "Your own character" if own_avatar() != "" else "Make a character that is you", icon = "star", act = to_page.bind(11)})
 		out.append({title = "Trophies", sub = trophy_line(""), icon = "trophy", act = open_trophies})
@@ -1450,6 +1462,8 @@ func member_rows(peer) -> Array:
 	var m = party.members[peer]
 	guide.title = m.name
 	var out = [{title = "Hear them again" if party.hushed(peer) else "Silence", sub = "Only for you", icon = "volume" if party.hushed(peer) else "mic_off", act = party.hush.bind(peer)}]
+	for f in friends.peers:
+		if friends.peers[f].peer == peer and not playing: out.push_front({title = "Profile", sub = "Bio, trophies, what they play", icon = "friends", act = profile.open.bind(f)})
 	var f = party.friend_of(peer)
 	if f != "": out.append({title = "Message", icon = "chat", act = message_friend.bind(f)})
 	elif party.bond(peer) != "": out.append({title = party.bond(peer), icon = "add", act = party.befriend.bind(peer), quiet = party.bond(peer) == "Friend request sent"})
@@ -1467,6 +1481,7 @@ func friend_rows(f) -> Array:
 	if not friends.peers.has(f): return []
 	guide.title = friends.peers[f].name
 	var out = []
+	if not playing: out.append({title = "Profile", sub = friend_line(f), icon = "friends", act = profile.open.bind(f)})
 	if friends.seen.has(f) and not party.has_friend(f):
 		if party.invites.has(f): out.append({title = "Cancel invite", icon = "party", act = party.cancel.bind(f)})
 		else: out.append({title = "Invite to party", sub = "Talk and play together", icon = "party", act = party.invite.bind(f)})
@@ -2406,7 +2421,8 @@ func friends_page():
 	alias_edit.text_submitted.connect(save_name)
 	button(350, 458, 136, 60, "Save", save_name)
 	label(74, 520, 412, 40, "Your tag   " + friends.tag_of(friends.me) + "   ·   tells you apart", 17, MINT, true)
-	label(74, 560, 412, 190, "Give your code to people you know. It works from anywhere, and you both need to accept. Friends see when you’re online and what you’re playing. " + ("A relay sits between you, so nobody sees your IP address." if relay.hides() else "You connect directly, so people with your code can see your IP address."), 17, MUTED, false, true)
+	label(74, 554, 412, 146, "Give your code to people you know. It works from anywhere, and you both need to accept. Friends see when you’re online, when you last were and what you play. " + ("A relay sits between you, so nobody sees your IP address." if relay.hides() else "You connect directly, so people with your code can see your IP address."), 15, MUTED, false, true)
+	button(74, 706, 412, 44, "Your profile", profile.open).add_theme_font_size_override("font_size", 17)
 	label(563, 226, 300, 51, "Add a friend", 25, TEXT, true)
 	code_edit = edit(563, 280, 400, "Their code, like ABCD 2345", code_draft, 10)
 	code_edit.text_submitted.connect(send_request)
@@ -2444,7 +2460,8 @@ func friends_page():
 		face_at(585, y + 31, 24, friends.picture_of(id), friends.peers[id].name)
 		panel(601, y + 44, 13, 13, Color("3dffa0") if online else MUTED, 7)
 		label(626, y, 214, 34, friends.peers[id].name, 18, TEXT, true)
-		label(627, y + 33, 214, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
+		label(627, y + 33, 214, 29, ("Playing " + title if title != "" else "Online") if online else friend_line(id), 16, MINT if online else MUTED)
+		link(556, y - 2, 286, 68, profile.open.bind(id))
 		var inside = party.has_friend(id)
 		var waiting = party.invites.has(id)
 		var challenge = button(846, y + 7, 104, 49, "In" if inside else "Cancel" if waiting else "Invite", hold_spot.bind(846, y + 7, (party.cancel if waiting else party.invite).bind(id)), true)
