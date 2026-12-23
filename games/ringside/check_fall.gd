@@ -70,6 +70,8 @@ func run():
 	check(is_equal_approx(root.scaling_3d_scale,0.74) and not ring.grade.visible,"Performance setting")
 	ring.set_reduced(false)
 	check(is_equal_approx(root.scaling_3d_scale,1.0) and ring.grade.visible,"Cinematic setting")
+	var Fall=load("res://fall.gd")
+	Fall.only=0
 	var r:=Vector3.RIGHT
 	var left:Vector3=finish(2,4,Vector3.ZERO,r,true)
 	var right:Vector3=finish(3,4,Vector3.ZERO,r,true)
@@ -83,6 +85,13 @@ func run():
 	finish(3,4,Vector3(2.79,0,0),r)
 	check(ring.b.get_child(0).fall.rope,"No rope response")
 	finish(5,4,Vector3(2.77,0,2.77),Vector3(1,0,1).normalized())
+	# Every other way of going down, from every kind of punch.
+	for style in range(1,7):
+		Fall.only=style
+		print("Fall style ",style)
+		for shot in [[2,4],[1,4],[5,4],[3,5],[0,0]]: finish(shot[0],shot[1],Vector3.ZERO,r)
+	finish(3,4,Vector3(2.6,0,-2.4),r)
+	Fall.only=-1
 	ring.reset()
 	var m=ring.a.get_child(0)
 	check(m.fall==null and ring.b.get_child(0).fall==null,"Reset")

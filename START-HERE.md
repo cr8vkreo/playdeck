@@ -42,6 +42,22 @@ Connections go directly between you, encrypted. Everybody in a party may see you
 
 A game says in game.json how many it takes: `"seats": {"least": 2, "most": 10, "watch": false}`. If the whole party fits, everybody plays. Its root script gets the room through `online(room)` and opens its online pages in `lobby()`. app/crowd.gd describes the room for games of more than two, app/duel.gd the one for two.
 
+### Quick play (beta)
+
+**Options → Quick play** on a game looks for somebody else who is looking for the same game. You both have to be looking at that moment, so it works best when more people play. It ends when it finds somebody or when you stop it. The other person is a stranger: they see your name and may see your IP address. Nobody gets added to your friends.
+
+### How the connection is used
+
+There is no game server. The public PeerJS service introduces two devices, and after that everything goes directly between them. A fight is only connected while the host has a game open for two players; the rest of the time there is a small sign of life every 20 seconds. The launcher and updates are plain downloads from GitHub.
+
+## Backup and PIN
+
+**Options → Backup and PIN.**
+
+- **Backup** writes one file with your game saves and settings to a folder or drive you pick, and reads it back. It is made only when you ask, never uploaded. Keep it to yourself.
+- **PIN** asks for a number when CR8V Station opens on this device. It keeps other people at your computer out of your profile. It is not an online account: nothing recovers it online. Forgot it? Delete lock.cfg in the data folder.
+- **Names:** two people can choose the same name, because nobody keeps a list. When that happens each is shown with a tag of four signs made from their own friend code.
+
 ## Clips
 
 While a game is open, the last stretch of it is kept ready. Hold **Share / Back** on the pad for half a second, or press **F8**, and it is saved. Open **Clips** on the home screen to watch, copy or delete what you saved, and to choose the length (15 seconds to 5 minutes), 1080p or 720p, and whether friends’ voices are in. Clips are MP4 files (H.264 and AAC) in your Videos folder, under CR8V Clips. Half a minute of 1080p is up to 17 MB.
@@ -124,11 +140,19 @@ Use a trusted private network only. Sharing is off by default. The host uses TCP
 
 The app checks a publisher signature and content hash before installing. Packages contain executable Godot scripts, run with the same permissions as the launcher and are intended for trusted playtests. Only publisher-signed packages are accepted. Keep the signing keys private.
 
-Powered by Godot Engine. See [Godot licensing](https://godotengine.org/license/) and the included license notices. Ringside uses the Barlow Condensed typeface under the SIL Open Font License; the licence is in each game's fonts folder.
+Powered by Godot Engine. See [Godot licensing](https://godotengine.org/license/) and the included license notices. Ringside uses the Barlow Condensed typeface under the SIL Open Font License; the licence is in each game's fonts folder. The backyard in Ringside II is painted with textures by Yoge; its Old Console and VHS looks are after PSX & Horror 3D Shaders Essentials, © 2026 SK Circuit Lab (MIT).
 
 ## Screen
 
-CR8V Station fills the monitor it opens on. Press **F11** or use **Settings → Screen** to switch to a window sized to that monitor. **Exit** in the top right corner closes it: press it, or press Circle or B on the home screen, and choose Save and exit. Games keep their 16:10 picture, with thin bars at the sides on wider screens.
+CR8V Station fills the monitor it opens on. Press **F11** or use **Settings → Screen** to switch to a window sized to that monitor. **Exit** in the top right corner closes it: press it, or press Circle or B on the home screen, and answer Yes. Games keep their 16:10 picture, with thin bars at the sides on wider screens.
+
+## Punching in Ringside II
+
+- **Straight:** flick the right stick up, a little left or right for the hand.
+- **Hook:** start at the side, half a circle to the top.
+- **Uppercut:** start at the bottom, half a circle up and round.
+- The side you draw on is the hand. Hold a shape half way to load the punch, let go for a feint. R1 held, you punch out of your guard.
+- D-pad left, right and down taunt. Pace (Real, Endless, Brawl) is in the main menu. **Settings → Punch Control** has the dial to practise on and the other layouts.
 
 ## Knockdowns and sparring in Ringside 0.9.4
 

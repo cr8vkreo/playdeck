@@ -22,34 +22,107 @@ func fresh():
 	ring.a.position=Vector3(-0.45,0,0)
 	ring.b.position=Vector3(0.45,0,0)
 
-# Throws the list as fast as the buttons go. Gives the tick each one is out.
-func burst(list:Array) -> Array:
+# Presses the list at a steady beat. Gives the ticks each punch was started
+# and the ticks each one was out.
+func burst(list:Array,beat:int,flags:=0,gap:=0.45) -> Array:
 	fresh()
 	var a=ring.a
 	var b=ring.b
-	var q:=list.duplicate()
+	var began:=[]
 	var out:=[]
+	power=[]
 	for t in 200:
-		var press:int=q.pop_front() if not q.is_empty() and a.requests.is_empty() else -1
+		var press:int=list[t/beat] if t%beat==0 and t/beat<list.size() else -1
 		b.hp=100; b.vital=100; b.shock=0
-		a.step(b,Vector3.ZERO,press,0)
+		a.position=Vector3(-gap,0,0); b.position=Vector3(gap,0,0)
+		var before:int=a.sequence
+		a.step(b,Vector3.ZERO,press,flags)
 		b.step(a,Vector3.ZERO,-1,0)
-		a.position=Vector3(-0.45,0,0); b.position=Vector3(0.45,0,0)
+		if a.sequence!=before: began.append(t)
+		a.position=Vector3(-gap,0,0); b.position=Vector3(gap,0,0)
 		a.track(b); b.track(a)
 		if a.tick>=0 and a.contact(b):
 			b.take_hit(a)
+			power.append(b.impact)
 			out.append(t)
-	return out
+	return [began,out]
+var power:=[]
 
 func burst_suite():
-	var jabs:=burst([0,0,0,0])
-	check(jabs.size()==4,"Four jabs landed %s"%[jabs])
-	if jabs.size()==4:
-		check(jabs[0]<=8,"The first jab is still quick: %d"%jabs[0])
-		check(jabs[2]-jabs[1]>=(jabs[1]-jabs[0])*1.4 and jabs[3]-jabs[2]>jabs[2]-jabs[1],"Each jab is slower than the last: %s"%[jabs])
-		check(jabs[2]>=38,"Three jabs take a moment: %s"%[jabs])
-	var mix:=burst([0,1,2])
-	check(mix.size()==3 and jabs.size()==4 and mix[1]-mix[0]<24 and mix[2]-mix[1]>mix[1]-mix[0],"Changing hands flows, slowing a little: %s"%[mix])
+	var three:=burst([0,0,0],9)
+	var jabs:Array=three[1]
+	check(jabs.size()==3,"Three jabs landed %s"%[jabs])
+	if jabs.size()==3:
+		check(jabs[0]<=8,"The first jab is quick: %d"%jabs[0])
+		check(absi((jabs[2]-jabs[1])-(jabs[1]-jabs[0]))<=3,"Three jabs keep one rhythm: %s"%[jabs])
+		check(jabs[2]<=32,"Three jabs are over quickly: %s"%[jabs])
+		check(three[0][2]-18<=6,"The last jab starts when it is pressed, not %d ticks later"%(three[0][2]-18))
+		check(power[2]<power[1] and power[1]<power[0],"What a burst costs is behind the punch: %s"%[power])
+	# However hard somebody mashes, the hands stop when the thumb does.
+	for list in [[0,0,0,0,0,0],[2,2,2,2],[0,1,2,3,4,5],[4,5,4,5,4]]:
+		for beat in [5,7,9,12]:
+			for gap in [0.45,1.6]:
+				var got:Array=burst(list,beat,0,gap)[0]
+				var last:int=(list.size()-1)*beat
+				check(got.filter(func(t): return t>last).size()<=1,"%s every %d: more than one punch after the last press: %s"%[list,beat,got])
+				check(got[-1]-last<=20,"%s every %d: a punch %d ticks after the last press"%[list,beat,got[-1]-last])
+	var mix:Array=burst([0,1,2],10)[1]
+	check(mix.size()==3 and mix[1]-mix[0]<=16 and mix[2]-mix[1]<=20,"Jab, cross, hook flows: %s"%[mix])
+	# After a long burst the hands are late coming home.
+	burst([0],9)
+	var single:=home_after([0])
+	var many:=home_after([0,0,0,0])
+	check(many>=single+4,"A burst leaves you open: %d against %d ticks"%[many,single])
+
+func home_after(list:Array) -> int:
+	fresh()
+	var a=ring.a
+	var b=ring.b
+	var out:=0
+	for t in 120:
+		a.step(b,Vector3.ZERO,list[t/10] if t%10==0 and t/10<list.size() else -1,0)
+		if a.sequence==list.size() or t>=list.size()*10:
+			if a.tick>=0 and a.requests.is_empty(): out+=1
+	return out
+
+# Every fighter punches out of a held guard, with every punch, and the guard
+# is up again behind it without letting go.
+func guard_suite():
+	for who in R.line():
+		ring.start_match(0,false)
+		ring.reset()
+		ring.active=true
+		var a=ring.a
+		var b=ring.b
+		a.style_id=who
+		R.apply(a,who)
+		for punch in 6:
+			a.gas=100
+			for t in 24: a.step(b,Vector3.ZERO,-1,Fighter.BLOCK)
+			check(a.guard,"Fighter %d holds the guard"%who)
+			var seq:int=a.sequence
+			a.step(b,Vector3.ZERO,punch,Fighter.BLOCK)
+			check(a.sequence==seq+1 and a.shot()==punch and a.tick==0,"Fighter %d throws punch %d from the guard"%[who,punch])
+			for t in 48: a.step(b,Vector3.ZERO,-1,Fighter.BLOCK)
+			check(a.guard and a.tick<0,"Fighter %d is covered again after punch %d"%[who,punch])
+
+# A punch pressed as the other one lands, or on the way out of a roll.
+func pressed_early_suite():
+	fresh()
+	var a=ring.a
+	a.stun=8
+	a.step(ring.b,Vector3.ZERO,1,0)
+	for t in 10: a.step(ring.b,Vector3.ZERO,-1,0)
+	check(a.sequence==1 and a.shot()==1,"A punch pressed near the end of a stun comes out")
+	fresh()
+	a.step(ring.b,Vector3.ZERO,-1,Fighter.ROLL_LEFT)
+	for t in 6: a.step(ring.b,Vector3.ZERO,-1,0)
+	a.step(ring.b,Vector3.ZERO,3,0)
+	for t in 26: a.step(ring.b,Vector3.ZERO,-1,0)
+	check(a.sequence==1 and a.shot()==3,"A hook pressed during a roll comes out of it")
+
+func rest_suite():
+	burst([0,0,0],9)
 	# A breath brings the snap back.
 	for i in 60: ring.a.step(ring.b,Vector3.ZERO,-1,0)
 	check(ring.a.rush==0.0,"Rest clears the burst")
@@ -137,6 +210,9 @@ func run():
 	root.add_child(ring)
 	ring.set_physics_process(false)
 	burst_suite()
+	rest_suite()
+	guard_suite()
+	pressed_early_suite()
 	stamina_suite()
 	menu_suite()
 	random_suite()

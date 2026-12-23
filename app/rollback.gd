@@ -5,7 +5,9 @@ const WINDOW = 10
 const EMPTY = [0, 0, -1, 0, false]
 const RING = ["axis", "frame", "pace_credit", "rate", "freeze", "impact_tail", "slow_tail", "count_ticks", "rest_ticks", "round_no", "cards", "points", "round_scores", "show_ticks", "keen"]
 const SCORE = ["stats", "thrown", "result", "completed", "elapsed", "knockout"]
-const MASK = 255 | 16384 | 131072 | 262144 | 524288 | 1048576
+# The last two: which punch is being drawn (3 bits) and taunts (2 bits).
+const MASK = 255 | 16384 | 131072 | 262144 | 524288 | 1048576 | 7 * 2097152 | 3 * 16777216
+const LARGEST = 67108863
 var r
 var side = 0
 var tick = 0
@@ -84,7 +86,7 @@ func restore(state):
 static func valid(cmd):
 	if not cmd is Array or cmd.size() != 5 or not cmd[4] is bool: return false
 	for i in 4:
-		if typeof(cmd[i]) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(cmd[i]) or absf(cmd[i]) > 2097151 or int(cmd[i]) != cmd[i]: return false
+		if typeof(cmd[i]) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(cmd[i]) or absf(cmd[i]) > LARGEST or int(cmd[i]) != cmd[i]: return false
 	return abs(cmd[0]) <= 127 and abs(cmd[1]) <= 127 and cmd[2] >= -1 and cmd[2] <= 11 and (int(cmd[3]) & ~MASK) == 0
 
 func receive(n, cmd):

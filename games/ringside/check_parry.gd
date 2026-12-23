@@ -114,6 +114,8 @@ func reactive():
 	for t in 8: ring.simulate([Vector3.ZERO,-1,F.BLOCK],REST)
 	ring.stick_input(0,Vector2.ZERO,F.BLOCK)
 	var flags:int=ring.stick_input(0,Vector2.RIGHT,F.BLOCK)
+	check(ring.punches[0]<0 and (flags&F.LOADS)/F.LOAD==2,"a hook loads from cover")
+	flags=ring.stick_input(0,Vector2(0.5,-0.85),F.BLOCK)
 	check(ring.punches[0]==3 and not flags&F.READ_MASK,"right stick from cover")
 	ring.simulate([Vector3.ZERO,ring.punches[0],flags],REST)
 	check(ring.a.tick==0 and ring.a.kind==3,"hook starts without releasing block")

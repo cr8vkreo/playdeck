@@ -1,5 +1,26 @@
 # Ringside release notes
 
+## 0.9.13 (build 49)
+
+- **Draw it** is the new standard for the right stick. Flick up for a straight. Start at the side and go half a circle to the top for a hook. Start at the bottom and go half a circle up and round for an uppercut. The side you draw on is the hand that throws. Practise under Settings, Punch Control, where the shapes are shown with your own stick drawn over them.
+- The other layouts are still there: 12 Punches, Flicks, and Facing (beta), which turns with the opponent.
+- Hold a hook or an uppercut half way and the punch loads up. Let go and it was a feint.
+- Punches start sooner and stop when you stop. Nothing is thrown that you asked for long ago, and three jabs keep an even beat.
+- Three kinds of pace: REAL, where hands need a moment after a burst, ENDLESS, with unlimited stamina and the same hands, and BRAWL, the old anything goes.
+- Three taunts on the D-pad, or 1, 2 and 3 on a keyboard. Whoever swings at one and misses is open.
+- Sore spots: chin, both temples and both sides of the ribs. Keep hitting one and it hurts more. A small figure beside the health bar shows it, the fighter covers it, and your corner tells you between rounds. Every fighter has a soft spot of their own.
+- Heads and bodies react to where a punch lands and how hard. Seven ways to go down instead of one.
+- The computer feints, taunts and can be fooled.
+- Punches do a little less, so there is time to set something up.
+- The fighter editor has a Skills page: power, hand speed, chin, stamina, best punch and soft spot, each set by hand.
+- Four new fighters: NOVA, TWOSTEP, HARBOR and MARISOL. The list grows by itself from now on (see ROSTER.md), and fighters you make appear in it.
+- A new arena, the backyard.
+- Look, in Settings: Clean, Old Console or VHS Tape.
+- While the host chooses, the others see WAITING ON the host inside the game.
+- Both players need the same version online.
+
+Ground of the backyard painted with textures by Yoge. The Old Console and VHS looks are after PSX & Horror 3D Shaders Essentials, (c) 2026 SK Circuit Lab, MIT licence.
+
 ## 0.9.11 (build 47)
 
 - Punches thrown on top of each other slow down, each one more than the last, going out and coming back. A triple jab can still land, but it takes nearly twice as long and leaves you open. The same hand again slows most, changing hands keeps a combination moving, and a short breath brings the snap back.

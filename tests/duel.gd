@@ -196,7 +196,7 @@ func run():
 	var R = one.Roster
 	var look: Array = R.custom(R.CUSTOM + 1).look.duplicate()
 	look[2] = (look[2] + 1) % R.W.choices(2)
-	R.made[1] = R.W.fighter("MAC", look)
+	R.made[R.CUSTOM + 1] = R.W.fighter("MAC", look)
 	x.choose(6)
 	check(x.pick != 6, "not the champion")
 	x.choose(19)
@@ -235,7 +235,7 @@ func run():
 	check(await until(func (): return a.phase == "loading" and b.phase == "loading"), "loading")
 	for g in games:
 		check(g.names == ["MAC", "DARIUS"] and g.who == [20, 16] and g.b.tireless and g.venue.id == 6 and g.circuit.path == "", "corners %s in arena %d" % [g.names, g.venue.id])
-	check(R.made[2].look == look, "the look arrived whole")
+	check(R.made[R.CUSTOM + 2].look == look, "the look arrived whole")
 	same_start(a, b, "both start from the same state")
 	for g in games + ([three] if info.watch else []):     # start in range, before the first tick
 		g.a.position.x = -0.42

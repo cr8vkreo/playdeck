@@ -32,6 +32,13 @@ var table = preload("table.gd").new()
 var gallery = preload("gallery.gd").new()
 var crowd = preload("crowd.gd").new()
 var guide = preload("guide.gd").new()
+var quick = preload("quick.gd").new()
+var quick_game := ""         # asked about, see quick_play
+var lock = preload("lock.gd").new()
+const Lock = preload("lock.gd")
+const Backup = preload("backup.gd")
+var safe_word := ""          # what the backup page has to say
+var restore_from := ""       # a backup that was picked and waits for a yes
 var strip = preload("strip.gd").new()
 var plan := ""               # the game to start once somebody has joined
 var lineup := []             # who plays it: peer ids, the host's choice
@@ -148,6 +155,14 @@ func _ready():
 	guide.closed.connect(func ():
 		if playing: pad.quiet = chat.showing
 		else: refresh())
+	var front = CanvasLayer.new()
+	front.layer = 127
+	add_child(front)
+	front.add_child(lock)
+	lock.opened.connect(func (): refresh())
+	lock.chosen.connect(func (word):
+		safe_word = word
+		refresh())
 	chat.sent.connect(chat_sent)
 	chat.opened.connect(chat_opened)
 	chat.closed.connect(chat_closed)
@@ -176,6 +191,11 @@ func _ready():
 	table.ready_now.connect(seats_ready)
 	table.troubled.connect(func (why): chat.toast("Party", why))
 	party.knocked.connect(knocked)
+	add_child(quick)
+	quick.setup(friends, party)
+	for peer in wifi.config.get_value("quick", "avoid", []): quick.avoid[peer] = true
+	quick.changed.connect(quick_change)
+	quick.met.connect(quick_met)
 	party.voice.volume = wifi.config.get_value("party", "volume", 1.0)
 	party.voice.muted = wifi.config.get_value("party", "muted", false)
 	party.busy = func (): return invite.visible
@@ -184,6 +204,8 @@ func _ready():
 	party.said.connect(party_said)
 	party.news.connect(func (who, text): if tab != 6 or playing: chat.toast(who, text))
 	party.ended.connect(func (reason):
+		# Quick play switches it off for that party only.
+		party.voice.muted = wifi.config.get_value("party", "muted", false)
 		if reason != "": chat.toast("Party", reason))
 	selected = wifi.config.get_value("display", "last", "ringside")
 	add_child(releases)
@@ -205,6 +227,7 @@ func _ready():
 	add_child(click)
 	get_viewport().gui_focus_changed.connect(func (_c): sound(tap))
 	refresh()
+	if Lock.there(): lock.ask("open", friends.nickname, friends.pic)
 	if DisplayServer.get_name() != "headless":
 		if wifi.config.get_value("look", "intro", true): intro(false)
 
@@ -353,7 +376,8 @@ func on_change():
 
 func _notification(what):
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if playing: leave()
+		if lock.visible: lock.press("del")
+		elif playing: leave()
 		elif tab or details: change(0)
 		else: home.ask_exit()
 	# The window was closed, perhaps in the middle of a game.
@@ -375,6 +399,7 @@ func save_all():
 func shut_down():
 	save_all()
 	clips.stop()
+	quick.stop()
 	party.leave()
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
@@ -388,7 +413,7 @@ func shut_down():
 	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	last.add_child(dark)
 	var bye = Label.new()
-	bye.text = "Everything is saved. See you next time."
+	bye.text = "See you next time."
 	bye.add_theme_font_size_override("font_size", 26)
 	bye.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bye.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -404,6 +429,7 @@ func shut_down():
 
 # The launcher's own buttons, before the game gets them.
 func launcher_button(e) -> bool:
+	if lock.visible: return lock.handle(e)
 	if player.visible: return player.handle(e)
 	if guide.showing:
 		if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag: return false
@@ -447,6 +473,7 @@ static func mic_button(device: int) -> bool:
 	return "DualSense" in pad_name or "PS5" in pad_name
 
 func _input(e):
+	if lock.visible: return
 	if chat.showing:
 		if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK) or (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB):
 			chat.hide_panel()
@@ -635,6 +662,7 @@ func refresh():
 		5: personalize()
 		6: party_page()
 		7: clips_page()
+		8: safe_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -726,7 +754,7 @@ func library():
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
-	var list = [["look", "Personalize"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
+	var list = [["look", "Personalize"], ["safe", "Backup and PIN"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
 	if desktop():
 		list.append(["screen", "Screen: " + ("Full" if wifi.config.get_value("display", "fullscreen", true) else "Window")])
 		list.append(["exit", "Exit CR8V Station"])
@@ -737,6 +765,7 @@ func home_options(cat_key, item_key):
 	var favorites = wifi.config.get_value("display", "favorites", [])
 	var list = [["play", "Play"]]
 	if party_games().has(item_key): list.append(["together", "Play with party" if party.live() else "Play with friends"])
+	if party_games().has(item_key) and (quick.on or quick.obstacle() == ""): list.append(["quick", "Stop looking" if quick.on else "Quick play (beta)"])
 	list.append(["controls", "Controls"])
 	list.append(["favorite", "Remove from favorites" if item_key in favorites else "Add to favorites"])
 	list.append(["updates", "Updates and version"])
@@ -760,6 +789,7 @@ func home_option(cat_key, item_key, option):
 	match option:
 		"play": launch()
 		"together": bring_party(item_key)
+		"quick": quick_play(item_key)
 		"controls": show_info()
 		"favorite": favorite()
 		"updates": change(1)
@@ -772,6 +802,7 @@ func home_option(cat_key, item_key, option):
 			toggle_fullscreen()
 			back_to_settings(option)
 		"look": change(5)
+		"safe": change(8)
 		"version": change(1)
 		"exit": home.ask_exit.call_deferred()
 		"quit": shut_down()
@@ -792,7 +823,7 @@ func columns() -> Array:
 			continue
 		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
 	var settings = []
-	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", exit = "Everything is saved first"}
+	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", safe = "Yours to keep, on any drive"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
 	settings[0].pic = friends.pic
 	settings.push_front({title = "Clips", sub = "Watch, copy and set up your clips", act = change.bind(7)})
@@ -993,13 +1024,33 @@ func go_in():
 	straight = true
 	table.staying = false
 	if playing:
-		if selected == party.table.game: seats_ready()
+		if selected == party.table.game:
+			seats_ready()
+			show_waiting()
 		else:
 			# Out of the other game first. finish_game comes back here.
 			leave()
 		return
 	selected = party.table.game
 	launch()
+
+# Before the fighter select there is a page of the game's own for whoever does
+# not lead: the connection is made while it shows, and only for this match.
+func show_waiting():
+	if not playing or not is_instance_valid(game) or not game.has_method("waiting"): return
+	game.waiting(straight and table.same_game() and not table_leads() and table.obstacle() == "" and not table.room().together())
+
+func table_leads() -> bool:
+	return table.on() and party.table.seats[0] == friends.me
+
+func wait_info() -> Dictionary:
+	if not table.on(): return {}
+	var out = {host = party.name_of(party.table.seats[0]), boss = party.table.seats[0] == party.boss, others = []}
+	for peer in party.members: out.others.append({name = party.members[peer].name, line = member_line(peer), ready = party.members[peer].doing in ["play", "watch"]})
+	return out
+
+func stay_out():
+	straight = false
 
 func table_called():
 	if invite.visible and invite.kind == "table": invite.close()
@@ -1011,6 +1062,9 @@ func table_called():
 		elif table.same_game() and playing: straight = true
 	elif not playing: on_change()
 	if not playing: on_change()
+	else:
+		if not table.on(): straight = false
+		show_waiting()
 
 func call_to_game():
 	var from = party.name_of(party.boss)
@@ -1020,6 +1074,7 @@ func call_to_game():
 		# Already here: straight to the fighter select, unless a bout is on.
 		straight = true
 		seats_ready()
+		show_waiting()
 	elif playing: chat.toast(from + " takes the party to " + party.table.title, "Press %s to go along." % ("Tab" if Input.get_connected_joypads().is_empty() else "Share / Back"))
 	elif not invite.visible and not chat.showing:
 		ask("table", party.table.title, from + " takes everybody in   ·   " + seat_word().replace("You ", "you "), 10.0, ["Go now", "Stay here"], true)
@@ -1087,6 +1142,11 @@ func invite_picked(yes):
 			if not friends.incoming.is_empty(): friends.answer(friends.incoming.keys()[0], yes)
 		"knock":
 			if not party.knocks.is_empty(): party.let_in(party.knocks.keys()[0], yes)
+		"quick":
+			if yes:
+				wifi.config.set_value("quick", "known", true)
+				Keep.save(wifi.config)
+				quick_play(quick_game)
 		"table":
 			if yes: go_in()
 			else:
@@ -1117,7 +1177,8 @@ func loudness(peer) -> float:
 func my_line() -> String:
 	if not friends.wanted: return "Offline"
 	if not friends.online: return "Connecting…"
-	return "Online" if not party.live() else ("Hosting a party of %d" % party.size() if party.host() else "In %s’s party" % party.name_of(party.boss))
+	if quick.on: return "Quick play: looking…"
+	return "Online   ·   " + friends.tag_of(friends.me) if not party.live() else ("Hosting a party of %d" % party.size() if party.host() else "In %s’s party" % party.name_of(party.boss))
 
 func member_line(peer) -> String:
 	var m = party.members[peer]
@@ -1149,6 +1210,9 @@ func guide_rows(page_now) -> Array:
 	if table.on() and not (playing and table.same_game()):
 		out.append({head = "NOW PLAYING"})
 		out.append({title = "Go to " + party.table.title, sub = seat_word(), icon = "play", act = go_in})
+	if quick.on or not party.live() or party.size() < 2:
+		var id = quick.game if quick.on else selected
+		if party_games().has(id): out.append({title = "Stop looking" if quick.on else "Quick play: " + party_games()[id].title, sub = quick.word if quick.on else "Beta   ·   play somebody new", icon = "wifi", act = quick_play.bind(id)})
 	if party.live():
 		out.append({head = "PARTY    /    %d OF %d" % [party.size(), party.MOST]})
 		out.append({title = "Microphone", sub = party.voice.trouble if party.voice.trouble != "" else "F9 switches it too", icon = "mic_off" if party.voice.muted else "mic", tip = "Off" if party.voice.muted or party.voice.trouble != "" else "On", act = mute_mic})
@@ -1178,6 +1242,8 @@ func guide_rows(page_now) -> Array:
 	if not playing:
 		out.append({head = "YOU"})
 		out.append({title = "Name, picture and theme", icon = "star", act = to_page.bind(5)})
+		out.append({title = "Backup and PIN", icon = "settings", act = to_page.bind(8)})
+		if Lock.there(): out.append({title = "Lock now", icon = "power", act = lock_now})
 		out.append({title = "Settings", icon = "settings", act = func ():
 			guide.close()
 			if tab != 0: change(0)
@@ -1221,6 +1287,7 @@ func member_rows(peer) -> Array:
 	var f = party.friend_of(peer)
 	if f != "": out.append({title = "Message", icon = "chat", act = message_friend.bind(f)})
 	elif party.bond(peer) != "": out.append({title = party.bond(peer), icon = "add", act = party.befriend.bind(peer), quiet = party.bond(peer) == "Friend request sent"})
+	if m.get("stranger", false): out.append({title = "Never match us again", sub = "Leaves this party", icon = "leave", act = avoid.bind(peer)})
 	if party.host():
 		if m.speaks >= party.SPEAKS: out.append({title = "Make host", sub = "They pick the games from then on", icon = "crown", act = party.hand_over.bind(peer)})
 		out.append({title = "Really remove %s?" % m.name if confirm_id == peer else "Remove from party", icon = "leave", act = func ():
@@ -1343,6 +1410,7 @@ func party_page():
 		label(927, 326, 296, 26, seats_word(info), 15, MUTED)
 		var line = ""
 		if table.on(): line = table.versus() if party.table.most == 2 else "%d players" % party.table.seats.size()
+		elif quick.on: line = quick.word
 		elif plan == lobby_game and party.members.is_empty(): line = "Starts when somebody joins."
 		elif inside and boss and not party.members.is_empty(): line = table.refusal(lobby_game, lineup)
 		if line == "" and info.most == 2 and lineup.size() == 2: line = " vs ".join(lineup.map(party.name_of))
@@ -1355,6 +1423,7 @@ func party_page():
 		elif inside and not boss: button(922, 408, 301, 54, "Ask to play this", ask_host.bind(lobby_game), true)
 		else:
 			var start = button(922, 408, 301, 54, "Take everybody in" if not party.members.is_empty() else "Waiting for friends" if plan == lobby_game else "Play when somebody joins", begin_table.bind(lobby_game) if not party.members.is_empty() else plan_game, true)
+			if party.members.is_empty(): button(922, 470, 301, 46, "Looking…   Stop" if quick.on else "Quick play (beta)", quick_play.bind(lobby_game))
 			if not party.members.is_empty():
 				start.disabled = table.refusal(lobby_game, lineup) != ""
 				focus_target = start
@@ -1373,6 +1442,137 @@ func party_page():
 		button(922, 702, 146, 44, "Chat", open_chat.bind("party"))
 		button(1077, 702, 146, 44, "Leave", party.leave)
 	else: label(930, 700, 290, 48, "Your microphone is only on while you are in a party.", 14, MUTED, false, true)
+
+# ---- Quick play ------------------------------------------------------------
+
+func quick_play(id):
+	guide.close()
+	if quick.on: return quick.stop()
+	var why = quick.obstacle()
+	if why != "": return chat.toast("Quick play", why)
+	if not party_games().has(id): return
+	if not wifi.config.get_value("quick", "known", false):
+		if playing: return chat.toast("Quick play", "Start it from the home screen the first time.")
+		quick_game = id
+		return ask("quick", party_games()[id].title, "You play a stranger over a direct connection, so they can see your IP address.", 0.0, ["Find a match", "Not now"])
+	plan = ""
+	lobby_game = id
+	quick.begin(id, party_games()[id].build, party_games()[id].title)
+	chat.toast("Quick play", "Looking for somebody. You can play until then.")
+
+func quick_change():
+	if quick.word != "" and not quick.on and not party.live(): chat.toast("Quick play", quick.word)
+	if guide.showing: guide.update()
+	if not playing: on_change()
+
+func quick_met(_peer, who, first):
+	chat.toast("Quick play", "Found %s. Your microphone is off." % who)
+	sound(go)
+	if first: plan = quick.game
+
+func avoid(peer):
+	quick.avoid[peer] = true
+	wifi.config.set_value("quick", "avoid", quick.avoid.keys().slice(-200))
+	Keep.save(wifi.config)
+	guide.close()
+	party.leave()
+	chat.toast("Quick play", "You won’t be matched with them again.")
+
+# ---- Backup and PIN --------------------------------------------------------
+
+func safe_page():
+	heading(45, 94, 900, 65, "BACKUP AND PIN", 42)
+	label(46, 158, 1190, 42, safe_word if safe_word != "" else "Both are yours alone: nothing here goes online.", 18, MINT if safe_word != "" else MUTED)
+	panel(45, 216, 700, 542, PANEL, 14)
+	panel(765, 216, 470, 542, PANEL, 14)
+	var dialog = DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) or not OS.has_feature("mobile")
+	badge(74, 238, "BACKUP")
+	if restore_from != "":
+		var b = Backup.look(restore_from)
+		label(74, 268, 640, 40, restore_from.get_file(), 21, TEXT, true)
+		label(74, 306, 640, 60, "Made %s. It has your settings, friends and messages, and %d game save%s." % [b.made, b.games, "" if b.games == 1 else "s"] if b.error == "" else b.error, 18, MUTED, false, true)
+		if b.error == "":
+			label(74, 372, 640, 60, "What you have now is replaced. A copy of it stays in the folder before_restore.", 17, MUTED, false, true)
+			focus_target = button(74, 446, 300, 56, "Put everything back", restore.bind(true), true)
+			button(390, 446, 300, 56, "Only my game saves", restore.bind(false)).disabled = b.games == 0
+		var no = button(74, 516, 300, 52, "Cancel", func ():
+			restore_from = ""
+			refresh())
+		if b.error != "": focus_target = no
+	else:
+		label(74, 268, 640, 90, "One file with your settings, friends, messages, fighters and game saves. Keep it on a flash drive or wherever you like.", 18, TEXT, false, true)
+		focus_target = button(74, 368, 300, 56, "Make a backup…", pick_backup.bind(true), true)
+		var back = button(390, 368, 300, 56, "Put one back…", pick_backup.bind(false))
+		focus_target.disabled = not dialog
+		back.disabled = not dialog
+		label(74, 446, 640, 130, "Keep the file to yourself. It also holds what proves to your friends that you are you, so somebody who has it could go online under your name. Clips are not in it; copy those from the Clips page.", 17, MUTED, false, true)
+		button(74, 690, 300, 48, "Show my data folder", OS.shell_open.bind(OS.get_user_data_dir())).disabled = OS.has_feature("mobile")
+	badge(794, 238, "PIN")
+	var on = Lock.there()
+	label(794, 268, 412, 44, "On   ·   asked when CR8V Station starts" if on else "Off", 21, TEXT, true)
+	var set_it = button(794, 324, 412, 56, "Change the PIN" if on else "Set a PIN", lock.ask.bind("new", friends.nickname, friends.pic) if not on else change_pin, not on)
+	if on:
+		button(794, 392, 412, 52, "Lock now", lock_now)
+		button(794, 456, 412, 52, "Take it off", lock.ask.bind("off", friends.nickname, friends.pic))
+	set_it.name = "pin"
+	label(794, 526, 412, 220, "For a computer several people use: nobody gets to your friends, messages and games in the launcher without it. It stays on this device. It does not encrypt your files, so for real privacy use a separate account on the computer itself.", 17, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+
+# The old one first, then the new one.
+func change_pin():
+	lock.ask("off", friends.nickname, friends.pic)
+	var word = await lock.chosen
+	if word != "" and not Lock.there(): lock.ask("new", friends.nickname, friends.pic)
+
+func lock_now():
+	guide.close()
+	if chat.showing: chat.hide_panel()
+	party.leave()
+	quick.stop()
+	get_viewport().gui_release_focus()
+	lock.ask("open", friends.nickname, friends.pic)
+
+func pick_backup(new):
+	picker = FileDialog.new()
+	picker.file_mode = FileDialog.FILE_MODE_SAVE_FILE if new else FileDialog.FILE_MODE_OPEN_FILE
+	picker.access = FileDialog.ACCESS_FILESYSTEM
+	picker.add_filter("*." + Backup.ENDING, "CR8V Station backups")
+	picker.title = "Where should the backup go?" if new else "Choose a backup"
+	picker.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	if new: picker.current_file = Backup.file_name()
+	picker.use_native_dialog = true
+	add_child(picker)
+	picker.file_selected.connect(func (path):
+		picker.queue_free()
+		if new: back_up(path)
+		else:
+			restore_from = path
+			safe_word = ""
+			refresh())
+	picker.canceled.connect(picker.queue_free)
+	picker.popup_centered_ratio(0.8)
+
+func back_up(path):
+	friends.save()
+	friends.save_chats()
+	var why = Backup.make(path, releases.installed)
+	safe_word = "Saved and checked: " + path.get_file().trim_suffix("." + Backup.ENDING) + "." + Backup.ENDING if why == "" else why
+	sound(go if why == "" else tap)
+	refresh()
+
+func restore(everything):
+	var why = Backup.put_back(restore_from, everything)
+	restore_from = ""
+	safe_word = why if why != "" else "Your game saves are back."
+	if why != "" or not everything:
+		sound(go if why == "" else tap)
+		return refresh()
+	# Everything in memory is the old state now, so start afresh with the files.
+	party.leave()
+	if DisplayServer.get_name() == "headless": return
+	if OS.has_feature("mobile"): safe_word = "Your backup is back. Close CR8V Station and open it again."
+	else: OS.set_restart_on_exit(true, OS.get_cmdline_args())
+	if OS.has_feature("mobile"): refresh()
+	else: get_tree().quit()
 
 func plan_game():
 	plan = "" if plan == lobby_game else lobby_game
@@ -1424,7 +1624,8 @@ func friends_page():
 	alias_edit = edit(74, 456, 262, "Player", nick_draft, 18)
 	alias_edit.text_submitted.connect(save_name)
 	button(350, 458, 136, 60, "Save", save_name)
-	label(74, 540, 412, 200, "Give your code to people you know. It works from anywhere, and you both need to accept. Friends see when you’re online and what you’re playing. You connect directly, so people with your code can see your IP address.", 17, MUTED, false, true)
+	label(74, 520, 412, 40, "Your tag   " + friends.tag_of(friends.me) + "   ·   tells you apart", 17, MINT, true)
+	label(74, 560, 412, 190, "Give your code to people you know. It works from anywhere, and you both need to accept. Friends see when you’re online and what you’re playing. You connect directly, so people with your code can see your IP address.", 17, MUTED, false, true)
 	label(563, 226, 300, 51, "Add a friend", 25, TEXT, true)
 	code_edit = edit(563, 280, 400, "Their code, like ABCD 2345", code_draft, 10)
 	code_edit.text_submitted.connect(send_request)
@@ -1529,7 +1730,7 @@ func personalize():
 	alias_edit.text_submitted.connect(func (value):
 		save_name(value)
 		refresh())
-	label(190, 268, 236, 30, "Enter saves it. Friends see both.", 14, MUTED)
+	label(190, 268, 236, 30, "Your tag " + friends.tag_of(friends.me) + " tells you apart.", 14, MUTED)
 	badge(66, 308, "PICTURE")
 	for i in Picture.FACES + Picture.SIGNS.size():
 		var pic = "f%d" % i if i < Picture.FACES else "s%d:%d" % [i - Picture.FACES, [8, 7, 1, 4, 9, 2, 6, 0][i - Picture.FACES]]
@@ -1812,6 +2013,7 @@ func copy_clip(to):
 # ---- Party -----------------------------------------------------------------
 
 func go_offline():
+	quick.stop()
 	party.leave()
 	friends.disable()
 
@@ -2043,6 +2245,7 @@ func launch():
 		return
 	sound(go)
 	playing = true
+	if quick.on and quick.game != selected: quick.stop()
 	get_viewport().gui_release_focus()
 	emblem.flick(1)
 	Engine.max_fps = 60
@@ -2110,7 +2313,7 @@ func start_game():
 	pad.leave.connect(leave)
 	pad.duel = table
 	pad.talk.connect(strip.open)
-	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told}
+	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told, party = wait_info, stay = stay_out}
 	var fresh = wifi.config.get_value("display", "fresh", [])
 	if selected in fresh:
 		fresh.erase(selected)
@@ -2120,6 +2323,7 @@ func start_game():
 	started_at = Time.get_ticks_msec()
 	clips.start(vault.installed[selected].title)
 	table.enter(selected, game if game.has_method("online") else null, overlay)
+	show_waiting()
 
 func leave():
 	if not playing or not game or not pad.enabled: return

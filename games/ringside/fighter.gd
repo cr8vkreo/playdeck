@@ -35,6 +35,104 @@ var cheer:=0.0
 var tall:=1.0
 var arm:=1.0
 
+# ---- Mind games ------------------------------------------------------------
+# A punch that is being drawn on the stick is loaded where everybody can see
+# it. Thrown, it leaves sooner and, held a while, harder. Let go, it was a
+# feint. It costs a little breath to stand there loaded.
+var cock:=0.0
+var cock_kind:=-1
+var cock_age:=0
+var charge:=0.0
+var ahead:=0              # ticks of the wind-up already done
+# Hands down on purpose. A swing that misses them now leaves its owner open.
+const TAUNT_TIME:=46
+var taunt:=0
+var taunt_kind:=0
+var taunt_held:=false
+var taunt_pose:=0.0
+var bait:=0
+
+func load_shape(flags:int,attack:int):
+	var want:=(flags&LOADS)/LOAD
+	var free:=tick<0 and stun==0 and roll_tick==0 and not (tied or shove or flags&BLOCK or taunt)
+	if want>0 and want<5 and free and attack<0 and requests.is_empty():
+		if cock_kind!=want+1:
+			cock_kind=want+1
+			cock_age=0
+			cock*=0.4
+			kind=cock_kind
+			wild=false
+		cock_age+=1
+		cock=move_toward(cock,1.0,0.17)
+		if cock_age>26: gas=maxf(0,gas-0.40)
+		return
+	cock=move_toward(cock,0.0,0.13)
+	if cock_kind<0: return
+	if attack==cock_kind or (not requests.is_empty() and requests[0].x==cock_kind): return
+	if want==0 and free and attack<0 and cock_age>=5 and gas>=2 and fake==0:
+		fake=11
+		gas-=2
+	cock_kind=-1
+	cock_age=0
+
+func show_off(flags:int,attack:int):
+	var want:=(flags&TAUNTS)/TAUNT
+	bait=maxi(0,bait-1)
+	if want and not taunt_held and taunt==0 and tick<0 and stun==0 and rocked==0 and roll_tick==0 and hop<0 and not (tied or shove or flags&BLOCK) and requests.is_empty():
+		taunt=TAUNT_TIME
+		taunt_kind=want-1
+		bait=TAUNT_TIME+12
+	elif taunt>0:
+		taunt-=1
+		if attack>=0 or flags&(BLOCK|ROLL_LEFT|ROLL_RIGHT|LEAN|FOOTWORK|GUARDED_LEAN|LOADS): taunt=0
+		elif taunt==0: gas=minf(100,gas+6)
+	taunt_held=want>0
+	taunt_pose=move_toward(taunt_pose,float(taunt>0),0.13)
+
+# ---- Pace ------------------------------------------------------------------
+# BOXING: a burst of five or six, then the hands need a moment. ENDLESS is the
+# same without ever getting tired. BRAWL has no limit.
+enum { BOXING, ENDLESS, BRAWL }
+const WORK_MOST:=3.4
+const WORK_BACK:=0.024
+var feel:=BOXING
+var work:=0.0
+# The kind of punch they are best at: 0 straights, 1 hooks, 2 uppercuts.
+var gift:=-1
+
+func talent() -> bool:
+	return gift>=0 and (shot()>>1)%3==gift
+
+func winded() -> bool:
+	return feel!=BRAWL and work>WORK_MOST and opening==0
+
+# ---- Sore spots ------------------------------------------------------------
+# Where somebody keeps getting hit it adds up, and one of them was soft to
+# begin with. A sore spot hurts more and shows in how they stand.
+enum { CHIN, HEAD_RIGHT, HEAD_LEFT, RIBS_RIGHT, RIBS_LEFT }
+const SPOTS:=["CHIN","RIGHT TEMPLE","LEFT TEMPLE","RIGHT RIBS","LEFT RIBS"]
+const SORE_UP:=0.034      # per point of damage
+const SORE_BACK:=0.00035  # per tick
+var sore:=[0.0,0.0,0.0,0.0,0.0]
+var soft:=0               # 0 chin, 1 temples, 2 ribs
+var hit_at:=0
+var hit_way:=0            # 0 straight, 1 hook, 2 uppercut
+var hit_mix:=0            # which of the reactions
+var tender:=0
+
+static func spot_of(other) -> int:
+	if other.body: return RIBS_LEFT if other.kind%2 else RIBS_RIGHT
+	return (HEAD_LEFT if other.kind%2 else HEAD_RIGHT) if other.shot() in [2,3,8,9] else CHIN
+
+static func soft_at(spot:int) -> int:
+	return [0,1,1,2,2][spot]
+
+func wear_down(spot:int,damage:float) -> bool:
+	var was:float=sore[spot]
+	sore[spot]=minf(1.5,was+damage*SORE_UP*(1.5 if soft_at(spot)==soft else 1.0))
+	if was<1.0 and sore[spot]>=1.0: tender=70
+	return was>=1.0
+
 func difficulty() -> int:
 	return clampi(falls-1+int(grit),0,2)
 
@@ -89,7 +187,7 @@ func balance(steer:Vector2,computer:bool,sure:bool):
 # back: a clean hit takes hp and a smaller share of vital, and hp climbs back
 # up to vital when nobody lands for a while. Being stunned burns most of the
 # part that could still have come back.
-const HURT:=7.8           # health per point of punch damage, see hurt()
+const HURT:=6.4           # health per point of punch damage, see hurt()
 const LASTING:=0.30       # share of a hit that never comes back
 const MEND:=0.05          # health per tick once the rest starts
 const MEND_WAIT:=105      # ticks without being hit before it starts
@@ -234,7 +332,7 @@ func shot() -> int:
 func jabbing() -> bool:
 	return shot()==0 and not power and not body and not timed_counter
 
-const START = [8, 11, 12, 13, 13, 14, 10, 12, 14, 15, 12, 14]
+const START = [8, 11, 14, 15, 15, 16, 10, 12, 16, 17, 14, 16]
 const RECOVERY = [12, 15, 16, 17, 17, 18, 14, 16, 19, 20, 17, 18]
 func reach(k:int) -> float:
 	return REACH[k]*arm
@@ -273,6 +371,12 @@ const FEINT=8192
 const PUSH=16384
 const CLINCH=32768
 const PLANTED_PUNCH=131072
+# Which shape the punch stick is drawing, 1 to 4 for hooks and uppercuts, and
+# the three taunts.
+const LOAD=2097152
+const LOADS=7*LOAD
+const TAUNT=16777216
+const TAUNTS=3*TAUNT
 const FOOTWORK=ADVANCE|RETREAT|SIDE_UP|SIDE_DOWN|WEAVE_STEP
 const STEP_TIME=14
 var hop:=-1
@@ -372,9 +476,13 @@ var phase := 0.0
 var stride := 0.0
 var event := ""
 var notice := 0
-# Two waiting punches, in arrival order. Each entry stores kind, modifiers
-# and its own expiry tick. A burst can never run away after the player stops.
-const BUFFER_TICKS := 18
+# One waiting punch: kind, modifiers and the tick it runs out. A newer press
+# takes its place and an old one is forgotten, so the hands stop when the
+# player does.
+const BUFFER_TICKS := 14
+const BUFFER_COMBO := 19   # when it goes on to a different punch
+# Being hit for longer than this drops a press, the rest of it is kept.
+const STUN_PRESS := 12
 var requests:Array[Vector3i]=[]
 var clock:=0
 var last_jab:=-100
@@ -384,21 +492,31 @@ var double_jab:=false
 const TURN_SHOTS=[2,3,4,5,8,9,10,11]
 var linked:=false
 var follow_distance:=0.0
-var jab_end:=Vector3.ZERO
+# Where both gloves were when one punch ran into the next, so the new one
+# leaves from there and not from beside the chin.
+var carry:=[Vector3.ZERO,Vector3.ZERO]
+var carried:=-1          # the tick they were taken over
+var carry_reach:=0.0
+var carry_hand:=0
+var chained:=false
 var form:=0.0
 var sequence:=0
 var ready_pose:=0.0
 var arm_effort:=[0.0,0.0]
-# Punches thrown on top of each other. Every one in a burst takes longer than
-# the one before, out and back, and the same hand again tires quicker than
-# changing hands. A short pause brings the snap back.
-const RUSH_HAND := 5        # ticks a punch loses for each one before it
-const RUSH_SWITCH := 1.7    # the same when the other hand throws
-const RUSH_MOST := 13
+# Punches thrown on top of each other. They keep the rhythm of the thumb: each
+# one takes a tick or two more than the last, never a different speed. What a
+# burst costs is behind the punch: less on the end of it, and hands that are
+# slow to come home when the burst is over. A short pause brings it all back.
+const RUSH_HAND := 1.6      # ticks a punch loses for each one before it
+const RUSH_SWITCH := 0.7    # the same when the other hand throws
+const RUSH_MOST := 5
+const RUSH_SOFT := 0.09     # force lost for each one before it
+const RUSH_HOME := 1.8      # ticks the hands are late when the burst is over
 const RUSH_REST := 0.05     # how much of the burst is forgotten every tick between punches
 var rush:=0.0
 var last_hand:=-1
 var drag:=0
+var snap:=1.0
 var strain:=0.0
 var fatigue := 0
 var breath := 0.0
@@ -461,6 +579,9 @@ func interrupt_motion():
 	fake=0
 	shove=0
 	tied=0
+	cock_kind=-1
+	cock_age=0
+	cock=0.0
 
 func quick_jab() -> bool:
 	return jabbing() and not wild
@@ -470,34 +591,37 @@ func linking() -> bool:
 	return tick>=0 and quick_jab() and spent and not deflected and not requests.is_empty() and requests[0].x in TURN_SHOTS
 
 func handoff() -> float:
-	if not linked or tick<0: return 0.0
-	return 1.0-smoothstep(0,4,tick)
+	if not chained or tick<0: return 0.0
+	return 1.0-smoothstep(0,5,tick)
 
 func effort(punch:int,hard) -> float:
 	return COST[punch]*EFFORT*(1.8 if hard else 1.0)
 
 func wind() -> int:
-	if double_jab: return 6+fatigue
-	return maxi(4,START[shot()] + (2 if E.FIRST and shot()>1 and not linked else 0) + (jab_wind if jabbing() else 0) - (3 if linked else 0) + (2 if step_shot>0 else 0) + (5 if power else 0) + fatigue - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
+	if double_jab: return maxi(4,6+fatigue+drag-hand_speed/2)
+	return maxi(4,-ahead-int(talent())+START[shot()] + (2 if E.FIRST and shot()>1 and not linked else 0) + (jab_wind if jabbing() else 0) - (3 if linked else (2 if chained and shot()>1 else 0)) + (2 if step_shot>0 else 0) + (6 if power else 0) + fatigue + drag - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
 
 func recovery() -> int:
 	var duration:int = RECOVERY[kind] + (9 if power else 0) + fatigue
 	# A connected punch can flow into the opposite hand during retraction.
 	if overextended: return duration + 12
+	var next:bool=not requests.is_empty()
+	# Hands thrown in a long burst are slow to come home.
+	var late:=0 if next else roundi(minf(rush-1.0,4.0)*RUSH_HOME)
 	# Everything went into reaching. A miss leaves you hanging out there.
-	if wild: return (10 if root==0 else duration)+(1 if spent else (4 if root==0 else 10))
+	if wild: return (0 if feel==BRAWL else 3)+(10 if root==0 else duration)+late+(1 if spent else (4 if root==0 else (3 if next else 9)))
+	var tired:=mini(fatigue,4)
 	# A jab snaps back into position while the feet are still moving.
 	# The four return ticks include the entire miss / counter test.
-	if linking(): return 2+fatigue
-	if quick_jab(): return 4+fatigue
-	if spent and not requests.is_empty() and requests[0].x%2 != kind%2:
-		if timed_counter: duration = 7 + fatigue
-		elif not power: duration -= 7 if kind==1 else 5
-	return duration
+	if quick_jab(): return (2 if next and spent else 4)+(tired if next else fatigue+late)
+	if next and requests[0].x%2!=kind%2: return (5 if spent else 7)+(4 if power else 0)+tired
+	if next: return (8 if spent else 9)+(4 if power else 0)+tired
+	return duration+late
 
 func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	var request:Vector3i=requests.pop_front()
-	linked=quick_jab() and spent and not overextended and request.x in TURN_SHOTS and clock-last_jab<=18+jab_delay+drag and opening==0
+	linked=quick_jab() and spent and not overextended and request.x in TURN_SHOTS and clock-last_jab<=18+jab_delay+drag+fatigue and opening==0
+	chained=carried==clock
 	jab_wind=jab_delay
 	wild=false
 	root=-1
@@ -505,8 +629,16 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	stretch=0
 	closest=9.0
 	kind=request.x
-	if not linked: jab_end=Vector3.ZERO
 	sequence+=1
+	# A drawn punch has part of its wind-up behind it.
+	ahead=0
+	charge=0.0
+	if cock_kind==kind:
+		ahead=mini(6,cock_age)
+		charge=smoothstep(16,48,cock_age)
+	else: cock*=0.3
+	cock_kind=-1
+	cock_age=0
 	var mods:=request.y
 	power = bool(mods & POWER)
 	body = bool(mods & LEAN)
@@ -517,7 +649,7 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	still = 0
 	fake=0
 	step_shot=roundi((basis.inverse()*hop_dir).x) if hop>=0 and hop<10 else 0
-	double_jab=quick_jab() and not step_shot and clock-last_jab<=18+jab_delay+drag
+	double_jab=quick_jab() and not step_shot and clock-last_jab<=18+jab_delay+drag+fatigue
 	last_jab=clock if quick_jab() else -100
 	opening = 0
 	overextended = false
@@ -529,13 +661,14 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	var hand:=kind%2
 	strain=clampf((arm_effort[hand]-0.8)*0.38,0,1)
 	arm_effort[hand]=minf(3.6,arm_effort[hand]+(1.4 if power else 1.0))
-	fatigue+=roundi(strain*3)
+	fatigue+=roundi(strain*2)
 	# A punch that answers an opening starts fresh.
 	if timed_counter: rush=0.0
 	drag=mini(RUSH_MOST,roundi(rush*(RUSH_HAND if hand==last_hand else RUSH_SWITCH)))
-	fatigue+=drag
+	snap=1.0-RUSH_SOFT*minf(4.0,rush)*(1.0 if hand==last_hand else 0.45)
 	rush=minf(5.0,rush+1.0)
 	last_hand=hand
+	work+=(0.75 if kind==0 else (1.0 if kind==1 else 1.3))+(0.5 if power else 0.0)
 	gas -= effort(kind,power)
 	spent = false
 	tick = 0
@@ -650,8 +783,12 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 		gas=100
 		strength=100
 		arm_effort.fill(0.0)
+	elif feel==ENDLESS: gas=100
 	notice -= 1
 	untouched+=1
+	tender=maxi(0,tender-1)
+	work=maxf(0,work-(WORK_BACK+0.0035*hand_speed))
+	for i in 5: sore[i]=maxf(0,sore[i]-SORE_BACK)
 	if untouched>MEND_WAIT and rocked==0 and hp<vital: hp=minf(vital,hp+MEND*engine)
 	wound_time = maxi(0,wound_time-1)
 	recover_pressure()
@@ -688,21 +825,27 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 	if covering and not requests.is_empty() and not requests[0].y&BLOCK:
 		clear_requests()
 	if flags&BLOCK: fake=0
+	show_off(flags,attack)
+	load_shape(flags,attack)
 	for i in 2: arm_effort[i]=maxf(0,arm_effort[i]-0.036)
 	if tick<0: rush=maxf(0,rush-RUSH_REST)
 	while not requests.is_empty() and requests[0].z<clock:
 		requests.pop_front()
-	if flags & (ROLL_LEFT|ROLL_RIGHT) and not covering:
+	if flags & (ROLL_LEFT|ROLL_RIGHT) and not covering and not roll_held:
 		clear_requests()
-	elif attack>=0 and requests.size()<2 and stun==0:
-		var expiry:=clock+BUFFER_TICKS+(jab_wind if quick_jab() else 0)+(drag*2 if tick>=0 else 0)
-		if quick_jab() and attack in TURN_SHOTS and not requests.is_empty() and requests[0].x==0:
-			expiry+=6
+	elif attack>=0 and stun<=STUN_PRESS:
+		# Out of a roll the punch waits for the head to come up.
+		var expiry:=clock+(BUFFER_COMBO if tick>=0 and attack!=shot() else BUFFER_TICKS)+(ROLL_TIME-roll_tick if roll_tick>0 else 0)
+		requests.clear()
 		requests.append(Vector3i(attack,flags & (POWER|LEAN|PLANTED_PUNCH|BLOCK),expiry))
 	if tick >= 0:
 		tick += 1
 		if tick >= wind()+recovery():
-			jab_end=glove(0) if linking() else Vector3.ZERO
+			if not requests.is_empty():
+				carry=[glove(0),glove(1)]
+				carry_reach=extension()
+				carry_hand=1 if kind%2 else -1
+				carried=clock
 			tick = -1
 	var prior_low:=low
 	guard = false
@@ -722,7 +865,7 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 				var shade:float=(basis.inverse()*dir).z
 				if absf(shade)>0.54: flags|=LEFT_COVER if shade<0 else RIGHT_COVER
 			var from_guard:=not requests.is_empty() and bool(requests[0].y&BLOCK)
-			if not catch_ticks and not requests.is_empty() and (roll_tick==0 or opening>0 or from_guard) and gas>=effort(requests[0].x,requests[0].y&POWER):
+			if not catch_ticks and not requests.is_empty() and (roll_tick==0 or opening>0 or from_guard) and gas>=effort(requests[0].x,requests[0].y&POWER) and not winded():
 				guard=false
 				low=false
 				start_attack(gap,dir,foe.tall)
@@ -735,6 +878,7 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 		speed *= 1.0-0.09*ribs
 		if guard: speed *= (0.56 if low else 0.66) if E.FIRST else 0.78
 		if tick>=0: speed *= 0.13 if power else 0.32
+		elif cock_kind>=0 or taunt>0: speed *= 0.7
 		# Light pressure shifts weight in place. Walking and the full
 		# stride blend continuously so circling across a threshold is quiet.
 		var amount:=dir.length()
@@ -749,7 +893,8 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 	if hop>=0:
 		var advance:=smoothstep(0,STEP_TIME,hop+1)-smoothstep(0,STEP_TIME,hop)
 		velocity=hop_dir*hop_distance*advance*60.0
-	ready_pose=move_toward(ready_pose,1.0 if tick>=0 else 0.0,0.22 if tick>=0 else 0.095)
+	var busy:=tick>=0 or cock_kind>=0
+	ready_pose=move_toward(ready_pose,1.0 if busy else 0.0,0.22 if busy else 0.095)
 	opening = maxi(0,opening-1)
 	strength = clampf(strength + (-0.23 if guard else 0.65),0,100)
 	high_pose=move_toward(high_pose,float(E.FIRST and guard and bool(flags&HIGH_COVER)),0.24)
@@ -800,10 +945,13 @@ func follow_through() -> float:
 	return smoothstep(3,9,age)*(1.0-smoothstep(10,RECOVERY[kind]+11,age))
 
 func load_up() -> float:
-	if tick<0 or tick>=wind(): return 0
+	if tick<0: return cock*0.85
+	if tick>=wind(): return 0
 	var draw:=0.06 if double_jab else ((0.33 if jab_wind else 0.18) if jabbing() else (1.0 if power else 0.48))
 	if shot() in [2,3,4,5]: draw+=0.23 if power else 0.31
-	return sin(PI*float(tick)/wind())*draw*(1.0+form*0.13)
+	# The coil is deepest early: the body answers the press at once, and the
+	# other corner gets to see what is coming.
+	return maxf(sin(PI*pow(float(tick)/wind(),0.7))*draw*(1.0+form*0.13),cock*0.85)
 
 func rising() -> bool:
 	return kind in [4,5,10,11]
@@ -824,13 +972,13 @@ func foot_load() -> Vector3:
 	return Vector3(0.024*cos(bounce),0.027*sin(bounce*2)-0.012,0.036*sin(bounce))*on_toes
 
 func head() -> Vector3:
-	var reach := extension()
+	var reach := maxf(extension(),handoff()*carry_reach)
 	var shift := Vector3(0.09+0.082*reach-0.057*load_up(),1.619*tall+0.015*sin(breath)+0.018*stride*sin(phase*2),0.024*sin(breath)+0.032*stride*sin(phase))
 	shift.y+=0.061*drive_up()
 	shift.z+=(1 if kind%2 else -1)*(0.048+0.018*form)*load_up()
 	shift.y -= (0.24 if body else 0.02)*reach + load_up()*(0.13 if rising() else 0.052)
 	shift += Vector3(0.054,-0.087,0.058 if kind%2 else -0.058)*follow_through()
-	shift+=hop_pose()+Vector3(0.04,-0.052,0.022)*gesture()
+	shift+=hop_pose()+Vector3(0.04,-0.052,0.022)*gesture()+Vector3(0.055,-0.012,0)*taunt_pose
 	return shift+foot_load()+stagger()+lean+lunge()+recoil*reaction()
 
 func torso() -> Vector3:
@@ -892,14 +1040,15 @@ func glove(i:int) -> Vector3:
 	if tied: return Vector3(0.51,1.36*tall,side*0.265)
 	if shove: return home.lerp(Vector3(0.70,1.33*tall,side*0.135),gesture())
 	if fake and i==1: return home+Vector3(0.18,0.086,-0.06)*gesture()
-	if i==0 and jab_end!=Vector3.ZERO and handoff()>0:
-		home=home.lerp(jab_end,handoff())
+	if handoff()>0: home=home.lerp(carry[i],handoff())
+	if taunt_pose>0.0 and tick<0: home=home.lerp(taunt_glove(i,side),taunt_pose*(1.0-guard_pose))
+	if tick<0 and cock>0.0 and i==kind%2: return home+(Vector3(-0.16 if kind in [2,3] else -0.098,-0.035,0)*load_up()+arc(kind,side,0.0,1.0))*(1.0-guard_pose)
 	if tick < 0 or i != kind%2: return home
 	var t := extension()
 	var swing := sin(t*PI)
 	var approach:=1.0 if tick<=wind() else 0.48
 	var offset := Vector3(-0.098*load_up(),-0.035*load_up(),0)
-	if wild: offset+=arc(root,side,swing,approach).lerp(arc(kind,side,swing,approach)*Vector3(1,0.62,1.35),flare)
+	if wild: offset+=arc(root,side,swing,approach).lerp(arc(kind,side,swing,approach)*Vector3(1,0.62,1.35),flare*0.45)
 	else: offset+=arc(kind,side,swing,approach)
 	if wild and not spent and not deflected:
 		# Carries on past the target, across and down.
@@ -919,6 +1068,14 @@ func glove(i:int) -> Vector3:
 		home=home.lerp(head()+Vector3(0.23,-0.115,side*0.125)*tall,smoothstep(0,0.28,t))
 	return home.lerp(target-Vector3.RIGHT*glove_compression,t)+offset
 
+# Hands at the sides and the chin out, waving them in, or arms wide.
+func taunt_glove(i:int,side:int) -> Vector3:
+	var beat:=sin(taunt*0.42)
+	match taunt_kind:
+		0: return Vector3(0.08,(0.93+0.02*beat)*tall,side*0.27)
+		1: return Vector3(0.44+0.06*beat,(1.33+0.07*beat)*tall,-0.10) if i==0 else Vector3(0.05,0.95*tall,0.26)
+	return Vector3(0.13,(1.24+0.03*beat)*tall,side*0.60)
+
 func read_direction() -> int:
 	if body: return 0
 	if kind in [4,5,10,11]: return 2
@@ -937,6 +1094,8 @@ func contact(foe) -> bool:
 		var allowed:bool=not foe.guard or foe.protecting()
 		if allowed and fist.distance_to(foe.to_global(centre-foe.lean)) < reach:
 			near_miss = true
+	# They wanted this one.
+	if not landed and foe.bait>0 and foe.tick<0 and fist.distance_to(foe.to_global(centre))<reach+0.42: near_miss=true
 	# Only actual displacement earns a step counter. A cornered fighter
 	# who fails to clear the punch, or a step from outside, gets none.
 	if not landed and foe.hop>=3 and foe.hop<14 and foe.tick<0 and foe.hop_dir.dot(foe.basis.x)<0.45:
@@ -1067,9 +1226,11 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 	var exposure:=1.0+(100-gas)*0.003+(100-hp)*0.002
 	if counter: exposure+=0.34
 	elif caught: exposure+=0.24
+	if taunt_pose>0.4: exposure+=0.22
+	if sore[hit_at]>=1.0: exposure+=0.14
 	if other.power and not folded and (other.rising() or other.kind in [2,3,8,9]): exposure+=0.19
 	shock+=weight*exposure/chin
-	var limit:=1.28 if bare else lerpf(1.2,1.8,hp/100.0)
+	var limit:=1.28 if bare else lerpf(1.3,2.0,hp/100.0)
 	if shock>=limit and hp>0:
 		rock_total=roundi(lerpf(ROCK_SPENT,ROCK_FRESH,clampf(hp/100.0,0,1)))
 		rocked=rock_total
@@ -1103,10 +1264,11 @@ func take_hit(other):
 	var closing := clampf((other.velocity-velocity).dot(push),-1,1)
 	var force:float = DRIVE[other.kind]*(0.75+0.0025*other.gas)*(1+0.14*closing)
 	force *= (1.67 if other.power else 1.0)*(1.24 if counter else 1.0)
-	force*=1.0-other.strain*0.32
+	force*=(1.0-other.strain*0.32)*other.snap
 	if other.shot() in [4,5] and not other.body: force*=1.12
 	if other.step_shot>0: force*=1.09
 	if other.rocked>0: force*=WEAK_HIT
+	force*=(1.0+0.17*other.charge)*(1.05 if other.talent() else 1.0)
 	# Off balance and at full stretch. Now and then it is the one that hurts.
 	if other.wild: force*=0.62+0.38*other.fortune+(0.2 if other.fortune>0.9 else 0.0)
 	impact = clampf(force,0.17,1.32)
@@ -1175,13 +1337,21 @@ func take_hit(other):
 	else:
 		var damage:float = DAMAGE[other.kind]*(0.75+0.0025*other.gas)*(1.65 if other.power else 1.0)*(1.3 if counter else 1.0)*other.power_rating
 		if other.bare: damage*=1.0-0.2*other.wounds[other.kind%2]
-		damage*=1.0-other.strain*0.32
+		damage*=(1.0-other.strain*0.32)*other.snap
 		if other.step_shot>0: damage*=1.10
 		if other.rocked>0: damage*=WEAK_HIT
 		if other.wild: damage*=0.7+0.3*other.fortune
+		damage*=(1.0+0.17*other.charge)*(1.05 if other.talent() else 1.0)
 		if leaked:
 			event="THROUGH GUARD"
 			damage*=0.85 if rocked>0 else 0.66
+		hit_at=spot_of(other)
+		hit_way=(other.shot()>>1)%3
+		hit_mix=(clock*5+other.sequence*3+int(impact*50))%3
+		if wear_down(hit_at,damage):
+			damage*=1.22
+			impact=minf(1.4,impact*1.1)
+			tender=maxi(tender,34)
 		last_damage = roundi(damage)
 		if not bare:
 			# Accumulated wear is separate from the short-lived shock of a clean hit.
@@ -1205,6 +1375,8 @@ func take_hit(other):
 			vital=maxf(vital,hp)
 		clear_requests()
 		interrupt_motion()
+		taunt=0
+		bait=0
 		stun = 4+roundi(impact*10) + (5 if other.timed_counter else 0)
 		opening = 0
 		roll_tick = 0
@@ -1244,6 +1416,22 @@ func settle():
 
 func reset_state():
 	# Everything, so that both sides of an online match start the same.
+	cock=0.0
+	cock_kind=-1
+	cock_age=0
+	charge=0.0
+	ahead=0
+	taunt=0
+	taunt_kind=0
+	taunt_held=false
+	taunt_pose=0.0
+	bait=0
+	work=0.0
+	sore=[0.0,0.0,0.0,0.0,0.0]
+	hit_at=0
+	hit_way=0
+	hit_mix=0
+	tender=0
 	kind=0
 	target=Vector3.ZERO
 	recoil=Vector3.ZERO
@@ -1326,7 +1514,12 @@ func reset_state():
 	double_jab=false
 	last_jab=-100
 	linked=false
-	jab_end=Vector3.ZERO
+	carry=[Vector3.ZERO,Vector3.ZERO]
+	carried=-1
+	carry_reach=0.0
+	carry_hand=0
+	chained=false
+	snap=1.0
 	follow_distance=0
 	sequence=0
 	form=0

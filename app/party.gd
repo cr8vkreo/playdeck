@@ -104,6 +104,31 @@ func begin(new_id: String, new_key: String):
 	friends.circles[id] = receive
 	voice.start(key, friends.me)
 
+# A party for us and somebody quick play found (quick.gd). What they need to
+# come in; empty when we are busy.
+func open_to(peer: String, who: String) -> Dictionary:
+	if live() and size() > 1: return {}
+	if live(): leave()
+	create()
+	set_muted(true)
+	add(peer, who)
+	members[peer].stranger = true
+	return {id = id, key = key}
+
+# The other side of it.
+func come_in(p: Dictionary) -> bool:
+	if live() and size() > 1 or not hex(p.get("id"), 32) or not hex(p.get("key"), 64) or not good_peer(p.get("peer")) or p.peer == friends.me: return false
+	if friends.peers.has(p.id) or friends.outgoing.has(p.id): return false
+	if live(): leave()
+	begin(p.id, p.key)
+	add(p.peer, friends.person(p.get("name")))
+	members[p.peer].stranger = true
+	boss = p.peer
+	term = 1
+	set_muted(true)
+	changed.emit()
+	return true
+
 func create():
 	if live(): return
 	friends.enable()
@@ -248,9 +273,17 @@ func drop_former():
 func add(peer: String, who: String) -> bool:
 	if members.has(peer): return true
 	if peer == friends.me or members.size() >= MOST - 1: return false
-	members[peer] = {name = who, pic = friends.picture_by(peer), muted = false, game = "", doing = "", games = {}, speaks = 0, time = Time.get_ticks_msec(), heard = false}
+	members[peer] = {name = who, plain = who, pic = friends.picture_by(peer), muted = false, game = "", doing = "", games = {}, speaks = 0, time = Time.get_ticks_msec(), heard = false}
 	voice.join(peer)
+	relabel()
 	return true
+
+# Two of a name in here, or somebody named like a friend: the tag tells them
+# apart, see friends.gd.
+func relabel():
+	var all: Array = friends.everybody()
+	for p in members: all.append([members[p].plain, p])
+	for p in members: members[p].name = friends.apart(members[p].plain, p, all)
 
 func remove(peer: String, word: String):
 	if not members.has(peer): return
@@ -270,7 +303,7 @@ func hello(peer: String, first := false):
 	var others := []
 	var now := Time.get_ticks_msec()
 	for p in members:
-		if p != peer and members[p].heard and now - members[p].time < HELLO * 2: others.append([p, members[p].name])
+		if p != peer and members[p].heard and now - members[p].time < HELLO * 2: others.append([p, members[p].plain])
 	var hi := {type = "hi", first = first, muted = voice.muted, game = friends.playing_now(), others = others, speaks = SPEAKS, boss = boss, term = term, doing = doing.call(), games = games.call()}
 	if host(): hi.table = table if not table.is_empty() else null
 	tell(peer, hi)
@@ -326,20 +359,23 @@ func receive(src: String, payload: Dictionary, now: int):
 	if kind == "bye":
 		left[src] = now
 		return remove(src, "left the party.")
-	var who: String = friends.clean(p.get("name"))
+	var who: String = friends.person(p.get("name"))
 	if who == "": return
 	# Whoever has the key was let in by somebody.
 	if not add(src, who): return
 	left.erase(src)
 	var m = members[src]
 	m.time = now
-	var redraw: bool = m.name != who
-	m.name = who
+	var redraw: bool = m.plain != who
+	if redraw:
+		m.plain = who
+		relabel()
+	who = m.name
 	var fresh: bool = not m.heard
 	if fresh:
 		m.heard = true
 		redraw = true
-		tell(src, {type = "pic", pic = friends.pic})
+		tell(src, {type = "pic", pic = friends.pic if not m.get("stranger", false) or friends.pic.length() <= 8 else ""})
 		news.emit(who, "is in the party.")
 	match kind:
 		"hi":
@@ -362,7 +398,7 @@ func receive(src: String, payload: Dictionary, now: int):
 			if others is Array:
 				for o in others.slice(0, MOST):
 					if not o is Array or o.size() != 2 or not good_peer(o[0]) or members.has(o[0]) or now - left.get(o[0], -99999) < GONE: continue
-					var called: String = friends.clean(o[1])
+					var called: String = friends.person(o[1])
 					if called != "" and add(o[0], called): hello(o[0], true)
 			if m.speaks >= SPEAKS:
 				hear_boss(src, p)
@@ -394,7 +430,7 @@ func befriend(peer: String):
 	var b: Dictionary = bonds.get_or_add(peer, {})
 	if b.has("theirs"):
 		tell(peer, {type = "pal", yes = true, id = b.theirs.id})
-		friends.befriend(b.theirs.id, peer, b.theirs.key, members[peer].name)
+		friends.befriend(b.theirs.id, peer, b.theirs.key, members[peer].plain)
 	elif not b.has("mine"):
 		b.mine = {id = friends.random(16), key = friends.random(32)}
 		tell(peer, {type = "pal", id = b.mine.id, key = b.mine.key})
@@ -412,7 +448,7 @@ func hear_pal(src: String, p: Dictionary):
 		if b.has("mine"): made = b.mine if b.mine.id < p.id else b.theirs
 		else: news.emit(members[src].name, "wants to be friends.")
 	if not made.is_empty():
-		friends.befriend(made.id, src, made.key, members[src].name)
+		friends.befriend(made.id, src, made.key, members[src].plain)
 		news.emit(members[src].name, "You’re friends now.")
 	changed.emit()
 
@@ -513,11 +549,11 @@ func receive_note(friend: String, p: Dictionary):
 			if members.size() >= MOST - 1 and not members.has(peer): return
 			invites.erase(friend)
 			var list := [[friends.me, friends.nickname]]
-			for m in members: list.append([m, members[m].name])
+			for m in members: list.append([m, members[m].plain])
 			friends.tell(friend, {type = "party_key", ticket = ticket, id = id, key = key, members = list, boss = boss, term = term})
 			left.erase(peer)
 			if former.get("out", "") == peer: drop_former()
-			add(peer, who)
+			add(peer, friends.peers[friend].get("plain", who))
 			changed.emit()
 		"party_key":
 			if taken.get("ticket") != ticket or taken.get("id") != friend: return
@@ -530,7 +566,7 @@ func receive_note(friend: String, p: Dictionary):
 			if live(): leave()
 			begin(new_id, new_key)
 			for m in list.slice(0, MOST):
-				if m is Array and m.size() == 2 and good_peer(m[0]) and friends.clean(m[1]) != "": add(m[0], friends.clean(m[1]))
+				if m is Array and m.size() == 2 and good_peer(m[0]) and friends.person(m[1]) != "": add(m[0], friends.person(m[1]))
 			if good_peer(p.get("boss")) and members.has(p.boss) and p.get("term") is float and p.term >= 1 and p.term <= 1e9:
 				boss = p.boss
 				term = int(p.term)

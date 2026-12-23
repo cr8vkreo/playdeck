@@ -84,6 +84,12 @@ void fragment() {
 	SPECULAR = 0.32 + 0.26 * sweat;
 	flesh = 1.0;
 	rim = 0.32;
+	// Ribs that keep getting hit turn red.
+	float sore = here.z > 0.0 ? marks.y : marks.x;
+	if (sore > 0.2) {
+		float spot = smoothstep(0.115, 0.03, length((vec3(here.x, here.y, abs(here.z)) - vec3(0.085, 1.165, 0.115)) * vec3(0.8, 0.85, 1.0)));
+		c = mix(c, c * vec3(0.80, 0.30, 0.30), spot * smoothstep(0.2, 1.2, sore) * (0.55 + 0.6 * g.g));
+	}
 	if (gore > 0.35 && detail > 0.5 && front > 0.01) {
 		// Spots and a few runs, never a sheet.
 		float amount = smoothstep(0.35, 1.0, gore);

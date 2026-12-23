@@ -296,11 +296,11 @@ func animate(f):
 	var limb:float=f.arm/f.tall
 	# Hooks and power shots turn the hips and shoulders further through.
 	var turn:float=0.74+(0.26 if f.kind in [2,3,8,9] else 0.0)+(0.12 if f.power else 0.0)
-	var hooking:bool=f.shot() in [2,3] and f.tick>=0
+	var hooking:bool=f.shot() in [2,3] and (f.tick>=0 or f.cock>0.0)
 	if hooking: turn+=0.16
 	var yaw:float=hand*(t*turn-wind*(0.92 if hooking else 0.44))-f.twist*reaction
 	var rise:float=f.drive_up()
-	yaw+=hand*(t*f.form*0.095+f.handoff()*0.22)
+	yaw+=hand*t*f.form*0.095+f.carry_hand*f.handoff()*f.carry_reach*0.8
 	if f.block_style()==f.SHELL: yaw-=0.45*f.guard_pose*(1.0-t)
 	yaw-=(f.shield_side*0.19+f.rib_side*0.24)*(1.0-t)
 	if f.style_id==8: yaw+=0.22*(1.0-t)
@@ -340,6 +340,10 @@ func animate(f):
 	joints[0]=hip
 	joints[1]=chest
 	joints[2]=h
+	if f.buckled or f.knee>0: flinch=Vector3.ZERO
+	else: take(f)
+	hip=joints[0]
+	chest=joints[1]
 	for i in 2:
 		var s:=1 if i else -1
 		var base:=3+6*i
@@ -358,6 +362,7 @@ func animate(f):
 		if i: knee=knee.lerp(Vector3(-0.054,0.075,0.174),f.knee)
 		var g:Vector3=(f.glove(i)/f.tall).lerp(Vector3(0.44 if i else 0.41,0.18 if i else 0.55,s*0.19),f.knee)
 		if not f.guard and (f.tick<0 or f.kind%2!=i): g+=spring*0.96
+		g=favour(f,i,g)
 		if ease_off>0: g=g.lerp(Vector3(0.24+0.03*s,1.0+0.012*sin(f.breath*2.0+i),s*0.27),ease_off)
 		if f.cheer>0: g=g.lerp(salute(f,i,s),f.cheer)
 		if touch>0: g=g.lerp((f.to_local(touch_at)+Vector3(-0.07,0,s*0.10))/f.tall,touch)
@@ -397,6 +402,63 @@ func animate(f):
 # Hands down between rounds of a menu, so faces can be seen. 0 in a fight.
 var ease_off:=0.0
 
+# ---- Taking one ------------------------------------------------------------
+# Where it landed, with what, and one of three ways to take it. Picture only:
+# the head the next punch looks for stays where the fight says it is.
+var flinch:=Vector3.ZERO     # roll, yaw, pitch of the head
+func take(f):
+	var r:float=f.reaction()*f.impact
+	var side:=1.0 if f.hit_at in [f.HEAD_LEFT,f.RIBS_LEFT] else -1.0
+	if f.hit_at==f.CHIN: side=1.0 if f.hit_mix%2 else -1.0
+	var goal:=Vector3.ZERO
+	var dip:=0.0
+	var tip:=Vector3.ZERO
+	if not f.defended() and r>0.0:
+		if f.hit_at>=f.RIBS_RIGHT:
+			match f.hit_mix:
+				0: tip=Vector3(0.05,-0.05,0)
+				1: tip=Vector3(0.0,-0.03,-side*0.10)
+				2:
+					tip=Vector3(-0.06,-0.02,side*0.05)
+					dip=0.05
+			goal=Vector3(-side*0.35*float(f.hit_mix==1),0,-0.25)
+		else:
+			match f.hit_way*3+f.hit_mix:
+				0: goal=Vector3(0,0,0.42)
+				1: goal=Vector3(side*0.38,side*0.3,0.22)
+				2:
+					goal=Vector3(0,side*0.15,-0.38)
+					dip=0.03
+				3: goal=Vector3(side*0.12,-side*0.75,0.05)
+				4:
+					goal=Vector3(side*0.62,-side*0.25,0)
+					tip=Vector3(0,0,side*0.05)
+				5:
+					goal=Vector3(side*0.2,-side*0.45,-0.3)
+					dip=0.07
+				6: goal=Vector3(0,0,0.62)
+				7: goal=Vector3(side*0.45,side*0.35,0.4)
+				8:
+					goal=Vector3(0,0,0.45)
+					dip=-0.035
+			if f.hit_way: tip+=Vector3(-0.02,0,side*0.03)
+	flinch=flinch.lerp(goal*r,0.6 if goal!=Vector3.ZERO else 0.16)
+	if r>0.0:
+		joints[1]+=tip*r
+		joints[2]+=tip*r*0.6
+		for i in 3: joints[i].y-=dip*r*[1.0,0.9,0.6][i]
+	# Afterwards: a hand goes to the ribs, or they shake it off.
+	var late:=smoothstep(9,18,f.reaction_age)*(1.0-smoothstep(34,52,f.reaction_age))
+	if f.tick<0 and not f.guard and f.reaction_length>14 and not f.defended() and f.hit_at<f.RIBS_RIGHT and f.rocked==0:
+		flinch.y=lerpf(flinch.y,0.30*sin(f.reaction_age*0.55)*late,0.4)
+
+# Holds the elbow in over ribs that hurt.
+func favour(f,i:int,g:Vector3) -> Vector3:
+	if f.guard or f.tick>=0 or f.cock_kind>=0 or f.taunt>0 or fall: return g
+	var pain:float=smoothstep(0.55,1.1,f.sore[f.RIBS_RIGHT if i else f.RIBS_LEFT])
+	if f.hit_at==(f.RIBS_RIGHT if i else f.RIBS_LEFT) and not f.defended(): pain=maxf(pain,(1.0-smoothstep(20,55,f.reaction_age))*smoothstep(0.3,0.7,f.impact))
+	return g.lerp(joints[1]+Vector3(0.15,-0.17,(1 if i else -1)*0.12),0.62*pain*(1.0-f.guard_pose))
+
 # Winners and introductions: each fighter has one of three ways to salute.
 func salute(f,i:int,s:int) -> Vector3:
 	var beat:=0.045*sin(f.breath*4.0+i*0.6)
@@ -433,6 +495,8 @@ func pose(f):
 	tilt-=0.55*f.knee+0.14*f.guard_pose*(1.0-walk)
 	tilt=lerpf(tilt,-0.05,walk)
 	var look:=Basis.from_euler(Vector3(0,-f.twist*f.reaction()+f.lean.z*0.58,tilt))
+	if fall: flinch=Vector3.ZERO
+	look=look*Basis.from_euler(flinch)
 	if fall: look=(upper*Basis(Vector3.BACK,0.11)).orthonormalized().slerp(look,up)
 	face_pivot.transform=Transform3D(look,head)
 	show_wear(f)
@@ -488,6 +552,7 @@ func wrist(f,i:int,out:Vector3,back:Vector3,upper:Basis) -> Basis:
 # Sweat builds up as the health and the breath go; blood once cut up.
 var shown_wear:=Vector2(-1,-1)
 var shown_marks:=Vector4.ZERO
+var shown_ribs:=Vector4.ZERO
 func show_wear(f):
 	var used:float=1.0-f.hp/100.0
 	var worst:float=maxf(f.bruises[0],f.bruises[1])
@@ -495,8 +560,11 @@ func show_wear(f):
 	var red:=clampf((0.30 if f.bleeding else 0.0)+0.85*used*used*smoothstep(0.25,0.8,used)+0.25*worst*float(f.bleeding)+(0.30 if fall and (f.hp<=0 or f.out_cold) else 0.0),0,1)
 	if robot: red=0.0
 	var now:=Vector2(snappedf(wet,0.02),snappedf(red,0.02))
-	var hurt:=Vector4(snappedf(f.bruises[0],0.02),snappedf(f.bruises[1],0.02),0,float(f.bleeding and not robot))
-	if now==shown_wear and hurt==shown_marks: return
+	var hurt:=Vector4(snappedf(maxf(f.bruises[1],f.sore[f.HEAD_LEFT]*0.6),0.02),snappedf(maxf(f.bruises[0],f.sore[f.HEAD_RIGHT]*0.6),0.02),0,float(f.bleeding and not robot))
+	var red_ribs:=Vector4(snappedf(f.sore[f.RIBS_LEFT],0.05),snappedf(f.sore[f.RIBS_RIGHT],0.05),0,0) if not robot else Vector4.ZERO
+	if now==shown_wear and hurt==shown_marks and red_ribs==shown_ribs: return
+	shown_ribs=red_ribs
+	flesh.body.set_instance_shader_parameter("marks",red_ribs)
 	shown_wear=now
 	shown_marks=hurt
 	for node in [flesh.body,flesh.face_mesh,rig.head,rig.glove0,rig.glove1]:

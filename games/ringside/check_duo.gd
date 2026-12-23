@@ -31,10 +31,10 @@ func run():
 	r=load("res://Ring.tscn").instantiate()
 	r.circuit.path=""
 	root.add_child(r)
-	check(r.sticks[0].layout==(1 if E.FIRST else 0),"edition stick layout")
+	check(r.sticks[0].layout==1,"edition stick layout")
 	check(r.fx.has_clip("heavy_rec") and r.fx.music.stream!=null,"audio included")
 	check(r.a.get_child(0).kit_meshes.size()>8,"fighters loaded")
-	for i in r.Roster.COUNT:
+	for i in r.Roster.line():
 		r.circuit.picks=[i,i]
 		r.dress_roster()
 		r.present()

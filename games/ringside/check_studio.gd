@@ -84,13 +84,13 @@ func made_suite():
 	check(not pen.typing and R.custom(R.CUSTOM).name=="MAC","Named %s"%R.custom(R.CUSTOM).name)
 	var mine:Array=pen.look.duplicate()
 	key(KEY_ESCAPE)
-	check(not pen.visible and R.made[0].look==mine,"Saved")
+	check(not pen.visible and R.made[R.CUSTOM].look==mine,"Saved")
 	bout(R.CUSTOM,R.CUSTOM+1)
 	check(ring.names==["MAC","CONTENDER"],"Made fighters box %s"%[ring.names])
 	for i in 40: ring.simulate([Vector3.ZERO,3 if i==0 else -1,0],REST)
 	ring.present()
 	check(ring.a.get_child(0).kit_meshes.size()>8,"and have a body")
-	check(R.seat(1,JSON.parse_string(JSON.stringify(R.made[0]))) and R.made[3].look==mine and R.card(R.SEAT+1).name=="MAC","Arrives whole from another console")
+	check(R.seat(1,JSON.parse_string(JSON.stringify(R.made[R.CUSTOM]))) and R.made[R.SEAT+1].look==mine and R.card(R.SEAT+1).name=="MAC","Arrives whole from another console")
 	check(not R.seat(0,{name="X"}),"Nonsense does not")
 
 func save_suite():
@@ -99,12 +99,12 @@ func save_suite():
 	c.hero=R.CUSTOM
 	c.arena=5
 	c.store_record()
-	var saved:Dictionary=R.made[0].duplicate(true)
-	R.made[0]=null
+	var saved:Dictionary=R.made[R.CUSTOM].duplicate(true)
+	R.made.erase(R.CUSTOM)
 	c.hero=0
 	c.arena=0
 	c.restore()
-	check(R.made[0]!=null and R.made[0].look==saved.look and R.made[0].name=="MAC","Made fighter survives a restart")
+	check(R.made.has(R.CUSTOM) and R.made[R.CUSTOM].look==saved.look and R.made[R.CUSTOM].name=="MAC","Made fighter survives a restart")
 	check(c.hero==R.CUSTOM and c.arena==5,"Story fighter and arena survive a restart")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(c.path))
 	c.path=""
@@ -125,7 +125,7 @@ func story_suite():
 	ring.circuit.hero=0
 
 func venue_suite():
-	check(V.NAMES.size()==8 and V.LINES.size()==8 and V.LOOKS.size()==8,"Eight arenas")
+	check(V.NAMES.size()>=9 and V.LINES.size()==V.NAMES.size() and V.LOOKS.size()==V.NAMES.size(),"Every arena is whole")
 	for i in 8:
 		ring.set_venue(i)
 		ring.present()

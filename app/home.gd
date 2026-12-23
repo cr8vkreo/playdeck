@@ -224,7 +224,7 @@ func press_bar(i: int):
 
 # Leaving is one press away on every home screen, and asks once.
 func ask_exit():
-	show_menu("exit", "Exit CR8V Station?", [["quit", "Save and exit"], ["stay", "Stay here"]])
+	show_menu("exit", "Are you sure?", [["quit", "Yes"], ["stay", "No"]])
 
 func show_menu(cat: String, title: String, list: Array):
 	menu_cat = cat

@@ -8,8 +8,9 @@ const HAIRS := ["100e13","221815","3a231a","553223","7a4a2b","a1692f","c9994c","
 const EYES := ["2a1710","4a2c18","6b4a22","4d6b3a","3f78a8","7b8794"]
 const COLORS := ["f4f1ea","15161c","3c424e","8c95a3","1f5fe0","2ea8ff","19bca0","1f8f4e","8dd63a","f4d13a","ffb02e","f3762b","d3262b","7d1420","ec5893","f59ac4","8b45d9","4a2a8f","8a5a34","d9b26a","1593bd","62c4c8"]
 const COLOR_NAMES := ["WHITE","BLACK","GRAPHITE","SILVER","ROYAL BLUE","SKY","TEAL","GREEN","LIME","YELLOW","GOLD","ORANGE","RED","OXBLOOD","PINK","ROSE","PURPLE","INDIGO","BROWN","SAND","OCEAN","AQUA"]
-enum {FRAME,BUILD,SKIN,FRECKLES,MARK,TATTOO,JAW,EYE,BROW,HAIR,HAIR_COLOR,BEARD,HAT,HAT_COLOR,GLASSES,JEWELRY,TOP,TOP_COLOR,TRUNKS,TRUNKS_COLOR,TRIM,BELT,GLOVES,GLOVES_COLOR,WRAPS,BOOTS,BOOTS_COLOR,SOCKS,KNEES,GUARD,PLAN,POSE,HOME,HEIGHT,REACH}
-const GROUPS := ["BODY","FACE","HAIR","EXTRAS","KIT","GLOVES & BOOTS","FIGHT STYLE"]
+enum {FRAME,BUILD,SKIN,FRECKLES,MARK,TATTOO,JAW,EYE,BROW,HAIR,HAIR_COLOR,BEARD,HAT,HAT_COLOR,GLASSES,JEWELRY,TOP,TOP_COLOR,TRUNKS,TRUNKS_COLOR,TRIM,BELT,GLOVES,GLOVES_COLOR,WRAPS,BOOTS,BOOTS_COLOR,SOCKS,KNEES,GUARD,PLAN,POSE,HOME,HEIGHT,REACH,POWER,HANDS,CHIN,STAMINA,BEST,SOFT}
+const GROUPS := ["BODY","FACE","HAIR","EXTRAS","KIT","GLOVES & BOOTS","FIGHT STYLE","SKILLS"]
+const BY_HAND := ["BY FIGHT PLAN","1  /  5","2  /  5","3  /  5","4  /  5","5  /  5"]
 # [name, group, choices]. A string picks its list from the colours above.
 const OPTIONS := [
 	["FRAME",0,["MAN","WOMAN"]],
@@ -46,11 +47,19 @@ const OPTIONS := [
 	["SALUTE",6,["BOTH ARMS UP","ONE FIST UP","ARMS WIDE"]],
 	["HOME ARENA",6,"arena"],
 	["HEIGHT",0,["5'2\"","5'4\"","5'6\"","5'8\"","5'10\"","6'0\"","6'2\"","6'4\"","6'6\""]],
-	["REACH",0,["SHORT","AVERAGE","LONG"]]]
+	["REACH",0,["SHORT","AVERAGE","LONG"]],
+	["POWER",7,BY_HAND],
+	["HAND SPEED",7,BY_HAND],
+	["CHIN",7,BY_HAND],
+	["STAMINA",7,BY_HAND],
+	["BEST PUNCH",7,["NONE","STRAIGHTS","HOOKS","UPPERCUTS"]],
+	["SOFT SPOT",7,["CHIN","TEMPLES","RIBS"]]]
 # Heights in inches, one per choice above. Fighters saved before there were
 # heights get the last two of these.
 const INCHES := [62,64,66,68,70,72,74,76,78]
 const SINCE_THEN := [4,1]
+# Set by hand, one value per pip: power, ticks off a punch, chin, stamina.
+const BY_PIPS := [[0.90,0.95,1.0,1.07,1.13],[-2,-1,0,1,2],[0.90,0.95,1.0,1.08,1.16],[0.90,0.95,1.0,1.09,1.17]]
 # What each fight plan is worth: pips for the card, then power, hand speed,
 # chin, stamina and reflexes. None of them is simply better than another.
 const PLANS := [
@@ -62,11 +71,11 @@ const PLANS := [
 	[[4,3,4,3],1.05,0,1.06,0.99,2],
 	[[3,4,2,3],1.02,1,0.93,1.0,5]]
 #            frame build skin freck mark tat jaw eye brow hair hc beard hat hc gls jwl top tc trk tc trim belt glv gc wrap boot bc sock knee guard plan pose home height reach
-const DARIUS := [0,1,3,2,0,0,1,0,1,6,0,4,0,4,0,1,0,4,7,1,9,0,4,12,0,0,12,0,0,2,3,2,7,3,2]
-const SHARKIESHA := [1,1,8,0,0,0,1,1,0,12,0,0,3,21,0,2,2,20,0,1,20,0,1,20,1,1,1,0,0,0,5,2,6,3,2]
+const DARIUS := [0,1,3,2,0,0,1,0,1,6,0,4,0,4,0,1,0,4,7,1,9,0,4,12,0,0,12,0,0,2,3,2,7,3,2,0,0,0,0,1,2]
+const SHARKIESHA := [1,1,8,0,0,0,1,1,0,12,0,0,3,21,0,2,2,20,0,1,20,0,1,20,1,1,1,0,0,0,5,2,6,3,2,0,0,0,0,2,1]
 const STARTERS := [
-	[0,1,6,0,0,0,1,1,1,2,0,3,0,4,0,0,0,4,1,12,0,0,0,12,0,0,1,0,0,0,0,0,0,4,1],
-	[1,1,4,0,0,0,1,2,1,15,2,0,1,6,0,1,3,6,1,6,0,0,0,6,0,1,0,0,0,0,1,1,1,2,1]]
+	[0,1,6,0,0,0,1,1,1,2,0,3,0,4,0,0,0,4,1,12,0,0,0,12,0,0,1,0,0,0,0,0,0,4,1,0,0,0,0,0,0],
+	[1,1,4,0,0,0,1,2,1,15,2,0,1,6,0,1,3,6,1,6,0,0,0,6,0,1,0,0,0,0,1,1,1,2,1,0,0,0,0,0,0]]
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -.'"
 const NAME_MAX := 10
 
@@ -98,6 +107,30 @@ static func valid(look) -> bool:
 		if typeof(look[i]) not in [TYPE_INT,TYPE_FLOAT] or look[i]!=floorf(look[i]) or look[i]<0 or look[i]>=choices(i): return false
 	return true
 
+# A look in words, as fighters.json has it: {"HAIR":"FADE","SKIN":7,...}. Whatever
+# is not named is that of the starter. Rows without words (skin, hair and eye
+# colours) take the number the editor shows. Gives the look and what was wrong
+# with it; an empty look when nothing can be made of it.
+static func from_words(said) -> Array:
+	if not said is Dictionary: return [[],["it has no look"]]
+	var out:Array=STARTERS[1 if String(said.get("FRAME","MAN"))=="WOMAN" else 0].duplicate()
+	var wrong:=[]
+	var names:=OPTIONS.map(func(o): return o[0])
+	for key in said:
+		var i:=names.find(key)
+		if i<0:
+			wrong.append("there is no %s"%key)
+			continue
+		var value=said[key]
+		var at:=-1
+		if value is String:
+			for v in choices(i):
+				if word(i,v)==value.to_upper(): at=v
+		elif value is float and value==floorf(value) and value>=1 and value<=choices(i): at=int(value)-1
+		if at<0: wrong.append("%s cannot be %s"%[key,value])
+		else: out[i]=at
+	return [out,wrong]
+
 static func clean_name(value) -> String:
 	var out:=""
 	if value is String:
@@ -115,6 +148,7 @@ static func accept(data):
 	if not data is Dictionary or not data.get("look") is Array: return null
 	var look:Array=data.look.duplicate()
 	if look.size()==HEIGHT: look+=SINCE_THEN
+	if look.size()==POWER: look+=[0,0,0,0,0,0]
 	if not valid(look): return null
 	var called:=clean_name(data.get("name"))
 	return fighter(called if called!="" else "ROOKIE",look)
@@ -125,7 +159,7 @@ static func starter(slot:int) -> Dictionary:
 static func shuffle(look:Array) -> Array:
 	var out:=look.duplicate()
 	for i in out.size():
-		if i in [GUARD,PLAN,POSE,HOME]: continue
+		if i in [GUARD,PLAN,POSE,HOME] or i>=POWER: continue
 		out[i]=randi()%choices(i)
 	# Keep most of them believable.
 	if randf()<0.85: out[SKIN]=randi()%13

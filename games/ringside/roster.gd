@@ -1,19 +1,29 @@
 extends RefCounted
-# Exhibition roster. Index 0 is Brass, the Ward Nine fighter. Indexes 1-6
-# are the Last Bell rivals in circuit order, so rival = index-1.
+# The roster. Index 0 is Brass, the Ward Nine fighter. Indexes 1-6 are the Last
+# Bell rivals in circuit order, so rival = index-1. The first eighteen are
+# written out here. Everybody after them is data, and the list, the select
+# page, random picks, portraits, the story and online play grow with it:
+#   SIGNED and up   fighters from fighters.json, see ROSTER.md
+#   CUSTOM, MADE    fighters made by the player, as many as they like
+# An index never changes its owner, saves hold on to it.
 # Ratings are 1-5 pips for the select screen. The multipliers are small on
 # purpose: style and footwork decide fights, not stat gaps.
 const C = preload("circuit.gd")
 const W = preload("wardrobe.gd")
-const COUNT := 20
 const DARIUS := 16
 const SHARKIESHA := 17
-# 18 and 19 are the two fighters made in the locker room. In an online match
-# both consoles need both fighters, so there each corner has a seat of its
-# own after the roster: 20 for blue, 21 for red. See seat().
+# 18 and 19 are the first two fighters made in the locker room, the others
+# start at MADE. In an online match both consoles need both fighters, so there
+# each corner has a seat of its own: 20 for blue, 21 for red. See seat().
 const CUSTOM := 18
 const SEAT := 20
-static var made := [null,null,null,null]
+const SIGNED := 100
+const MADE := 1000
+const MOST := 300          # made fighters kept on one device
+static var made := {}      # index -> {name, look}
+static var signed := {}    # index -> the row of fighters.json, with its look
+static var problems := []  # what was wrong with that file
+static var told := false
 const NAMES := ["BRASS","FUSE","KITE","OX","VESPER","SWITCH","CROWN","BANKS","ZIP","SLATE","GHOST","RELAY","JINX","ANVIL","ACE","DYNAMO","DARIUS","SHARKIESHA"]
 const FULL := ["THE WARD NINE KID","MACK DOYLE","ELI SOTO","DANTE HOLT","LEON VALE","REN ITO","AMOS REED","JULES BANKS","RIO DOMINGO","TEO FORD","NIKO PARK","CAL WINTERS","DEX AMARI","BO KARIM","HUGO CRUZ","WORKSHOP UNIT NINE","UNTOUCHABLE","THE MAIN EVENT"]
 const STYLE := ["All-rounder","Pressure fighter","Outside boxer","Body puncher","Counterpuncher","Combination fighter","City champion","Shoulder roll","Southpaw flurry","Inside brawler","Slip and pivot","Volume fighter","Counter hook","Body breaker","Ring general","Fighting machine","Defensive master","Showtime brawler"]
@@ -28,6 +38,10 @@ const ENGINE := [1.0,0.92,1.12,0.9,1.02,1.1,1.06,1.15,1.04,0.96,1.17,1.16,1,0.88
 # Which of the three guards, reaction speed out of 5, and how they salute.
 const GUARD := [0,0,2,1,2,0,0,2,0,1,2,0,0,1,0,1,2,1]
 const REFLEX := [3,2,3,2,4,3,4,5,4,2,5,3,4,2,4,2,6,3]
+# The punch they are known for (0 straights, 1 hooks, 2 uppercuts, -1 none)
+# and where they do not like to be hit (0 chin, 1 temples, 2 ribs).
+const GIFT := [0,1,0,1,0,1,-1,0,1,2,0,0,1,2,0,1,0,1]
+const SOFT := [2,1,0,1,0,2,2,2,0,1,0,2,1,2,1,2,2,1]
 const POSE := [0,1,2,0,1,2,0,1,2,0,1,2,0,1,2,0,2,2]
 const HOUSE := [0,0,1,2,3,4,5,3,1,4,6,0,3,4,1,2,7,6]
 const STAT_NAMES := ["POWER","HAND SPEED","CHIN","STAMINA"]
@@ -63,15 +77,29 @@ const WORDS := [
 static func card(index:int) -> Dictionary:
 	if index<CUSTOM:
 		return {name=NAMES[index],full=FULL[index],style=STYLE[index],home=HOME[index],ink=INK[index],pips=PIPS[index],power=POWER[index],speed=SPEED[index],
-			chin=CHIN[index],engine=ENGINE[index],guard=GUARD[index],reflex=REFLEX[index],pose=POSE[index],bio=BIO[index],words=WORDS[index],house=HOUSE[index],look=wear(index)}
+			chin=CHIN[index],engine=ENGINE[index],guard=GUARD[index],reflex=REFLEX[index],pose=POSE[index],bio=BIO[index],words=WORDS[index],house=HOUSE[index],gift=GIFT[index],soft=SOFT[index],look=wear(index)}
 	var who:Dictionary=custom(index)
 	var look:Array=who.look
-	var plan:Array=W.PLANS[look[W.PLAN]]
+	var row:Dictionary=file_of(index)
+	var plan:Array=W.PLANS[look[W.PLAN]].duplicate(true)
+	for i in 4:
+		var said:int=look[W.POWER+i]
+		if said==0: continue
+		plan[0][i]=said
+		plan[1+i]=W.BY_PIPS[i][said-1]
 	var ink:=Color(W.COLORS[look[W.TRUNKS_COLOR]])
 	if ink.get_luminance()<0.12: ink=Color(W.COLORS[look[W.TRIM]])
 	var plan_name:String=W.word(W.PLAN,look[W.PLAN]).capitalize().replace("All Rounder","All-rounder")
-	return {name=who.name,full="YOUR FIGHTER" if index<SEAT else "ONLINE FIGHTER",style=plan_name,home=W.word(W.HOME,look[W.HOME]),ink=ink.to_html(false),pips=plan[0],power=plan[1],speed=plan[2],
-		chin=plan[3],engine=plan[4],guard=look[W.GUARD],reflex=plan[5],pose=look[W.POSE],bio=PLAN_BIO[look[W.PLAN]],words="Remember the name.",house=look[W.HOME],look=look}
+	return {name=who.name,full=row.get("full","YOUR FIGHTER" if mine(index) else "ONLINE FIGHTER"),style=row.get("style",plan_name),home=row.get("home",W.word(W.HOME,look[W.HOME])),ink=ink.to_html(false),pips=plan[0],power=plan[1],speed=plan[2],
+		chin=plan[3],engine=plan[4],guard=look[W.GUARD],reflex=plan[5],pose=look[W.POSE],bio=row.get("bio",PLAN_BIO[look[W.PLAN]]),words=row.get("words","Remember the name."),house=look[W.HOME],gift=look[W.BEST]-1,soft=look[W.SOFT],look=look}
+
+# Best punch and soft spot, for the select page.
+static func known_for(data:Dictionary) -> String:
+	var out:=[]
+	if data.name==NAMES[DARIUS]: out.append("NEVER TIRED")
+	if data.gift>=0: out.append(["SHARP STRAIGHTS","HEAVY HOOKS","NASTY UPPERCUTS"][data.gift])
+	out.append(["SOFT CHIN","SOFT TEMPLES","SOFT RIBS"][data.soft])
+	return "   /   ".join(out)
 # The tale of the tape: height and reach in inches, weight in pounds, then
 # wins, losses and knockouts. Height and reach are real in the ring.
 const TAPE := [
@@ -117,12 +145,16 @@ static func tale(index:int) -> Dictionary:
 		var weight:int=roundi(high*high*[0.0300,0.0325,0.0362,0.0412][look[W.BUILD]]*(0.93 if look[W.FRAME]==1 else 1.0))
 		row=[high,high+[-2,2,5][look[W.REACH]],weight,0,0,0]
 		facts=["Built from scratch in the locker room.","Every fight on the record is one you had."]
-	var mine:Array=career.get(card_name(index),[0,0,0,0]) if index<SEAT else [0,0,0,0]
-	var won:int=row[3]+mine[0]
-	var lost:int=row[4]+mine[1]
-	var kos:int=row[5]+mine[3]
-	return {height=row[0],reach=row[1],weight=row[2],won=won,lost=lost,drawn=mine[2],kos=kos,facts=facts,mine=mine,
-		record="%d-%d"%[won,lost]+("-%d"%mine[2] if mine[2] else ""),tape=[["RECORD","%d-%d"%[won,lost]],["KO",str(kos)],["HEIGHT",feet(row[0])],["REACH","%d\""%row[1]],["WEIGHT","%d lb"%row[2]]]}
+		var told_of:Dictionary=file_of(index)
+		if not told_of.is_empty():
+			for i in 3: row[3+i]=told_of.record[i]
+			facts=told_of.facts
+	var here:Array=career.get(card_name(index),[0,0,0,0]) if index not in [SEAT,SEAT+1] else [0,0,0,0]
+	var won:int=row[3]+here[0]
+	var lost:int=row[4]+here[1]
+	var kos:int=row[5]+here[3]
+	return {height=row[0],reach=row[1],weight=row[2],won=won,lost=lost,drawn=here[2],kos=kos,facts=facts,mine=here,
+		record="%d-%d"%[won,lost]+("-%d"%here[2] if here[2] else ""),tape=[["RECORD","%d-%d"%[won,lost]],["KO",str(kos)],["HEIGHT",feet(row[0])],["REACH","%d\""%row[1]],["WEIGHT","%d lb"%row[2]]]}
 
 static func card_name(index:int) -> String:
 	return NAMES[index] if index<CUSTOM else custom(index).name
@@ -149,15 +181,117 @@ static func wear(index:int):
 	return custom(index).look if index>=CUSTOM else null
 
 static func custom(index:int) -> Dictionary:
-	var spot:=index-CUSTOM
-	if made[spot]==null: made[spot]=W.starter(spot)
-	return made[spot]
+	read_file()
+	if signed.has(index): return signed[index]
+	if not made.has(index): made[index]=W.starter(index)
+	return made[index]
+
+# ---- Growing ---------------------------------------------------------------
+
+# Everybody there is, in the order of the select page.
+static func line() -> Array:
+	read_file()
+	var out:=range(CUSTOM)
+	var more:=signed.keys()
+	more.sort()
+	out+=more
+	out+=own()
+	return out
+
+# The fighters made on this device. The first two are always there.
+static func own() -> Array:
+	var out:=made.keys().filter(func(i): return i>=MADE)
+	out.sort()
+	return [CUSTOM,CUSTOM+1]+out
+
+static func exists(index:int) -> bool:
+	read_file()
+	return index>=0 and (index<SEAT or signed.has(index) or (index>=MADE and made.has(index)))
+
+static func mine(index:int) -> bool:
+	return index in [CUSTOM,CUSTOM+1] or index>=MADE
+
+# A new fighter in the locker room. -1 when the room is full.
+static func sign_up(who=null) -> int:
+	var all:=own()
+	if all.size()>=MOST: return -1
+	var index:int=maxi(MADE,all.max()+1)
+	made[index]=who if who else W.fighter("ROOKIE %d"%(all.size()+1),W.shuffle(W.STARTERS[all.size()%2]))
+	return index
+
+static func let_go(index:int) -> bool:
+	return index>=MADE and made.erase(index)
+
+# fighters.json: one row per fighter, in words. A row that makes no sense is
+# left out and named in problems, the rest of the roster is not affected.
+static func read_file():
+	if told: return
+	told=true
+	var rows=JSON.parse_string(FileAccess.get_file_as_string("res://fighters.json"))
+	if not rows is Array:
+		problems.append("fighters.json is not a list")
+		return
+	for row in rows: take(row)
+
+static func take(row) -> bool:
+	if not row is Dictionary:
+		problems.append("a row is not a fighter")
+		return false
+	var called:=W.clean_name(row.get("name"))
+	var no=row.get("no")
+	if called=="" or not no is float or no!=floorf(no) or no<1 or no>=MADE-SIGNED:
+		problems.append("%s needs a name and a number"%[row.get("name")])
+		return false
+	var index:=SIGNED+int(no)
+	if signed.has(index) or called in NAMES or signed.values().any(func(f): return f.name==called):
+		problems.append("%s: the number or the name is taken"%called)
+		return false
+	var read:=W.from_words(row.get("look"))
+	for word in read[1]: problems.append("%s: %s"%[called,word])
+	if read[0].is_empty(): return false
+	var out:={name=called,look=read[0]}
+	for key in ["full","style","home","bio","words"]:
+		if row.get(key) is String and row[key]!="": out[key]=row[key].left(200)
+	var facts=row.get("facts")
+	out.facts=facts.filter(func(f): return f is String and f!="") if facts is Array else []
+	if out.facts.is_empty(): out.facts=["New on the circuit."]
+	var record=row.get("record")
+	out.record=[0,0,0]
+	if record is Array and record.size()==3 and record.all(func(n): return n is float and n>=0 and n<1000): out.record=record.map(func(n): return int(n))
+	signed[index]=out
+	return true
+
+# The row behind a fighter from the file, also when they stand in an online
+# seat. Empty for anybody else.
+static func file_of(index:int) -> Dictionary:
+	read_file()
+	if signed.has(index): return signed[index]
+	if index in [SEAT,SEAT+1]:
+		var who:=custom(index)
+		for row in signed.values():
+			if row.name==who.name and row.look==who.look: return row
+	return {}
+
+# One step on the select page, ten to a row. shut says who is not open.
+const ROW := 10
+static func walk(index:int,way:Vector2i,shut:Callable) -> int:
+	var all:=line()
+	var at:int=maxi(0,all.find(index))
+	if way.y:
+		var rows:int=ceili(all.size()/float(ROW))
+		at=mini(posmod(at/ROW+way.y,rows)*ROW+at%ROW,all.size()-1)
+		if not shut.call(all[at]): return all[at]
+	var side:int=way.x if way.x else 1
+	for i in all.size():
+		at=posmod(at+side,all.size())
+		if not shut.call(all[at]): return all[at]
+	return index
 
 # Gives an online fighter from the other console a place to stand.
 static func seat(corner:int,data) -> bool:
 	var who=W.accept(data)
 	if who==null: return false
-	made[SEAT-CUSTOM+corner]=who
+	made[SEAT+corner]=who
 	return true
 
 # -1 is the Brass model; rivals use their circuit style id.
@@ -186,6 +320,8 @@ static func apply(f,index:int):
 	f.guard_style=c.guard
 	f.reflex=c.reflex
 	f.pose_id=c.pose
+	f.gift=c.gift
+	f.soft=c.soft
 	f.tireless=index==DARIUS
 	size_up(f,index)
 
@@ -198,14 +334,12 @@ static func neutral(f):
 	f.guard_style=GUARD[0]
 	f.reflex=REFLEX[0]
 	f.pose_id=0
+	f.gift=-1
+	f.soft=0
 	f.tireless=false
 	f.tall=1.0
 	f.arm=1.0
 
 static func step(index:int,delta:int,circuit) -> int:
 	if delta==0: return index
-	var next:=index
-	for i in COUNT:
-		next=posmod(next+delta,COUNT)
-		if not locked(next,circuit): return next
-	return index
+	return walk(index,Vector2i(signi(delta),0),locked.bind(circuit))

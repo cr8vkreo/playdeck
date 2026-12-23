@@ -136,6 +136,9 @@ func draw_rest(pad:bool):
 		var on:bool=score[i]>=score[1-i]
 		U.title(self,x,330,scene.corner_name(i),46,Color.WHITE,400,HORIZONTAL_ALIGNMENT_CENTER)
 		U.title(self,x,478,str(score[i]),150,(U.BLUE if i==0 else U.RED) if on else U.DIM,400,HORIZONTAL_ALIGNMENT_CENTER)
+	for i in 2:
+		var said:=corner_talk(i)
+		U.text(self,120 if i==0 else 760,506,said,U.fit(said,400,17,U.medium()),U.PALE,U.medium(),HORIZONTAL_ALIGNMENT_CENTER,400)
 	U.text(self,0,424,"VS",30,U.PALE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
 	U.text(self,0,524,"TOTAL   %d – %d"%scene.cards,22,Color.WHITE,U.wide(),HORIZONTAL_ALIGNMENT_CENTER,1280)
 	U.text(self,0,560,"Next bell in %d     %s to continue"%[ceili(scene.rest_ticks/60.0),"Cross" if pad else "Enter"],19,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
@@ -216,9 +219,42 @@ func draw_low(k:float):
 			var fill:=c.lerp(Color.WHITE,0.35+0.35*sin(scene.frame*0.2)) if f.hp<28 else c
 			part_bar(x+24,LOW+34,404,14,f.hp/100.0,i,Color(fill,k))
 			part_bar(x+24,LOW+34,404,5,f.hp/100.0,i,Color(1,1,1,0.22*k))
+		sore_body(f,32.0 if i==0 else 1248.0,LOW+4,k)
 		draw_rect(Rect2(x+24,LOW+54,404,8),dim)
 		part_bar(x+24,LOW+54,404,8,f.gas/100.0,i,Color(hurt,k))
 	draw_set_transform(Vector2.ZERO)
+
+# A small figure beside the box, facing you. It only shows up once something
+# hurts, and glows where it does.
+func sore_body(f,x:float,y:float,k:float):
+	var worst:float=f.sore.max()
+	var on:=smoothstep(0.35,0.65,worst)*k
+	if on<=0: return
+	var base:=Color(1,1,1,0.20*on)
+	var beat:=0.75+0.25*sin(scene.frame*0.16)
+	var tone:=func(n:int) -> Color:
+		var v:float=clampf((f.sore[n]-0.3)/0.7,0,1)
+		return base.lerp(Color(Color("ffb13b").lerp(Color("ff3524"),v),on*(beat if f.sore[n]>=1.0 else 0.9)),v)
+	draw_rect(Rect2(x-7,y+17,14,5),base)
+	draw_colored_polygon(PackedVector2Array([Vector2(x-1,y),Vector2(x-8,y+3),Vector2(x-9,y+11),Vector2(x-1,y+11)]),tone.call(1))
+	draw_colored_polygon(PackedVector2Array([Vector2(x+1,y),Vector2(x+8,y+3),Vector2(x+9,y+11),Vector2(x+1,y+11)]),tone.call(2))
+	draw_colored_polygon(PackedVector2Array([Vector2(x-8,y+12),Vector2(x+8,y+12),Vector2(x+4,y+18),Vector2(x-4,y+18)]),tone.call(0))
+	draw_colored_polygon(PackedVector2Array([Vector2(x-17,y+23),Vector2(x+17,y+23),Vector2(x+14,y+36),Vector2(x-14,y+36)]),base)
+	draw_colored_polygon(PackedVector2Array([Vector2(x-14,y+38),Vector2(x-1,y+38),Vector2(x-1,y+58),Vector2(x-10,y+58)]),tone.call(3))
+	draw_colored_polygon(PackedVector2Array([Vector2(x+14,y+38),Vector2(x+1,y+38),Vector2(x+1,y+58),Vector2(x+10,y+58)]),tone.call(4))
+
+# What the corner saw this round.
+func corner_talk(i:int) -> String:
+	var me=[scene.a,scene.b][i]
+	var foe=[scene.b,scene.a][i]
+	var theirs:float=foe.sore.max()
+	var mine:float=me.sore.max()
+	if theirs>=0.3 and theirs>=mine: return "Their %s is hurting. Go back to it."%spot_words(foe.sore.find(theirs))
+	if mine>=0.3: return "They keep finding your %s. Cover it."%spot_words(me.sore.find(mine))
+	return ["Make them swing first.","Show the hook, throw the jab.","Go to the body, the head will follow."][(scene.round_no+i)%3]
+
+func spot_words(n:int) -> String:
+	return ["chin","right side of the head","left side of the head","right side","left side"][n]
 
 func part_bar(x:float,y:float,w:float,h:float,part:float,i:int,c:Color):
 	part=clampf(part,0,1)
@@ -299,6 +335,8 @@ func status(f) -> String:
 		info="STEP IN" if forward>0.6 else ("STEP BACK" if forward< -0.6 else "SIDE STEP")
 		if f.roll_tick>0: info="WEAVE"
 		elif f.tick>=0 and f.kind==0: info+="  /  JAB"
+	if f.taunt>0: info="TAUNT"
+	elif f.winded() and f.tick<0 and f.rocked==0: info="RESET YOUR HANDS"
 	if f.fake: info="FEINT"
 	if f.shove: info="PUSH"
 	if f.tied: info="CLINCH"
@@ -340,8 +378,8 @@ func draw_controls(pad:bool,k:float):
 	k*=show_for
 	if k<=0: return
 	draw_rect(Rect2(0,764,1280,36),Color(U.NIGHT,0.86*k))
-	var controls := "WASD  Move     J K  Straight     U I  Hook     N M  Upper     Shift  Lean / Body     Space  Guard     Space + Q/E  Side guard     Q E  Weave     Ctrl  Power     Esc  Menu"
-	if pad: controls="LS  Move / Flick step     RS  Punch     L1  Lean / Body     R1  Block     L1 + R1  Low / Lean     %s  Power     %s  Push     L2 + R2  Clinch     Options  Pause" % (["L2","R2"] if scene.left_power else ["R2","L2"])
+	var controls := "WASD  Move     J K  Straight     U I  Hook     N M  Upper     Shift  Lean / Body     Space  Guard     Space + Q/E  Side guard     Q E  Weave     Ctrl  Power     1 2 3  Taunt     Esc  Menu"
+	if pad: controls="LS  Move / Flick step     RS  Draw punches     D-pad  Taunt     L1  Lean / Body     R1  Block     L1 + R1  Low / Lean     %s  Power     %s  Push     L2 + R2  Clinch     Options  Pause" % (["L2","R2"] if scene.left_power else ["R2","L2"])
 	if not E.FIRST:
 		controls=controls.replace("Low / Lean","Cover + Lean").replace("Space + Q/E  Side guard","Tap Space  Pump")
 	if scene.mode==scene.DRILL:

@@ -5,14 +5,16 @@ const U=preload("ui.gd")
 const W=preload("wardrobe.gd")
 const R=preload("roster.gd")
 const Model=preload("model.gd")
-const TABS := ["PROFILE","BODY","FACE","HAIR","EXTRAS","KIT","GLOVES & BOOTS"]
-const GROUP := [6,0,1,2,3,4,5]      # wardrobe group shown under each tab
+const TABS := ["PROFILE","SKILLS","BODY","FACE","HAIR","EXTRAS","KIT","GLOVES & BOOTS"]
+const GROUP := [6,7,0,1,2,3,4,5]      # wardrobe group shown under each tab
 # Camera for each tab: distance, height it looks at.
-const VIEW := [[3.5,1.02],[3.5,1.02],[1.5,1.6],[1.75,1.6],[1.6,1.55],[3.1,0.95],[2.75,0.72]]
+const VIEW := [[3.5,1.02],[3.5,1.02],[3.5,1.02],[1.5,1.6],[1.75,1.6],[1.6,1.55],[3.1,0.95],[2.75,0.72]]
 const KEYS := 10
 var menu
 var scene
-var slot:=0
+var slot:=0                 # which of R.own()
+var back_to:=Callable()     # the page that sent us here, or the main menu
+var sure:=false
 var tab:=0
 var row:=0
 var look:=[]
@@ -37,7 +39,12 @@ func _ready():
 	set_anchors_preset(PRESET_FULL_RECT)
 	hide()
 
-func open():
+# The fighter on the table, as a roster index.
+func me() -> int:
+	return R.own()[clampi(slot,0,R.own().size()-1)]
+
+func open(index:=-1):
+	if index>=0: slot=maxi(0,R.own().find(index))
 	tab=0
 	row=0
 	typing=false
@@ -50,8 +57,9 @@ func open():
 	menu.queue_redraw()
 
 func load_slot(which:int):
-	slot=which
-	var who:=R.custom(R.CUSTOM+slot)
+	slot=posmod(which,R.own().size())
+	sure=false
+	var who:=R.custom(me())
 	look=who.look.duplicate()
 	called=who.name
 	undo.clear()
@@ -59,20 +67,56 @@ func load_slot(which:int):
 
 func wear():
 	dirty=false
-	var old:Dictionary=R.custom(R.CUSTOM+slot)
-	if old.look!=look: Model.forget(R.look(R.CUSTOM+slot),old.look)
-	R.made[slot]=W.fighter(called,look)
-	R.dress(scene.a.get_child(0),R.CUSTOM+slot)
-	R.apply(scene.a,R.CUSTOM+slot)
+	var old:Dictionary=R.custom(me())
+	if old.look!=look: Model.forget(R.look(me()),old.look)
+	R.made[me()]=W.fighter(called,look)
+	R.dress(scene.a.get_child(0),me())
+	R.apply(scene.a,me())
 	queue_redraw()
 
 func close():
 	if called.strip_edges()=="": called="ROOKIE"
 	wear()
 	scene.circuit.store_record()
-	scene.faces.want([R.CUSTOM+slot])
+	scene.faces.want([me()])
+	var who:=me()
 	hide()
-	scene.main_menu()
+	if back_to.is_valid():
+		var there:=back_to
+		back_to=Callable()
+		scene.b.visible=true
+		there.call(who)
+	else: scene.main_menu()
+
+func keep():
+	if called.strip_edges()=="": called="ROOKIE"
+	wear()
+	scene.circuit.store_record()
+	scene.faces.want([me()])
+
+# Somebody new, straight on the table.
+func recruit():
+	keep()
+	var index:=R.sign_up()
+	if index<0: return
+	load_slot(R.own().find(index))
+	scene.fx.play_clip("shoe",-14,1.0)
+
+func drop():
+	if me()<R.MADE: return
+	if not sure:
+		sure=true
+		return
+	var index:=me()
+	var c=scene.circuit
+	Model.forget(R.look(index),R.made[index].look)
+	R.let_go(index)
+	for i in 2:
+		if c.picks[i]==index: c.picks[i]=i
+	if c.hero==index: c.hero=0
+	c.store_record()
+	row=0
+	load_slot(slot-1)
 
 # [kind, wardrobe index or ""]
 func rows() -> Array:
@@ -80,17 +124,18 @@ func rows() -> Array:
 	if tab==0: out=[["slot",-1],["name",-1]]
 	for i in W.OPTIONS.size():
 		if W.OPTIONS[i][1]==GROUP[tab]: out.append(["option",i])
-	if tab==0: out+=[["shuffle",-1],["done",-1]]
+	if tab==0:
+		out+=[["shuffle",-1],["new",-1]]
+		if me()>=R.MADE: out.append(["drop",-1])
+		out.append(["done",-1])
 	return out
 
 func change(delta:int):
 	var r:Array=rows()[row]
 	match r[0]:
 		"slot":
-			wear()
-			scene.circuit.store_record()
-			scene.faces.want([R.CUSTOM+slot])
-			load_slot(1-slot)
+			keep()
+			load_slot(slot+delta)
 		"option":
 			undo=look.duplicate()
 			look[r[1]]=posmod(look[r[1]]+delta,W.choices(r[1]))
@@ -112,6 +157,8 @@ func accept():
 			typing=true
 			key_at=0
 		"shuffle": shuffle()
+		"new": recruit()
+		"drop": drop()
 		"done": close()
 	queue_redraw()
 
@@ -130,6 +177,7 @@ func to_tab(next:int):
 
 func step_row(delta:int):
 	row=posmod(row+delta,rows().size())
+	sure=false
 	menu.tick(-16)
 	queue_redraw()
 
@@ -251,6 +299,7 @@ func spot(r:Rect2,act:Callable):
 	spots.append([r,act])
 
 func pick_row(i:int,act:=0):
+	if row!=i: sure=false
 	row=i
 	if act: change(act)
 	else: accept()
@@ -273,7 +322,7 @@ func _draw():
 		draw_keys()
 		return
 	var all:=rows()
-	var h:=62.0
+	var h:=minf(62.0,560.0/all.size())
 	for i in all.size():
 		var y:=176+i*h
 		var sel:=i==row
@@ -283,13 +332,13 @@ func _draw():
 			U.slab(self,Rect2(38,y,5,h-8),U.GOLD,0.2)
 		var kind:String=all[i][0]
 		var ink:=Color.WHITE if sel else Color(1,1,1,0.75)
-		var name_text:String={"slot":"FIGHTER SLOT","name":"NAME","shuffle":"SHUFFLE THE LOOK","done":"SAVE AND LEAVE"}.get(kind,"")
+		var name_text:String={"slot":"YOUR FIGHTERS","name":"NAME","shuffle":"SHUFFLE THE LOOK","new":"MAKE ANOTHER ONE","drop":"REALLY LET THEM GO?" if sure else "LET THEM GO","done":"SAVE AND LEAVE"}.get(kind,"")
 		if kind=="option": name_text=W.OPTIONS[all[i][1]][0]
 		U.text(self,68,y+35,name_text,24,ink,U.display() if kind!="option" else U.bold())
 		spot(here,pick_row.bind(i))
 		if kind=="name": U.text(self,300,y+35,called+"     (change)",22,U.GOLD,U.bold())
 		if kind not in ["slot","option"]: continue
-		var value:="%d OF 2"%(slot+1) if kind=="slot" else W.word(all[i][1],look[all[i][1]])
+		var value:="%d OF %d"%[slot+1,R.own().size()] if kind=="slot" else W.word(all[i][1],look[all[i][1]])
 		var tone=null if kind=="slot" else W.swatch(all[i][1],look[all[i][1]])
 		if tone==null:
 			U.text(self,300,y+35,value,U.fit(value,250,23,U.bold()),U.GOLD if sel else U.PALE,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,260)
@@ -300,8 +349,8 @@ func _draw():
 		spot(Rect2(264,y,50,h-8),pick_row.bind(i,-1))
 		spot(Rect2(548,y,60,h-8),pick_row.bind(i,1))
 		if tone!=null: swatch_spots(all[i][1],y)
-	var plan:=R.card(R.CUSTOM+slot)
-	if tab==0:
+	var plan:=R.card(me())
+	if tab<2:
 		U.veil(self,Rect2(0,500,1280,300),Color(U.NIGHT,0),Color(U.NIGHT,0.9))
 		U.text(self,900,586,plan.style.to_upper(),18,U.GOLD,U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,324)
 		for i in 4:

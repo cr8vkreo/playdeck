@@ -38,6 +38,7 @@ var hud := CanvasLayer.new()
 var arena = Model.new()
 var reduced:=false
 var grade:=ColorRect.new()
+var retro:=ColorRect.new()
 var lamps:=[]
 var keys:Array[DirectionalLight3D]=[]
 var intensity:=0.0
@@ -138,6 +139,12 @@ func _ready():
 	grade.material=ShaderMaterial.new()
 	grade.material.shader=preload("grade.gdshader")
 	hud.add_child(grade)
+	retro.size=grade.size
+	retro.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	retro.material=ShaderMaterial.new()
+	retro.material.shader=preload("retro.gdshader")
+	hud.add_child(retro)
+	set_look()
 	danger.size=Vector2(1280,800)
 	danger.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	danger.material=ShaderMaterial.new()
@@ -244,6 +251,11 @@ func lobby():
 	opening.finish()
 	menu.net.enter()
 
+# On our way in, and the others are not there yet. Off again takes the page away.
+func waiting(on:bool):
+	if on: opening.finish()
+	menu.wait(on)
+
 func play_online(setup:Dictionary) -> bool:
 	opening.finish()
 	return menu.net.play(setup)
@@ -260,6 +272,11 @@ func _on_joy_changed(device:int,connected:bool):
 	if not connected and in_bout():
 		menu.open(true)
 		menu.notice="CONTROLLER DISCONNECTED     /     RECONNECT OR USE ANY INPUT TO RESUME"
+
+# Clean, an old console or an old tape. Off costs nothing.
+func set_look():
+	retro.visible=circuit.look>0
+	retro.material.set_shader_parameter("mode",circuit.look)
 
 func set_reduced(value:bool):
 	reduced=value
@@ -492,6 +509,7 @@ func reset():
 		f.position = Vector3(-0.69 if f==a else 0.69,0,0)
 		f.basis=Basis(Vector3.UP,0.0 if f==a else PI)
 		f.reset_state()
+		f.feel=circuit.feel
 		f.jab_delay=5 if circuit.speed<=80 else (2 if circuit.speed<100 else 0)
 		f.bare=bare
 		f.grit=grit
@@ -642,8 +660,10 @@ func stick_input(i:int,stick:Vector2,flags:int) -> int:
 	var guard:=E.FIRST and bool(flags & Fighter.BLOCK)
 	# Only City Gloves reserves the stick for manual cover.
 	var straight:=straight_lane(stick) or (stick.length()<Stick.NEUTRAL and straight_lane(sticks[i].peak))
+	sticks[i].face=-1 if i==1 or online_side==1 else 1
 	var attack:int=sticks[i].sample(stick,guard and not straight)
 	if attack>=0: punches[i]=attack
+	if sticks[i].loading()>=2: flags|=(sticks[i].loading()-1)*Fighter.LOAD
 	if guard and circuit.high_up and stick.y< -0.56 and absf(stick.x)<0.52:
 		flags&=~Fighter.LEAN
 		flags|=Fighter.HIGH_COVER
@@ -665,6 +685,8 @@ func read_controls(i):
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_Z): flags |= Fighter.HIGH_COVER
 		if Input.is_key_pressed(KEY_H): flags|=Fighter.PUSH
 		if Input.is_key_pressed(KEY_V): flags|=Fighter.GUARDED_LEAN
+		for n in 3:
+			if Input.is_key_pressed(KEY_1+n): flags=(flags&~Fighter.TAUNTS)|(n+1)*Fighter.TAUNT
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_BRACKETLEFT): flags|=Fighter.ROLL_LEFT
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_BRACKETRIGHT): flags|=Fighter.ROLL_RIGHT
 	else:
@@ -687,6 +709,10 @@ func read_controls(i):
 		stick=Vector2(Input.get_joy_axis(p,JOY_AXIS_RIGHT_X),Input.get_joy_axis(p,JOY_AXIS_RIGHT_Y))
 		if flags&Fighter.BLOCK and Input.is_joy_button_pressed(p,JOY_BUTTON_RIGHT_SHOULDER):
 			if flags&Fighter.GUARDED_LEAN and v.length()<0.3: flags|=Fighter.LEAN
+		# The cross picks a taunt. In the drill it picks the punch instead.
+		if mode!=DRILL:
+			for n in 3:
+				if Input.is_joy_button_pressed(p,[JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT][n]): flags=(flags&~Fighter.TAUNTS)|(n+1)*Fighter.TAUNT
 	if dragging and i==0: stick=mouse_stick
 	if flags&Fighter.BLOCK and not E.FIRST:
 		flags&=~Fighter.READ_MASK
@@ -700,13 +726,43 @@ func read_controls(i):
 	if punches[i]>=0:
 		held_mods[i] |= flags & (Fighter.LEAN | Fighter.POWER)
 		flags |= held_mods[i]
+	# A launcher from before 0.11 only knows the older moves.
+	if online_side>=0 and launcher and not launcher.has("party"): flags&=~(Fighter.LOADS|Fighter.TAUNTS)
 	var dir := axis*v.x+axis.cross(Vector3.UP)*v.y
 	return [dir.limit_length(),punches[i],flags]
 
 func lesson() -> int:
 	return floori(frame/float(LESSON_TIME)) % 8
 
+# What the computer makes of the mind games, on top of its plan: it can fall
+# for them, and it plays some of its own.
+var cpu_cover:=0
 func cpu():
+	var plan:Array=cpu_plan()
+	if mode!=0: return plan
+	var dist:float=b.position.distance_to(a.position)
+	var dice:=fposmod(frame*0.61803+b.sequence*0.37,1.0)
+	var sharp:float=clampf((b.reflex-2)*0.09,0,0.35)
+	cpu_cover=maxi(0,cpu_cover-1)
+	var free:bool=b.tick<0 and b.stun==0 and b.rocked==0 and b.roll_tick==0 and b.opening==0
+	if not free: return plan
+	if a.taunt==26 and dist<1.35 and b.gas>20 and dice<0.62-sharp:
+		# Took it personally.
+		return [b.position.direction_to(a.position)*0.8,3 if dice<0.3 else 1,Fighter.POWER]
+	if dist<1.4 and ((a.cock_age==7 and dice<0.55) or (a.fake==9 and dice<0.60-sharp)): cpu_cover=20
+	if cpu_cover>0: return [plan[0]*0.4,-1,Fighter.BLOCK]
+	if plan[1]>=0 or plan[2]&(Fighter.BLOCK|Fighter.ROLL_LEFT|Fighter.ROLL_RIGHT): return plan
+	# Shows a hook or an uppercut. Sometimes it comes, sometimes it does not.
+	var beat:int=frame%(430-20*b.reflex)
+	if beat<17 and frame>300 and dist<1.3 and b.gas>40 and a.rocked==0:
+		var turn:int=frame/(430-20*b.reflex)
+		var shot:int=2+(turn*7+b.style_id)%4
+		if beat==16: return [plan[0]*0.5,shot if turn%3==1 else -1,0]
+		return [plan[0]*0.5,-1,(shot-1)*Fighter.LOAD]
+	if frame%1300==900 and dist>1.12 and b.hp>a.hp: return [Vector3.ZERO,-1,(1+b.pose_id%3)*Fighter.TAUNT]
+	return plan
+
+func cpu_plan():
 	var dir:Vector3=b.position.direction_to(a.position)
 	var dist:float=b.position.distance_to(a.position)
 	if mode==1:
@@ -832,6 +888,7 @@ func next_round():
 		var marks:Array=f.bruises
 		var cut:bool=f.bleeding
 		var tally:int=f.falls
+		var sore:Array=f.sore.map(func(v): return v*0.6)
 		f.reset_state()
 		f.hp=health
 		f.vital=most
@@ -839,6 +896,7 @@ func next_round():
 		f.bruises=marks
 		f.bleeding=cut
 		f.falls=tally
+		f.sore=sore
 		f.position=Vector3(-0.79 if f==a else 0.79,0,0)
 		f.basis=Basis(Vector3.UP,0.0 if f==a else PI)
 		f.get_child(0).plant(f)
@@ -1229,6 +1287,8 @@ func resolve(attacker,victim,slot):
 		points[1-slot]+=victim.last_damage+2*int(victim.event=="COUNTER")+12*int(victim.buckled)
 	fx.strike(attacker,victim,pads,slot)
 	if victim.event=="PUMP": fx.play_clip("tap",-11,0.72)
+	# A sore spot sounds deeper. You learn to listen for it.
+	if victim.tender>=34 and not victim.defended(): fx.play_clip("body",-7,0.52)
 	if victim.event=="PARRY":
 		fx.play_clip("air",-7,0.41)
 		fx.play_clip("body",-16,0.59)
@@ -1299,7 +1359,7 @@ func present():
 		var solo:bool=menu.roster_mode==menu.STORY
 		cam.position=Vector3(-0.62 if solo else 0.0,1.32,3.3+0.03*sin(a.breath*0.3))
 		cam.look_at(Vector3(-0.62 if solo else 0.0,0.93,0))
-	elif menu.visible and not paused and menu.page=="arena":
+	elif menu.visible and not paused and menu.page in ["arena","wait"]:
 		# A slow walk around the outside of the room.
 		var t:float=a.breath*0.055
 		cam.position=Vector3(2.75*cos(0.9+0.32*sin(t)),2.15,2.75*sin(0.9+0.32*sin(t))+0.4)

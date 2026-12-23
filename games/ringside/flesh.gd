@@ -292,7 +292,12 @@ static func build(s:Dictionary) -> Dictionary:
 		if s.top=="tee": put(wear,"tee",f,paint(s.top_color,COTTON),s.top_trim)
 		if s.top=="vest": put(wear,"vest",f,paint(s.top_color,COTTON),s.top_trim)
 		if s.chain: put(wear,"chain_"+s.top if s.top in ["tee","vest"] else "chain",f,paint("f0b53a",METAL))
-	if s.knees!="": put(wear,s.knees,f,paint(s.trim if s.knees=="pad" else "1b1c22",COTTON))
+	if s.knees!="":
+		var first:int=wear.a[0].size()
+		put(wear,s.knees,f,paint(s.trim if s.knees=="pad" else "1b1c22",COTTON))
+		# Sleeves lie so close that a bent knee came through.
+		if s.knees=="sleeve":
+			for i in range(first,wear.a[0].size()): wear.a[0][i]+=wear.a[1][i]*0.007
 	var body:=flesh.mesh(fabric("skin"))
 	kit.body=wear.mesh(fabric("kit"),body)
 	# Hands hang on the wrists, so these need no bones.

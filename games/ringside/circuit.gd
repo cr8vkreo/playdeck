@@ -68,7 +68,11 @@ var picks:=[0,1]
 # Who the player takes through Last Bell, and where exhibition bouts are held.
 var hero:=0
 var arena:=2
-var layouts:=[1,1] if E.FIRST else [0,0]
+var layouts:=[1,1]
+# How the punches flow: 0 boxing, 1 the same without tiring, 2 brawl.
+var feel:=0
+# Picture look: 0 clean, 1 old console, 2 tape.
+var look:=0
 var high_up:=1
 # Background music on (1) or off (0).
 var music:=1
@@ -101,7 +105,7 @@ func restore():
 		if not FileAccess.file_exists(path+".bak") or cfg.load(path+".bak")!=OK:
 			valid_save=false
 			return
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
 	# Full speed is the default. Saves from when it was 75 and then 90 move
@@ -112,37 +116,50 @@ func restore():
 	# console game. Move old saves over once; the drill menu can switch back.
 	if cfg.get_value("career","guard_v",0)!=1: high_up=1
 	for i in 2:
-		var p=cfg.get_value("career","pick%d"%i,picks[i])
-		if typeof(p)==TYPE_INT and p>=0 and p<Roster.COUNT: picks[i]=p
-		var l=cfg.get_value("career","layout%d"%i,layouts[i])
-		if typeof(l)==TYPE_INT and l>=0 and l<3: layouts[i]=l
-	for i in 2:
 		var who=Wardrobe.accept(cfg.get_value("locker","fighter%d"%i) if cfg.has_section_key("locker","fighter%d"%i) else null)
-		if who: Roster.made[i]=who
+		if who: Roster.made[Roster.CUSTOM+i]=who
+	var more=cfg.get_value("locker","more",{})
+	if more is Dictionary:
+		for index in more:
+			var who=Wardrobe.accept(more[index])
+			if who and index is int and index>=Roster.MADE and Roster.made.size()<Roster.MOST+4: Roster.made[index]=who
+	for i in 2:
+		var p=cfg.get_value("career","pick%d"%i,picks[i])
+		if typeof(p)==TYPE_INT and Roster.exists(p): picks[i]=p
+		# The twelve narrow lanes used to be the default. Everybody starts over
+		# on the wide ones, whatever is picked from now on stays.
+		var l=cfg.get_value("career","stick%d"%i,layouts[i])
+		if typeof(l)==TYPE_INT and l>=0 and l<4: layouts[i]=l
 	var past=cfg.get_value("career","fighters",{})
 	if past is Dictionary:
 		for called in past:
 			var row=past[called]
 			if called is String and row is Array and row.size()==4 and row.all(func(n): return n is int and n>=0): Roster.career[called]=row
 	cleared=mini(6,cleared)
-	if hero>=Roster.COUNT or Roster.locked(hero,self): hero=0
-	arena=mini(arena,7)
+	if not Roster.exists(hero) or Roster.locked(hero,self): hero=0
+	arena=clampi(arena,0,preload("venue.gd").NAMES.size()-1)
 	selected=mini(5,selected)
+	feel=mini(2,feel)
+	look=mini(2,look)
 	high_up=mini(high_up,1)
 	if speed not in SPEEDS: speed=clampi(roundi(speed/10.0+0.01)*10,50,100)
 
 func store_record():
 	if path=="" or not valid_save: return
 	var cfg:=ConfigFile.new()
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look"]:
 		cfg.set_value("career",key,get(key))
 	cfg.set_value("career","fighters",Roster.career)
 	cfg.set_value("career","pace_v",2)
 	cfg.set_value("career","guard_v",1)
 	for i in 2:
 		cfg.set_value("career","pick%d"%i,picks[i])
-		cfg.set_value("career","layout%d"%i,layouts[i])
-		if Roster.made[i]: cfg.set_value("locker","fighter%d"%i,Roster.made[i])
+		cfg.set_value("career","stick%d"%i,layouts[i])
+		if Roster.made.has(Roster.CUSTOM+i): cfg.set_value("locker","fighter%d"%i,Roster.made[Roster.CUSTOM+i])
+	var more:={}
+	for index in Roster.own():
+		if index>=Roster.MADE: more[index]=Roster.made[index]
+	if not more.is_empty(): cfg.set_value("locker","more",more)
 	# Finished first, then swapped in, so a power cut never leaves half a save.
 	valid_save=cfg.save(path+".new")==OK
 	if not valid_save: return

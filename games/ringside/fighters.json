@@ -1,0 +1,22 @@
+[
+ {"no":1,"name":"NOVA","full":"KESHA NOVA REYES","home":"NEON ROW",
+  "bio":"Nobody taught her the jab, she taught herself off a flickering gym television. Long arms, longer memory.",
+  "words":"You were in my range the whole time.","record":[13,1,6],
+  "facts":["Counts every jab out loud in sparring.","Has never fought the same person twice. Nobody asked."],
+  "look":{"FRAME":"WOMAN","BUILD":"ATHLETIC","SKIN":7,"HAIR":"BOX BRAIDS","HAIR COLOUR":1,"JAW":"SLIM","EYES":2,"BROWS":"NATURAL","JEWELRY":"STUDS","TOP":"SPORTS TOP","TOP COLOUR":"INDIGO","TRUNKS":"LIGHTNING","TRUNKS COLOUR":"INDIGO","TRIM COLOUR":"AQUA","GLOVES":"TWO TONE","GLOVE COLOUR":"AQUA","WRIST WRAPS":"WHITE","BOOTS":"HIGH","BOOT COLOUR":"AQUA","GUARD":"TEXTBOOK","FIGHT PLAN":"BOXER","SALUTE":"ONE FIST UP","HOME ARENA":3,"HEIGHT":"5'10\"","REACH":"LONG"}},
+ {"no":2,"name":"TWOSTEP","full":"MARLON TWOSTEP GRAY","home":"UPTOWN",
+  "bio":"Danced for a living before he boxed for one. The feet lie, the hands do not.",
+  "words":"Try to keep up next time.","record":[17,3,7],
+  "facts":["Practises footwork to old seven-inch records.","Once made three people miss in the same second."],
+  "look":{"BUILD":"LEAN","SKIN":8,"HAIR":"HIGH TOP","HAIR COLOUR":1,"BEARD":"CHIN STRAP","JAW":"SLIM","EYEWEAR":"NONE","JEWELRY":"CHAIN","TRUNKS":"TWO TONE","TRUNKS COLOUR":"PURPLE","TRIM COLOUR":"YELLOW","WAISTBAND":"TRIM COLOUR","GLOVES":"STRIPED","GLOVE COLOUR":"PURPLE","WRIST WRAPS":"YELLOW","BOOTS":"TASSELS","BOOT COLOUR":"WHITE","GUARD":"CROSS ARM","FIGHT PLAN":"SPEEDSTER","SALUTE":"ARMS WIDE","HOME ARENA":4,"HEIGHT":"5'8\"","REACH":"AVERAGE"}},
+ {"no":3,"name":"HARBOR","full":"SOL HARBOR","home":"PIER 14",
+  "bio":"Loads ships by hand when the crane is broken. Slow to get going and nearly impossible to stop.",
+  "words":"Heavy day. Heavy hands.","record":[24,8,21],
+  "facts":["Orders his gloves in a size that had to be made up.","Went the distance with a broken hand and called it a cramp."],
+  "look":{"BUILD":"HEAVY","SKIN":5,"HAIR":"BUZZ CUT","HAIR COLOUR":4,"BEARD":"LONG BEARD","JAW":"SQUARE","BROWS":"THICK","TATTOOS":"BOTH SLEEVES","TRUNKS":"SIDE STRIPE","TRUNKS COLOUR":"GRAPHITE","TRIM COLOUR":"ORANGE","GLOVES":"CLASSIC","GLOVE COLOUR":"ORANGE","WRIST WRAPS":"BLACK","BOOTS":"CLASSIC","BOOT COLOUR":"GRAPHITE","KNEES":"SLEEVES","GUARD":"TEXTBOOK","FIGHT PLAN":"TANK","SALUTE":"BOTH ARMS UP","HOME ARENA":2,"HEIGHT":"6'4\"","REACH":"LONG"}},
+ {"no":4,"name":"MARISOL","full":"MARISOL VEGA","home":"WEST END",
+  "bio":"Four brothers, one heavy bag. She got to it first every morning. Walks forward, stays there.",
+  "words":"I did not come here to box pretty.","record":[19,4,12],
+  "facts":["Wraps her own hands. Always the left one first.","Her corner has one instruction: stay out of her way."],
+  "look":{"FRAME":"WOMAN","BUILD":"POWERFUL","SKIN":4,"HAIR":"PONYTAIL","HAIR COLOUR":3,"JAW":"NATURAL","BROWS":"THICK","FACE MARK":"BROW SCAR","TOP":"TANK","TOP COLOUR":"RED","TRUNKS":"FLAMES","TRUNKS COLOUR":"RED","TRIM COLOUR":"GOLD","WAISTBAND":"TRIM COLOUR","GLOVES":"TWO TONE","GLOVE COLOUR":"RED","WRIST WRAPS":"GOLD","BOOTS":"HIGH","BOOT COLOUR":"BLACK","GUARD":"CROSS ARM","FIGHT PLAN":"PRESSURE FIGHTER","SALUTE":"ONE FIST UP","HOME ARENA":1,"HEIGHT":"5'6\"","REACH":"SHORT"}}
+]

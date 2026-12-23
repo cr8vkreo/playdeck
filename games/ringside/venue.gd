@@ -3,7 +3,7 @@ extends Node3D
 # ring, one static batch per side with the colour in the vertices, so a venue
 # costs about four draw calls whatever is in it. Only the far sides are drawn.
 # Bare knuckle fights stay in the alley, see street.gd.
-const NAMES := ["WARD NINE GYM","PIER 14","THE FOUNDRY","NORTH HALL","STATION EAST","CIVIC ARENA","THE ROOFTOP","THE GOLD ROOM"]
+const NAMES := ["WARD NINE GYM","PIER 14","THE FOUNDRY","NORTH HALL","STATION EAST","CIVIC ARENA","THE ROOFTOP","THE GOLD ROOM","THE BACKYARD"]
 const LINES := [
 	"Where everybody starts. Brick, sweat and one working heater.",
 	"Dock boards, cargo cranes and cold air coming off the water.",
@@ -12,8 +12,9 @@ const LINES := [
 	"The last train is late. The fight is not.",
 	"Eighteen thousand seats, two big screens and one belt.",
 	"Forty floors up. The whole city can see you.",
-	"Gold on everything. Bring money or leave with some."]
-enum {GYM,PIER,FOUNDRY,HALL,STATION,CIVIC,ROOF,GOLD}
+	"Gold on everything. Bring money or leave with some.",
+	"Somebody built a ring behind the house. The whole block is here."]
+enum {GYM,PIER,FOUNDRY,HALL,STATION,CIVIC,ROOF,GOLD,YARD}
 # canvas base, canvas ink, ropes (bottom to top), posts blue, posts red,
 # key light, rim light, fill light, ambient, sky
 const LOOKS := [
@@ -24,7 +25,8 @@ const LOOKS := [
 	[["3d5552","f1efe2"],["f0ede0","1d6d62","f0ede0","1d6d62"],"0e4a44","8c3a12","f1fff4","8ff0dc","ffcf80","9fc3bd","060a0b"],
 	[["24449a","f4f6ff"],["f4f6ff","d3262b","f4f6ff","2456d6"],"1a48c8","c01f2a","ffffff","9cc8ff","ff9f8a","9fb4ee","04060f"],
 	[["3b2f63","ff8fd0"],["ff4fa8","35d7ff","ff4fa8","35d7ff"],"1c2f7a","7a1b6b","ffd9ee","59d6ff","ff5fa8","8a86dc","0a0920"],
-	[["191512","f2c45a"],["f2c45a","17130f","f2c45a","17130f"],"b98a2c","b98a2c","fff0cc","ffcf70","ff9d5c","c8aa86","090705"]]
+	[["191512","f2c45a"],["f2c45a","17130f","f2c45a","17130f"],"b98a2c","b98a2c","fff0cc","ffcf70","ff9d5c","c8aa86","090705"],
+	[["7a6f58","2f4a34"],["e8e4d6","a63b22","e8e4d6","a63b22"],"24513a","8a2f1c","ffe6bd","ffb36a","8fb7ff","b3a7b8","1b1a33"]]
 const Fans=preload("fans.gd")
 const DROP:=0.86     # the ring stands on a platform this high
 # Triangles waiting to become a mesh.
@@ -55,6 +57,7 @@ var tones:=PackedFloat32Array()
 var kept:={}                        # venues already built, newest last
 static var paint:ShaderMaterial
 static var light:ShaderMaterial
+static var turf:ShaderMaterial
 
 func _init():
 	for quad3 in [[Vector3(-1,-1,1),Vector3(-1,1,1),Vector3(1,1,1),Vector3(1,-1,1)],[Vector3(-1,-1,-1),Vector3(-1,1,-1),Vector3(-1,1,1),Vector3(-1,-1,1)],
@@ -109,8 +112,9 @@ func build(which:int,wear:Texture2D):
 			CIVIC: civic(side,node)
 			ROOF: roof(side,node)
 			GOLD: gold_room(side,node)
+			YARD: yard(side,node)
 		ringside(side,LOOKS[which][4])
-		if which not in [PIER,ROOF]: rig(LOOKS[which][4],LOOKS[which][5])
+		if which not in [PIER,ROOF,YARD]: rig(LOOKS[which][4],LOOKS[which][5])
 		node.add_child(batch.node(paint))
 		node.add_child(fans.node())
 		node.add_child(glow.node(light))
@@ -596,6 +600,161 @@ func gold_room(side:int,node:Node3D):
 		halo(k,4.35,-6.55,1.35,"ffca70",0.42)
 	rail(-4.7,"f0c050","8a6420",0.8)
 	people(3,-5.3,0.78,6.0,0.24,"ffc45a",0.58,"15100f")
+
+# Evening behind the house. The ground is one painted picture, tex/yard.jpg.
+func yard(side:int,node:Node3D):
+	if not turf:
+		turf=ShaderMaterial.new()
+		turf.shader=preload("yard.gdshader")
+		turf.set_shader_parameter("ground",Fans.picture("res://tex/yard.jpg"))
+	var lawn:=Pile.new()
+	quad(lawn,Vector3(-9.4,0,-9.4),Vector3(9.4,0,-9.4),Vector3(3.3,0,-3.3),Vector3(-3.3,0,-3.3),Color.WHITE,Color.WHITE,Color.WHITE,Color.WHITE)
+	node.add_child(lawn.node(turf))
+	# The last of the sun, then the first stars.
+	sheet(0,1.4,-17,46,5.2,"ff9a5c","d9688a")
+	sheet(0,6.0,-17,46,4.0,"d9688a","4b4a8c")
+	sheet(0,11.0,-17,46,6.0,"4b4a8c","14163a")
+	for i in 34: lit(rng.randf_range(-17,17),rng.randf_range(7.4,12.5),-16.8,0.05,0.05,"ffffff",rng.randf_range(0.2,0.8))
+	# Trees over the fence, and a pole with its wires.
+	for i in 9:
+		var x:float=-13.5+i*3.3+rng.randf_range(-0.7,0.7)
+		var h:=rng.randf_range(3.4,5.2)
+		var tone:=Color("2f4d33").lerp(Color("4a4650"),rng.randf()*0.55)
+		box(x,h*0.35,-13.4,0.3,h*0.7,0.3,"2a2028")
+		for j in 6: leaves(x+rng.randf_range(-0.9,0.9),h+rng.randf_range(-0.8,0.7),-13.1+j*0.04,rng.randf_range(0.8,1.35),tone.lightened(rng.randf()*0.12))
+	var near:float=[-6.9,6.7,6.9,-6.7][side]
+	box(near,3.6,-11.0,0.17,7.2,0.17,"33262a")
+	for y in [6.4,6.9]:
+		box(near,y,-11.0,1.7,0.09,0.1,"33262a")
+		box(0,y+0.1,-11.05,46,0.018,0.02,"1f1a26")
+	if side==0: house(node)
+	else: fence(side)
+	match side:
+		1: garage(node)
+		2: basket()
+		3: shed()
+	# Bulbs on a cable all the way round.
+	for s in [-1,1]:
+		box(s*7.3,1.9,-7.3,0.1,3.8,0.1,"4c382c")
+		for i in 14:
+			var t:=i/13.0
+			var x:float=s*7.3*t
+			var y:=3.75-0.8*sin(PI*t)
+			lit(x,y,-7.2,0.1,0.13,["ffe2a0","ffd07a","fff0cc"][i%3],1.0)
+			halo(x,y,-7.15,0.36,"ffb35a",0.3)
+	# What people brought along.
+	for k in [-1,1]:
+		var x:float=k*(4.9+0.5*rng.randf())
+		if (side+int(k>0))%2==0:
+			box(x,0.27,-6.1,0.85,0.5,0.5,["2f73a8","b03a2a"][side/2],1.0)
+			box(x,0.55,-6.1,0.89,0.08,0.54,"e9e6da")
+		else:
+			for m in [-0.27,0.27]:
+				for z in [-6.35,-5.95]: box(x+m,0.25,z,0.04,0.5,0.04,"c9ced6")
+			box(x,0.48,-6.15,0.6,0.05,0.46,"3b8f7c")
+			box(x,0.82,-6.38,0.6,0.5,0.04,"3b8f7c")
+	for i in 16:
+		var x:=rng.randf_range(-8.6,8.6)
+		for j in 4: tuft(x+rng.randf_range(-0.22,0.22),-7.75+rng.randf()*0.35,rng.randf_range(0.18,0.42))
+	people(2,-5.2,0.62,5.4,0.1,"ffb070",0.62)
+
+func leaves(x:float,y:float,z:float,r:float,c:Color):
+	var turn:=rng.randf()*TAU
+	for i in 9:
+		var a:=turn+TAU*i/9.0
+		var b:=turn+TAU*(i+1)/9.0
+		for p in [Vector2.ZERO,Vector2.from_angle(a)*(0.86+0.14*(i%2)),Vector2.from_angle(b)*(0.86+0.14*((i+1)%2))]:
+			batch.at.append(Vector3(x+p.x*r,y+p.y*r*0.8,z))
+			batch.ink.append(c.lightened(maxf(0,p.y)*0.16).darkened(maxf(0,-p.y)*0.3))
+
+func tuft(x:float,z:float,h:float):
+	var lean:=rng.randf_range(-0.12,0.12)
+	for p in [Vector3(x-0.035,0,z),Vector3(x+lean,h,z),Vector3(x+0.035,0,z)]:
+		batch.at.append(p)
+		batch.ink.append(Color("7d9a4c") if p.y>0 else Color("33502c"))
+
+func fence(side:int):
+	for i in 42:
+		var x:=-9.2+i*0.445
+		var h:=1.95+rng.randf_range(-0.05,0.06)
+		if side==3 and i==29: h=1.2
+		var tone:=Color("7b5337").darkened(rng.randf()*0.28).lerp(Color("6f6a66"),rng.randf()*0.35)
+		sheet(x,h/2,-8.2+0.012*(i%2),0.42,h,tone.darkened(0.42),tone)
+		batch.at.append_array([Vector3(x-0.21,h,-8.2),Vector3(x,h+0.12,-8.2),Vector3(x+0.21,h,-8.2)])
+		batch.ink.append_array([tone,tone.lightened(0.08),tone])
+	for y in [0.5,1.55]: box(0,y,-8.15,18.8,0.1,0.05,"5a3c29")
+
+# The back of the house: boards, kitchen light, a porch with people on it.
+func house(node:Node3D):
+	var wide:=5.6
+	for r in 17:
+		var tone:=Color("9db3b0").darkened(rng.randf()*0.07)
+		sheet(0,0.35+r*0.24,-8.8,wide*2,0.225,tone.darkened(0.22),tone)
+	box(0,2.3,-8.9,wide*2,4.3,0.1,"4d5d60")
+	for s in [-1,1]:
+		var a:=Color("5a3a3c")
+		quad(batch,Vector3(s*(wide+0.6),4.2,-8.6),Vector3(0,6.3,-8.6),Vector3(0,6.05,-8.6),Vector3(s*(wide+0.6),3.95,-8.6),a.lightened(0.2),a.lightened(0.2),a,a)
+		batch.at.append_array([Vector3(s*wide,4.15,-8.75),Vector3(0,6.05,-8.75),Vector3(0,4.15,-8.75)])
+		for i in 3: batch.ink.append(Color("8aa09e"))
+		fence_piece(s)
+	for k in [-3.7,3.5]:
+		box(k,2.35,-8.72,1.9,1.35,0.08,"eee9da")
+		lit(k,2.35,-8.66,1.7,1.15,"ffc873",0.3)
+		box(k,2.35,-8.64,0.06,1.2,0.03,"eee9da")
+		box(k,2.35,-8.64,1.75,0.06,0.03,"eee9da")
+		halo(k,2.3,-8.55,2.1,"ffb35a",0.12)
+	lit(0,5.0,-8.7,0.62,0.62,"ffcf8a",0.32)
+	box(0,1.55,-8.72,1.2,2.4,0.08,"eee9da")
+	lit(0,1.6,-8.66,1.0,2.15,"ffcf8a",0.32)
+	box(0.0,0.75,-8.64,1.0,0.45,0.03,"8d5a3a")
+	box(0,3.05,-8.4,2.2,0.12,0.9,"5a3a3c")
+	halo(0,2.75,-8.3,1.2,"ffd68a",0.5)
+	# Porch and steps.
+	box(0,0.2,-8.3,6.6,0.4,0.9,"8a5f42",1.1)
+	for i in 14: box(-3.2+i*0.49,0.2,-7.84,0.03,0.4,0.02,"4c3123")
+	box(0,0.12,-7.7,1.8,0.24,0.4,"7a5238",1.1)
+	for i in 5: fans.add(Vector3([-2.9,-2.2,-1.35,1.4,2.5][i],-0.36,-8.1),[2,9,5,13,7][i],Color("ffd9a6")*0.8,rng.randf())
+	board(node,"NO PARKING  /  FIGHT NIGHT",0,3.62,-8.7,0.32,"3a2a24")
+
+func fence_piece(s:int):
+	for i in 9:
+		var x:=s*(5.9+i*0.42)
+		var tone:=Color("7b5337").darkened(rng.randf()*0.28)
+		sheet(x,0.98,-8.2,0.4,1.95,tone.darkened(0.42),tone)
+
+func garage(node:Node3D):
+	for r in 12:
+		var tone:=Color("b99a78").darkened(rng.randf()*0.06)
+		sheet(1.2,0.14+r*0.26,-8.05,5.2,0.245,tone.darkened(0.2),tone)
+	box(1.2,3.2,-8.0,5.7,0.2,0.5,"4a3034")
+	for r in 5:
+		box(1.2,0.32+r*0.5,-7.97,3.9,0.47,0.05,"d8d2c2",0.92)
+		for i in 4: box(-0.26+i*0.97,0.32+r*0.5,-7.94,0.8,0.3,0.02,"c4bdab",0.95)
+	board(node,"WARD NINE",1.2,1.7,-7.9,0.82,"2f6d8c",Color("e9e6da"))
+	lit(1.2,2.92,-7.7,0.3,0.12,"fff0cc",1.0)
+	halo(1.2,2.85,-7.6,1.4,"ffd68a",0.45)
+
+func basket():
+	box(0,2.1,-7.9,0.12,4.2,0.12,"5b606c")
+	box(0,3.95,-7.7,1.75,1.1,0.05,"e9e6da")
+	for e in [-1,1]:
+		box(e*0.3,3.8,-7.66,0.04,0.42,0.02,"b03a2a")
+		box(0,3.8+e*0.2,-7.66,0.62,0.04,0.02,"b03a2a")
+	for i in 8:
+		var a:=PI*i/7.0
+		box(-0.24*cos(a),3.5,-7.5+0.2*sin(a),0.09,0.035,0.06,"e0632a")
+		box(-0.2*cos(a),3.3,-7.5+0.16*sin(a),0.015,0.36,0.015,"e9e6da")
+
+# A shed, and the grill going in front of it.
+func shed():
+	for i in 11: sheet(-3.7+i*0.3,1.2,-7.95,0.285,2.4,Color("3d5b4a").darkened(0.3+0.05*(i%2)),Color("55785f").darkened(0.05*(i%2)))
+	box(-2.2,2.5,-7.8,3.7,0.16,0.7,"3a2a2c")
+	box(-2.2,1.0,-7.92,0.95,1.95,0.04,"2c4236")
+	for x in [2.6,3.3]: box(x,0.4,-6.9,0.05,0.8,0.05,"17181d")
+	box(2.95,0.92,-6.9,1.05,0.34,0.5,"1c1e25",1.2)
+	lit(2.95,1.02,-6.62,0.86,0.08,"ff7a2c",1.0)
+	halo(2.95,1.1,-6.55,0.95,"ff5a1c",0.42)
+	fans.add(Vector3(3.9,-0.62,-6.9),3,Color("ffc890")*0.85,0.3)
 
 func vein(x0:float,y0:float,x1:float,y1:float,z:float):
 	# One vein through the marble.

@@ -79,6 +79,7 @@ func setup(cfg: ConfigFile):
 	for id in saved:
 		if saved[id].has("peer"): peers[id] = saved[id]
 	if secret != "": me = address(secret)
+	relabel()
 	var file = ConfigFile.new()
 	if Keep.open(file, store):
 		for id in peers: chats[id] = file.get_value("chats", id, [])
@@ -127,6 +128,48 @@ static func secret_of(value: String) -> String:
 static func random(bytes: int) -> String:
 	return Crypto.new().generate_random_bytes(bytes).hex_encode()
 
+# ---- Names -----------------------------------------------------------------
+# Nobody keeps a list of names, so two people can pick the same one. What
+# cannot be the same is the id behind it, so a short tag is made from that, and
+# whoever shares a name with somebody else here is shown with it.
+
+static func tag_of(peer: String) -> String:
+	const SIGNS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+	var out := "#"
+	var raw := ("tag:" + peer).sha256_buffer()
+	for i in 4: out += SIGNS[(raw[i * 2] * 256 + raw[i * 2 + 1]) % SIGNS.length()]
+	return out
+
+# A name somebody gave. The # belongs to the tag.
+static func person(value) -> String:
+	return clean(value).replace("#", "").strip_edges()
+
+# Names that look alike count as the same.
+static func fold(who: String) -> String:
+	var out := ""
+	for c in who.to_lower():
+		if c in " .,_-'!*|~": continue
+		out += {"0": "o", "1": "l", "i": "l", "5": "s", "3": "e", "4": "a", "$": "s", "@": "a"}.get(c, c)
+	return out
+
+# others: [[name, peer]]
+static func apart(who: String, peer: String, others: Array) -> String:
+	for o in others:
+		if o[1] != peer and fold(o[0]) == fold(who): return who + " " + tag_of(peer)
+	return who
+
+func everybody() -> Array:
+	var out := [[nickname, me]]
+	for id in peers: out.append([peers[id].get("plain", peers[id].name), peers[id].peer])
+	return out
+
+func relabel():
+	var all := everybody()
+	for id in peers:
+		var p = peers[id]
+		p.plain = p.get("plain", p.name)
+		p.name = apart(p.plain, p.peer, all)
+
 func shown_code() -> String:
 	return code.left(4) + " " + code.substr(4)
 
@@ -160,12 +203,14 @@ func disable():
 	message("You’re offline. Friends can’t reach you until you go online.")
 
 func rename_player(value: String):
-	var name_text := clean(value)
+	var name_text := person(value)
 	if name_text.is_empty(): return message("Enter a display name.")
 	nickname = name_text
+	relabel()
 	save()
 	tick = 0
-	message("Display name saved.")
+	var twin := apart(nickname, me, everybody()) != nickname
+	message("Saved. A friend has that name too, so you show up as %s %s next to them." % [nickname, tag_of(me)] if twin else "Display name saved.")
 
 # Friends get the picture when they come online and when it changes.
 func change_picture(value: String):
@@ -265,7 +310,7 @@ func answer(id: String, yes: bool):
 	if not incoming.has(id): return
 	var p = incoming[id]
 	incoming.erase(id)
-	if yes: befriend(id, p.peer, p.key, p.name)
+	if yes: befriend(id, p.peer, p.key, p.name.get_slice(" #", 0))
 	else: refused[id] = true
 	post(p.peer, id, p.key, {type = "accept" if yes else "decline"})
 	message("You and " + p.name + " are friends now." if yes else "Request declined.")
@@ -275,7 +320,8 @@ func befriend(id: String, peer: String, key: String, who: String):
 		if peers[other].peer == peer: peers.erase(other)
 	for other in outgoing.keys():
 		if outgoing[other].peer == peer: outgoing.erase(other)
-	peers[id] = {name = who, peer = peer, key = key}
+	peers[id] = {name = who, plain = who, peer = peer, key = key}
+	relabel()
 	if not chats.has(id): chats[id] = []
 	wanted = true
 	save()
@@ -340,7 +386,7 @@ func receive(src, payload, now: int):
 		var o = outgoing[id]
 		var reply_note := unseal(o.key, src, me, payload)
 		if reply_note.get("type") == "accept":
-			var who := clean(reply_note.get("name"))
+			var who := person(reply_note.get("name"))
 			outgoing.erase(id)
 			befriend(id, src, o.key, who if who != "" else "Player")
 			message(peers[id].name + " accepted. You’re friends now.")
@@ -359,7 +405,7 @@ func receive(src, payload, now: int):
 func receive_ask(src: String, p: Dictionary):
 	var id = p.get("id")
 	var key = p.get("key")
-	var who := clean(p.get("name"))
+	var who := person(p.get("name"))
 	if not id is String or id.length() != 32 or not id.is_valid_hex_number() or not key is String or key.length() != 64 or who == "": return
 	if peers.has(id):
 		# They missed our answer.
@@ -374,8 +420,8 @@ func receive_ask(src: String, p: Dictionary):
 			return answer(id, true)
 	for other in incoming:
 		if incoming[other].peer == src: return
-	incoming[id] = {name = who, peer = src, key = key}
-	message(who + " wants to be friends.")
+	incoming[id] = {name = apart(who, src, everybody()), peer = src, key = key}
+	message(incoming[id].name + " wants to be friends.")
 
 func heard(id: String, p: Dictionary, now: int):
 	var kind = p.get("type")
@@ -388,11 +434,12 @@ func heard(id: String, p: Dictionary, now: int):
 		seen.erase(id)
 		changed.emit()
 		return
-	var who := clean(p.get("name"))
+	var who := person(p.get("name"))
 	var fresh := not seen.has(id)
 	var redraw := fresh
-	if who != "" and peers[id].name != who:
-		peers[id].name = who
+	if who != "" and peers[id].get("plain", peers[id].name) != who:
+		peers[id].plain = who
+		relabel()
 		save()
 		redraw = true
 	if fresh: seen[id] = {time = now, game = "", party = 0}

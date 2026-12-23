@@ -76,7 +76,7 @@ func follow_knock(delta:float):
 		return
 	clock+=delta
 	var steps:=minf(delta*60.0,4.0)
-	mix=move_toward(mix,1.0 if clock<0.95 else 0.0,steps*(0.17 if clock<0.95 else 0.017))
+	mix=move_toward(mix,1.0 if clock<0.55 else 0.0,steps*(0.17 if clock<0.55 else 0.032))
 	var w:=smoothstep(0,1,mix)
 	if mix<=0.0:
 		hit=false

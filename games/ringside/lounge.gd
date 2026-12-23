@@ -47,6 +47,11 @@ func who(corner:int) -> String:
 func here(corner:int) -> bool:
 	return sees[corner].get("here",false) if watching() else corner==side() or their_here
 
+# The fighter select belongs to the one who leads the match. Until they are at
+# the ring, the others see the waiting page.
+func leader_away() -> bool:
+	return inside and not creator() and not here(0)
+
 func locked(corner:int) -> bool:
 	return sees[corner].get("lock",false) if watching() else (lock if corner==side() else their_lock)
 
@@ -80,7 +85,7 @@ func join(which):
 		if fresh:
 			fresh=false
 			pick=scene.circuit.picks[0]
-			if pick==CHAMPION or pick>=R.COUNT: pick=0
+			if pick==CHAMPION or not R.exists(pick): pick=0
 			arena=scene.circuit.arena
 		send()
 	elif was:
@@ -93,10 +98,14 @@ func send():
 	if watching(): return room.tell({here=not kept.is_empty()})
 	var made=null
 	if pick>=R.CUSTOM: made={name=R.custom(pick).name,look=R.custom(pick).look}
-	room.tell({here=inside,lock=lock,pick=pick,made=made,stage=stage,rules=rules,arena=arena})
+	room.tell({here=inside,lock=lock,pick=pick,made=made,stage=stage,rules=rules,arena=arena,feel=scene.circuit.feel if creator() else 0})
 
 func whole(v,limit:int) -> bool:
 	return typeof(v) in [TYPE_INT,TYPE_FLOAT] and v==floorf(v) and v>=0 and v<limit
+
+# Everybody from CUSTOM on travels as data, so the number only has to be one.
+func fits(v) -> bool:
+	return whole(v,R.MADE*10) and int(v)!=CHAMPION
 
 func hear(d:Dictionary):
 	if d.is_empty():
@@ -104,7 +113,7 @@ func hear(d:Dictionary):
 		their_here=false
 		their_lock=false
 	else:
-		if not whole(d.get("pick"),R.COUNT) or int(d.pick)==CHAMPION or not d.get("here") is bool or not d.get("lock") is bool: return
+		if not fits(d.get("pick")) or not d.get("here") is bool or not d.get("lock") is bool: return
 		if int(d.pick)>=R.CUSTOM and not R.seat(1-side(),d.get("made")): return
 		var came:bool=d.here and not their_here
 		their_pick=int(d.pick)
@@ -112,6 +121,7 @@ func hear(d:Dictionary):
 		their_lock=d.lock and d.here
 		if not creator() and whole(d.get("rules"),3) and whole(d.get("arena"),V.NAMES.size()) and whole(d.get("stage"),2):
 			rules=int(d.rules)
+			if whole(d.get("feel"),3): scene.circuit.feel=int(d.feel)
 			arena=int(d.arena)
 			stage=int(d.stage)
 		if came and not inside and kept.is_empty() and not room.in_fight() and scene.launcher: scene.launcher.note.call("is ready to fight. Pick ONLINE in the main menu.")
@@ -121,11 +131,12 @@ func hear(d:Dictionary):
 func see(corner:int,d:Dictionary):
 	if d.is_empty(): sees[corner]={}
 	else:
-		if not whole(d.get("pick"),R.COUNT) or int(d.pick)==CHAMPION or not d.get("here") is bool or not d.get("lock") is bool: return
+		if not fits(d.get("pick")) or not d.get("here") is bool or not d.get("lock") is bool: return
 		if int(d.pick)>=R.CUSTOM and not R.seat(corner,d.get("made")): return
 		sees[corner]={pick=int(d.pick),here=d.here,lock=d.lock and d.here}
 		if corner==0 and whole(d.get("rules"),3) and whole(d.get("arena"),V.NAMES.size()) and whole(d.get("stage"),2):
 			rules=int(d.rules)
+			if whole(d.get("feel"),3): scene.circuit.feel=int(d.feel)
 			arena=int(d.arena)
 			stage=int(d.stage)
 	show_page()
@@ -145,7 +156,7 @@ func enter(why:=""):
 	if not room: return
 	scene.main_menu()  # puts our own settings back if they were away
 	var c=scene.circuit
-	kept={picks=c.picks.duplicate(),arena=c.arena,speed=c.speed,path=c.path,rules=menu.rules,bare=menu.bare}
+	kept={feel=c.feel,picks=c.picks.duplicate(),arena=c.arena,speed=c.speed,path=c.path,rules=menu.rules,bare=menu.bare}
 	c.path=""          # nothing of this goes into our own save
 	inside=true
 	lock=false
@@ -168,6 +179,7 @@ func leave():
 	c.speed=kept.speed
 	c.path=kept.path
 	menu.rules=kept.rules
+	scene.circuit.feel=kept.feel
 	menu.bare=kept.bare
 	kept={}
 	for f in [scene.a,scene.b]: f.visible=true
@@ -183,12 +195,14 @@ func shown(corner:int) -> int:
 func show_page(now:=false):
 	if not inside or room.in_fight(): return
 	var page:="arena" if stage==1 and (lock or watching()) else "roster"
+	if leader_away(): page="wait"
 	menu.roster_side=maxi(0,side())
 	menu.cursor=[shown(0),shown(1)]
 	scene.circuit.arena=arena
 	if menu.rules!=rules or menu.bare!=(rules!=0): menu.change_rules(rules-menu.rules)
 	if menu.page!=page or now: menu.turn_to(page)
-	if page=="roster":
+	if page=="wait": menu.empty_ring(arena)
+	elif page=="roster":
 		scene.set_venue(arena)
 		menu.dress_up()
 	else:
@@ -198,15 +212,14 @@ func show_page(now:=false):
 	menu.queue_redraw()
 
 func move(way:Vector2i):
-	if watching(): return
+	if watching() or menu.page=="wait": return
 	if menu.page=="roster":
 		if lock: return
-		var next:=posmod(pick+way.x+10*way.y,R.COUNT)
-		if next==CHAMPION: next=posmod(next+(way.x if way.x else 1),R.COUNT)
-		choose(next)
+		choose(R.walk(pick,way,func(i): return i==CHAMPION))
 	elif creator():
 		if way.x: arena=posmod(arena+way.x,V.NAMES.size())
-		else: rules=posmod(rules+way.y,3)
+		elif way.y>0: rules=posmod(rules+1,3)
+		else: scene.circuit.feel=posmod(scene.circuit.feel+1,3)
 		menu.age=0.12
 		menu.pulse=1.0
 		show_page()
@@ -223,7 +236,7 @@ func choose(next:int):
 
 func confirm():
 	menu.notice=""
-	if watching(): return
+	if watching() or menu.page=="wait": return
 	if menu.page=="roster":
 		if lock: return
 		lock=true
@@ -238,7 +251,7 @@ func confirm():
 		var both:=[0,0]
 		both[side()]=pick
 		both[1-side()]=their_pick
-		room.go({picks=both,made=made,rules=rules,arena=arena,show=DisplayServer.get_name()!="headless"})
+		room.go({picks=both,made=made,rules=rules,arena=arena,feel=scene.circuit.feel,show=DisplayServer.get_name()!="headless"})
 
 func back():
 	menu.notice=""
@@ -259,7 +272,7 @@ func play(setup:Dictionary) -> bool:
 	if not whole(setup.get("rules"),3) or not whole(setup.get("arena"),V.NAMES.size()): return false
 	var corners:=[0,0]
 	for i in 2:
-		if not whole(picks[i],R.COUNT) or int(picks[i])==CHAMPION: return false
+		if not fits(picks[i]): return false
 		corners[i]=int(picks[i])
 		if corners[i]<R.CUSTOM: continue
 		# Both consoles stand the same two fighters in the same seats.
@@ -277,6 +290,7 @@ func play(setup:Dictionary) -> bool:
 	scene.circuit.picks=corners
 	scene.circuit.arena=arena
 	scene.circuit.speed=100
+	scene.circuit.feel=int(setup.feel) if whole(setup.get("feel"),3) else 0
 	scene.start_match(2,rules!=0)
 	scene.show_ticks=0
 	if setup.get("show")==true: scene.open_show()

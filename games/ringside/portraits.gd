@@ -26,7 +26,7 @@ func want(list:Array):
 	set_process(not queue.is_empty() or busy>=0)
 
 func want_all():
-	want(range(Roster.COUNT))
+	want(Roster.line())
 
 func build():
 	room=SubViewport.new()
