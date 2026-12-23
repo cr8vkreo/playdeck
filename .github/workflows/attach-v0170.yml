@@ -1,0 +1,37 @@
+name: Attach verified CR8V Station 0.17.0 downloads
+on:
+  push:
+    branches: ['artifacts/0.17.0']
+    paths: ['.github/workflows/attach-v0170.yml']
+permissions:
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'cr8vkreo/playdeck'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 086c7f48b23ba5837fa08e9137dbbc9ef18f96dc
+          persist-credentials: false
+      - name: Verify files and add missing release assets
+        working-directory: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          echo '6c38b15437751ba67c351ad792e35b17b9047569e921c868561a344acc8400e3  SHA256.txt' | sha256sum -c -
+          sha256sum -c SHA256.txt
+          tag=v0.17.0
+          test "$(gh api repos/cr8vkreo/playdeck/releases/tags/$tag --jq '.id')" = 494572345
+          gh api repos/cr8vkreo/playdeck/releases/tags/$tag > "$RUNNER_TEMP/before.json"
+          for f in Playdeck-Android.apk CR8V-Station*.tar.gz Ringside-* Station-*.zip SHA256.txt; do
+            digest="sha256:$(sha256sum "$f" | cut -d' ' -f1)"
+            existing=$(jq -r --arg f "$f" '.assets[] | select(.name==$f) | .digest' "$RUNNER_TEMP/before.json")
+            if [ -n "$existing" ]; then
+              test "$existing" = "$digest"
+            else
+              gh release upload "$tag" "$f" --repo cr8vkreo/playdeck
+            fi
+          done
