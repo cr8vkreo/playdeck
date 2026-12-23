@@ -30,8 +30,10 @@ one=$(look 'b[0]["build"]'); run "Darius:AAAABBBBCCCC:*
 Mike:AAAABBBBDDDD:toy,other" > "$T/log"; ok "running again changes nothing" '[ "$(look "b[0][\"build\"]")" = "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
 g checkout -q beta/Mike; echo '; newer' >> games/toy/Ring.tscn; g commit -qam three; git push -q origin beta/Mike; g checkout -q main
 run "" >/dev/null; ok "a new change gets a higher build" '[ "$(look "b[0][\"build\"]")" -gt "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
-ln -s /etc/hostname games/toy/leak.txt; g checkout -qb beta/evil; g add -A; g commit -qm link; git push -q origin beta/evil; g checkout -q main; rm -f games/toy/leak.txt
-run "" >/dev/null 2>&1; ok "a link never reads this machine" '! grep -aq "$(cat /etc/hostname)" "$T"/out/decks/*evil*.deck 2>/dev/null'
+echo '; released' >> games/other/Ring.tscn; g commit -qam release; git push -q origin main; git clone -q --depth 1 "file://$T/origin.git" "$T/thin"; cp tools/betas.py "$T/thin/tools/"
+(cd "$T/thin" && run "" >/dev/null); ok "a game only main moved on with is no beta" '[ "$(look "[x[\"id\"] for x in b]==[\"toy__mike\"]")" = True ]'
+echo not-for-anybody > "$T/private"; ln -s "$T/private" games/toy/leak.txt; g checkout -qb beta/evil; g add -A; g commit -qm link; git push -q origin beta/evil; g checkout -q main; rm -f games/toy/leak.txt
+run "" >/dev/null 2>&1; ok "the link itself did reach the test" 'git cat-file -e beta/evil:games/toy/leak.txt'; ok "a link never reads this machine" 'for d in "$T"/out/decks/*evil*.deck; do [ ! -f "$d" ] || ! unzip -p "$d" 2>/dev/null | grep -q not-for-anybody; done'
 run "Mike:short:*" > "$T/log" 2>&1; ok "a short code is refused, and not repeated" '[ $? != 0 ] || grep -q "line 1" "$T/log" && ! grep -q short: "$T/log"'
 git push -q origin :beta/Mike :beta/evil; run "" >/dev/null; ok "a removed branch takes its beta along" '[ "$(look "b==[]")" = True ] && [ -z "$(ls "$T/out/decks")" ]'
 cd "$ROOT"; echo "FAILURES $bad"; exit $((bad>0))

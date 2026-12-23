@@ -177,6 +177,10 @@ That is a name, a code of at least 12 letters and numbers, and the games they ma
 4. `python3 tools/bring.py THE.zip --take ring.gd,sfx` merges just the parts you like. Where both changed the same lines, both stay in the file, marked, to choose from.
 5. Raise version and build in `game.json`, test, push. Delete the branch `beta/mike` and the beta goes away.
 
+### CR8V Clash, the platform fighter
+
+It lives on the branch `beta/next` in `games/clash` and nowhere else, so only people who see betas get it: Options, **Developer**, **Beta builds**. Push to that branch and the beta updates. A game that only `main` has moved on with is never published as a beta by mistake. To check it: `check_clash.gd` in that folder tests every mechanic. To give it to everybody, merge the branch into `main`.
+
 ### A developer with one game of their own
 
 Do **not** make developers collaborators of this repository: whoever can push here can change the publishing steps and reach the signing key. Instead each has a repository of their own with just their game, and `developers.json` here lists it:

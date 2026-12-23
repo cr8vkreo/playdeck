@@ -5,8 +5,8 @@
 OUT is the checkout of the updates branch, after publish.py. Betas come from
 two places:
 
-  * every branch beta/NAME of this repository, for each game that differs
-    from main;
+  * every branch beta/NAME of this repository, for each game it changed.
+    A game main has moved on with since is not a beta;
   * every line of developers.json: a developer's own repository with one game
     in it. They can change that repository as they like and nothing else:
     no keys, no other game, and never the version players have.
@@ -53,10 +53,19 @@ def people(text):
     if len({p['hash'] for p in out}) != len(out): raise SystemExit('::error::DEVELOPERS: two people have the same code.')
     return out
 
+def past(folder, tree):
+    """Whether main had this very version of the folder before."""
+    for c in git('log', '--format=%H', '--', folder).split():
+        try:
+            if git('rev-parse', f'{c}:{folder}') == tree: return True
+        except subprocess.CalledProcessError: pass
+    return False
+
 def found(tmp):
     """(game folder, short name, label, minute of the last change) of every beta."""
     out = []
     heads = git('ls-remote', '--heads', 'origin', 'refs/heads/beta/*').splitlines()
+    if heads and git('rev-parse', '--is-shallow-repository') == 'true': git('fetch', '-q', '--unshallow', 'origin')
     for line in heads:
         branch = line.split('refs/heads/')[1]; slug = SLUG.sub('', branch[5:].lower())[:14]
         if not slug: continue
@@ -67,6 +76,7 @@ def found(tmp):
                 folder = spec.parent.relative_to(here).as_posix()
                 try: same = git('rev-parse', f'HEAD:{folder}') == git('rev-parse', f'{commit}:{folder}')
                 except subprocess.CalledProcessError: same = False      # a new game
+                if not same and past(folder, git('rev-parse', f'{commit}:{folder}')): continue      # main has moved on, the branch never touched it
                 if not same: out.append((spec.parent, slug, 'BETA' if slug in ('beta', 'next') else branch[5:].upper(), at, None))
         except Exception as e: print(f'::warning::Skipped branch {branch}: {type(e).__name__}')
     listed = ROOT / 'developers.json'
