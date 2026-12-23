@@ -1112,7 +1112,6 @@ func physics():
 func travel():
 	was = pos
 	var go := v + kv
-	if ground and plat >= 0: go += world.drift_of(plat)
 	var parts := maxi(1, int(ceilf(go.length() / 2.0)))
 	for i in parts:
 		var from := pos

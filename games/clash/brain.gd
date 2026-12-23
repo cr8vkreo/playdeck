@@ -156,7 +156,7 @@ func act(f, what: String, way: float):
 			stick = Vector2(way * 0.9, 0)
 		"special":
 			stick = [Vector2(way, 0), Vector2(0, -1)][luck.randi() % 2]
-			if stick.x and absf(f.pos.x + way * 60) > 80: stick = Vector2(0, -1)
+			if stick.x and absf(f.pos.x + way * 60) > f.world.stage.solid[0][1] - 4: stick = Vector2(0, -1)
 			press |= Fighter.B
 	wait = 6
 

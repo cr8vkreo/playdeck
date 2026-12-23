@@ -1,0 +1,40 @@
+extends Node
+# Pictures of the fighters for cards and panels, taken once by the game itself.
+const World = preload("world.gd")
+const Body = preload("body.gd")
+const SIZE := Vector2i(360, 440)
+var made := {}
+
+func of(id: String, coat := 0) -> Texture2D:
+	var tag := id + str(coat)
+	if made.has(tag): return made[tag]
+	made[tag] = null
+	if DisplayServer.get_name() == "headless": return null
+	var room := SubViewport.new()
+	room.size = SIZE
+	room.own_world_3d = true
+	room.transparent_bg = true
+	room.msaa_3d = Viewport.MSAA_4X
+	room.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(room)
+	var w := World.new()
+	w.setup("apex", [id])
+	var f = w.fighters[0]
+	f.pos = Vector2.ZERO
+	f.face = 1
+	var b := Body.new()
+	room.add_child(b)
+	b.setup(f, coat)
+	b.skin.set_shader_parameter("sun", Vector3(-0.5, 0.7, 0.6))
+	b.mood.mad = 0.6
+	for i in 50: b.show_frame()
+	var h: float = f.kit.h
+	var cam := Camera3D.new()
+	cam.fov = 18
+	room.add_child(cam)
+	var at := Vector3({kite = 0.6, brick = 0.9, sable = 1.0, juno = 0.5}[id], h * {kite = 0.74, brick = 0.72, sable = 0.76, juno = 0.72}[id], 0)
+	cam.position = at + Vector3(h * 0.35, h * 0.02, h * {kite = 1.95, brick = 2.3, sable = 1.95, juno = 2.05}[id])
+	cam.look_at(at)
+	cam.make_current()
+	made[tag] = room.get_texture()
+	return made[tag]

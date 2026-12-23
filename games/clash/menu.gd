@@ -45,9 +45,9 @@ func first():
 
 func page() -> Dictionary:
 	match name():
-		"main": return {title = "CR8V CLASH", sub = "EARLY BETA   ·   every mechanic, four fighters"}
-		"versus": return {title = "VERSUS", sub = "Up to four, by hand or by computer", tall = 40.0}
-		"train": return {title = "TRAINING", sub = "Pick two and try things"}
+		"main": return {title = ""}
+		"versus": return {title = "VERSUS", sub = "Up to four, by hand or by computer", tall = 40.0, seats = 4}
+		"train": return {title = "TRAINING", sub = "Pick two and try things", seats = 2}
 		"pause": return {title = "PAUSED"}
 		"lab": return {title = "TRAINING", sub = "Paused"}
 		"tech": return {title = "TECHNIQUES", sub = "What to press and what it is for", tall = 36.0, card = true}

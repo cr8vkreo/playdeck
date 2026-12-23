@@ -2,9 +2,8 @@ extends RefCounted
 # The stage, the shots and who hits whom. Pure numbers, like fighter.gd.
 const Fighter = preload("fighter.gd")
 const STAGES := {
-	rooftops = {name = "ROOFTOPS", line = "Three awnings over the city", solid = [[-68.0, 68.0, 0.0, -34.0]], thin = [[-57.0, -20.0, 27.0], [20.0, 57.0, 27.0], [-18.8, 18.8, 54.0]], blast = [-222.0, 222.0, -110.0, 200.0]},
-	slab = {name = "THE SLAB", line = "Nothing but floor", solid = [[-85.0, 85.0, 0.0, -30.0]], thin = [], blast = [-245.0, 245.0, -140.0, 188.0]},
-	overpass = {name = "OVERPASS", line = "Two ledges, and a lift that never stops", solid = [[-64.0, 64.0, 0.0, -46.0]], thin = [[-58.0, -28.0, 23.0], [28.0, 58.0, 23.0], [-15.0, 15.0, 40.0]], lift = 2, blast = [-224.0, 224.0, -91.0, 200.0]}}
+	apex = {name = "THE APEX", line = "Nothing but floor. No ledges, no excuses.", solid = [[-85.0, 85.0, 0.0, -30.0]], thin = [], blast = [-245.0, 245.0, -140.0, 188.0]},
+	terrace = {name = "SKY TERRACE", line = "Three ledges over the clouds", solid = [[-68.0, 68.0, 0.0, -34.0]], thin = [[-57.0, -20.0, 27.0], [20.0, 57.0, 27.0], [-18.8, 18.8, 54.0]], blast = [-222.0, 222.0, -110.0, 200.0]}}
 const START := [-38.0, 38.0, -14.0, 14.0]
 var stage: Dictionary
 var id := ""
@@ -14,7 +13,6 @@ var events: Array = []       # what happened this frame, for eyes and ears
 var frame := 0
 var clock := 0               # frames left, 0 for no limit
 var thin: Array = []
-var moved: Array = []        # how far each platform went this frame
 var done := false
 var training := false
 
@@ -22,7 +20,6 @@ func setup(stage_id: String, who: Array, stocks := 4, minutes := 8):
 	id = stage_id
 	stage = STAGES[id]
 	thin = stage.thin.duplicate(true)
-	for p in thin: moved.append(Vector2.ZERO)
 	clock = minutes * 3600
 	for i in who.size():
 		var f := Fighter.new()
@@ -39,7 +36,6 @@ func step(pads: Array):
 	if clock > 0:
 		clock -= 1
 		if clock == 0: done = true
-	if stage.has("lift"): lift()
 	# Who acts first changes every frame, so no seat has an edge.
 	var order := fighters.duplicate()
 	if frame % 2: order.reverse()
@@ -51,17 +47,6 @@ func step(pads: Array):
 	strikes()
 	bounds()
 	shove()
-
-func lift():
-	var i: int = stage.lift
-	var w := frame * TAU / 1200.0
-	var p := Vector2(sin(w) * 26.0, 40.0 + cos(w * 2.0) * 9.0)
-	var old := Vector2((thin[i][0] + thin[i][1]) / 2.0, thin[i][2])
-	moved[i] = p - old if frame > 1 else Vector2.ZERO
-	thin[i] = [p.x - 15.0, p.x + 15.0, p.y]
-	if frame == 1: return
-
-func drift_of(i: int) -> Vector2: return moved[i]
 
 # ---- The stage -------------------------------------------------------------
 func stands(f) -> bool:
@@ -85,7 +70,7 @@ func floor_under(f, from: Vector2) -> int:
 	for i in thin.size():
 		var p: Array = thin[i]
 		if i == f.drop or f.stick.y <= -0.66 and f.state in [Fighter.AIR, Fighter.HELPLESS] and f.tap_y > 3: continue
-		if f.pos.x >= p[0] and f.pos.x <= p[1] and from.y >= p[2] - moved[i].y - 0.01 and f.pos.y <= p[2]:
+		if f.pos.x >= p[0] and f.pos.x <= p[1] and from.y >= p[2] - 0.01 and f.pos.y <= p[2]:
 			f.pos.y = p[2]
 			return i
 	return -2
@@ -395,7 +380,7 @@ func bounds():
 		var out: bool = f.pos.x < b[0] or f.pos.x > b[1] or f.pos.y < b[2] or f.pos.y > b[3] and f.state in [Fighter.HURT, Fighter.TUMBLE, Fighter.BROKEN]
 		if out: ko(f)
 	for f in fighters:
-		if f.state == Fighter.REBIRTH: f.pos.y = lerpf(100.0, 62.0, smoothstep(0, 40, f.t)) + (0.0 if id == "slab" else 10.0)
+		if f.state == Fighter.REBIRTH: f.pos.y = lerpf(100.0, 62.0, smoothstep(0, 40, f.t)) + (0.0 if id == "apex" else 10.0)
 	var left := fighters.filter(func (f): return f.stocks > 0)
 	if not training and left.size() <= 1 and fighters.size() > 1: done = true
 

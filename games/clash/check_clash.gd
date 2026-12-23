@@ -11,7 +11,7 @@ var pads := []
 func ok(what: String, fine: bool, more = ""):
 	print(("PASS " if fine else "FAIL ") + what + ("" if fine else "   " + str(more)))
 	if not fine: bad += 1
-func fresh(one := "kite", two := "brick", stage := "slab", gap := 40.0):
+func fresh(one := "kite", two := "brick", stage := "apex", gap := 40.0):
 	w = World.new()
 	w.setup(stage, [one, two])
 	w.training = true
@@ -80,7 +80,7 @@ func moving():
 	ok("smash turn", a.face == -1 and a.state == F.DASH, a.state)
 	fresh(); go(4, -0.5)
 	ok("a slow turn takes its time", a.state == F.TURN and a.face == 1)
-	fresh("sable", "brick", "slab", 80); go(3, 1.0)
+	fresh("sable", "brick", "apex", 80); go(3, 1.0)
 	for x in [0.4, 0.0, -0.4, -0.7]: go(1, x, -0.6)
 	go(7, -0.79, 0)
 	ok("moonwalk", a.face == 1 and a.v.x < -0.4 and a.state == F.DASH, [a.face, a.v.x, a.state])
@@ -110,7 +110,7 @@ func jumping():
 	ok("air dodge cannot be touched", a.state == F.DODGE and a.safe > 0)
 	until(func (): return a.state != F.DODGE)
 	ok("and leaves you helpless", a.state == F.HELPLESS)
-	fresh("kite", "brick", "rooftops"); airborne(a, Vector2(-38, 30)); until(func (): return a.ground)
+	fresh("kite", "brick", "terrace"); airborne(a, Vector2(-38, 30)); until(func (): return a.ground)
 	ok("lands on a platform", a.plat == 0 and is_equal_approx(a.pos.y, 27.0), a.pos)
 	go(20); go(1, 0, -1.0); go(3)
 	ok("drops through it", not a.ground and a.pos.y < 27)
@@ -134,24 +134,24 @@ func defending():
 	ok("jump out of a shield", a.state == F.SQUAT)
 	fresh(); go(10, 0, 0, F.GUARD); go(1, 0, 0, F.GUARD | F.A)
 	ok("grab out of a shield", a.state == F.GRAB)
-	fresh("kite", "brick", "rooftops"); a.pos = Vector2(-38, 27); a.plat = 0; go(10, 0, 0, F.GUARD); go(1, 0, -0.4, F.GUARD); go(4, 0, -0.65, F.GUARD)
+	fresh("kite", "brick", "terrace"); a.pos = Vector2(-38, 27); a.plat = 0; go(10, 0, 0, F.GUARD); go(1, 0, -0.4, F.GUARD); go(4, 0, -0.65, F.GUARD)
 	ok("shield drop", a.note == "SHIELD DROP", [a.state, a.tap_y])
-	fresh("kite", "brick", "slab", 12); other(0, 0, F.GUARD); go(12); go(1, 0, 0, F.A, Vector2(1, 0)); go(20)
+	fresh("kite", "brick", "apex", 12); other(0, 0, F.GUARD); go(12); go(1, 0, 0, F.A, Vector2(1, 0)); go(20)
 	ok("shield stun and push", b.state == F.BLOCKED and b.pos.x > 12 and b.percent == 0, [b.state, b.pos.x])
 	ok("the one who hit is pushed too", a.kv.x < 0)
 	# Shield raised just before it lands.
-	fresh("kite", "brick", "slab", 12); go(1, 0, 0, 0, Vector2(1, 0)); go(9); other(0, 0, F.GUARD); go(4)
+	fresh("kite", "brick", "apex", 12); go(1, 0, 0, 0, Vector2(1, 0)); go(9); other(0, 0, F.GUARD); go(4)
 	ok("power shield", b.note == "POWER SHIELD" and b.hp > 59, [b.note, b.hp])
 	fresh(); a.hp = 1; go(20, 0, 0, F.GUARD)
 	ok("shield break", a.state == F.BROKEN); until(func (): return a.state == F.DIZZY)
 	ok("and dizzy", a.state == F.DIZZY and a.lag > 300, a.lag)
-	fresh("kite", "brick", "slab", 12); other(0, 0, F.GUARD, 0.3); go(12); var full: float = b.bubble()[1]; b.hard = 1.0
+	fresh("kite", "brick", "apex", 12); other(0, 0, F.GUARD, 0.3); go(12); var full: float = b.bubble()[1]; b.hard = 1.0
 	ok("a light shield is bigger", full > b.bubble()[1]); b.hard = 0.3
 	go(1, 0, 0, 0, Vector2(1, 0)); go(13)
 	ok("and slides further", b.state == F.BLOCKED and b.kv.x > 1.3, b.kv.x)
 
 func striking():
-	fresh("kite", "brick", "slab", 10); go(1, 0, 0, F.A); go(3)
+	fresh("kite", "brick", "apex", 10); go(1, 0, 0, F.A); go(3)
 	ok("jab", b.percent > 3.9 and a.hitlag > 0 and b.hitlag > 0, b.percent)
 	go(9); go(1, 0, 0, F.A); go(2)
 	ok("into the next jab", a.key == "jab2", a.key)
@@ -181,22 +181,22 @@ func striking():
 	ok("L-cancel halves it", length.call(8) == 16 and a.note == "L-CANCEL", a.lag)
 	fresh("brick"); airborne(a, Vector2(0, 2.5)); go(1, 0.8, 0, F.A); until(func (): return a.ground)
 	ok("auto-cancel", a.lag == a.kit.land, a.lag)
-	fresh("kite", "kite", "slab", 14); go(1, 0, 0, F.JUMP); go(1, 0, 1.0, F.JUMP | F.A)
+	fresh("kite", "kite", "apex", 14); go(1, 0, 0, F.JUMP); go(1, 0, 1.0, F.JUMP | F.A)
 	ok("jump cancelled up smash", a.key == "usmash", a.key)
-	fresh("kite", "kite", "slab", 16); pads[1].c = Vector2(-1, 0); go(1, 0, 0, 0, Vector2(1, 0)); pads[1] = Brain.none(); go(16)
+	fresh("kite", "kite", "apex", 16); pads[1].c = Vector2(-1, 0); go(1, 0, 0, 0, Vector2(1, 0)); pads[1] = Brain.none(); go(16)
 	ok("two equal hits clank", a.state == F.CLASH and b.state == F.CLASH and b.percent == 0, [a.state, b.state, b.percent])
-	fresh("kite", "brick", "slab", 10); var first := 0.0
+	fresh("kite", "brick", "apex", 10); var first := 0.0
 	for i in 4:
 		b.pos = Vector2(10, 0); b.enter(F.IDLE); b.ground = true; b.stun = 0; b.launch = {}; b.hitlag = 0; b.kv = Vector2.ZERO; b.percent = 0; b.v = Vector2.ZERO
 		a.enter(F.IDLE); a.pos = Vector2.ZERO; a.v = Vector2.ZERO; go(1); go(1, 0, 0, F.A); go(4)
 		if i == 0: first = b.percent
 	ok("a move gets stale", b.percent < first * 0.85, [first, b.percent])
-	fresh("sable", "brick", "slab", 21); go(1, 0, 0, 0, Vector2(1, 0)); go(13); var tip: float = b.percent
-	fresh("sable", "brick", "slab", 10); go(1, 0, 0, 0, Vector2(1, 0)); go(13)
+	fresh("sable", "brick", "apex", 21); go(1, 0, 0, 0, Vector2(1, 0)); go(13); var tip: float = b.percent
+	fresh("sable", "brick", "apex", 10); go(1, 0, 0, 0, Vector2(1, 0)); go(13)
 	ok("the tip of the sword is stronger", tip > b.percent * 1.2 and b.percent > 0, [tip, b.percent])
 
 func hurt(kind := "fsmash", percent := 0.0, x := 0.0, y := 0.0, held := 0, target := "brick"):
-	fresh("kite", target, "slab", 12)
+	fresh("kite", target, "apex", 12)
 	b.percent = percent
 	other(x, y, held)
 	var cs: Vector2 = {fsmash = Vector2(1, 0), usmash = Vector2(0, 1), dsmash = Vector2(0, -1)}[kind]
@@ -219,7 +219,7 @@ func knocked():
 	hurt("fsmash", 0, 0, 0); x = b.pos.x; other(1, 0); b.tap_x = 5; b.side = 1; until(func (): return b.hitlag == 0)
 	ok("and the last push counts for free", b.pos.x > x + 2.9, b.pos.x - x)
 	hurt("fsmash", 30); var kb: float = b.kb
-	fresh("kite", "brick", "slab", 12); b.percent = 30; other(0, -1); go(3); go(1, 0, -0, 0, Vector2(1, 0)); until(func (): return b.hitlag > 0, 30)
+	fresh("kite", "brick", "apex", 12); b.percent = 30; other(0, -1); go(3); go(1, 0, -0, 0, Vector2(1, 0)); until(func (): return b.hitlag > 0, 30)
 	ok("crouch cancel", absf(b.kb / kb - 0.667) < 0.02 and b.note == "CROUCH CANCEL", b.kb / kb)
 	hurt("dsmash", 90); until(func (): return b.hitlag == 0); until(func (): return b.v.y + b.kv.y < 0 and b.pos.y < 3); other(0, 0, F.GUARD); until(func (): return b.ground, 20)
 	ok("tech", b.state == F.TECH and b.safe > 0, [b.state, b.note])
@@ -273,7 +273,7 @@ func edges():
 
 func grabbing():
 	for m in [["fthrow", 1.0, 0.0], ["bthrow", -1.0, 0.0], ["uthrow", 0.0, 1.0], ["dthrow", 0.0, -1.0]]:
-		fresh("kite", "brick", "slab", 10); go(1, 0, 0, F.Z); go(8)
+		fresh("kite", "brick", "apex", 10); go(1, 0, 0, F.Z); go(8)
 		if m[0] == "fthrow":
 			ok("grab", a.state == F.HOLD and b.state == F.HELD, [a.state, b.state])
 			go(1, 0, 0, F.A)
@@ -282,71 +282,69 @@ func grabbing():
 		ok(m[0], a.key == m[0], a.key)
 		until(func (): return b.state == F.HURT, 60)
 		ok("   lets fly", b.percent >= 6 and b.held_by == null and a.holds == null, b.percent)
-	fresh("kite", "brick", "slab", 10); go(1, 0, 0, F.Z); go(8); var n := 0
+	fresh("kite", "brick", "apex", 10); go(1, 0, 0, F.Z); go(8); var n := 0
 	for i in 120:
 		other(1 if i % 4 < 2 else -1, 0, F.A if i % 2 else 0); go(1)
 		if b.state != F.HELD: break
 		n += 1
 	ok("shaken off", n < 60 and b.state != F.HELD, n)
-	fresh("kite", "brick", "slab", 30); go(8, 1); go(1, 1, 0, F.Z)
+	fresh("kite", "brick", "apex", 30); go(8, 1); go(1, 1, 0, F.Z)
 	ok("dash grab", a.key == "dgrab")
 	fresh(); go(8, 1); go(1, 1, 0, F.JUMP); go(1, 0, 0, F.Z)
 	ok("jump cancelled grab", a.key == "grab" and a.v.x > 1.0, [a.key, a.v.x])
-	fresh("kite", "brick", "slab", 10); other(0, 0, F.GUARD); go(10); go(1, 0, 0, F.Z); go(8)
+	fresh("kite", "brick", "apex", 10); other(0, 0, F.GUARD); go(10); go(1, 0, 0, F.Z); go(8)
 	ok("a grab beats a shield", b.state == F.HELD)
 
 func specials():
-	fresh("kite", "brick", "slab", 40); go(1, 0, 0, F.B); go(25)
+	fresh("kite", "brick", "apex", 40); go(1, 0, 0, F.B); go(25)
 	ok("Dart stings without stopping", b.percent == 3.0 and b.state == F.IDLE, [b.percent, b.state])
-	fresh("kite", "brick", "slab", 8); go(1, 0, -1, F.B)
+	fresh("kite", "brick", "apex", 8); go(1, 0, -1, F.B)
 	ok("Burst hits on frame one", b.percent == 5.0 and a.hitlag > 0, b.percent)
 	until(func (): return a.hitlag == 0); go(4); go(1, 0, 0, F.JUMP)
 	ok("and a jump cancels it", a.state == F.SQUAT, a.state)
 	go(3); go(1, 0.95, -0.35, F.GUARD); go(2)
 	ok("into a wavedash", a.note == "WAVEDASH", a.note)
-	fresh("kite", "juno", "slab", 60); b.stored = 50; other(0, 0, F.B); go(4); other(); go(8); other(0, 0, F.B); go(1); other(); go(1, 0, -1, F.B); go(60, 0, 0, F.B)
+	fresh("kite", "juno", "apex", 60); b.stored = 50; other(0, 0, F.B); go(4); other(); go(8); other(0, 0, F.B); go(1); other(); go(1, 0, -1, F.B); go(60, 0, 0, F.B)
 	ok("Burst sends an orb back", b.percent > 10, [b.percent, w.shots.size()])
-	fresh("kite", "brick", "slab", 200); a.pos.x = -60; go(1, 1, 0, F.B); var x: float = a.pos.x; go(24)
+	fresh("kite", "brick", "apex", 200); a.pos.x = -60; go(1, 1, 0, F.B); var x: float = a.pos.x; go(24)
 	ok("Streak", a.pos.x > x + 50, a.pos.x - x)
 	fresh(); airborne(a, Vector2(-110, -40)); go(1, 0, 1, F.B); go(60, 0.6, 0.8)
 	ok("Comet comes home", a.state in [F.LEDGE, F.CLIMB, F.LAND, F.IDLE, F.HELPLESS, F.ATTACK] and a.pos.y > -20, [a.state, a.pos])
-	fresh("brick", "kite", "slab", 14); go(1, 0, 0, F.B); go(40); go(1, 0, 0, F.B); go(14)
+	fresh("brick", "kite", "apex", 14); go(1, 0, 0, F.B); go(40); go(1, 0, 0, F.B); go(14)
 	ok("Haymaker", b.percent > 15, b.percent)
-	fresh("brick", "kite", "slab", 14); go(1, 0, 0, F.B); go(75)
+	fresh("brick", "kite", "apex", 14); go(1, 0, 0, F.B); go(75)
 	ok("fully wound and kept", a.stored == 60 and a.state == F.IDLE, [a.stored, a.state])
-	fresh("brick", "kite", "slab", 30); go(1, 1, 0, F.B); go(30)
+	fresh("brick", "kite", "apex", 30); go(1, 1, 0, F.B); go(30)
 	ok("Ram", b.percent > 10, b.percent)
-	fresh("brick", "kite", "slab", 18); go(1, 0, -1, F.B); go(24)
+	fresh("brick", "kite", "apex", 18); go(1, 0, -1, F.B); go(24)
 	ok("Quake", b.percent > 10, b.percent)
-	fresh("brick", "kite", "slab", 18); airborne(b, Vector2(18, 70)); go(1, 0, -1, F.B); go(24)
+	fresh("brick", "kite", "apex", 18); airborne(b, Vector2(18, 70)); go(1, 0, -1, F.B); go(24)
 	ok("not in the air", b.percent == 0, b.percent)
 	fresh("brick", "kite"); airborne(a, Vector2(0, 5)); go(1, 0, 1, F.B); go(20)
 	ok("Cyclone", a.pos.y > 10, a.pos.y)
-	fresh("sable", "brick", "slab", 16); go(1, 0, 0, F.B); go(80, 0, 0, F.B); go(6)
+	fresh("sable", "brick", "apex", 16); go(1, 0, 0, F.B); go(80, 0, 0, F.B); go(6)
 	ok("Breaker", b.percent > 20, b.percent)
-	fresh("sable", "brick", "slab", 14); b.percent = 0; go(1, 1, 0, F.B)
+	fresh("sable", "brick", "apex", 14); b.percent = 0; go(1, 1, 0, F.B)
 	for i in 70: go(1, 0, 0, F.B if i % 14 < 2 else 0)
 	ok("Four Cuts", b.percent > 12, b.percent)
-	fresh("sable", "brick", "slab", 12); go(1, 0, 1, F.B); go(24)
+	fresh("sable", "brick", "apex", 12); go(1, 0, 1, F.B); go(24)
 	ok("Rising Edge", a.pos.y > 10 and b.percent > 10, [a.pos.y, b.percent])
-	fresh("sable", "kite", "slab", 12); pads[1].c = Vector2(-1, 0); go(1); pads[1] = Brain.none(); go(3); go(1, 0, -1, F.B); go(30)
+	fresh("sable", "kite", "apex", 12); pads[1].c = Vector2(-1, 0); go(1); pads[1] = Brain.none(); go(3); go(1, 0, -1, F.B); go(30)
 	ok("Answer", a.note == "COUNTER" and b.percent > 10 and a.percent == 0, [a.note, b.percent, a.percent])
-	fresh("juno", "brick", "slab", 50); go(1, 0, 0, F.B); go(80); var kept: int = a.stored; go(1, 0, 0, F.B); go(45)
+	fresh("juno", "brick", "apex", 50); go(1, 0, 0, F.B); go(80); var kept: int = a.stored; go(1, 0, 0, F.B); go(45)
 	ok("Orb", kept == 60 and b.percent > 20, [kept, b.percent])
-	fresh("juno", "brick", "slab", 50); go(1, 1, 0, F.B); go(100)
+	fresh("juno", "brick", "apex", 50); go(1, 1, 0, F.B); go(100)
 	ok("Ring there and back", b.percent > 8, b.percent)
 	fresh("juno"); airborne(a, Vector2(-120, -20)); go(1, 0, 1, F.B); go(40, 0.8, 0.6)
 	ok("Blink", a.pos.x > -90, a.pos)
-	fresh("juno", "brick", "slab", 3); go(1, 0, -1, F.B); go(80)
+	fresh("juno", "brick", "apex", 3); go(1, 0, -1, F.B); go(80)
 	ok("Mine", b.percent > 5 and a.mines == 0, [b.percent, a.mines])
 
 func stages():
 	for id in World.STAGES:
 		fresh("kite", "juno", id); go(300)
 		ok("the floor holds: " + id, a.ground and b.ground)
-	fresh("kite", "juno", "overpass"); a.pos = Vector2(0, 60); a.ground = false; a.enter(F.AIR); until(func (): return a.ground)
-	var x: float = a.pos.x; go(90)
-	ok("carried by the lift", a.plat == 2 and absf(a.pos.x - x) > 5, [a.plat, a.pos.x - x])
+	ok("two stages: one flat, one with three ledges", World.STAGES.size() == 2 and World.STAGES.apex.thin.is_empty() and World.STAGES.terrace.thin.size() == 3)
 
 func matches():
 	var wins := {}
@@ -358,7 +356,7 @@ func matches():
 	var frames := 0
 	for n in pairs.size():
 		var g = World.new()
-		g.setup(["rooftops", "slab", "overpass"][n % 3], pairs[n], 3, 8)
+		g.setup(["terrace", "apex"][n % 2], pairs[n], 3, 8)
 		var brains := []
 		for i in 2:
 			var br = Brain.new()
@@ -384,7 +382,7 @@ func matches():
 	var prints := []
 	for r in 2:
 		var g = World.new()
-		g.setup("overpass", ["kite", "brick", "sable", "juno"], 2)
+		g.setup("terrace", ["kite", "brick", "sable", "juno"], 2)
 		var brains := []
 		for i in 4:
 			var br = Brain.new()

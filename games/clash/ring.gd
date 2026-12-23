@@ -11,11 +11,14 @@ const Hud = preload("hud.gd")
 const Menu = preload("menu.gd")
 const Pads = preload("pads.gd")
 const Sounds = preload("sounds.gd")
+const Portraits = preload("portraits.gd")
+const INTRO := 230           # frames before the first blow: faces, then a count
+const FACES := 112           # of which the last ones are the count
 const SAVE := "user://clash.cfg"
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
-var set_ := {seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}], stage = "rooftops", stocks = 4, minutes = 8, level = 4,
+var set_ := {seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}], stage = "terrace", stocks = 4, minutes = 8, level = 4,
 	dummy = 0, percent = -1, di = 0, techs = 0, boxes = false, tap = true, buffer = 2, callouts = true, shake = true, rumble = true, sound = 80, music = 40, low = false}
-var mode := "menu"           # menu, fight, pause, over
+var mode := "menu"           # title, menu, fight, pause, over
 var world
 var bodies: Array = []
 var bubbles: Array = []
@@ -27,6 +30,8 @@ var pads := Pads.new()
 var menu := Menu.new()
 var hud := Hud.new()
 var cam := Camera3D.new()
+var faces := Portraits.new()
+var coats: Array = []
 var look := Vector3(0, 20, 210)
 var shake := 0.0
 var count := 0
@@ -44,11 +49,16 @@ var nav := {}                # held directions in the menus
 var demo := 0
 var luck := RandomNumberGenerator.new()
 var dummy_plan := 0
+var smooth_before := Viewport.MSAA_DISABLED
+var scale_before := 1.0
 
 func _ready():
 	luck.randomize()
+	smooth_before = get_viewport().msaa_3d
+	scale_before = get_viewport().scaling_3d_scale
 	keep_load()
 	add_child(sounds)
+	add_child(faces)
 	cam.fov = 30
 	cam.near = 5.0
 	cam.far = 3000.0
@@ -65,7 +75,11 @@ func _ready():
 	layer.add_child(hud)
 	menu.ring = self
 	apply()
-	to_menu("main")
+	to_title()
+
+func _exit_tree():
+	get_viewport().msaa_3d = smooth_before
+	get_viewport().scaling_3d_scale = scale_before
 
 func keep_load():
 	var c := ConfigFile.new()
@@ -75,7 +89,7 @@ func keep_load():
 		if typeof(v) == typeof(set_[k]): set_[k] = v
 	# A file somebody edited must not stop the game.
 	if set_.seats.size() != 4 or set_.seats.any(func (q): return not q is Dictionary or not q.get("who") in Body.COATS or not q.get("type") in [0, 1, 2]): set_.seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}]
-	if not World.STAGES.has(set_.stage): set_.stage = "rooftops"
+	if not World.STAGES.has(set_.stage): set_.stage = "terrace"
 	for r in [["stocks", 1, 10], ["minutes", 0, 10], ["level", 1, 9], ["dummy", 0, 5], ["di", 0, 3], ["techs", 0, 3], ["buffer", 0, 6], ["sound", 0, 100], ["music", 0, 100]]: set_[r[0]] = clampi(set_[r[0]], r[1], r[2])
 
 func keep_save():
@@ -86,6 +100,8 @@ func keep_save():
 func apply():
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0)
 	callouts = set_.callouts
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
+	get_viewport().scaling_3d_scale = minf(scale_before, 0.75) if set_.low else scale_before
 	if fx: fx.low = set_.low
 	if world and mode != "menu":
 		for f in world.fighters:
@@ -109,6 +125,7 @@ func build(who: Array, stage: String, training: bool, stocks: int, minutes: int)
 	bodies = []
 	bubbles = []
 	brains = []
+	coats = []
 	world = World.new()
 	world.setup(stage, who.map(func (q): return q.who), stocks, minutes)
 	world.training = training
@@ -128,7 +145,9 @@ func build(who: Array, stage: String, training: bool, stocks: int, minutes: int)
 		add_child(b)
 		var id: String = who[i].who
 		b.setup(world.fighters[i], seen.get(id, 0))
+		coats.append(seen.get(id, 0))
 		seen[id] = seen.get(id, 0) + 1
+		place.light(b)
 		bodies.append(b)
 		var ball := MeshInstance3D.new()
 		var mesh := SphereMesh.new()
@@ -173,7 +192,7 @@ func begin(training: bool):
 	playing = who
 	pads.people = who.filter(func (q): return q.type == 0).size() if not training else 2 if set_.dummy == 5 else 1
 	mode = "fight"
-	count = 0 if training else 170
+	count = 0 if training else INTRO
 	over_for = 0
 	slow = 0
 	frozen = false
@@ -187,6 +206,20 @@ func begin(training: bool):
 	if training: hud.shout("TRAINING")
 
 var playing: Array = []
+
+# The four of them in a row, before anything is pressed.
+func to_title():
+	mode = "title"
+	hud.t = 0.0
+	hud.banner = ""
+	build(["brick", "kite", "juno", "sable"].map(func (id): return {who = id, type = 1, seat = 0}), "apex", false, 99, 0)
+	for i in 4:
+		var f = world.fighters[i]
+		f.pos = Vector2([-31.0, -11.0, 11.0, 29.0][i], 0)
+		f.was = f.pos
+		f.face = 1 if i < 2 else -1
+		bodies[i].turned = f.face
+	look = Vector3(0, 16, 150)
 
 func to_menu(page: String):
 	mode = "menu"
@@ -223,6 +256,7 @@ func _input(e):
 	var button: int = e.button_index if e is InputEventJoypadButton else -1
 	if e is InputEventJoypadMotion: return
 	if mode == "fight":
+		if count > FACES and (key in [KEY_ENTER, KEY_SPACE, KEY_J] or button in [JOY_BUTTON_A, JOY_BUTTON_START]): count = FACES; return
 		if key == KEY_ESCAPE or button == JOY_BUTTON_START: pause()
 		elif world.training:
 			if key == KEY_F or button == JOY_BUTTON_DPAD_LEFT: frozen = not frozen
@@ -231,6 +265,9 @@ func _input(e):
 		return
 	var yes: bool = key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J] or button == JOY_BUTTON_A
 	var no: bool = key in [KEY_ESCAPE, KEY_BACKSPACE, KEY_K] or button == JOY_BUTTON_B
+	if mode == "title":
+		if yes or no or button == JOY_BUTTON_START: sounds.pick(true); to_menu("main")
+		return
 	if mode == "over":
 		if over_for > 130:
 			if yes or button == JOY_BUTTON_START: begin(false)
@@ -244,6 +281,10 @@ func _input(e):
 		elif menu.name() == "train": begin(true)
 
 func mouse(e):
+	if mode == "title":
+		if not e is InputEventMouseMotion: sounds.pick(true); to_menu("main")
+		return
+	if mode == "fight" and count > FACES and not e is InputEventMouseMotion: count = FACES
 	if mode == "over":
 		if over_for > 130 and not e is InputEventMouseMotion:
 			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: to_menu("versus")
@@ -285,7 +326,20 @@ func steer_menu():
 		else: menu.turn(d.x)
 
 # ---- A frame ---------------------------------------------------------------
+# An older computer that cannot keep up gets a softer picture, not a slower fight.
+var laggy := 0.0
+func ease_off(dt: float):
+	laggy = maxf(0.0, laggy + (dt if dt > 0.021 else -dt * 1.5)) if dt < 0.5 else laggy
+	if laggy < 2.5: return
+	laggy = 0.0
+	var v := get_viewport()
+	if v.msaa_3d == Viewport.MSAA_4X: v.msaa_3d = Viewport.MSAA_2X
+	elif v.scaling_3d_scale > 0.8: v.scaling_3d_scale = 0.75
+	elif v.msaa_3d != Viewport.MSAA_DISABLED: v.msaa_3d = Viewport.MSAA_DISABLED
+	elif v.scaling_3d_scale > 0.6: v.scaling_3d_scale = 0.55
+
 func _process(dt: float):
+	ease_off(dt)
 	acc = minf(acc + dt, 0.07)
 	while acc >= 1.0 / 60.0:
 		acc -= 1.0 / 60.0
@@ -294,21 +348,58 @@ func _process(dt: float):
 func tick():
 	if mode in ["menu", "pause"]: steer_menu()
 	match mode:
+		"title":
+			step(world.fighters.map(func (_f): return Brain.none()), true)
+			dress()
 		"menu": tick_demo()
 		"fight":
 			if count > 0:
 				count -= 1
-				if count in [150, 110, 70]: hud.shout(str({150: 3, 110: 2, 70: 1}[count])); sounds.play("pick", -2.0)
-				if count == 30: hud.shout("CLASH!"); sounds.play("tap", 2.0, 0.8); count = 0
+				if count in [108, 80, 52]: hud.shout(str({108: 3, 80: 2, 52: 1}[count])); sounds.play("pick", -2.0)
+				if count == 24: hud.shout("CLASH!"); sounds.play("tap", 2.0, 0.8); count = 0
+				var who := face_of()
+				for i in bodies.size(): bodies[i].out_mode = "win" if i == who else ""
+				if who >= 0 and (INTRO - count) % span() == 1: sounds.play("swish", -3.0)
 				dress()
 			elif not frozen: tick_fight()
 		"over":
 			over_for += 1
 			slow = maxi(0, slow - 1)
+			if over_for == 110: podium()
 			if over_for < 110 and over_for % 3 == 0: step(playing.map(func (_q): return Brain.none()))
 			dress()
 	hud.tick()
 	camera()
+
+func span() -> int: return (INTRO - FACES) / maxi(1, world.fighters.size())
+
+# Whose turn it is to be looked at before the fight, or -1.
+func face_of() -> int:
+	return mini(world.fighters.size() - 1, (INTRO - count) / span()) if mode == "fight" and count > FACES else -1
+
+# The winner, close by, once the dust is down.
+func podium():
+	var first: int = placing()[0]
+	for i in world.fighters.size():
+		var f = world.fighters[i]
+		if i != first: f.state = F.DEAD; continue
+		f.enter(F.IDLE)
+		f.pos = Vector2.ZERO
+		f.was = f.pos
+		f.v = Vector2.ZERO
+		f.kv = Vector2.ZERO
+		f.launch = {}
+		f.hitlag = 0
+		f.safe = 0
+		f.stored = 0
+		f.ground = true
+		f.plat = -1
+		f.face = 1
+		bodies[i].turned = 1.0
+		bodies[i].out_mode = "win"
+		fx.dust(f.pos, 10, 0.0, 1.4)
+	look = Vector3(16, 16, 118)
+	fx.bits.clear()
 
 func tick_demo():
 	demo += 1
@@ -468,8 +559,20 @@ func camera():
 	box = box.merge(Rect2(-16, 2, 32, 22))
 	var shape := hud.size.x / maxf(1.0, hud.size.y)
 	var tall := maxf(box.size.y * 1.12, box.size.x / shape * 1.06)
-	var far := clampf(tall / (2.0 * tan(deg_to_rad(cam.fov / 2.0))), 128.0, 560.0)
+	var far := clampf(tall / (2.0 * tan(deg_to_rad(cam.fov / 2.0))), 122.0, 560.0)
 	var mid := box.get_center() + Vector2(0, tall * 0.07 - 1.0)
+	if mode == "title":
+		far = 128.0 + 4.0 * sin(hud.t * 0.3)
+		mid = Vector2(1.5 * sin(hud.t * 0.23), 19.5)
+	elif mode == "over" and over_for >= 110:
+		var win = world.fighters[placing()[0]]
+		far = win.kit.h * 3.9
+		mid = Vector2(win.kit.h * 0.78, win.kit.h * 0.55)
+	elif face_of() >= 0:
+		var f = world.fighters[face_of()]
+		far = f.kit.h * 3.6
+		mid = Vector2(f.pos.x + f.kit.h * 0.45 * f.face, f.kit.h * 0.62)
+		look = look.lerp(Vector3(mid.x, mid.y, far), 0.16)
 	if mode == "menu":
 		# The menu covers the left; the fight moves over.
 		far = maxf(far, 235.0)
