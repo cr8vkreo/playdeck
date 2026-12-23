@@ -144,6 +144,7 @@ func run():
 	v.rollback("sample")
 	check(v.installed.sample.build==1,"rollback")
 	await prizes()
+	await avatar()
 	await parties()
 	await clip_checks()
 	saves()
@@ -240,6 +241,43 @@ func prizes():
 	lib.friends.peers.erase(id)
 	lib.refresh()
 	check(lib.trophy_who=="","a friend who is gone leaves our own page")
+	lib.change(0)
+
+# The avatar: one short word, checked, and only sent when something was changed.
+func avatar():
+	var P=lib.Persona
+	var Picture=load("res://picture.gd")
+	for bad in ["me:","me:!!","me:"+"Z".repeat(23),"me:"+"a".repeat(24),"me",7]:
+		check(P.read(bad).is_empty()!=(bad is String and bad=="me:") ,"avatar word %s"%str(bad).left(8))
+	var doll=P.new()
+	root.add_child(doll)
+	for i in 60:
+		var look=P.shuffled(99)
+		if P.read(P.word(look))!=look or not Picture.valid(P.word(look)): check(false,"a word says what it was made from")
+		if i<14:
+			doll.build(look)
+			if doll.get_child_count()<20: check(false,"the figure is there")
+	doll.free()
+	for i in 40:
+		var look=P.shuffled(1)
+		for row in P.LEVELS:
+			if P.opens(row,look[row])>1: check(false,"chance hands out nothing that takes a level")
+	var was=lib.friends.pic
+	lib.change(11)
+	await process_frame
+	check(lib.tab==11 and is_instance_valid(lib.persona_live),"the avatar page opens")
+	lib.change(0)
+	check(lib.friends.pic==was,"just looking keeps the old picture")
+	for page in P.PAGES.size():
+		lib.persona_page=page
+		lib.change(11)
+		await process_frame
+	lib.wear(P.HAIR,4,Vector2.ZERO)
+	lib.wear(P.HAT,9,Vector2.ZERO)
+	check(lib.persona_look[P.HAIR]==4 and lib.persona_look[P.HAT]!=9,"what takes a higher level stays closed")
+	lib.change(5)
+	check(lib.friends.pic.begins_with("me:") and lib.own_avatar()==lib.friends.pic,"the avatar becomes the picture")
+	lib.friends.change_picture(was)
 	lib.change(0)
 
 # The party page, an invite on the home screen, and one in the middle of a game.

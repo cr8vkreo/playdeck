@@ -5,6 +5,8 @@ const Keep = preload("keep.gd")
 const Look = preload("look.gd")
 const Picture = preload("picture.gd")
 const Trophies = preload("trophies.gd")
+const Persona = preload("persona.gd")
+const Booth = preload("booth.gd")
 const TEXT = Color("f3f6fa")
 var MINT: Color:
 	get: return Look.accent
@@ -107,6 +109,12 @@ var cheer = preload("cheer.gd").new()   # the banner for a trophy
 var trophies = Trophies.new()
 var trophy_who = ""          # a friend on the Trophies page, or us
 var trophy_game = ""
+var booth = Booth.new()      # takes the pictures of avatars
+var persona_look = []        # the avatar on the table
+var persona_page = 0
+var persona_touched = false  # looking at it changes nothing
+var persona_turn = 0.0
+var persona_live             # the one that stands there in the editor
 var trophy_page_at = 0
 var adder = preload("adder.gd").new()   # a friend's code, over anything
 var straight = false         # open the game's online pages as soon as they are ready
@@ -135,6 +143,8 @@ func _ready():
 	title_font.base_font = ThemeDB.fallback_font
 	title_font.variation_embolden = 1.08
 	title_font.variation_transform = Transform2D(Vector2(0.88, 0), Vector2(-0.1, 1), Vector2.ZERO)
+	add_child(booth)
+	Picture.booth = booth
 	add_child(emblem)
 	add_child(backdrop)
 	DisplayServer.window_set_title("CR8V Station")
@@ -728,6 +738,7 @@ func refresh():
 		8: safe_page()
 		9: studio_page()
 		10: trophies_page()
+		11: persona_editor()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -735,6 +746,7 @@ func refresh():
 	if focus_target and not focus_target.disabled: focus_target.grab_focus()
 
 func change(id):
+	if tab == 11 and id != 11: persona_done()
 	tab = id
 	note = ""
 	details = false
@@ -1315,6 +1327,7 @@ func guide_rows(page_now) -> Array:
 	if not playing:
 		out.append({head = "YOU"})
 		out.append({title = "Name, picture and theme", icon = "star", act = to_page.bind(5)})
+		out.append({title = "Avatar", sub = "Your own character" if own_avatar() != "" else "Make a character that is you", icon = "star", act = to_page.bind(11)})
 		out.append({title = "Trophies", sub = trophy_line(""), icon = "trophy", act = open_trophies})
 		out.append({title = "Backup and PIN", icon = "settings", act = to_page.bind(8)})
 		if studio.allowed(): out.append({title = "Developer", icon = "download", act = to_page.bind(9)})
@@ -1394,6 +1407,111 @@ func message_friend(f):
 	guide.close()
 	open_chat(f)
 
+# ---- Avatar ----------------------------------------------------------------
+
+func own_avatar() -> String:
+	var w = wifi.config.get_value("look", "avatar", "")
+	return w if not Persona.read(w).is_empty() else ""
+
+func trophy_level() -> int: return Trophies.level(trophies.points(trophies.told()))
+
+func persona_editor():
+	if persona_look.is_empty(): persona_look = Persona.read(own_avatar()) if own_avatar() != "" else Persona.FIRST.duplicate()
+	heading(45, 94, 640, 65, "AVATAR", 42)
+	label(46, 158, 780, 42, "This is you, on your profile, in parties and on your friends’ screens.", 18, MUTED)
+	panel(45, 262, 790, 496, PANEL, 14)
+	for i in Persona.PAGES.size():
+		var b = button(45 + i * 138, 208, 130, 44, Persona.PAGES[i], func ():
+			persona_page = i
+			held_spot = Vector2(45 + i * 138, 208)
+			refresh(), i == persona_page)
+		b.add_theme_font_size_override("font_size", 17)
+		if i == persona_page: focus_target = b
+	var lvl = trophy_level()
+	var y = 274
+	for row in Persona.ROWS.size():
+		if Persona.ROWS[row][1] != persona_page: continue
+		badge(66, y, Persona.ROWS[row][0])
+		y += 25
+		var x = 64
+		if Persona.ROWS[row][2] is Array:
+			for v in Persona.many(row):
+				var said = Persona.ROWS[row][2][v]
+				var need = Persona.opens(row, v)
+				if need > lvl: said += "  ·  Level %d" % need
+				var w = maxf(66.0, font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 28.0)
+				if x + w > 822:
+					x = 64
+					y += 40
+				var b = button(x, y, w, 36, said, wear.bind(row, v, Vector2(x, y)), persona_look[row] == v)
+				b.add_theme_font_size_override("font_size", 14)
+				b.disabled = need > lvl
+				x += w + 6
+			y += 46
+		else:
+			for v in Persona.many(row):
+				pick_button(x, y, 36, 36, persona_look[row] == v, wear.bind(row, v, Vector2(x, y)), func (on):
+					on.draw_circle(Vector2(18, 18), 13, Persona.swatch(row, v), true, -1.0, true)
+					on.draw_arc(Vector2(18, 18), 13, 0, TAU, 28, Color(1, 1, 1, 0.45), 1.2, true), 18)
+				x += 41
+			y += 44
+	# The figure itself. It breathes, and turns with the right stick or a drag.
+	panel(855, 94, 380, 590, PANEL, 14)
+	var two = Look.swatch(persona_look[Persona.BACK])
+	var floor_ = Control.new()
+	floor_.mouse_filter = MOUSE_FILTER_IGNORE
+	floor_.position = Vector2(863, 102)
+	floor_.draw.connect(func ():
+		on_gradient(floor_, Rect2(0, 0, 364, 574), two[0], two[1]))
+	ui.add_child(floor_)
+	var room = SubViewport.new()
+	room.own_world_3d = true
+	room.transparent_bg = true
+	room.msaa_3d = Viewport.MSAA_4X
+	room.size = Vector2i(546, 861)
+	room.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var cam = Camera3D.new()
+	Booth.stage(room, cam)
+	persona_live = Persona.new()
+	room.add_child(persona_live)
+	persona_live.build(persona_look)
+	persona_live.rotation.y = persona_turn
+	ui.add_child(room)
+	Booth.aim(cam, true)
+	cam.fov = 27 if persona_page in [3, 4] else 24
+	if persona_page < 2: cam.look_at_from_position(Vector3(0, 1.62, 4.5), Vector3(0, 1.40, 0))
+	var glass = image_at(room.get_texture(), 863, 102, 364, 574)
+	glass.mouse_filter = MOUSE_FILTER_STOP
+	glass.gui_input.connect(func (e):
+		if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: persona_turn += e.relative.x * 0.012)
+	button(855, 700, 184, 54, "Surprise me", hold_spot.bind(855, 700, func ():
+		persona_look = Persona.shuffled(trophy_level())
+		persona_touched = true))
+	button(1051, 700, 184, 54, "Done", func ():
+		persona_touched = true
+		change(5), true)
+
+func on_gradient(on, r, a, b):
+	on.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([a, a, b, b]))
+	on.draw_set_transform(Vector2(r.get_center().x, r.end.y - 56), 0, Vector2(1, 0.22))
+	on.draw_circle(Vector2.ZERO, 118, Color(0, 0, 0, 0.22), true, -1.0, true)
+	on.draw_set_transform(Vector2.ZERO)
+
+func wear(row, v, at):
+	if Persona.opens(row, v) > trophy_level(): return
+	persona_look[row] = v
+	persona_touched = true
+	hold_spot(at.x, at.y, func (): pass)
+
+# Kept, and sent to friends, once: on the way out.
+func persona_done():
+	if persona_touched and not persona_look.is_empty():
+		wifi.config.set_value("look", "avatar", Persona.word(persona_look))
+		friends.change_picture(own_avatar())
+	persona_touched = false
+	persona_look = []
+	persona_live = null
+
 # ---- Trophies --------------------------------------------------------------
 
 func trophies_won(ids):
@@ -1435,7 +1553,8 @@ func trophies_page():
 	for f in people: worth[f] = trophies.points(friends.trophies_of(f))
 	people.sort_custom(func (a, b): return worth[a] > worth[b] if worth[a] != worth[b] else friends.peers[a].name.naturalnocasecmp_to(friends.peers[b].name) < 0)
 	people = [""] + people
-	for i in mini(8, people.size()):
+	var stands = pic_now.begins_with("me:")
+	for i in mini(4 if stands else 8, people.size()):
 		var f = people[i]
 		var y = 230 + i * 64
 		var b = pick_button(57, y, 276, 58, f == trophy_who, func ():
@@ -1446,6 +1565,14 @@ func trophies_page():
 		label(118, y + 6, 206, 26, "You" if f == "" else friends.peers[f].name, 18, TEXT, true)
 		label(118, y + 30, 206, 22, trophy_line(f), 14, MUTED)
 		if f == trophy_who: focus_target = b
+	if stands:
+		var figure = Control.new()
+		figure.mouse_filter = MOUSE_FILTER_IGNORE
+		figure.position = Vector2(100, 482)
+		figure.draw.connect(func ():
+			var shot = booth.shot(pic_now, true, figure)
+			if shot: figure.draw_texture_rect(shot, Rect2(0, 0, 186, 273), false))
+		ui.add_child(figure)
 	# Whose they are.
 	panel(365, 216, 870, 118, PANEL, 14)
 	face_at(424, 275, 38, pic_now, name_now)
@@ -2138,7 +2265,9 @@ func personalize():
 		var pic = "f%d" % i if i < Picture.FACES else "s%d:%d" % [i - Picture.FACES, [8, 7, 1, 4, 9, 2, 6, 0][i - Picture.FACES]]
 		var b = pick_button(62 + (i % 6) * 60, 336 + int(i / 6) * 60, 56, 56, friends.pic == pic, set_picture.bind(pic), func (on): Picture.paint(on, Vector2(28, 28), 23, pic, ""), 28)
 		if i == 0: focus_target = b
-	if not OS.has_feature("mobile"): button(186, 578, 172, 52, "Your own…", choose_picture).add_theme_font_size_override("font_size", 17)
+	var me_word = own_avatar()
+	button(186, 578, 126, 52, "Avatar…", change.bind(11), me_word == "").add_theme_font_size_override("font_size", 17)
+	if not OS.has_feature("mobile"): button(318, 578, 104, 52, "Photo…", choose_picture).add_theme_font_size_override("font_size", 17)
 	label(66, 640, 352, 58, "Your own picture is made small on this device and only sent to friends you accepted.", 15, MUTED, false, true)
 	button(62, 700, 104, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 15)
 	button(172, 700, 92, 46, "Flip: " + ("On" if wifi.config.get_value("look", "flips", true) else "Off"), flip_look.bind("flips")).add_theme_font_size_override("font_size", 15)
@@ -2595,6 +2724,11 @@ func _process(_dt):
 	party_bar.covered = chat.showing or invite.visible or not playing and (tab == 6 or guide.showing or not chat.toasts.is_empty())
 	party_bar.small = playing
 	for r in voice_rings: r.queue_redraw()
+	if tab == 11 and not playing and is_instance_valid(persona_live):
+		var way = Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+		if absf(way) > 0.2: persona_turn += way * _dt * 3.0
+		persona_live.rotation.y = persona_turn + 0.10 * sin(Time.get_ticks_msec() * 0.0009)
+		persona_live.scale = Vector3(1.0 - 0.004 * sin(Time.get_ticks_msec() * 0.0022), 1.0 + 0.008 * sin(Time.get_ticks_msec() * 0.0022), 1.0)
 	if not playing and releases.busy and is_instance_valid(progress_label):
 		var size = releases.client.get_body_size()
 		if size > 0 and releases.stage != "feed":

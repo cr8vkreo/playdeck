@@ -46,6 +46,10 @@ A game says in game.json how many it takes: `"seats": {"least": 2, "most": 10, "
 
 Stay on a game and its case turns to the back, with the game being played on it. The films are `app/play_one.ogv` and `app/play_two.ogv` (528 x 336, Theora, no sound, a few seconds), the words beside them are in `app/flipside.gd`. A game without a film simply does not turn.
 
+### Avatars
+
+`app/persona.gd` builds a vinyl figure out of simple shapes, so there are no model files. A look is one word, `me:` and a letter per row of `ROWS`, and is used like any other profile picture. New rows and choices go at the end, `LEVELS` says which trophy level opens a choice. `app/booth.gd` takes each picture once and keeps it. Launchers from before 0.16 do not know the word and go on showing the picture they had.
+
 ### Trophies
 
 A game with a `trophies.json` has trophies. Each row is `{"id", "name", "how", "tier", "gives"}`, the tier is bronze, silver, gold or crown, `gives` is optional and says what it opens in the game. The game calls `launcher.trophies.call(ids)` with everything it has given out so far, as often as it likes; the launcher works out what is new, shows the banner and keeps the date. Friends get the ids when both are online, never through a server. Betas and copies to edit do not count, since they could hand out anything. `games/ringside/trophies.gd` is the example.

@@ -1,18 +1,21 @@
 extends RefCounted
 # Profile pictures. A picture is a short word: "f3" is a boxer, "s2:5" a
-# symbol in a colour, "own:<data>" a small photograph the player chose.
+# symbol in a colour, "me:<letters>" an avatar, "own:<data>" a small photograph the player chose.
 # Photographs are cut to 72 x 72 and only ever go to friends.
 const Look = preload("look.gd")
+const Persona = preload("persona.gd")
 const FACES := 18
 const SIGNS := ["crown", "flame", "bolt", "star", "skull", "diamond", "glove", "eight"]
 const EDGE := 72
 const BYTES := 2100
 static var sheet: Texture2D
 static var made := {}
+static var booth             # takes the pictures of avatars, see booth.gd
 
 static func valid(pic) -> bool:
 	if not pic is String or pic.length() > 3200: return false
 	if pic.begins_with("own:"): return photo(pic) != null
+	if pic.begins_with("me:"): return not Persona.read(pic).is_empty()
 	if pic.begins_with("f"): return pic.substr(1).is_valid_int() and int(pic.substr(1)) >= 0 and int(pic.substr(1)) < FACES
 	if not pic.begins_with("s") or pic.count(":") != 1: return false
 	var a: String = pic.substr(1).get_slice(":", 0)
@@ -70,6 +73,22 @@ static func paint(on: CanvasItem, c: Vector2, r: float, pic: String, who: String
 	var tex: Texture2D = null
 	var src := Rect2(0, 0, 1, 1)
 	if pic.begins_with("own:"): tex = photo(pic)
+	elif pic.begins_with("me:"):
+		var look := Persona.read(pic)
+		var shot: Texture2D = booth.shot(pic, false, on) if is_instance_valid(booth) and not look.is_empty() else null
+		if shot:
+			var back := disc(c, r)
+			var two := Look.swatch(look[Persona.BACK])
+			var tones := PackedColorArray()
+			var over := PackedVector2Array()
+			for p in back:
+				tones.append(Color(two[0].lerp(two[1], clampf((p.y - c.y)/r*0.5 + 0.5, 0, 1)), a))
+				over.append((p - c)/r*0.5 + Vector2(0.5, 0.5))
+			on.draw_polygon(back, tones)
+			on.draw_colored_polygon(back, Color(1, 1, 1, a), over, shot)
+			back.append(back[0])
+			on.draw_polyline(back, Color(1, 1, 1, 0.85*a), maxf(1.2, r*0.06), true)
+			return
 	elif pic.begins_with("f") and valid(pic):
 		if not sheet: sheet = load("res://faces.jpg")
 		tex = sheet
