@@ -93,11 +93,14 @@ var stats:=[]
 var thrown:=[0,0]
 
 func restore():
-	if path=="" or not FileAccess.file_exists(path): return
+	if path=="" or not (FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")): return
 	var cfg:=ConfigFile.new()
-	if cfg.load(path)!=OK:
-		valid_save=false
-		return
+	# The spare takes over when the save itself was damaged.
+	if not FileAccess.file_exists(path) or cfg.load(path)!=OK:
+		cfg.clear()
+		if not FileAccess.file_exists(path+".bak") or cfg.load(path+".bak")!=OK:
+			valid_save=false
+			return
 	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
@@ -140,7 +143,11 @@ func store_record():
 		cfg.set_value("career","pick%d"%i,picks[i])
 		cfg.set_value("career","layout%d"%i,layouts[i])
 		if Roster.made[i]: cfg.set_value("locker","fighter%d"%i,Roster.made[i])
-	valid_save=cfg.save(path)==OK
+	# Finished first, then swapped in, so a power cut never leaves half a save.
+	valid_save=cfg.save(path+".new")==OK
+	if not valid_save: return
+	if FileAccess.file_exists(path): DirAccess.rename_absolute(path,path+".bak")
+	valid_save=DirAccess.rename_absolute(path+".new",path)==OK
 
 func reset():
 	completed=false

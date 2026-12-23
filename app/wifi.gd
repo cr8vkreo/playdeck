@@ -1,6 +1,7 @@
 extends Node
 # One request per TCP connection. A length prefix caps allocations. No remote
 # path is opened. Only installed, signed releases are offered to peers.
+const Keep = preload("keep.gd")
 signal changed
 const PORT=46940
 var vault
@@ -24,14 +25,14 @@ var cooldown:=0
 
 func setup(v):
 	vault=v
-	config.load("user://wifi.cfg")
+	Keep.open(config)
 	address=config.get_value("feed","address","")
 	code=config.get_value("feed","code","")
 	host_code=config.get_value("host","pin","")
 	if host_code=="":
 		host_code="%06d"%(Crypto.new().generate_random_bytes(4).decode_u32(0)%1000000)
 		config.set_value("host","pin",host_code)
-		config.save("user://wifi.cfg")
+		Keep.save(config)
 	if address!="": check()
 
 static func local(ip:String):
@@ -78,7 +79,7 @@ func forget():
 	pending.clear()
 	config.set_value("feed","address","")
 	config.set_value("feed","code","")
-	config.save("user://wifi.cfg")
+	Keep.save(config)
 	notice("Host forgotten. Your installed games are still available.")
 
 func check(id:=""):
@@ -173,7 +174,7 @@ func received():
 	pending=offers
 	config.set_value("feed","address",address)
 	config.set_value("feed","code",code)
-	config.save("user://wifi.cfg")
+	Keep.save(config)
 	notice("All installed games are up to date." if pending.is_empty() else "Available builds from "+address+"   •   "+str(pending.size()))
 
 func _process(_dt):

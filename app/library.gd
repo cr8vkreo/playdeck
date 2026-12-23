@@ -1,13 +1,25 @@
 extends Control
-# CR8V Games: a blue, side-scrolling console home screen and its pages.
-const MINT = Color("7fd6ff")
-const INK = Color("003a9e")
+# CR8V Station: a side-scrolling console home screen and its pages. How it
+# looks (theme, colours, background) is in look.gd.
+const Keep = preload("keep.gd")
+const Look = preload("look.gd")
+const Picture = preload("picture.gd")
 const TEXT = Color("f3f6fa")
-const PANEL = Color(0.0, 0.07, 0.28, 0.55)
-const CARD = Color("0b2f78")
-const MUTED = Color("b7d0f2")
-const LINE = Color("3f74c4")
-const ART = {"ringside_i": preload("city.jpg"), "ringside": preload("dark.jpg"), "corner": preload("corner.jpg")}
+var MINT: Color:
+	get: return Look.accent
+var INK: Color:
+	get: return Look.ink
+var PANEL: Color:
+	get: return Look.panel
+var CARD: Color:
+	get: return Look.card
+var MUTED: Color:
+	get: return Look.muted
+var LINE: Color:
+	get: return Look.line
+const ART = {"ringside_i": preload("cover_one.jpg"), "ringside": preload("cover_two.jpg")}
+const TINTS = {"ringside_i": Color("ff9d2e"), "ringside": Color("ff3fae")}   # the colour of each game
+const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
 const CodeBox = preload("code_box.gd")
@@ -24,10 +36,9 @@ var nick_draft := ""
 var code_draft := ""
 var friend_page = 0
 var progress_label: Label
-const TABS = [0, 4, 1, 3, 2]
 const DEFAULT_LAN = "Play offline or connect to a host on the same Wi-Fi."
 var playing = false
-var game
+var game                     # null until the game is on screen
 var overlay
 var pad
 var tab = 0
@@ -58,7 +69,10 @@ var go: AudioStreamWAV
 var started_at := 0
 var splash: Control
 var backdrop = preload("backdrop.gd").new()
-var home = preload("home.gd").new()
+var home
+var emblem = preload("emblem.gd").new()
+var steps := {}              # menu sounds of each theme
+var held_spot := Vector2.INF # keeps the cursor on a button while it redraws
 var invite = preload("invite.gd").new()
 var chat = preload("chat.gd").new()
 var match_lines = []         # chat with the current opponent
@@ -70,7 +84,6 @@ var slide: Tween
 var travel := 0.0        # pushes the background along on page changes
 var drift := 0.0
 var clock_label: Label
-var logo_image: Control
 
 
 func _ready():
@@ -85,19 +98,18 @@ func _ready():
 	title_font.base_font = ThemeDB.fallback_font
 	title_font.variation_embolden = 1.08
 	title_font.variation_transform = Transform2D(Vector2(0.88, 0), Vector2(-0.1, 1), Vector2.ZERO)
+	add_child(emblem)
 	add_child(backdrop)
-	add_child(home)
-	home.activated.connect(home_activate)
-	DisplayServer.window_set_title("CR8V Games")
-	home.option_chosen.connect(home_option)
-	home.options_for = home_options
-	home.settings_for = settings_buttons
+	DisplayServer.window_set_title("CR8V Station")
 	add_child(ui)
 	ui.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(invite)
 	invite.picked.connect(invite_picked)
 	add_child(wifi)
 	wifi.setup(vault)
+	Look.setup(wifi.config)
+	emblem.paint()
+	make_home()
 	add_child(duel)
 	duel.changed.connect(on_change)
 	duel.launch_match.connect(follow)
@@ -137,17 +149,54 @@ func _ready():
 	Engine.max_fps = 60
 	get_viewport().size_changed.connect(fit)
 	fit_monitor()
-	tap = tone(2300.0, 0.035, 160.0)
+	steps = {station = tone(2300.0, 0.035, 160.0), ribbon = tone(1250.0, 0.07, 60.0), edge = tone(420.0, 0.09, 45.0, 1.35)}
 	go = tone(660.0, 0.26, 9.0, 1.5)
+	tap = steps[Look.theme]
 	click.volume_db = -17
 	add_child(click)
 	get_viewport().gui_focus_changed.connect(func (_c): sound(tap))
 	refresh()
 	if DisplayServer.get_name() != "headless":
-		var boot = preload("boot.gd").new()
-		home.waiting = true
-		boot.done.connect(home.enter)
-		add_child(boot)
+		if wifi.config.get_value("look", "intro", true): intro(false)
+
+# The start-up animation, or its shorter version on the way back from a game.
+func intro(back: bool):
+	var boot = preload("boot.gd").new()
+	boot.back = back
+	boot.emblem = emblem
+	boot.quiet = muted()
+	home.waiting = true
+	home.entrance = 0.0
+	boot.done.connect(func (): home.enter())
+	add_child(boot)
+
+func muted() -> bool:
+	return not wifi.config.get_value("look", "sounds", true)
+
+# The home screen belongs to the theme, so changing it makes a new one.
+func make_home():
+	var old = home
+	home = load("res://" + HOMES[Look.theme]).new()
+	home.emblem = emblem.get_texture()
+	home.activated.connect(home_activate)
+	home.option_chosen.connect(home_option)
+	home.options_for = home_options
+	home.settings_for = settings_buttons
+	home.columns_for = columns
+	add_child(home)
+	move_child(home, backdrop.get_index() + 1)
+	if old:
+		home.visible = old.visible
+		old.queue_free()
+
+func apply_look():
+	Look.mix()
+	Look.store(wifi.config)
+	emblem.paint()
+	tap = steps[Look.theme]
+	if home.get_script().resource_path != "res://" + HOMES[Look.theme]: make_home()
+	home.paint()
+	refresh()
 
 # ---- Screen ----------------------------------------------------------------
 # Pages are laid out on a 1280 x 800 stage that is scaled to the monitor and
@@ -181,7 +230,7 @@ func fit_monitor():
 
 func toggle_fullscreen():
 	wifi.config.set_value("display", "fullscreen", not wifi.config.get_value("display", "fullscreen", true))
-	wifi.config.save("user://wifi.cfg")
+	Keep.save(wifi.config)
 	var aspect = get_window().content_scale_aspect
 	fit_monitor()
 	get_window().content_scale_aspect = aspect
@@ -224,7 +273,7 @@ func tone(freq: float, seconds: float, decay: float, step := 1.0) -> AudioStream
 	return wav
 
 func sound(stream):
-	if playing or DisplayServer.get_name() == "headless": return
+	if playing or DisplayServer.get_name() == "headless" or muted(): return
 	click.stream = stream
 	click.play()
 
@@ -260,7 +309,47 @@ func _notification(what):
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if playing: leave()
 		elif tab or details: change(0)
-		else: get_tree().quit()
+		else: home.ask_exit()
+	# The window was closed, perhaps in the middle of a game.
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST: save_all()
+
+# Settings, friends, messages, play time and the open game's own progress.
+func save_all():
+	if not wifi.vault: return
+	if playing and game:
+		count_time()
+		if "circuit" in game and game.circuit and game.circuit.has_method("store_record"): game.circuit.store_record()
+	friends.save()
+	friends.save_chats()
+
+# Leaving on purpose: save, fade out, close.
+func shut_down():
+	save_all()
+	if DisplayServer.get_name() == "headless":
+		get_tree().quit()
+		return
+	sound(tone(520.0, 0.5, 6.0, 0.66))
+	var last = CanvasLayer.new()
+	last.layer = 125
+	add_child(last)
+	var dark = ColorRect.new()
+	dark.color = Color(Look.dark.darkened(0.6), 0)
+	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	last.add_child(dark)
+	var bye = Label.new()
+	bye.text = "Everything is saved. See you next time."
+	bye.add_theme_font_size_override("font_size", 26)
+	bye.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bye.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bye.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bye.modulate.a = 0
+	last.add_child(bye)
+	var fade = create_tween()
+	fade.tween_property(dark, "color:a", 1.0, 0.45)
+	fade.parallel().tween_property(bye, "modulate:a", 1.0, 0.35)
+	fade.tween_interval(0.7)
+	fade.tween_property(bye, "modulate:a", 0.0, 0.25)
+	fade.tween_callback(get_tree().quit)
 
 func _input(e):
 	if chat.showing:
@@ -310,7 +399,7 @@ func panel(x, y, w, h, col, r := 13):
 	p.size = Vector2(w, h)
 	var style = box(col, r)
 	if col.a > 0.5 and col.a < 0.99 or col == PANEL:
-		style.shadow_color = Color(0, 0.03, 0.15, 0.18)
+		style.shadow_color = Color(Look.dark, 0.2)
 		style.shadow_size = 18
 		style.shadow_offset = Vector2(0, 6)
 	p.add_theme_stylebox_override("panel", style)
@@ -351,7 +440,7 @@ func button(x, y, w, h, s, fn, accent = false, subtle = false):
 		b.add_theme_stylebox_override(state, style)
 	for role in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(role, INK if accent else TEXT)
-	b.add_theme_color_override("font_disabled_color", Color(0.0, 0.1, 0.3, 0.7) if accent else MUTED)
+	b.add_theme_color_override("font_disabled_color", Color(Look.ink, 0.7) if accent else MUTED)
 	b.pressed.connect(fn)
 	ui.add_child(b)
 	return b
@@ -399,9 +488,9 @@ func heading(x, y, w, h, s, sz):
 
 func link(x, y, w, h, fn):
 	var hit = button(x, y, w, h, "", fn, false, true)
-	hit.add_theme_stylebox_override("hover", box(Color(0.08, 0.75, 0.7, 0.08), 12))
-	hit.add_theme_stylebox_override("pressed", box(Color(0.08, 0.75, 0.7, 0.16), 12))
-	hit.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 12, Color("0aa79b"), 3))
+	hit.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.08), 12))
+	hit.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.16), 12))
+	hit.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 12, Color.WHITE, 3))
 	return hit
 
 func badge(x, y, s, col = MINT):
@@ -434,10 +523,9 @@ func refresh():
 	backdrop.light = low
 	backdrop.show()
 	if tab != 0:
-		curtain(0, 80, Color(0, 0.04, 0.2, 0.35))
-		logo_image = image_at(preload("logo_white.png"), 46, 22, 58, 36)
-		logo_image.pivot_offset = logo_image.size / 2
-		heading(118, 12, 400, 56, "CR8V GAMES", 28)
+		curtain(0, 80, Color(Look.dark, 0.4))
+		image_at(emblem.get_texture(), 28, 0, 114, 80)
+		heading(150, 12, 400, 56, "CR8V STATION", 28)
 		var back = button(990, 18, 130, 44, "◯  Home", change.bind(0), false, true)
 		back.add_theme_font_size_override("font_size", 16)
 		clock_label = label(1130, 18, 116, 44, home.clock_text(), 22, TEXT, true)
@@ -448,6 +536,11 @@ func refresh():
 		2: network()
 		3: friends_page()
 		4: room_page()
+		5: personalize()
+	if held_spot != Vector2.INF:
+		for n in ui.get_children():
+			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
+		held_spot = Vector2.INF
 	if focus_target and not focus_target.disabled: focus_target.grab_focus()
 
 func change(id):
@@ -481,7 +574,7 @@ func select(id):
 	selected = id
 	home.select_key("games", id)
 	wifi.config.set_value("display", "last", id)
-	wifi.config.save("user://wifi.cfg")
+	Keep.save(wifi.config)
 	details = false
 	note = ""
 	refresh()
@@ -491,7 +584,7 @@ func favorite():
 	if selected in favorites: favorites.erase(selected)
 	else: favorites.append(selected)
 	wifi.config.set_value("display", "favorites", favorites)
-	wifi.config.save("user://wifi.cfg")
+	Keep.save(wifi.config)
 	page = 0
 	refresh()
 
@@ -506,13 +599,13 @@ func library():
 	for id in ids:
 		var d = vault.installed[id]
 		var pending = wifi.pending.has(id) or releases.offers.has(id)
-		var sub = {"ringside_i": "City Gloves", "ringside": "After Dark", "corner": "Sparring Club"}.get(id, "")
+		var sub = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(id, "")
 		var st = stats(id)
 		var mins = int(st.seconds / 60)
 		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
 		var buttons = [["play", "Play"]]
 		if id in ["ringside", "ringside_i"]: buttons.append(["netplay", "Play together"])
-		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(id, ICON), badge = "update" if pending or id in wifi.config.get_value("display", "fresh", []) else "",
+		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(id, ICON), titled = ART.has(id), ink = TINTS.get(id, Look.accent), badge = "update" if pending or id in wifi.config.get_value("display", "fresh", []) else "",
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
 		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
@@ -521,6 +614,7 @@ func library():
 	home.set_tiles(list)
 	if first_time and selected in ids: home.select_key("games", selected)
 	home.profile = friends.nickname
+	home.picture = friends.pic
 	home.online = friends.active()
 	var status = note if note != "" else ""
 	if releases.busy: status = releases.info
@@ -528,18 +622,18 @@ func library():
 	get_viewport().gui_release_focus()
 	if details and vault.installed.has(selected):
 		var d = vault.installed[selected]
-		curtain(0, 800, Color(0, 0.03, 0.15, 0.6))
-		panel(223, 146, 834, 510, Color(0.0, 0.16, 0.48, 0.98), 24)
+		curtain(0, 800, Color(Look.dark, 0.66))
+		panel(223, 146, 834, 510, Color(Look.deep.lightened(0.06), 0.98), 24)
 		label(266, 176, 734, 64, d.title + "   /   Controls", 31, TEXT, true)
 		label(266, 244, 740, 192, d.controls, 21, TEXT, false, true)
-		label(266, 439, 734, 89, "To come back here, pause and choose Back to CR8V Games, or press F10. On a controller, holding Options / Start works too. Tab opens messages. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
+		label(266, 439, 734, 89, "To come back here, pause and choose Back to CR8V Station, or press F10. On a controller, holding Options / Start works too. Tab opens messages. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
-	var list = [["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
+	var list = [["look", "Personalize"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
 	if desktop():
 		list.append(["screen", "Screen: " + ("Full" if wifi.config.get_value("display", "fullscreen", true) else "Window")])
-		list.append(["quit", "Quit"])
+		list.append(["exit", "Exit CR8V Station"])
 	return list
 
 func home_options(cat_key, item_key):
@@ -565,6 +659,7 @@ func home_activate(cat_key, item_key):
 		"updates": change(1)
 		"friends": change(3)
 		"wifi": change(2)
+		"look": change(5)
 
 func home_option(cat_key, item_key, option):
 	if cat_key == "games": pick(item_key)
@@ -579,19 +674,58 @@ func home_option(cat_key, item_key, option):
 		"restart": releases.restart()
 		"graphics":
 			toggle_low()
-			home.open_settings()
+			back_to_settings(option)
 		"screen":
 			toggle_fullscreen()
-			home.open_settings(2)
+			back_to_settings(option)
+		"look": change(5)
 		"version": change(1)
-		"quit": get_tree().quit()
+		"exit": home.ask_exit.call_deferred()
+		"quit": shut_down()
+
+# Switches flipped in the settings menu leave it open on the same row.
+func back_to_settings(option):
+	if Look.theme != "station": return
+	var keys = settings_buttons().map(func (x): return x[0])
+	home.open_settings(keys.find(option))
+
+# The lists of the Ribbon and Edge themes (home_columns.gd).
+func columns() -> Array:
+	var games = []
+	for i in home.tiles.size():
+		var tile = home.tiles[i]
+		if tile.cat != "games":
+			games.append({title = tile.title, sub = tile.sub, act = home_activate.bind(tile.cat, tile.key)})
+			continue
+		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
+	var settings = []
+	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", exit = "Everything is saved first"}
+	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
+	settings[0].pic = friends.pic
+	var match_now = duel.together()
+	var together = [{title = "Your room" if match_now else "Open or join a room", sub = ("With " + duel.peer_name) if match_now else "Play a friend with a six letter code", act = home_activate.bind("netplay", "page")}]
+	var people = [{title = "Friend code and requests", sub = "Add someone, answer requests", act = change.bind(3)}]
+	var ids = friends.peers.keys()
+	ids.sort_custom(func (a, b): return int(friends.seen.has(a)) > int(friends.seen.has(b)))
+	for id in ids:
+		var on = friends.seen.has(id)
+		var busy = friends.seen[id].game if on else ""
+		var word = ("Playing " + busy if busy != "" else "Online") if on else "Offline"
+		var new = friends.unread.get(id, 0)
+		people.append({title = friends.peers[id].name, sub = word + ("   ·   %d new" % new if new else "   ·   Open chat"), pic = friends.picture_of(id), act = open_chat.bind(id)})
+		if on and busy == "" and not match_now: together.append({title = "Fight " + friends.peers[id].name, sub = "Sends an invite to them now", pic = friends.picture_of(id), act = fight_friend.bind(id)})
+	var news = [{title = "Updates", sub = "Games and launcher versions", act = change.bind(1)}, {title = "Check now", sub = releases.info, act = releases.check},
+		{title = "Automatic updates: " + ("On" if releases.auto else "Off"), sub = "Games install by themselves", act = func (): releases.set_auto(not releases.auto)},
+		{title = "Wi-Fi sharing", sub = "Pass games to another device nearby", act = change.bind(2)}]
+	return [{key = "station", label = "Station", icon = "settings", items = settings}, {key = "games", label = "Games", icon = "games", items = games},
+		{key = "netplay", label = "Together", icon = "play", items = together}, {key = "friends", label = "Friends", icon = "friends", items = people}, {key = "updates", label = "Updates", icon = "download", items = news}]
 
 # Highlighting a game on the home screen makes it the selected game.
 func pick(id):
 	if not vault.installed.has(id): return
 	selected = id
 	wifi.config.set_value("display", "last", id)
-	wifi.config.save("user://wifi.cfg")
+	Keep.save(wifi.config)
 
 func show_info():
 	details = not details
@@ -600,7 +734,7 @@ func show_info():
 func toggle_low():
 	low = not low
 	wifi.config.set_value("display", "low", low)
-	wifi.config.save("user://wifi.cfg")
+	Keep.save(wifi.config)
 	refresh()
 
 func flip(update, pages):
@@ -616,13 +750,13 @@ func updates():
 	focus_target = button(969, 104, 266, 52, "Checking…" if releases.busy else "Check for updates", releases.check, true)
 	focus_target.disabled = releases.busy or releases.restart_ready
 	panel(45, 177, 1190, 148, PANEL, 9)
-	image_at(preload("logo_white.png"), 62, 206, 66, 41)
+	image_at(emblem.get_texture(), 47, 205, 94, 66)
 	label(142, 187, 770, 36, "Launcher   ·   v" + releases.installed + ("   →   v" + releases.latest if releases.latest != "" and not releases.restart_ready else ""), 23, TEXT, true)
 	var about = str(releases.launcher.get("notes", "")) if releases.latest != "" else "Up to date   /   " + system_name() + "   /   " + releases.REPO
 	label(143, 221, 770, 56, about, 16, MUTED, false, true)
 	progress_label = label(73, 280, 1127, 38, releases.info, 17, MINT)
 	if releases.restart_ready:
-		focus_target = button(930, 201, 279, 58, "Restart CR8V Games", releases.restart, true)
+		focus_target = button(930, 201, 279, 58, "Restart CR8V Station", releases.restart, true)
 	elif releases.latest != "":
 		var word = "Install" if releases.light or OS.get_name() in ["Android", "Linux"] else "Download"
 		button(930, 201, 279, 58, word + " v" + releases.latest, releases.download_launcher, true).disabled = releases.busy
@@ -714,7 +848,7 @@ func opening_room():
 		badge(90, 264, "YOUR ROOM CODE")
 		heading(86, 312, 700, 110, formatted_code(), 84)
 		button(90, 447, 547, 58, "Copy code", copy_room)
-		label(91, 525, 900, 80, "Your friend opens Play together in CR8V Games, selects " + ("Same Wi-Fi" if duel.lan else "Internet") + " and enters this code. It expires in five minutes.", 19, MUTED, false, true)
+		label(91, 525, 900, 80, "Your friend opens Play together in CR8V Station, selects " + ("Same Wi-Fi" if duel.lan else "Internet") + " and enters this code. It expires in five minutes.", 19, MUTED, false, true)
 	else:
 		heading(88, 299, 900, 83, "CONNECTING…", 56)
 		label(91, 400, 900, 107, "Keep this screen open while both devices establish a direct connection.", 20, MUTED, false, true)
@@ -724,7 +858,8 @@ func opening_room():
 func open_page(match_games):
 	panel(45, 217, 420, 496, PANEL, 10)
 	badge(74, 247, "ROOM OPEN    /    " + ("WI-FI" if duel.lan else "INTERNET"))
-	heading(71, 280, 370, 78, duel.peer_name.to_upper(), 46)
+	heading(71, 280, 300, 78, duel.peer_name.to_upper(), 46)
+	face_at(412, 300, 34, friends.picture_by(duel.peer_card), duel.peer_name)
 	var where = "In the launcher"
 	if duel.there != "": where = "In " + (vault.installed[duel.there].title if vault.installed.has(duel.there) else "a game")
 	label(74, 362, 370, 36, where, 20, MINT)
@@ -743,7 +878,7 @@ func open_page(match_games):
 		var id = ids[i]
 		var y = 262 + i * 152
 		panel(500, y, 735, 138, PANEL, 10)
-		if ART.has(id): image_at(ART[id], 500, y, 250, 138)
+		if ART.has(id): art(ART[id], 500, y, 250, 138, 10)
 		heading(772, y + 12, 440, 52, vault.installed[id].title.to_upper(), 34)
 		if duel.shared(id):
 			var b = button(774, y + 70, 330, 54, "Join " + duel.peer_name if duel.there == id else "Play", play_together.bind(id), true)
@@ -753,8 +888,8 @@ func open_page(match_games):
 # Games with a room of their own inside, by the build that brought it.
 func online_games() -> Dictionary:
 	var out = {}
-	for id in {ringside = 44, ringside_i = 9}:
-		if vault.installed.has(id) and int(vault.installed[id].build) >= {ringside = 44, ringside_i = 9}[id]: out[id] = vault.installed[id].sha256
+	for id in {ringside = 46, ringside_i = 11}:
+		if vault.installed.has(id) and int(vault.installed[id].build) >= {ringside = 46, ringside_i = 11}[id]: out[id] = vault.installed[id].sha256
 	return out
 
 func play_together(id):
@@ -864,9 +999,10 @@ func friends_page():
 			continue
 		var online = friends.seen.has(id)
 		var title = friends.seen[id].game if online else ""
-		panel(563, y + 26, 11, 11, MINT if online else MUTED, 6)
-		label(590, y, 250, 34, friends.peers[id].name, 18, TEXT, true)
-		label(591, y + 33, 250, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
+		face_at(585, y + 31, 24, friends.picture_of(id), friends.peers[id].name)
+		panel(601, y + 44, 13, 13, Color("3dffa0") if online else MUTED, 7)
+		label(626, y, 214, 34, friends.peers[id].name, 18, TEXT, true)
+		label(627, y + 33, 214, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
 		var challenge = button(846, y + 7, 104, 49, "Fight", fight_friend.bind(id), true)
 		challenge.disabled = not online or title != ""
 		if online and title == "" and not chosen:
@@ -876,6 +1012,152 @@ func friends_page():
 		button(958, y + 7, 112, 49, "Chat" + ("  " + str(news) if news else ""), open_chat.bind(id))
 		button(1078, y + 7, 127, 49, "Confirm" if confirm_id == id else "Remove", remove_friend.bind(id))
 	if pages > 1: button(563, 700, 262, 46, "Next   %d / %d" % [friend_page + 1, pages], next_friends.bind(pages))
+
+# ---- Personalize -----------------------------------------------------------
+
+func face_at(x, y, r, pic, who):
+	var spot = Control.new()
+	spot.mouse_filter = MOUSE_FILTER_IGNORE
+	spot.position = Vector2(x, y)
+	spot.draw.connect(func (): Picture.paint(spot, Vector2.ZERO, r, pic, who))
+	ui.add_child(spot)
+	return spot
+
+# A button that draws its own face, ringed when it is the one in use.
+func pick_button(x, y, w, h, on, fn, paint, r := 12):
+	var b = link(x, y, w, h, func ():
+		held_spot = Vector2(x, y)
+		sound(go)
+		fn.call())
+	b.draw.connect(func ():
+		paint.call(b)
+		if on:
+			var edge = box(Color.TRANSPARENT, r, Color.WHITE, 3)
+			b.draw_style_box(edge, Rect2(Vector2.ZERO, b.size)))
+	return b
+
+func set_look(key, value):
+	match key:
+		"theme": Look.theme = value
+		"colour": Look.colour = value
+		"scene": Look.scene = value
+		"metal":
+			Look.metal = value
+			emblem.flick(1)
+	apply_look()
+
+func set_picture(pic):
+	friends.change_picture(pic)
+	refresh()
+
+func flip_look(key):
+	wifi.config.set_value("look", key, not wifi.config.get_value("look", key, true))
+	Keep.save(wifi.config)
+	refresh()
+
+func personalize():
+	heading(45, 95, 640, 65, "PERSONALIZE", 42)
+	# Who you are.
+	panel(45, 169, 392, 590, PANEL, 14)
+	face_at(118, 243, 50, friends.pic, friends.nickname)
+	badge(190, 184, "YOUR NAME")
+	alias_edit = edit(190, 212, 226, "Player", nick_draft, 18)
+	alias_edit.size.y = 56
+	alias_edit.add_theme_font_size_override("font_size", 21)
+	alias_edit.text_submitted.connect(func (value):
+		save_name(value)
+		refresh())
+	label(190, 268, 236, 30, "Enter saves it. Friends see both.", 14, MUTED)
+	badge(66, 308, "PICTURE")
+	for i in Picture.FACES + Picture.SIGNS.size():
+		var pic = "f%d" % i if i < Picture.FACES else "s%d:%d" % [i - Picture.FACES, [8, 7, 1, 4, 9, 2, 6, 0][i - Picture.FACES]]
+		var b = pick_button(62 + (i % 6) * 60, 336 + int(i / 6) * 60, 56, 56, friends.pic == pic, set_picture.bind(pic), func (on): Picture.paint(on, Vector2(28, 28), 23, pic, ""), 28)
+		if i == 0: focus_target = b
+	if not OS.has_feature("mobile"): button(186, 578, 172, 52, "Your own…", choose_picture).add_theme_font_size_override("font_size", 17)
+	label(66, 640, 352, 58, "Your own picture is made small on this device and only sent to friends you accepted.", 15, MUTED, false, true)
+	button(66, 700, 168, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 16)
+	button(246, 700, 170, 46, "Start-up: " + ("On" if wifi.config.get_value("look", "intro", true) else "Off"), flip_look.bind("intro")).add_theme_font_size_override("font_size", 16)
+	# What it looks like.
+	badge(462, 169, "THEME")
+	for i in Look.THEMES.size():
+		var th = Look.THEMES[i]
+		var x = 462 + i * 262
+		pick_button(x, 199, 250, 158, Look.theme == th[0], set_look.bind("theme", th[0]), draw_theme.bind(th[0]), 14)
+		label(x + 4, 360, 240, 30, th[1], 20, TEXT, true)
+		label(x + 4, 386, 246, 26, th[2], 15, MUTED)
+	badge(462, 424, "COLOUR    /    " + Look.COLOURS[Look.colour][0].to_upper())
+	for i in Look.COLOURS.size():
+		pick_button(460 + i * 70.4, 452, 62, 62, Look.colour == i, set_look.bind("colour", i), draw_swatch.bind(i), 31)
+	badge(462, 530, "BACKGROUND")
+	for i in Look.SCENES.size():
+		var b = button(462 + i * 129.5, 560, 122, 50, Look.SCENES[i], func ():
+			held_spot = Vector2(462 + i * 129.5, 560)
+			set_look("scene", i), Look.scene == i)
+		b.add_theme_font_size_override("font_size", 16)
+	badge(462, 630, "EMBLEM")
+	for i in Look.METALS.size():
+		var b = button(462 + i * 160, 660, 150, 50, Look.METALS[i], func ():
+			held_spot = Vector2(462 + i * 160, 660)
+			set_look("metal", i), Look.metal == i)
+		b.add_theme_font_size_override("font_size", 16)
+	image_at(emblem.get_texture(), 975, 622, 210, 147)
+
+func draw_swatch(on, i):
+	var two = Look.swatch(i)
+	var ring = Picture.disc(Vector2(31, 31), 25)
+	var cols = PackedColorArray()
+	for p in ring: cols.append(two[0].lerp(two[1], p.y / 62.0))
+	on.draw_polygon(ring, cols)
+	ring.append(ring[0])
+	on.draw_polyline(ring, Color(1, 1, 1, 0.5), 1.5, true)
+	if Look.COLOURS[i][1] < 0.0:
+		for hand in [Vector2(0, -15), Vector2(10, 5)]: on.draw_line(Vector2(31, 31), Vector2(31, 31) + hand, Color.WHITE, 3.0, true)
+
+# A small picture of each home screen.
+func draw_theme(on, id):
+	var size_now = on.size
+	on.draw_style_box(box(Look.low.lerp(Look.top, 0.5), 14), Rect2(Vector2.ZERO, size_now))
+	var w = Color(1, 1, 1, 0.9)
+	match id:
+		"station":
+			for q in [[36, 0.62, 0.4], [214, 0.62, 0.4], [80, 0.8, 0.65], [170, 0.8, 0.65], [125, 1.0, 1.0]]:
+				var s = Vector2(56, 80) * q[1]
+				on.draw_style_box(box(Look.accent.lerp(Color.WHITE, 0.3 * q[2]) * Color(1, 1, 1, q[2]), 5), Rect2(Vector2(q[0], 66) - s / 2, s))
+			on.draw_rect(Rect2(85, 118, 80, 8), w)
+			on.draw_style_box(box(w, 7), Rect2(98, 134, 54, 13))
+		"ribbon":
+			for k in 4:
+				var line = PackedVector2Array()
+				for i in 26: line.append(Vector2(i * 10, 92 + sin(i * 0.33 + k * 0.25) * (13 + k * 4)))
+				on.draw_polyline(line, Color(Look.accent, 0.45), 2, true)
+			for i in 5: on.draw_style_box(box(Color(1, 1, 1, 0.95 if i == 1 else 0.45), 5), Rect2(24 + i * 44 - (4 if i == 1 else 0), 38 - (4 if i == 1 else 0), 30 if i == 1 else 22, 30 if i == 1 else 22))
+			for i in 4: on.draw_rect(Rect2(66, 82 + i * 17, [110, 84, 96, 70][i], 7), Color(1, 1, 1, [0.95, 0.6, 0.45, 0.3][i]))
+		"edge":
+			for i in 5:
+				var x = [14, 34, 190, 209, 228][i]
+				var end = [34, 190, 209, 228, 244][i]
+				var tone_now = Color.WHITE.lerp(Look.accent, 0.12) if i == 1 else Look.top.lerp(Look.accent, 0.5 + 0.12 * (i % 2))
+				on.draw_colored_polygon(PackedVector2Array([Vector2(x, 14), Vector2(x + 7, 50), Vector2(x + 4, 144), Vector2(end + 6, 144), Vector2(end + 6, 14)]), tone_now)
+			for i in 4: on.draw_style_box(box(Look.ink if i == 0 else Color(Look.ink, 0.25), 3), Rect2(56, 46 + i * 22, 68, 16))
+			on.draw_style_box(box(Look.accent.darkened(0.2), 5), Rect2(136, 42, 42, 60))
+
+func choose_picture():
+	picker = FileDialog.new()
+	picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	picker.access = FileDialog.ACCESS_FILESYSTEM
+	picker.add_filter("*.png,*.jpg,*.jpeg,*.webp,*.bmp", "Pictures")
+	picker.title = "Choose your profile picture"
+	picker.use_native_dialog = true
+	add_child(picker)
+	picker.file_selected.connect(own_picture)
+	picker.canceled.connect(picker.queue_free)
+	picker.file_selected.connect(func (_path): picker.queue_free())
+	picker.popup_centered_ratio(0.8)
+
+func own_picture(path: String):
+	var pic = Picture.from_file(path)
+	if pic == "": chat.toast("Picture", "That file could not be read as a picture.")
+	else: set_picture(pic)
 
 func copy_friend_code():
 	DisplayServer.clipboard_set(friends.shown_code())
@@ -1131,7 +1413,7 @@ func network():
 	label(991, 493, 202, 66, wifi.host_code if live else "– – – – – –", 27, TEXT, true)
 	button(678, 603, 235, 63, "Stop sharing" if live else "Start sharing", wifi.share.bind(addr))
 	if not live and list.size() > 1: button(930, 603, 268, 63, "Switch address", switch_ip)
-	label(679, 682, 520, 50, "Keep the host awake and CR8V Games open.", 17, MUTED)
+	label(679, 682, 520, 50, "Keep the host awake and CR8V Station open.", 17, MUTED)
 
 func switch_ip():
 	host_index += 1
@@ -1164,13 +1446,12 @@ func watch_folder():
 func set_inbox(path: String):
 	inbox = path
 	wifi.config.set_value("host", "inbox", path)
-	wifi.config.save("user://wifi.cfg")
+	Keep.save(wifi.config)
 	stamps.clear()
 	next_scan = 0
 	wifi.notice("Watching for signed updates in " + path if path != "" else "Folder watching stopped.")
 
 func _process(_dt):
-	if is_instance_valid(logo_image) and not playing: logo_image.scale.x = home.logo_turn()
 	if is_instance_valid(ping_label) and not playing: ping_label.text = "Ping   %d ms" % duel.latency
 	if is_instance_valid(clock_label): clock_label.text = home.clock_text()
 	sync_home()
@@ -1199,7 +1480,7 @@ func browse():
 	picker = FileDialog.new()
 	picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	picker.access = FileDialog.ACCESS_FILESYSTEM
-	picker.add_filter("*.deck", "CR8V Games game")
+	picker.add_filter("*.deck", "CR8V Station game")
 	picker.use_native_dialog = true
 	add_child(picker)
 	picker.file_selected.connect(func (f): dropped([f]))
@@ -1228,39 +1509,48 @@ func launch():
 	sound(go)
 	playing = true
 	get_viewport().gui_release_focus()
-	splash = Control.new()
-	splash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade = ColorRect.new()
-	shade.color = INK
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	splash.add_child(shade)
-	var name = Label.new()
-	name.text = vault.installed[selected].title.to_upper()
-	name.add_theme_font_override("font", title_font)
-	name.add_theme_color_override("font_color", TEXT)
-	name.add_theme_font_size_override("font_size", 64)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var o = stage_origin()
-	name.position = Vector2(0, o.y + 330)
-	name.size = Vector2(get_viewport_rect().size.x, 90)
-	splash.add_child(name)
-	var bar = ColorRect.new()
-	bar.color = MINT
-	bar.position = Vector2(o.x + 560, o.y + 438)
-	bar.size = Vector2(160, 4)
-	splash.add_child(bar)
-	add_child(splash)
+	emblem.flick(1)
+	Engine.max_fps = 60
+	if DisplayServer.get_name() != "headless":
+		splash = preload("launch.gd").new()
+		splash.quiet = muted()
+		splash.cover = ART.get(selected, ICON)
+		splash.ink = TINTS.get(selected, Look.accent)
+		var face = home.faces.get(home.current().get("face", ""))
+		if face and home.current().key == selected: splash.case_face = ImageTexture.create_from_image(face.get_texture().get_image())
+		splash.title = vault.installed[selected].title
+		splash.line = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(selected, "")
+		add_child(splash)
 	call_deferred("start_game")
+
+# Loads on threads behind the disc, and swaps once the screen is dark.
+func load_slowly():
+	var id = selected
+	var work = Thread.new()
+	work.start(vault.unpack.bind(id))
+	while work.is_alive(): await get_tree().process_frame
+	vault.error = "Unable to open this build. Restore the previous version under Updates."
+	var made = null
+	if work.wait_to_finish():
+		var path = vault.mount(id)
+		if path != "" and ResourceLoader.load_threaded_request(path) == OK:
+			while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
+			made = vault.bring(ResourceLoader.load_threaded_get(path))
+	if made:
+		splash.loaded = true
+		while not splash.gone: await get_tree().process_frame
+	return made
 
 func start_game():
 	await get_tree().process_frame
-	game = vault.open_game(selected)
+	game = await load_slowly() if is_instance_valid(splash) else vault.open_game(selected)
 	if is_instance_valid(splash): splash.queue_free()
 	ui.hide()
 	if not game:
 		playing = false
 		straight = false
 		note = vault.error
+		home.enter()
 		ui.show()
 		refresh()
 		return
@@ -1289,7 +1579,7 @@ func start_game():
 	if selected in fresh:
 		fresh.erase(selected)
 		wifi.config.set_value("display", "fresh", fresh)
-		wifi.config.save("user://wifi.cfg")
+		Keep.save(wifi.config)
 	overlay.add_child(pad)
 	started_at = Time.get_ticks_msec()
 	duel.enter(selected, game if game.has_method("play_online") else null, overlay)
@@ -1308,12 +1598,7 @@ func leave():
 	call_deferred("finish_game")
 
 func finish_game():
-	var st := stats(selected)
-	st.plays += 1
-	st.seconds += int((Time.get_ticks_msec() - started_at) / 1000)
-	st.last = int(Time.get_unix_time_from_system())
-	wifi.config.set_value("stats", selected, st)
-	wifi.config.save("user://wifi.cfg")
+	count_time()
 	if chat.showing: chat.hide_panel()
 	overlay.free()
 	game.free()
@@ -1324,9 +1609,19 @@ func finish_game():
 	get_viewport().scaling_3d_scale = 1
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	fit()
-	home.enter()
 	ui.show()
 	refresh()
+	if DisplayServer.get_name() == "headless": home.enter()
+	else: intro(true)
+
+func count_time():
+	var st := stats(selected)
+	st.plays += 1
+	st.seconds += int((Time.get_ticks_msec() - started_at) / 1000)
+	st.last = int(Time.get_unix_time_from_system())
+	wifi.config.set_value("stats", selected, st)
+	started_at = Time.get_ticks_msec()
+	Keep.save(wifi.config)
 
 # Keeps the selected game, background art and download progress in step
 # with the highlighted home tile.

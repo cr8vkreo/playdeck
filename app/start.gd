@@ -1,5 +1,5 @@
 extends Control
-# The first thing that runs. It brings CR8V Games up to date and then opens
+# The first thing that runs. It brings CR8V Station up to date and then opens
 # the library, so nobody has to download and reinstall the program.
 #
 # The launcher's scripts, scenes and pictures are published as one signed
@@ -37,7 +37,7 @@ var logo: Texture2D = load("res://logo_white.png")
 
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	DisplayServer.window_set_title("CR8V Games")
+	DisplayServer.window_set_title("CR8V Station")
 	font.base_font = load("res://Display.ttf")
 	font.spacing_glyph = 6
 	key.load_from_string(FileAccess.get_file_as_string("res://catalog.pub"), true)
@@ -197,7 +197,7 @@ func load_best() -> String:
 		write("trial", d.version + " " + str(tries + 1))
 		if not ProjectSettings.load_resource_pack(path, true): continue
 		ProjectSettings.set_setting("application/config/version", d.version)
-		return "CR8V Games " + d.version + " (program " + built + ")"
+		return "CR8V Station " + d.version + " (program " + built + ")"
 	return ""
 
 # ---- Picture --------------------------------------------------------------

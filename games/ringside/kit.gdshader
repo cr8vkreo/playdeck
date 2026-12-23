@@ -51,8 +51,8 @@ void fragment() {
 	rim = skin ? 0.3 : cotton || hair ? 0.12 : 0.35;
 	NORMAL_MAP = vec3(texture(relief, UV2).rg, 1.0);
 	NORMAL_MAP_DEPTH = hair ? 0.8 : 1.0;
-	ROUGHNESS = skin ? 0.46 : metal ? 0.30 : satin ? 0.40 : cotton ? 0.88 : leather ? 0.24 : hair ? 0.62 : 0.5;
-	SPECULAR = skin ? 0.4 : metal ? 0.8 : satin ? 0.5 : cotton ? 0.12 : leather ? 0.75 : hair ? 0.45 : 0.4;
+	ROUGHNESS = skin ? 0.54 : metal ? 0.30 : satin ? 0.40 : cotton ? 0.88 : leather ? 0.24 : hair ? 0.62 : 0.5;
+	SPECULAR = skin ? 0.32 : metal ? 0.8 : satin ? 0.5 : cotton ? 0.12 : leather ? 0.75 : hair ? 0.45 : 0.4;
 	if (detail > 0.5 && !lamp) {
 		vec3 g = around(here, leather ? 4.5 : skin ? 3.2 : 7.0);
 		c *= cotton ? 0.82 + 0.30 * g.g : hair ? 0.72 + 0.5 * g.b : metal ? 0.80 + 0.32 * g.b : 0.90 + 0.18 * g.g;

@@ -44,13 +44,13 @@ const HOUSE:=[
 	{frame="m_powerful",robot=true,trunks="1d4a1a",trim="6fdc4e",accent=WHITE,design="stripe",band="6fdc4e",plate="1f2630",glove="6fdc4e",glove_trim="1f2630",glove_kind="two_tone",wrap="1f2630"}]
 # The four who carry the round card. crew says what goes over the hips.
 const CREW:=[
-	{face="crew_a",skin="7f4b2f",eyes="2a1710",hair="long_waves",scalp="solid",hair_color="17110f",hoop=true,top="sports",top_color="d9b13c",trunks="d9b13c",trim="f4d58a",accent="d9b13c",crew="shorts",lips="8e2436",boot="f4f1ea",boot_panel="d9b13c",boot_sole=WHITE,sock=WHITE},
-	{face="crew_b",skin="c68a5c",eyes="4a2c18",hair="long_waves",scalp="solid",hair_color="4a2716",hoop=true,top="sports",top_color="d3262b",trunks="8f1520",trim="f0b53a",accent="d3262b",crew="skirt",lips="b3202f",boot="d3262b",boot_panel=WHITE,sock=WHITE},
-	{face="crew_c",skin="e6b48c",eyes="2a1710",hair="long_straight",scalp="solid",hair_color="100e13",stud=true,top="tank",top_color="1593bd",trunks="1593bd",trim="e9edf2",accent="1593bd",crew="shorts",legs="14161f",lips="c23a56",boot="e9edf2",boot_panel="1593bd",sock=WHITE},
-	{face="crew_d",skin="f0c3a0",eyes="3f78a8",hair="sleek_tail",scalp="solid",hair_color="d8ab5c",hoop=true,top="sports",top_color="f4f1ea",trunks="15161c",trim="ec5893",accent="f4f1ea",crew="skirt",lips="d2456a",boot="15161c",boot_panel="ec5893",sock=WHITE}]
+	{face="crew_a",skin="7f4b2f",eyes="2a1710",hair="long_waves",scalp="solid",hair_color="17110f",hoop=true,top_color="e2b437",trunks="e2b437",crew="bikini",lips="8e2436",boot="f4f1ea",boot_panel="d9b13c",boot_sole=WHITE,sock=WHITE},
+	{face="crew_b",skin="c68a5c",eyes="4a2c18",hair="long_waves",scalp="solid",hair_color="4a2716",hoop=true,top_color="d3262b",trunks="d3262b",crew="bikini",lips="b3202f",boot="d3262b",boot_panel=WHITE,sock=WHITE},
+	{face="crew_c",skin="e6b48c",eyes="2a1710",hair="long_straight",scalp="solid",hair_color="100e13",stud=true,top_color="1593bd",trunks="1593bd",crew="bikini",lips="c23a56",boot="e9edf2",boot_panel="1593bd",sock=WHITE},
+	{face="crew_d",skin="f0c3a0",eyes="3f78a8",hair="sleek_tail",scalp="solid",hair_color="d8ab5c",hoop=true,top_color="f4f1ea",trunks="ec5893",crew="bikini",lips="d2456a",boot="15161c",boot_panel="ec5893",sock=WHITE}]
 # The second corner in a mirror match wears another outfit altogether.
 #                   frame build skin freck mark tat jaw eye brow hair hc beard hat hc gls jwl top tc trk tc trim belt glv gc wrap boot bc sock knee guard plan pose home height reach
-const DARIUS_ALT:=[0,1,3,2,0,0,0,0,2,6,0,4,0,4,0,1,0,4,7,9,4,0,4,4,9,0,9,0,0,2,3,2,7,4,2]
+const DARIUS_ALT:=[0,1,3,2,0,0,0,0,1,6,0,4,0,4,0,1,0,4,7,9,4,0,4,4,9,0,9,0,0,2,3,2,7,3,2]
 const SHARKIESHA_ALT:=[1,1,8,0,0,0,1,1,0,12,0,0,1,14,0,2,3,14,1,16,9,0,0,14,9,1,14,1,0,0,5,2,6,3,2]
 
 static func at(look:Array,row:int) -> String:
@@ -72,7 +72,8 @@ static func spec(look:int,data,alt:bool) -> Dictionary:
 		elif alt and d==W.SHARKIESHA: d=SHARKIESHA_ALT
 		s.merge(from_wardrobe(d),true)
 		if data==W.DARIUS or data==W.SHARKIESHA:
-			s.face="darius" if data==W.DARIUS else "sharkiesha"
+			s.face="sharkiesha"
+			if data==W.DARIUS: s.merge({face="darius",skin="d8a27c",beard="mine",lips="b5796a",eyes="22120c"},true)
 			return s
 	else: s.merge(HOUSE[look+1],true)
 	return recolor(s) if alt else s

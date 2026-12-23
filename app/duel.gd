@@ -271,7 +271,7 @@ func on_packet(m):
 		"keep": pass
 		"hello":
 			if phase != "testing" or met: return
-			if m.get("v") != float(VERSION): return close("Your versions don’t match. Update CR8V Games on both devices.")
+			if m.get("v") != float(VERSION): return close("Your versions don’t match. Update CR8V Station on both devices.")
 			if not m.get("alias") is String or m.alias.length() > 200: return close("Invalid room settings.")
 			met = true
 			peer_games = read_games(m.get("games"))

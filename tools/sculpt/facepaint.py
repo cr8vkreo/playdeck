@@ -29,9 +29,14 @@ def beards(p):
     strap = np.maximum(burns, low * inn(np.maximum(-.112 - .55 * np.maximum(0, .085 - x) * .62 - y + .02 * 0, .018 - x)) ) * hole
     stub = np.clip(np.maximum(low, stache(.0150, .036)) * (.50 + .22 * noise(p, 900, 2)), 0, 1) * hole
     m = stache(.0092, .0335)
-    goat = np.maximum(np.maximum(np.maximum(stache(.0105, .036), sides), np.maximum(soul, inn(np.minimum(np.minimum(.036 - q, -.1045 - y), y + .150)) * (x > .06))), chin(.036, -.1165)) * hole
+    oval = lambda cy, rz, ry: (1 - np.sqrt((q / rz) ** 2 + ((y - cy) / ry) ** 2)) * min(rz, ry); goat = np.maximum(np.maximum(stache(.0105, .034), soul), inn(np.minimum(np.minimum(oval(-.112, .0385, .054), -oval(-.0865, .0295, .0185)), -.066 - y) + .0022 * (noise(p, 900, 2) - .5)) * (x > .045)) * hole
     beard = np.maximum(np.maximum(m, soul), chin(.030, -.1155)) * hole
-    return dict(stubble=stub, moustache=stache(.0140, .037) * hole, goatee=goat, chin=beard, strap=strap, full=full)
+    # A thin moustache that turns down past the corners, a dark patch under the lip, hair along the edge of the chin, and a day's growth on the jaw.
+    thin = inn(np.minimum(np.minimum(-.0632 - .0118 * (q / .03) ** 2 - .0022 * np.exp(-(q / .004) ** 2) - y, y - (-.0700 - .0150 * (q / .03) ** 1.9)), .0400 - q)) * (x > .06)
+    tuft = inn(np.minimum(.0125 - q - .25 * np.maximum(0, -.106 - y), np.minimum(-.1015 - y, y + .119))) * (x > .07); edge_ = smooth(-.0045, .0045, np.minimum(np.minimum(.056 - q, -.1290 + .30 * np.maximum(0, q - .012) - y), x - .030)) * (y > -.190)
+    shade_ = smooth(.022, -.022, y - cheek + .012) * smooth(-.012, .035, x) * smooth(-.200, -.150, y)
+    mine = np.maximum(np.maximum(thin * (.80 + .20 * noise(p, 800, 6)), tuft), np.maximum(edge_ * (.92 + .16 * noise(p, 900, 7)), shade_ * (.17 + .10 * noise(p, 900, 9)))) * hole
+    return dict(stubble=stub, moustache=stache(.0140, .037) * hole, goatee=goat, chin=beard, strap=strap, full=full, mine=np.clip(mine, 0, 1))
 def scalps(p):
     line = -off_face(p, .084, -.075); solid = smooth(-.0015, .0015, line) ; y = p[:, 1]; q = np.abs(p[:, 2]); a = np.arctan2(p[:, 2], p[:, 0] + .05)
     grain = .5 + .5 * noise(p, 1300, 3); fade = solid * smooth(-.030, .085, y) ** 1.2
@@ -54,9 +59,9 @@ def base(face, p, n):
     return ao, lips(p), freck(34, 5, .0013), freck(86, 6, .0015)
 def atlas(face):
     """Eight 1024 x 512 pictures: which channel holds what is listed in SPOTS."""
-    p, n = grid(face); ao, lip, few, many = base(face, p, n); b = beards(p); s = scalps(p); m = marks(p); cells = [(ao, lip, few), (many, b['stubble'], b['moustache']), (b['goatee'], b['chin'], b['strap']), (b['full'], s['solid'], s['buzz']), (s['fade'], s['waves'], s['rows']), (s['shadow'], m['brow_scar'], m['cheek_scar']), (m['eye_black'], m['war_paint'], m['strip']), (m['star'], 0 * ao, 0 * ao)]
+    p, n = grid(face); ao, lip, few, many = base(face, p, n); b = beards(p); s = scalps(p); m = marks(p); cells = [(ao, lip, few), (many, b['stubble'], b['moustache']), (b['goatee'], b['chin'], b['strap']), (b['full'], s['solid'], s['buzz']), (s['fade'], s['waves'], s['rows']), (s['shadow'], m['brow_scar'], m['cheek_scar']), (m['eye_black'], m['war_paint'], m['strip']), (m['star'], b['mine'], 0 * ao)]
     A = np.zeros((HI * 4, W * 2, 3), np.uint8)
     for i, c in enumerate(cells): A[(i // 2) * HI:(i // 2 + 1) * HI, (i % 2) * W:(i % 2 + 1) * W] = np.stack([np.clip(x, 0, 1).reshape(HI, W) * 255 for x in c], -1)
     return A
-SPOTS = dict(few=(0, 2), many=(1, 0), stubble=(1, 1), moustache=(1, 2), goatee=(2, 0), chin=(2, 1), strap=(2, 2), full=(3, 0), solid=(3, 1), buzz=(3, 2), fade=(4, 0), waves=(4, 1), rows=(4, 2), shadow=(5, 0), brow_scar=(5, 1), cheek_scar=(5, 2), eye_black=(6, 0), war_paint=(6, 1), strip=(6, 2), star=(7, 0))
-THICK = dict(moustache=.0032, goatee=.0052, chin=.0062, strap=.0036, full=.0080)
+SPOTS = dict(few=(0, 2), many=(1, 0), stubble=(1, 1), moustache=(1, 2), goatee=(2, 0), chin=(2, 1), strap=(2, 2), full=(3, 0), solid=(3, 1), buzz=(3, 2), fade=(4, 0), waves=(4, 1), rows=(4, 2), shadow=(5, 0), brow_scar=(5, 1), cheek_scar=(5, 2), eye_black=(6, 0), war_paint=(6, 1), strip=(6, 2), star=(7, 0), mine=(7, 1))
+THICK = dict(moustache=.0032, goatee=.0052, chin=.0062, strap=.0036, full=.0080, mine=.0036)

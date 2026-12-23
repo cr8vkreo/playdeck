@@ -64,7 +64,7 @@ func pose(index:int):
 	doll.add_child(skin)
 	skin.wear(kit)
 	skin.show_rest()
-	skin.face_mesh.set_blend_shape_value(0,0.45)
+	if skin.face_mesh.mesh: skin.face_mesh.set_blend_shape_value(0,0.45)
 	var hair:=MeshInstance3D.new()
 	hair.mesh=kit.hair
 	doll.add_child(hair)

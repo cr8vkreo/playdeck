@@ -137,6 +137,7 @@ static func in_cell(uv:PackedVector2Array,cell:Array) -> PackedVector2Array:
 # Adds a part: base colour with its kind, then trim and accent colours. `cell`
 # moves its picture to another design on the sheet.
 static func put(b:Batch,key:String,frame:String,base:Color,trim:="ffffff",accent:="ffffff",cell=null,rows:=1.0):
+	if frame.begins_with("w_") and head.parts.has(key+"_w"): key+="_w"
 	var part:Dictionary=head.parts[key]
 	var v:Array=part["var"].get(frame,part["var"].values()[0])
 	var at:int=b.a[0].size()
@@ -172,9 +173,11 @@ static func put(b:Batch,key:String,frame:String,base:Color,trim:="ffffff",accent
 		for i in idx.size(): idx[i]+=at
 	b.idx.append_array(idx)
 
+const TOP_KIND:={"tank":0.3,"sports":0.6,"compression":1.0}
 # Skin, with ink and painted tops, minus whatever a loose shirt hides.
 static func put_body(b:Batch,s:Dictionary):
-	var part:Dictionary=head.parts.body
+	var girl:bool=s.frame.begins_with("w_")
+	var part:Dictionary=head.parts["body_w" if girl else "body"]
 	var v:Array=part["var"][s.frame]
 	b.a[0]=vec3(v[0])
 	b.a[1]=vec3(v[1])
@@ -183,7 +186,7 @@ static func put_body(b:Batch,s:Dictionary):
 	var i:int=head.order.find(s.frame)
 	var row:float=1.0/ceilf(head.order.size()/4.0)
 	b.a[4]=in_cell(uv,[(i%4)*0.25,(i/4)*row,0.25,row])
-	b.a[5]=uv
+	b.a[5]=in_cell(uv,[0.5 if girl else 0.0,0,0.5,1])
 	b.bones=ints(part.bones)
 	b.weights=floats(part.weights)
 	var n:=uv.size()
@@ -191,7 +194,7 @@ static func put_body(b:Batch,s:Dictionary):
 	var skin:=paint(s.skin,SKIN)
 	var legs:=paint(s.legs,COTTON) if s.legs!="" else skin
 	var top:=Color(s.top_color)
-	top.a={"tank":0.3,"tee":0.3,"vest":0.3,"sports":0.6,"compression":1.0}.get(s.top,0.0)
+	top.a=TOP_KIND.get(s.top,0.0)
 	b.c0=b.flat(top,n)
 	var sleeves:=[s.tattoo in [3,4,6],s.tattoo in [2,4,6]]
 	var col:=PackedColorArray()
@@ -207,14 +210,14 @@ static func put_body(b:Batch,s:Dictionary):
 	b.a[3]=col
 	b.c1=ink
 	var idx:=ints(part.idx)
-	if s.top=="tee":
+	if s.top in ["tee","vest"]:
 		var under:=floats(part.masks["under_"+s.top])
 		var keep:=PackedInt32Array()
 		for t in range(0,idx.size(),3):
 			if under[idx[t]]+under[idx[t+1]]+under[idx[t+2]]<2.9: keep.append_array([idx[t],idx[t+1],idx[t+2]])
 		idx=keep
 	if s.crew!="":
-		# The fitted shorts reach down the thigh and up to the waist.
+		# The shared body is open where trunks go; the crew bring their own hips.
 		var keep:=PackedInt32Array()
 		for t in range(0,idx.size(),3):
 			var all:=true
@@ -224,6 +227,39 @@ static func put_body(b:Batch,s:Dictionary):
 			if not all: keep.append_array([idx[t],idx[t+1],idx[t+2]])
 		idx=keep
 	b.idx=idx
+
+# Hair gives way to what is worn over it: a hat covers it, a headband ties it in.
+static func tuck(b:Batch,hat:String):
+	var band:=hat in ["headband","bandana"]
+	var edge:Array={beanie=[0.050,0.30,-0.02,0.10],cap=[0.058,0.22,0.0,0.08],durag=[0.062,0.45,0.0,0.03]}.get(hat,[])
+	if not band and edge.is_empty(): return
+	var p:PackedVector3Array=b.a[0]
+	var hidden:=PackedByteArray()
+	hidden.resize(p.size())
+	for i in p.size():
+		var q:=p[i]
+		var flat:=Vector2((q.x+0.016)/0.128,q.z/0.101)
+		var r:=flat.length()
+		var skull:=sqrt(maxf(0.04,1.0-pow(maxf(q.y-0.052,0.0)/0.110,2.0)))
+		var much:=0.0
+		var most:=skull+0.045
+		if band:
+			var middle:=lerpf(0.010,0.056,0.5+0.5*q.x/maxf(Vector2(q.x,q.z).length(),0.001))+0.0145
+			much=1.0-smoothstep(0.017,0.044,absf(q.y-middle))
+		else:
+			var low:float=edge[0]+edge[1]*minf(0.0,q.x-edge[2])
+			most=skull+edge[3]
+			much=smoothstep(low-0.055,low-0.004,q.y)
+			if q.y>low+0.020: hidden[i]=1
+		if r>most and much>0.0:
+			var k:=lerpf(1.0,most/r,much)
+			p[i]=Vector3((q.x+0.016)*k-0.016,q.y,q.z*k)
+	b.a[0]=p
+	if band: return
+	var keep:=PackedInt32Array()
+	for t in range(0,b.idx.size(),3):
+		if hidden[b.idx[t]]+hidden[b.idx[t+1]]+hidden[b.idx[t+2]]<3: keep.append_array(b.idx.slice(t,t+3))
+	b.idx=keep
 
 const DESIGNS:=["plain","stripe","two_tone","flames","stars","checked","split","bolt"]
 const GLOVES:=["plain","two_tone","striped","smiley"]
@@ -239,10 +275,9 @@ static func build(s:Dictionary) -> Dictionary:
 	else: put_body(flesh,s)
 	var d:=maxi(0,DESIGNS.find(s.design))
 	if s.crew!="":
-		# Fitted shorts in one colour down to a hem, skin or tights below it.
-		put(wear,"shorts",f,paint(s.trunks,SATIN),s.legs if s.legs!="" else s.skin,s.trim)
-		put(wear,"sash",f,paint(s.trim,METAL))
-		if s.crew=="skirt": put(wear,"skirt",f,paint(s.accent,SATIN))
+		put(flesh,"hips",f,paint(s.skin,SKIN),"00000000","00000000")
+		put(wear,"bikini_top",f,paint(s.top_color,SATIN))
+		put(wear,"bikini_bottom",f,paint(s.trunks,SATIN))
 	else:
 		put(wear,"trunks",f,paint(s.trunks,SATIN),s.trim,s.accent,[(d%4)*0.25,(d/4)*0.25,0.25])
 		put(wear,"band",f,paint(s.band,COTTON))
@@ -256,7 +291,7 @@ static func build(s:Dictionary) -> Dictionary:
 		if s.tassel: put(wear,"tassel","",paint(s.boot_sole,COTTON))
 		if s.top=="tee": put(wear,"tee",f,paint(s.top_color,COTTON),s.top_trim)
 		if s.top=="vest": put(wear,"vest",f,paint(s.top_color,COTTON),s.top_trim)
-		if s.chain: put(wear,"chain",f,paint("f0b53a",METAL))
+		if s.chain: put(wear,"chain_"+s.top if s.top in ["tee","vest"] else "chain",f,paint("f0b53a",METAL))
 	if s.knees!="": put(wear,s.knees,f,paint(s.trim if s.knees=="pad" else "1b1c22",COTTON))
 	var body:=flesh.mesh(fabric("skin"))
 	kit.body=wear.mesh(fabric("kit"),body)
@@ -284,12 +319,23 @@ static func build(s:Dictionary) -> Dictionary:
 	else:
 		kit.head=face(s,kit)
 		var h:=paint(s.hair_color,HAIR)
-		if s.hair!="": put(hair,"hair_"+s.hair,"",h)
+		if s.hair!="":
+			put(hair,"hair_"+s.hair,"",h)
+			tuck(hair,s.hat)
 		if s.long_beard: put(hair,"hat_long_beard","",paint(s.beard_color if s.beard_color!="" else s.hair_color,HAIR))
 		if s.hat in ["headband","bandana"]: put(gear,"headband","",paint(s.hat_color,COTTON))
 		if s.hat in ["bandana","beanie","cap","durag","crown"]: put(hair,"hat_"+(s.hat if s.hat!="bandana" else "knot"),"",paint(s.hat_color if s.hat!="crown" else "f0b53a",METAL if s.hat=="crown" else COTTON if s.hat!="durag" else SATIN))
 		if s.hat=="beanie": put(hair,"hat_pom","",paint(s.hat_color,COTTON))
-		if s.glasses!="": put(hair,"hat_"+s.glasses,"",paint("0c0d11" if s.glasses=="shades" else "c9a24a",LEATHER if s.glasses=="shades" else METAL))
+		if s.glasses!="":
+			var dark:bool=s.glasses=="shades"
+			var from:int=gear.a[0].size()
+			put(gear,s.glasses+"_lens","",paint("08090d" if dark else "2e1a0e",LEATHER))
+			put(gear,s.glasses+"_rims","",paint("15161c" if dark else "d2a94e",LEATHER if dark else METAL))
+			# On the eyes of this face, as wide as it is.
+			var eye:Array=head.eyes[s.face]
+			var usual:Array=head.eyes["man_natural"]
+			var by:=Vector3(eye[0]-usual[0],eye[1]-usual[1],0)
+			for i in range(from,gear.a[0].size()): gear.a[0][i]=gear.a[0][i]*Vector3(1,1,eye[3])+by
 		if s.stud: put(gear,"stud","",paint("f0b53a",METAL))
 		if s.hoop: put(gear,"hoop","",paint("f0b53a",METAL))
 	kit.hair=gear.mesh(fabric("kit"),hair.mesh(fabric("hair")))
@@ -366,6 +412,8 @@ static func face(s:Dictionary,kit:Dictionary) -> ArrayMesh:
 	kit.face_look=look
 	var skin:=Color(s.skin)
 	look.set_shader_parameter("skin_color",skin)
+	look.set_shader_parameter("top_color",Color(s.top_color))
+	look.set_shader_parameter("top_kind",TOP_KIND.get(s.top,0.0) if s.crew=="" else 0.0)
 	look.set_shader_parameter("hair_color",Color(s.hair_color))
 	look.set_shader_parameter("beard_color",Color(s.beard_color if s.beard_color!="" else s.hair_color))
 	look.set_shader_parameter("eye_color",Color(s.eyes))

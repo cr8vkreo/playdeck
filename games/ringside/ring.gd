@@ -47,6 +47,7 @@ var replay = preload("replay.gd").new()
 var perf = preload("perf.gd").new()
 var scenes = preload("showtime.gd").new()
 var close = preload("closeup.gd").new()
+var loose = preload("loose.gd").new()
 var faces = preload("portraits.gd").new()
 var inputs = preload("inputs.gd").new()
 var bare := false
@@ -78,6 +79,8 @@ var keen:=[false,false]
 var eager:=false
 # The picture while somebody is stunned.
 var danger:=ColorRect.new()
+# The titles when the game starts.
+var opening=preload("opening.gd").new()
 var shock:=0.0
 var slow_tail := 0
 const DRILL = 3
@@ -185,12 +188,14 @@ func _ready():
 	add_child(fx)
 	add_child(replay)
 	add_child(close)
+	add_child(loose)
 	add_child(faces)
 	replay.bind()
 	hud.add_child(overlay)
 	hud.add_child(inputs)
 	hud.add_child(scenes)
 	hud.add_child(menu)
+	hud.add_child(opening)
 	hud.add_child(perf)
 	hud.add_child(card)
 	curtain.size=Vector2(1280,800)
@@ -208,6 +213,7 @@ func _ready():
 	perf.visible=false
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	main_menu()
+	if DisplayServer.get_name()!="headless" and circuit.path!="": opening.start()
 
 # Playdeck 0.3 assigns the boxing overlay only to the original library ID.
 # The launcher creates the pad after adding this scene.
@@ -235,16 +241,18 @@ func online(room):
 	menu.net.join(room)
 
 func lobby():
+	opening.finish()
 	menu.net.enter()
 
 func play_online(setup:Dictionary) -> bool:
+	opening.finish()
 	return menu.net.play(setup)
 
 func online_over(why:String):
 	menu.net.over(why)
 
 func in_bout() -> bool:
-	return not menu.visible and active and not finished()
+	return not menu.visible and not opening.showing and active and not finished()
 
 func _on_joy_changed(device:int,connected:bool):
 	overlay.pad_note=150
@@ -518,6 +526,10 @@ func reset_sticks():
 	mouse_stick=Vector2.ZERO
 
 func _input(e):
+	if opening.showing:
+		opening.handle(e)
+		if e.is_pressed(): get_viewport().set_input_as_handled()
+		return
 	if card.shown and (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or e is InputEventMouseButton) and e.is_pressed():
 		card.skip()
 		get_viewport().set_input_as_handled()
@@ -1009,6 +1021,10 @@ func loading_shot(f) -> bool:
 const ENDING:=215      # ticks from the last punch to the replay
 func _physics_process(_dt):
 	pads=Input.get_connected_joypads()
+	if opening.showing:
+		last_page="titles"
+		opening.advance()
+		return
 	if scenes.stage==scenes.OUTRO and not menu.visible:
 		last_page="scene"
 		scenes.advance()
@@ -1231,6 +1247,7 @@ func resolve(attacker,victim,slot):
 		freeze=26
 		shock=1.0
 		close.knock(victim,attacker)
+		loose.pop(victim,attacker.position.direction_to(victim.position))
 		fx.burst_out(attacker,victim)
 		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-3 if fx.has_clip("ko") else -5,0.9 if fx.has_clip("ko") else 0.67)
 		fx.cheer(1.0)
@@ -1241,6 +1258,7 @@ func resolve(attacker,victim,slot):
 		freeze=20
 		shock=0.8
 		close.knock(victim,attacker)
+		loose.pop(victim,attacker.position.direction_to(victim.position))
 		fx.burst_out(attacker,victim)
 		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-5,1.0)
 		fx.cheer(0.8)
@@ -1311,6 +1329,7 @@ func present():
 	overlay.update_bars()
 	alarm()
 	if rest_ticks>0 and rest_ticks<=scenes.GIRL and not menu.visible: scenes.between(scenes.GIRL-rest_ticks)
+	if opening.showing: return
 	close.mark()
 	if not menu.visible and (active or ending>0): replay.record()
 

@@ -1,6 +1,9 @@
 extends RefCounted
 const LIMIT=32*1024*1024+8192
 const ROOT="user://modules/"
+# Games that were withdrawn. Copies already on a device are left alone but
+# never listed, offered or installed again.
+const RETIRED=["corner"]
 var key:=CryptoKey.new()
 var crypto:=Crypto.new()
 var installed:={}
@@ -13,7 +16,7 @@ func _init():
 
 func scan():
 	installed.clear()
-	for path in ["res://ringside.deck","res://corner.deck","res://ringside_i.deck"]:
+	for path in ["res://ringside.deck","res://ringside_i.deck"]:
 		if FileAccess.file_exists(path): register(path)
 	for file in DirAccess.get_files_at(ROOT):
 		if file.ends_with(".deck"): register(ROOT+file)
@@ -57,7 +60,7 @@ func register(path:String):
 		installed[d.id]=d
 
 func newer(d:Dictionary):
-	return not installed.has(d.id) or installed[d.id].build<d.build
+	return d.id not in RETIRED and (not installed.has(d.id) or installed[d.id].build<d.build)
 
 func install(bytes:PackedByteArray,expected:="")->bool:
 	var d=parse(bytes)
@@ -65,7 +68,7 @@ func install(bytes:PackedByteArray,expected:="")->bool:
 		error="Update rejected. Check the file or retry the transfer."
 		return false
 	if not newer(d):
-		error=d.title+" is already at this version or newer."
+		error=d.title+(" is no longer part of CR8V Station." if d.id in RETIRED else " is already at this version or newer.")
 		return false
 	var file=ROOT+d.id+"-"+str(d.build)+".deck"
 	var tmp=file+".part"
@@ -84,23 +87,33 @@ func rollback(id:String):
 		DirAccess.remove_absolute(installed[id].path)
 		scan()
 
-func open_game(id:String):
+# Opening a game takes three steps, so the loading screen can keep moving:
+# unpack on a thread, mount, then load the scene (on a thread too).
+func zip_of(id:String)->String: return "user://"+id+"-"+str(installed[id].build)+".zip"
+func tag_of(id:String)->String: return id+"/"+str(installed[id].build)
+
+func unpack(id:String)->bool:
+	if mounted.has(tag_of(id)): return true
 	var d=installed[id]
-	var tag=id+"/"+str(d.build)
-	var folder="res://games/"+tag+"/"
-	var zip="user://"+id+"-"+str(d.build)+".zip"
+	var bytes=read(d.path)
+	var info=parse(bytes)
+	if info.is_empty() or info.header!=d.header: return false
+	var f=FileAccess.open(zip_of(id),FileAccess.WRITE)
+	if not f or not f.store_buffer(bytes.slice(bytes.find(10)+1)): return false
+	f.close()
+	return true
+
+# The path of the game's scene, or nothing.
+func mount(id:String)->String:
 	error="Unable to open this build. Restore the previous version under Updates."
+	var tag=tag_of(id)
 	if not mounted.has(tag):
-		var bytes=read(d.path)
-		var info=parse(bytes)
-		if info.is_empty() or info.header!=d.header: return null
-		var f=FileAccess.open(zip,FileAccess.WRITE)
-		if not f or not f.store_buffer(bytes.slice(bytes.find(10)+1)): return null
-		f.close()
-		if not ProjectSettings.load_resource_pack(zip,false): return null
+		if not ProjectSettings.load_resource_pack(zip_of(id),false): return ""
 		mounted[tag]=true
 	DirAccess.make_dir_recursive_absolute("user://saves/"+id)
-	var scene=load(folder+"Ring.tscn")
+	return "res://games/"+tag+"/Ring.tscn"
+
+func bring(scene):
 	if not scene: return null
 	var game=scene.instantiate()
 	if not game or not game.get_script():
@@ -108,3 +121,9 @@ func open_game(id:String):
 		return null
 	error=""
 	return game
+
+func open_game(id:String):
+	error="Unable to open this build. Restore the previous version under Updates."
+	if not unpack(id): return null
+	var path=mount(id)
+	return bring(load(path)) if path!="" else null

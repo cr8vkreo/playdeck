@@ -4,15 +4,15 @@ from sdf import *
 from head import Head
 from body import HEAD
 
-COLS = 40
+COLS = 60
 # Each row: front ray (height, elevation) and back ray. Rays start on the axis.
-ROWS = [((-.226, 0), (-.226, 0)), ((-.200, 0), (-.196, 0)), ((-.176, 0), (-.166, 0)), ((-.120, -38), (-.140, 0)), ((-.100, -36), (-.116, 0)),
-        ((-.085, -32), (-.094, 0)), ((-.080, -24), (-.076, 0)), ((-.122, 0), (-.060, 0)), ((-.108, 0), (-.046, 0)), ((-.0950, 0), (-.032, 0)),
-        ((-.0862, 0), (-.022, 0)), ((-.0862, 0), (-.022, 0)), ((-.0790, 0), (-.010, 0)), ((-.066, 0), (0., 0)), ((-.053, 0), (.010, 0)), ((-.043, 0), (.019, 0)),
-        ((-.031, 0), (.028, 0)), ((-.015, 0), (.037, 0)), ((.001, 0), (.046, 0)), ((.017, 0), (.055, 0)), ((.031, 0), (.063, 0)), ((.046, 0), (.071, 0)),
+ROWS = [((-.210, 0), (-.184, 0)), ((-.194, 0), (-.168, 0)), ((-.177, 0), (-.151, 0)), ((-.120, -38), (-.140, 0)), ((-.100, -36), (-.116, 0)),
+        ((-.085, -32), (-.094, 0)), ((-.080, -24), (-.076, 0)), ((-.122, 0), (-.060, 0)), ((-.108, 0), (-.046, 0)), ((-.1000, 0), (-.038, 0)), ((-.0930, 0), (-.030, 0)),
+        ((-.0862, 0), (-.022, 0)), ((-.0862, 0), (-.022, 0)), ((-.0800, 0), (-.014, 0)), ((-.0735, 0), (-.007, 0)), ((-.064, 0), (.001, 0)), ((-.055, 0), (.008, 0)), ((-.0485, 0), (.013, 0)), ((-.042, 0), (.018, 0)), ((-.035, 0), (.023, 0)),
+        ((-.026, 0), (.029, 0)), ((-.016, 0), (.036, 0)), ((-.005, 0), (.042, 0)), ((.006, 0), (.049, 0)), ((.017, 0), (.055, 0)), ((.030, 0), (.063, 0)), ((.046, 0), (.071, 0)),
         ((.066, 0), (.080, 0)), ((.090, 0), (.092, 0)), ((.072, 30), (.072, 30)), ((.060, 48), (.060, 48)), ((.055, 64), (.055, 64)), ((.052, 78), (.052, 78))]
-SLIT = 10            # rows 10 and 11 are the lower and the upper lip edge
-GAPE = 4             # the mouth opens between columns -GAPE and GAPE
+SLIT = 11            # rows 11 and 12 are the lower and the upper lip edge
+GAPE = 6             # the mouth opens between columns -GAPE and GAPE
 def spread(t):       # denser in front
     a = np.abs(t); return np.sign(t) * np.pi * (.50 * a + .50 * a ** 2.2)
 ANG = spread(np.arange(-COLS // 2, COLS // 2 + 1) / (COLS // 2))     # the seam is at the back, twice
@@ -56,7 +56,7 @@ class Face:
         s.h = Head(**dials); s.b = body; h = s.h
         s.f = lambda p: join(h.skull(p), s.b(p + HEAD), .032)
         o, d = rays(h.long); p = cast(s.f, o, d); n = COLS + 1
-        p[10 * n:11 * n] = p[11 * n:12 * n]
+        p[SLIT * n:(SLIT + 1) * n] = p[(SLIT + 1) * n:(SLIT + 2) * n]
         top = cast(s.f, v(-.022, .05, 0)[None], v(0, 1, 0)[None]); s.p = np.concatenate([p, top]); s.n = slope(s.f, s.p)
         s.t = triangles()
         s.rows = len(ROWS); s.cols = n
@@ -68,15 +68,15 @@ class Face:
         s.row = np.concatenate([row, [s.rows]])
 
     # ---- eyes ---------------------------------------------------------------
-    def eye_at(s): return v(.0815, .0005, .0425 * (.5 + .5 * s.h.wide)), .0275 * s.h.eye
+    def eye_at(s): return v(.0800, .0005, .0425 * (.5 + .5 * s.h.wide)), .0275 * s.h.eye
     def eye_dir(s, a, e, r):
         """A point on the eyeball: a sideways and e up, in radians from straight ahead."""
         c, R = s.eye_at(); a = np.asarray(a, F) + .22
         return c + np.stack([np.cos(e) * np.cos(a), np.sin(e), np.cos(e) * np.sin(a)], -1) * (np.asarray(r)[..., None] if np.ndim(r) else r)
-    WIDE = 0.86      # half the opening, in radians
+    WIDE = 0.83      # half the opening, in radians
     def edges(s, u, up=1.0, low=1.0, slant=.10):
         g = s.h.woman; arch = np.sqrt(np.maximum(0, 1 - np.abs(u) ** 2.4))
-        return slant * u + up * (.33 + .05 * g) * arch * (1 - .10 * u), slant * u - low * .26 * arch
+        return slant * u + up * (.32 + .05 * g) * s.h.lid * arch * (1 - .10 * u), slant * u - low * .215 * arch
 
 # ---- expressions: where each point of a face goes ---------------------------
 def jaw(p, amount, lower, still=None):

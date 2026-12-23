@@ -30,20 +30,22 @@ def lids(face, shape):
     if shape == 'blink': hi = lo + .02
     H, L = face.edges(U, 1, 1, .10); out = []
     for edge, rest, way in ((hi, H, 1), (lo, L, -1)):
-        far = rest + way * (.42 + .30 * (1 - U ** 2)); wide = a * 1.10
-        rows = [face.eye_dir(a, edge, R + .0004), face.eye_dir(a, edge + way * .035, R + .0032), face.eye_dir(a * 1.02, mix(edge, far, .45), R + .0030),
-                face.eye_dir(wide, mix(edge, far, .80), R + .0005), face.eye_dir(wide * 1.08, far, R - .008)]
+        # The upper lid folds over; the lower one lies flat, or it looks like a bag.
+        far = rest + way * (.42 + (.30 if way > 0 else .26) * (1 - U ** 2)); wide = a * 1.10; hi_, mid, out_, end = (.0032, .0030, .0005, .008) if way > 0 else (.0017, .0011, .0004, .0042)
+        rows = [face.eye_dir(a, edge, R + .0004), face.eye_dir(a, edge + way * .035, R + hi_), face.eye_dir(a * 1.02, mix(edge, far, .45), R + mid),
+                face.eye_dir(wide, mix(edge, far, .80), R + out_), face.eye_dir(wide * 1.08, far, R - end)]
+        for x in rows: x += (np.array([-.0035, 0, 0]) * (np.abs(U) ** 8)[:, None]).astype(F)   # the corners stay under the skin
         out.append(rows)
     return out
 def ball_(face):
     rows = [face.eye_dir(np.linspace(-1.05, 1.05, 9), np.full(9, e), face.eye_at()[1]) for e in np.linspace(-.62, .62, 7)]
     p, t = strip(rows); uv = np.stack([np.tile(np.linspace(-1.05, 1.05, 9), 7), np.repeat(np.linspace(-.62, .62, 7), 9)], 1); return p, t, uv
 
-BROWS = {0: (.0052, .0030), 1: (.0072, .0042), 2: (.0100, .0052), 3: (.0072, .0042)}   # half height, relief
+BROWS = {0: (.0062, .0012), 1: (.0084, .0017), 2: (.0112, .0024), 3: (.0084, .0017)}   # half height, relief: the shader draws hairs with ragged ends on it
 def brow(face, kind, thick=1.0):
     """A raised, tapered brow that follows the bone."""
     h, deep = BROWS[kind]; g = face.h.woman; h *= 1 - .22 * g; T = np.linspace(0, 1, 9); rows = []
-    z = mix(.0135, .0730, T) * (.5 + .5 * face.h.wide); y = .0265 + .0165 * np.sin(np.pi * np.minimum(1, T * .78) * .9) - .004 * T ** 3 + .003 * g + .0075 * face.h.soft * (1 - T) ** 1.5
+    z = mix(.0135, .0730, T) * (.5 + .5 * face.h.wide); y = .0265 - face.h.low + .0165 * max(face.h.arch, face.h.woman) * np.sin(np.pi * np.minimum(1, T * .78) * .9) - .004 * T ** 3 + .003 * g + .0075 * face.h.soft * (1 - T) ** 1.5
     tall = h * np.interp(T, [0, .12, .55, 1], [.72, 1.05, .92, .16])
     for e, off in ((-1.0, -.0015), (-.72, .8), (0, 1), (.72, .8), (1.0, -.0015)):
         o = np.stack([np.full(9, -.02), y + e * tall, z * .25], 1).astype(F); aim = np.stack([np.full(9, .13), y + e * tall, z * 1.02], 1).astype(F) - o

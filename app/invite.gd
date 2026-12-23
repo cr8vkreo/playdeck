@@ -4,6 +4,7 @@ extends Control
 # all input while it is open.
 signal picked(yes)
 
+const Look = preload("look.gd")
 const WAIT := 30.0
 var asking := false
 var friending := false        # a friend request rather than a fight
@@ -69,26 +70,26 @@ func _process(delta: float):
 func _draw():
 	var a := clampf(show_t/0.2, 0.0, 1.0)
 	var rise := 1.0 - ease(clampf(show_t/0.35, 0.0, 1.0), 0.25)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.03, 0.16, 0.66*a))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Look.dark, 0.72*a))
 	var card := Rect2(size/2.0 - Vector2(330, 165) + Vector2(0, 90.0*rise), Vector2(660, 330))
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.0, 0.17, 0.52, 0.98*a)
-	box.border_color = Color(0.5, 0.84, 1.0, (0.65 + 0.35*sin(t*4.0))*a)
+	box.bg_color = Color(Look.deep, 0.98*a)
+	box.border_color = Color(Look.accent, (0.65 + 0.35*sin(t*4.0))*a)
 	box.set_border_width_all(3)
 	box.set_corner_radius_all(26)
-	box.shadow_color = Color(0, 0.02, 0.12, 0.5*a)
+	box.shadow_color = Color(Look.dark, 0.5*a)
 	box.shadow_size = 36
 	draw_style_box(box, card)
 	var x := card.position.x
 	var y := card.position.y
-	centre("FRIEND REQUEST" if friending else "FIGHT INVITE" if asking else "CHALLENGE SENT", x, y + 52, card.size.x, 17, Color(0.6, 0.88, 1, a), bold)
+	centre("FRIEND REQUEST" if friending else "FIGHT INVITE" if asking else "CHALLENGE SENT", x, y + 52, card.size.x, 17, Color(Look.accent, a), bold)
 	var px := 54
 	while px > 26 and display.get_string_size(friend.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > card.size.x - 80: px -= 2
 	centre(friend.to_upper(), x, y + 116, card.size.x, px, Color(1, 1, 1, a), display)
 	centre("wants to be friends" if friending else ("wants to fight you in " if asking else "Waiting for an answer   ·   ") + game, x, y + 156, card.size.x, 20, Color(0.86, 0.94, 1, a), ThemeDB.fallback_font)
 	# Time left.
 	if not friending: draw_rect(Rect2(x + 60, y + 184, 540, 5), Color(1, 1, 1, 0.16*a))
-	if not friending: draw_rect(Rect2(x + 60, y + 184, 540*left/WAIT, 5), Color(0.5, 0.84, 1, a))
+	if not friending: draw_rect(Rect2(x + 60, y + 184, 540*left/WAIT, 5), Color(Look.accent, a))
 	rects.clear()
 	var names := labels()
 	var w := 262.0
@@ -107,7 +108,7 @@ func _draw():
 			ring.set_border_width_all(3)
 			ring.set_corner_radius_all(37)
 			draw_style_box(ring, r.grow(6))
-		centre(names[i], r.position.x, r.position.y + 39, w, 22, Color(Color("003a9e") if main else Color.WHITE, a), bold)
+		centre(names[i], r.position.x, r.position.y + 39, w, 22, Color(Look.ink if main else Color.WHITE, a), bold)
 		rects.append(r)
 		at += w + 16.0
 

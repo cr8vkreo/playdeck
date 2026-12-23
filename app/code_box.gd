@@ -4,6 +4,7 @@ extends Control
 # screen, tap the top or bottom of a box. Confirm joins.
 signal submitted
 
+const Look = preload("look.gd")
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const COUNT := 6
 var text := ""             # one character per box, space when empty
@@ -86,13 +87,13 @@ func _draw():
 		var r := Rect2(i*step + 3, 0, step - 6, size.y)
 		var here := has_focus() and i == at
 		var box := StyleBoxFlat.new()
-		box.bg_color = Color(0, 0.04, 0.2, 0.6 if here else 0.4)
-		box.border_color = Color.WHITE if here else Color("3f74c4")
+		box.bg_color = Color(Look.dark, 0.6 if here else 0.4)
+		box.border_color = Color.WHITE if here else Look.line
 		box.set_border_width_all(3 if here else 2)
 		box.set_corner_radius_all(12)
 		draw_style_box(box, r)
 		draw_string(font, Vector2(r.position.x, size.y*0.5 + 14), text[i] if text[i] != " " else "–", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 38, Color.WHITE if text[i] != " " else Color(1, 1, 1, 0.3))
 		var mid := r.get_center().x
-		var tone := Color(0.5, 0.84, 1, 1.0 if here else 0.45)
+		var tone := Color(Look.accent, 1.0 if here else 0.45)
 		draw_colored_polygon(PackedVector2Array([Vector2(mid - 7, 16), Vector2(mid + 7, 16), Vector2(mid, 8)]), tone)
 		draw_colored_polygon(PackedVector2Array([Vector2(mid - 7, size.y - 16), Vector2(mid + 7, size.y - 16), Vector2(mid, size.y - 8)]), tone)

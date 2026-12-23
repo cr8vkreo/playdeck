@@ -1,6 +1,6 @@
-# Playdeck • Local playtest library
+# CR8V Station
 
-Playdeck 0.5.0 includes Ringside I City Gloves, Ringside II After Dark and Corner, and newer builds arrive through online updates. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
+CR8V Station includes Ringside I City Gloves and Ringside II After Dark, and newer builds arrive through online updates. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
 
 ## Install
 
@@ -9,19 +9,21 @@ Playdeck 0.5.0 includes Ringside I City Gloves, Ringside II After Dark and Corne
 - **macOS** — Unzip and move Playdeck.app to Applications. The universal app targets Intel Macs on macOS 11+ and Apple silicon Macs on macOS 13+. It is ad hoc signed and has not been notarized.
 - **Ubuntu** — Extract the archive and run `./Playdeck.x86_64` from the Ubuntu folder. Keep the WebRTC .so file next to it: online matches need it.
 
-Use touch or a mouse, keyboard or controller. Swipe, or use the stick or D-pad, to scroll through the games. Down reaches the buttons, Cross or A confirms, Triangle or Y shows options and Circle or B goes back. Hold Options / Start for 1.2 seconds, press F10, or pause Ringside and choose Back to CR8V Games. Corner has a small Home button in the bottom corner. Android Back returns to the library. Game progress is stored locally and separately from the standalone Ringside app. Exiting a bout loses that unfinished bout.
+Use touch or a mouse, keyboard or controller. Swipe, or use the stick or D-pad, to scroll through the games. Down reaches the buttons, Cross or A confirms, Triangle or Y shows options and Circle or B goes back. Hold Options / Start for 1.2 seconds, press F10, or pause Ringside and choose Back to CR8V Station. Android Back returns to the library. Game progress is stored locally and separately from the standalone Ringside app. Exiting a bout loses that unfinished bout.
 
-On Android, touch buttons appear during fights when no controller is connected. Use a controller for full analog controls. Low graphics is the default on mobile. It reduces 3D resolution, spectators and effects in Ringside. Use Graphics on the library screen to change it. Corner is a 2D game.
+**Saves:** each game keeps its progress (story, record, fighters you made, settings) in its own save folder, apart from the game files. Updates replace the game files only, so progress carries over, and so does everything in the launcher: name, picture, theme, friends, messages and play time. It is saved as you go, again when you exit, and with a spare copy in case the power goes. Uninstalling the app, or clearing its data on Android, is what removes saves.
+
+On Android, touch buttons appear during fights when no controller is connected. Use a controller for full analog controls. Low graphics is the default on mobile. It reduces 3D resolution, spectators and effects in Ringside. Use Graphics on the library screen to change it.
 
 ## Private matches in Ringside I and II
 
 For two players on the same device, choose Play → Versus. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need CR8V Games 0.6.1 or newer and Ringside 0.9.8 or newer, each on the same version. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Station 0.7.0 or newer and Ringside 0.9.10 or newer, each on the same version. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
 1. Open **Play together** and choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or an IP address.
 2. One player presses Create room and shares the 6-character code with one trusted person. Waiting rooms expire after five minutes. The other enters the code and presses Join room. With a controller, up and down change a letter and left and right move along.
-3. You are now connected, and stay connected until one of you presses Leave room, closes CR8V Games or loses the connection. Pick a game: it opens on both devices.
+3. You are now connected, and stay connected until one of you presses Leave room, closes CR8V Station or loses the connection. Pick a game: it opens on both devices.
 4. Inside the game both players choose a fighter at the same time and press Ready. Fighters you made in the game are at the end of the list. The player who created the room then picks the arena (left and right) and the rules (up and down) and rings the bell. The creator fights from the blue corner.
 5. After the scorecard you are back at the fighter select. No new code is needed. ONLINE in the main menu takes you back in after a story bout. Tab, or Share on a controller, opens the chat anywhere in the room.
 
@@ -37,9 +39,9 @@ There is no TURN relay in this build. Some carrier networks, strict routers, fir
 
 ## Friends on private Wi-Fi
 
-Open **Friends**. Your friend code (8 letters and numbers) is at the top. Send it to someone, or enter theirs and press **Send request**. It works from anywhere, not just the same Wi-Fi. If they aren't online yet, the request keeps trying, and arrives within about a minute of you both having CR8V Games open with Friends online. They get a pop-up with Accept and Decline. You can also press **Add friend** on the match screen or in the match chat to add your opponent.
+Open **Friends**. Your friend code (8 letters and numbers) is at the top. Send it to someone, or enter theirs and press **Send request**. It works from anywhere, not just the same Wi-Fi. If they aren't online yet, the request keeps trying, and arrives within about a minute of you both having CR8V Station open with Friends online. They get a pop-up with Accept and Decline. You can also press **Add friend** on the match screen or in the match chat to add your opponent.
 
-To fight a friend, press **Fight** next to their name in Friends or Play together. A pop-up appears on their screen for 30 seconds. When they accept, both devices connect and go straight to the fighter select inside the game with no code to type. Both need the same CR8V Games and Ringside versions and must be in the launcher, not in a game.
+To fight a friend, press **Fight** next to their name in Friends or Play together. A pop-up appears on their screen for 30 seconds. When they accept, both devices connect and go straight to the fighter select inside the game with no code to type. Both need the same CR8V Station and Ringside versions and must be in the launcher, not in a game.
 
 **Messages:** press **Chat** next to a friend, or Tab during a game (the Share/Back button on a controller during an online match, or Messages in Ringside's pause menu). Messages to someone offline are sent once you're both online. During an online match you can chat with your opponent; your fighter stands still while the chat is open.
 
@@ -52,7 +54,7 @@ Friends uses the public PeerJS service that room codes use. The service only int
 Playdeck 0.3.0 and newer update themselves. Whenever the device is online, Playdeck checks this public repository (the updates branch of github.com/cr8vkreo/playdeck) at startup and every 30 minutes while you are in the library. Nothing needs to be typed in.
 
 - **Games** download and install in the background, never during a fight. A message appears when an update is ready. Turn this off with **Updates → Playdeck online → Automatic game updates**. Undo an update under **Game updates**.
-- **CR8V Games itself**: from 0.5.8 on it checks when it starts, fetches a small signed pack (about 3 MB) and opens with the new version, on every system and without a browser. While it is open it keeps checking and shows **Restart CR8V Games** when a new version is ready. With no connection it opens the newest version it has. A version that fails to start three times is dropped and the one before it returns. A complete new program is only needed when the engine or an add-on changes, which is rare; then **Updates** offers it.
+- **CR8V Station itself**: from 0.5.8 on it checks when it starts, fetches a small signed pack (about 3 MB) and opens with the new version, on every system and without a browser. While it is open it keeps checking and shows **Restart CR8V Station** when a new version is ready. With no connection it opens the newest version it has. A version that fails to start three times is dropped and the one before it returns. A complete new program is only needed when the engine or an add-on changes, which is rare; then **Updates** offers it.
 
 Every file is checked against your publisher signature before it is used. A file from anyone else is refused. Games and saves stay when Playdeck updates.
 
@@ -74,10 +76,10 @@ Only `PLAYDECK_KEY` is required. The workflow checks it matches app/catalog.pub,
 
 ## Try an individual update
 
-1. Choose a desktop host. In its **Updates** tab select **Import .deck file** and open the included **Corner-0.2.0.deck**. You can also drop the file onto the launcher. The new Corner tracks clean punches and accuracy. Ringside stays at 0.3.0.
+1. Choose a desktop host. In its **Updates** tab select **Import .deck file** and open a signed .deck file. You can also drop the file onto the launcher.
 2. Open **Wi-Fi** on the host. Pick the local address for the same network as your Android device, then select **Start sharing**. Keep the launcher open and the host awake. If asked by your firewall, allow local connections on your trusted private network only.
 3. On Android, open **Wi-Fi** and enter the host address and six-digit code under **Join a library**. Select **Connect**. The app remembers the host after a successful check.
-4. On **Updates**, tap **Update** beside Corner. Launch it from the library. To go back, choose **Undo update** and confirm. A game installed separately can be removed one build at a time. Bundled games remain available.
+4. On **Updates**, tap **Update** beside the game. Launch it from the library. To go back, choose **Undo update** and confirm. A game installed separately can be removed one build at a time. Bundled games remain available.
 5. Stop sharing when finished. You can play on the client without the host.
 
 ## Your next builds
@@ -96,7 +98,7 @@ Powered by Godot Engine. See [Godot licensing](https://godotengine.org/license/)
 
 ## Screen
 
-CR8V Games fills the monitor it opens on. Press **F11** or use **Settings → Screen** to switch to a window sized to that monitor. **Settings → Quit** closes it. Games keep their 16:10 picture, with thin bars at the sides on wider screens.
+CR8V Station fills the monitor it opens on. Press **F11** or use **Settings → Screen** to switch to a window sized to that monitor. **Exit** in the top right corner closes it: press it, or press Circle or B on the home screen, and choose Save and exit. Games keep their 16:10 picture, with thin bars at the sides on wider screens.
 
 ## Knockdowns and sparring in Ringside 0.9.4
 

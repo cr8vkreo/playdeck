@@ -4,7 +4,7 @@ from sdf import *
 from body import HEAD
 
 # Dials for one face. Lengths in metres unless they are factors.
-FACE = dict(wide=1., jaw=1., chin=1., long=1., nose=1., bridge=1., tip=1., hook=0., brow=1., cheek=1., lip=1., ear=1., eye=1., flat=0., crooked=0., full=0., woman=0., mouth=1., soft=0.)
+FACE = dict(wide=1., jaw=1., chin=1., long=1., nose=1., bridge=1., tip=1., hook=0., brow=1., cheek=1., lip=1., ear=1., eye=1., flat=0., crooked=0., full=0., woman=0., mouth=1., soft=0., hollow=0., lid=.92, arch=.72, low=0.)
 
 class Head:
     def __init__(s, **dials): s.__dict__.update({**FACE, **dials})
@@ -21,6 +21,7 @@ class Head:
         if s.soft: d = join(d, egg(q, (.062, -.052, .040 * w), (.036, .040, .030)), .045)      # full, smooth cheeks
         if s.full: d = join(d, egg(q, (.045, -.075, .055 * w), (.040, .045, .034 * s.full)), .04)
         d = join(d, egg(q, (.066, -.026, .060 * w), (.030, .020, .030 * s.cheek)), .034)      # cheekbone
+        if s.hollow: d = cut(d, egg(q, (.060, -.066, .092 * w), (.034, .030, .015 * s.hollow), turn(rx=8, ry=-24)), .034)   # lean cheeks under the bone
         # Eye sockets under a heavy brow.
         d = cut(d, egg(q, (.122, -.001, .043), (.026 - .006 * s.soft, .019, .031), turn(ry=-18)), .026)
         d = join(d, cone(q, (.103, .028, .014), (.080, .030, .072 * w), .0125 * s.brow, .010 * s.brow), .022)
@@ -36,7 +37,9 @@ class Head:
         l = s.lip; m = s.mouth
         d = join(d, egg(p, (.088, -.078, 0), (.030, .034, .040 * m)), .025)
         d = join(d, cone(q, (.1155, -.0790, 0), (.1000, -.0835, .029 * m), .0072 * l, .0030), .008)
+        d = join(d, cone(q, (.1165, -.0805, .0065), (.1080, -.0825, .017 * m), .0048 * l, .0030), .005)   # the two peaks of the upper lip
         d = join(d, cone(q, (.1135, -.0945, 0), (.1000, -.0870, .027 * m), .0088 * l, .0030), .008)
+        d = cut(d, egg(p, (.1225, -.0650, 0), (.0035, .0070, .0038)), .004)   # the groove above the lips
         d = cut(d, cone(q, (.1265, -.0862, 0), (.1065, -.0855, .031 * m), .0022, .0012), .006)
         d = cut(d, egg(p, (.121, -.110 * (1 + (long - 1) * .5), 0), (.011, .007, .020)), .012)
         return d

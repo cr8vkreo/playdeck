@@ -8,10 +8,10 @@ build="$root/DeckBuild"
 mkdir -p "$out"
 cp "$build/Playdeck.apk" "$out/Playdeck-Android.apk"
 for platform in Windows Ubuntu; do
-  cp Godot-*.txt START-HERE.md feed/Corner-0.2.0.deck "$build/$platform/"
+  cp Godot-*.txt START-HERE.md "$build/$platform/"
 done
 cp "$build/Playdeck-Mac.zip" "$out/Playdeck-macOS.zip"
-zip -qj "$out/Playdeck-macOS.zip" Godot-*.txt START-HERE.md feed/Corner-0.2.0.deck
+zip -qj "$out/Playdeck-macOS.zip" Godot-*.txt START-HERE.md
 cd "$build"
 zip -qr "$out/Playdeck-Windows.zip" Windows
 tar -czf "$out/Playdeck-Ubuntu.tar.gz" Ubuntu

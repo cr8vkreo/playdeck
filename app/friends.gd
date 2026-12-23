@@ -6,12 +6,14 @@ extends Node
 # or the same Wi-Fi. The service introduces two launchers and nothing more;
 # requests, messages and invites go over a direct connection (wires.gd).
 # Friends share a random key that seals every note and proves who sent it.
+const Keep = preload("keep.gd")
 signal changed
 signal fight_asked(invite)
 signal fight_agreed(invite, creator)
 signal fight_ended(reason)
 signal fight_missed(who)
 signal message_in(id, text)
+const Picture = preload("picture.gd")
 const Link = preload("duel_link.gd")
 const Wires = preload("wires.gd")
 const CODE_LENGTH := 8
@@ -23,6 +25,7 @@ var socket: WebSocketPeer
 var wires := Wires.new()
 var settings: ConfigFile
 var nickname := "Player"
+var pic := ""                 # profile picture, see picture.gd
 var code := ""                # what people type to add us
 var secret := ""
 var me := ""                  # our id at the introduction service
@@ -68,6 +71,8 @@ func _ready():
 func setup(cfg: ConfigFile):
 	settings = cfg
 	nickname = settings.get_value("friends", "name", "Player")
+	pic = settings.get_value("friends", "picture", "")
+	if not Picture.valid(pic): pic = ""
 	code = settings.get_value("friends", "code", "")
 	secret = settings.get_value("friends", "secret", "")
 	token = settings.get_value("friends", "token", "")
@@ -78,24 +83,25 @@ func setup(cfg: ConfigFile):
 		if saved[id].has("peer"): peers[id] = saved[id]
 	if secret != "": me = address(secret)
 	var file = ConfigFile.new()
-	if file.load(store) == OK:
+	if Keep.open(file, store):
 		for id in peers: chats[id] = file.get_value("chats", id, [])
 	wanted = settings.get_value("friends", "online", false)
 
 func save():
 	settings.set_value("friends", "name", nickname)
+	settings.set_value("friends", "picture", pic)
 	settings.set_value("friends", "contacts", peers)
 	settings.set_value("friends", "asked", outgoing)
 	settings.set_value("friends", "online", wanted)
 	settings.set_value("friends", "code", code)
 	settings.set_value("friends", "secret", secret)
 	settings.set_value("friends", "token", token)
-	settings.save("user://wifi.cfg")
+	Keep.save(settings)
 
 func save_chats():
 	var file = ConfigFile.new()
 	for id in chats: file.set_value("chats", id, chats[id])
-	file.save(store)
+	Keep.save(file, store)
 
 func active() -> bool: return online
 
@@ -160,6 +166,21 @@ func rename_player(value: String):
 	save()
 	tick = 0
 	message("Display name saved.")
+
+# Friends get the picture when they come online and when it changes.
+func change_picture(value: String):
+	if value != "" and not Picture.valid(value): return
+	pic = value
+	save()
+	for id in seen: tell(id, {type = "pic", pic = pic})
+
+func picture_of(id: String) -> String:
+	return peers[id].get("pic", "") if peers.has(id) else ""
+
+func picture_by(peer: String) -> String:
+	for id in peers:
+		if peers[id].peer == peer: return picture_of(id)
+	return ""
 
 # ---- Sealed notes ----------------------------------------------------------
 
@@ -232,7 +253,7 @@ func request(value: String):
 	wires.wake(to)
 	retry = 0
 	save()
-	message("Request sent. It keeps trying while you both have CR8V Games open.")
+	message("Request sent. It keeps trying while you both have CR8V Station open.")
 
 func cancel(id: String):
 	outgoing.erase(id)
@@ -381,7 +402,15 @@ func heard(id: String, p: Dictionary, now: int):
 			if seen.has(id) and seen[id].game != game:
 				seen[id].game = game
 				redraw = true
-			if p.get("hello") == true: ping(id)
+			if p.get("hello") == true:
+				ping(id)
+				tell(id, {type = "pic", pic = pic})
+		"pic":
+			var shown = p.get("pic")
+			if shown is String and (shown == "" or Picture.valid(shown)) and picture_of(id) != shown:
+				peers[id].pic = shown
+				save()
+				redraw = true
 		"msg":
 			var mid = p.get("mid")
 			var text := clean(p.get("text"), 200)
@@ -398,7 +427,9 @@ func heard(id: String, p: Dictionary, now: int):
 					m.ok = true
 					save_chats()
 					redraw = true
-	if fresh: resend(id)
+	if fresh:
+		resend(id)
+		tell(id, {type = "pic", pic = pic})
 	if redraw: changed.emit()
 
 # ---- Fight invites ---------------------------------------------------------

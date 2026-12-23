@@ -34,12 +34,30 @@ uniform float slit = 0.0;
 uniform float woman = 0.0;
 uniform float glam = 0.0;
 uniform vec3 eye_at;
+uniform vec3 top_color;
+uniform float top_kind = 0.0;
 varying vec2 spot;
 
 void vertex() {
 	kind = floor(COLOR.a * 8.0 + 0.5);
 	here = CUSTOM2.xyz;
 	spot = UV;
+}
+
+// How far inside a painted top a spot of skin lies, in metres: `what` 0.3 a tank
+// top, 0.6 a sports top, 1 a long tight shirt. The same in both skin shaders, so
+// a strap runs on over the seam between the body and the neck.
+float garment(float what, vec3 p) {
+	if (what < 0.1) return -1.0;
+	float side = abs(p.z);
+	if (what > 0.8) return min(p.y - 0.80, length(vec3(p.x - 0.022, (p.y - 1.482) * 0.95, p.z)) - 0.112);
+	bool sport = what > 0.4;
+	float inner = sport ? 0.084 : 0.088;
+	float deep = p.x < 0.0 ? (sport ? 0.045 : 0.060) : (sport ? 0.105 : 0.095);
+	float up = p.y - 1.405;
+	float neck = up > 0.0 ? side - inner : (length(vec2(side / inner, up / deep)) - 1.0) * inner;
+	float hole = mix(sport ? 0.124 : 0.132, 0.215, smoothstep(1.335, 1.175, p.y));
+	return min(min(neck, hole - side), p.y - (sport ? 1.128 : 0.80));
 }
 
 float mask(vec3 which, vec2 uv) {
@@ -52,8 +70,8 @@ void fragment() {
 	vec3 g = detail > 0.5 ? around(here, 3.2) : vec3(0.5);
 	flesh = 1.0;
 	rim = 0.3;
-	ROUGHNESS = 0.46;
-	SPECULAR = 0.42;
+	ROUGHNESS = 0.50;
+	SPECULAR = 0.34;
 	vec3 c = tan_(skin_color) * (0.92 + 0.16 * g.g);
 	if (kind < 2.5) {
 		vec2 uv = kind < 0.5 ? spot : vec2(0.5, 0.0);
@@ -61,8 +79,8 @@ void fragment() {
 		float s = abs(here.z);
 		// Blood sits close to the skin on cheeks, nose and ears.
 		float blush = smoothstep(0.045, 0.0, length(vec2(s - 0.055, here.y + 0.035))) + smoothstep(0.03, 0.0, length(vec2(here.z, here.y + 0.045))) + (kind > 0.5 && kind < 1.5 ? 0.6 : 0.0);
-		c = mix(c, c * vec3(1.10, 0.80, 0.76), clamp(blush, 0.0, 1.0) * 0.55);
-		c *= mix(vec3(0.44, 0.31, 0.29), vec3(1.0), max(smoothstep(0.15, 0.92, basic.r), smoothstep(-0.155, -0.185, here.y)));
+		c = mix(c, c * vec3(1.10, 0.80, 0.76), clamp(blush, 0.0, 1.0) * 0.38);
+		c *= mix(vec3(0.44, 0.31, 0.29), vec3(1.0), max(smoothstep(0.15, 0.92, basic.r), smoothstep(-0.135, -0.152, here.y)));
 		if (kind > 1.5) {
 			// Lids: a dark edge for lashes, a little shadow above.
 			float edge = smoothstep(0.30 + 0.12 * glam, 0.12 + 0.10 * glam, spot.y);
@@ -70,7 +88,7 @@ void fragment() {
 			c = mix(c, lin(lip_color) * 0.55 + c * 0.25, upper ? glam * 0.55 : 0.0);
 			c = mix(c * (upper ? 0.80 : 0.94), vec3(0.012, 0.008, 0.008), edge * (upper ? 1.0 : 0.35 + 0.35 * woman));
 		}
-		c = mix(c, lin(lip_color) * (0.86 + 0.3 * g.g), smoothstep(0.25, 0.75, basic.g) * 0.86);
+		c = mix(c, lin(lip_color) * (0.86 + 0.3 * g.g) * (here.y > -0.0862 ? 0.80 : 1.08), smoothstep(0.2, 0.8, basic.g) * 0.86);
 		ROUGHNESS = mix(ROUGHNESS, 0.32, basic.g);
 		if (kind < 0.5) {
 			c = mix(c, c * vec3(0.50, 0.36, 0.30), (freckles.x < -0.5 ? 0.0 : max(basic.b, freckles.z > 1.5 ? 0.0 : mask(freckles, uv))) * 0.85);
@@ -84,6 +102,16 @@ void fragment() {
 			ROUGHNESS = mix(ROUGHNESS, 0.8, hairy);
 			SPECULAR = mix(SPECULAR, 0.2, hairy);
 			flesh = 1.0 - 0.8 * hairy;
+			ROUGHNESS = mix(ROUGHNESS, 0.54, smoothstep(-0.12, -0.15, here.y));
+			if (top_kind > 0.1 && here.y + 1.25 * max(here.x + 0.01, 0.0) < -0.092) {
+				float cover = garment(top_kind, here + vec3(0.07, 1.605, 0.0));
+				float soft = max(fwidth(cover) * 0.75, 0.0006);
+				float w = smoothstep(-soft, soft, cover);
+				c = mix(c, lin(top_color) * (0.84 + 0.30 * g.g), w) * (1.0 - 0.38 * smoothstep(0.0016 + soft, 0.0, abs(cover - 0.0045)));
+				ROUGHNESS = mix(ROUGHNESS, 0.74, w);
+				SPECULAR = mix(SPECULAR, 0.22, w);
+				flesh *= 1.0 - w;
+			}
 		}
 		float wet = clamp(sweat_on, 0.0, 1.0);
 		float sweat = smoothstep(0.62 - 0.34 * wet, 0.80 - 0.18 * wet, g.r) * (0.45 + 0.55 * wet);
@@ -109,7 +137,7 @@ void fragment() {
 		}
 	} else if (kind < 3.5) {
 		// The eye is drawn, not modelled: white, iris, pupil and two sparks.
-		vec2 e = spot - vec2(0.0, 0.03);
+		vec2 e = (spot - vec2(0.0, 0.035)) * 1.06;
 		float r = length(e);
 		c = vec3(0.80, 0.77, 0.73) * (1.0 - 0.35 * smoothstep(0.35, 0.95, abs(e.x))) * mix(0.42, 1.0, smoothstep(0.40, 0.10, e.y));
 		c = mix(c, vec3(0.55, 0.12, 0.10), clamp(gore, 0.0, 1.0) * 0.45 * smoothstep(0.3, 0.8, r));
@@ -123,11 +151,18 @@ void fragment() {
 		SPECULAR = 0.7;
 		EMISSION = vec3(0.55) * smoothstep(0.075, 0.05, length(e - vec2(0.12, 0.13))) + vec3(0.18) * smoothstep(0.05, 0.03, length(e + vec2(0.11, 0.12)));
 	} else if (kind < 4.5) {
-		c = lin(hair_color) * (0.55 + 0.4 * g.b);
+		// Hairs on a strip of skin: ragged along the edges, thin at the tail.
+		float along = spot.x;
+		float across = abs(spot.y - 0.5) * 2.0;
+		float strand = 0.5 + 0.5 * sin((along * 9.0 + (spot.y - 0.5) * mix(1.1, -1.6, smoothstep(0.05, 0.4, along))) * 23.0 + 2.0 * sin(along * 31.0));
+		float hairs = smoothstep(1.0, 0.52, across + 0.34 * strand * smoothstep(0.2, 0.9, across + 0.3));
+		hairs *= smoothstep(-0.02, 0.10 + 0.08 * strand, along) * smoothstep(1.02, 0.86, along + 0.08 * strand);
+		vec3 bare = c * vec3(0.88, 0.80, 0.77);
+		c = mix(bare, lin(hair_color) * (0.45 + 0.5 * g.b + 0.35 * strand), hairs * 0.94);
 		if (slit > 0.5 && here.z > 0.0) c = mix(c, tan_(skin_color) * 0.9, smoothstep(0.030, 0.018, abs(spot.x - 0.66 - 0.05 * spot.y)));
-		flesh = 0.0;
-		ROUGHNESS = 0.8;
-		SPECULAR = 0.15;
+		flesh = 1.0 - hairs;
+		ROUGHNESS = mix(0.5, 0.8, hairs);
+		SPECULAR = mix(0.3, 0.15, hairs);
 	} else if (kind < 5.5) {
 		c = vec3(0.030, 0.006, 0.006);
 		flesh = 0.0;
@@ -148,6 +183,12 @@ void fragment() {
 		rim = 0.0;
 		SPECULAR = 0.0;
 		EMISSION = vec3(0.0);
+	}
+	if (!FRONT_FACING && kind < 0.5) {
+		// Skin folded under the jaw, seen from behind: a crease, not a glint.
+		c *= 0.22;
+		rim = 0.0;
+		SPECULAR = 0.0;
 	}
 	ALBEDO = c;
 }

@@ -35,6 +35,9 @@ func _draw():
 		"clock":
 			draw_circle(Vector2(12, 12), 9, ink, false, 2, true)
 			line([Vector2(12, 6), Vector2(12, 12), Vector2(17, 15)])
+		"power":
+			draw_arc(Vector2(12, 13), 8.5, -PI/2 + 0.65, PI*1.5 - 0.65, 32, ink, 2.4, true)
+			draw_line(Vector2(12, 2), Vector2(12, 12), ink, 2.4, true)
 		"settings":
 			for i in 3:
 				var x = 8 if i == 1 else 16

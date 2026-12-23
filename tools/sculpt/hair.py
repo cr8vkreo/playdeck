@@ -42,11 +42,32 @@ def bent(p0, p1, sag, n=8):
 
 def afro(rad, c, lump, n, flat=1., wild=.03, seed=1, **line):
     d = sprinkle(n, seed); g = np.random.default_rng(seed + 5); size = 1 + g.normal(0, wild, n)
-    P = v(*c) + d * v(rad, rad * flat, rad) * size[:, None].astype(F) - d * lump; b = Balls(P, lump * (1 + g.normal(0, .10, n)), lump * .30)
+    P = v(*c) + d * v(rad, rad * flat, rad) * size[:, None].astype(F) - d * lump; b = Balls(P, lump * (1 + g.normal(0, .10, n)), lump * .60)
     core = lambda p: egg(p, c, (rad - lump * .75, rad * flat - lump * .75, rad - lump * .75))
     def f(p):
-        o = np.minimum(b(p), core(p)); o = cut(o, -off_face(p, **{'y': .080, 'back': -.085, **line}), .018)
+        o = join(b(p), core(p), lump * .8); o = cut(o, -off_face(p, **{'y': .080, 'back': -.085, **line}), .018)
         return cut(o, ball(p, (.185, -.035, 0), .118), .03)
+    return f
+def crinkle(p, k=1.):
+    """Tight coils, too small for the mesh: only the relief sees them."""
+    x, y, z = p[:, 0] * 430 * k, p[:, 1] * 430 * k, p[:, 2] * 430 * k
+    return .0011 * (np.sin(x + 1.7 * np.sin(y * .7 + z * .4)) * np.sin(y + 1.7 * np.sin(z * .7)) + np.sin(z + 1.7 * np.sin(x * .7)) * np.sin(y * 1.1 - x * .5))
+FINE = {'short_afro': 1.15, 'big_afro': 1., 'two_puffs': 1.1, 'curly_top': .9, 'high_top': 1.2, 'short_locs': .8, 'long_locs': .8}
+def ringlets(rad, c, n, r, tube, turns, seed=3, y=.076, drop=.020, fringe=()):
+    """Loose corkscrew curls all over a ball of hair, hanging a little, some over the forehead."""
+    g = np.random.default_rng(seed); d = sprinkle(n, seed, .3); d = d[d[:, 1] > -.62 - .34 * smooth(.1, -.5, d[:, 0])]; rad = v(*rad); paths = []; heart = []
+    def curl(at, way, long, r, tw):
+        a = unit(np.cross(way, g.normal(0, 1, 3))); b = np.cross(way, a); m = int(turns * tw * 9); w = np.linspace(0, turns * tw * 2 * np.pi, m) + g.random() * 6; k = np.linspace(-.55, .55, m)
+        heart.append((at + np.outer(np.linspace(-.5, .5, 5) * long, way)).astype(F)); paths.append((at + np.outer(k * long, way) + (np.outer(np.cos(w), a) + np.outer(np.sin(w), b)) * r * (1 - .25 * np.abs(k))[:, None]).astype(F))
+    for e in d:
+        at = v(*c) + e * rad * (1 + g.normal(0, .045)); tang = unit(np.cross(e, g.normal(0, 1, 3)) + v(0, -.9, 0) * (1 - abs(e[1])) + e * .25); curl(at - v(0, drop * .5, 0), tang, .050 + .016 * g.random(), r * (.85 + .4 * g.random()), 1)
+    for z, low, x in fringe: curl(v(x, low, z), unit(v(.15, -1, .25 * np.sign(z))), .052, r * .95, 1)
+    t = Tubes(paths, tube, tube * .82, 0, .0035); core = lambda p: egg(p, c, rad - r * 1.15)
+    big = Tubes(heart, r + tube * .75, r * .8 + tube * .6, 0, .007)
+    def f(p, fine=False):
+        o = np.minimum(t(p) if fine else big(p), core(p)); free = -off_face(p, y, -.085) + (.026 if fringe else 0) * smooth(.050, .035, np.abs(p[:, 2])) * (p[:, 0] > .06) * (p[:, 1] > .040)
+        return cut(cut(o, free, .010), ball(p, (.187, -.038, 0), .118), .016)
+    f.fine = lambda p: f(p, True)
     return f
 def cap(grow, y=.082, back=-.06, groove=0., k=.006):
     def f(p):
@@ -60,15 +81,11 @@ def spots(n, seed, low=.03, front=None):
 
 def styles():
     g = np.random.default_rng(4); S = {}
-    S['short_afro'] = (afro(.150, (-.018, .066, 0), .024, 90, .92, .02), 900)
-    S['big_afro'] = (afro(.205, (-.030, .092, 0), .034, 110, .93, .025, y=.076), 1300)
-    # Large drooping curls: a ball of rings.
-    d = sprinkle(74, 3, .4); d = d[d[:, 1] > -.55]; P = v(-.022, .070, 0) + d * v(.158, .138, .150) * (1 + g.normal(0, .06, (len(d), 1))).astype(F); rings = []
-    for q, e in zip(P, d):
-        a = unit(np.cross(e, g.normal(0, 1, 3))); b = np.cross(e, a); w = np.linspace(0, 2.2 * np.pi, 12); r = .021 + .005 * g.random(); rings.append(q + (np.outer(np.cos(w), a) + np.outer(np.sin(w), b)) * r + np.outer((w / 7 - .5) * .020, e) - v(0, .010, 0))
-    curl = Tubes(rings, .0115, .0095, 0, .006); core = lambda p: egg(p, (-.022, .066, 0), (.140, .122, .132))
-    S['big_curls'] = (lambda p: cut(cut(np.minimum(curl(p), core(p)), -off_face(p, .076, -.075), .014), ball(p, (.190, -.035, 0), .122), .02), 1500)
-    top = spots(60, 5, .095); S['curly_top'] = (both(Balls(on(top, .014) + v(0, .006, 0), .0225 * (1 + g.normal(0, .12, len(top))), .006), cap(.012, .084, .075)), 700)
+    S['short_afro'] = (afro(.150, (-.018, .066, 0), .0165, 190, .92, .02), 1100)
+    S['big_afro'] = (afro(.205, (-.030, .092, 0), .0225, 230, .93, .022, y=.076), 1600)
+    # Loose corkscrew curls, wide at the temples, a few of them over the forehead.
+    S['big_curls'] = (ringlets((.176, .150, .172), (-.026, .082, 0), 120, .0150, .0074, 2.3, 3, fringe=[(-.030, .066, .118), (-.052, .070, .102), (.012, .076, .122), (.036, .060, .114), (.056, .068, .100), (-.008, .080, .124)]), 3000)
+    top = spots(60, 5, .095); fluff = Balls(on(top, .012) + v(0, .006, 0), .0215 * (1 + g.normal(0, .12, len(top))), .012); under = cap(.014, .084, .075); S['curly_top'] = (lambda p: join(fluff(p), under(p), .016), 900)
     S['high_top'] = (lambda p: trim(join(box(p, (-.024, .150, 0), (.098, .062, .086), .030), scalp(p, .008), .02) - .0016 * np.sin(p[:, 0] * 190) * np.sin(p[:, 1] * 190) * np.sin(p[:, 2] * 190), p, .008, y=.085, back=.050), 320)
     rows = []
     for z in np.linspace(-.080, .080, 8):
@@ -153,12 +170,6 @@ def hats():
         return d
     S['crown'] = (crown, 900)
     S['long_beard'] = (lambda p: joins(.012, *[cone(p, (.082 - .010 * abs(i), -.118, .019 * i), (.088 - .006 * abs(i), -.200 + .013 * abs(i), .013 * i), .026, .010) for i in (-2, -1, 0, 1, 2)]), 260)
-    def specs(p, rnd):
-        q = p.copy(); q[:, 2] = np.abs(q[:, 2]); c = v(.1255, -.002, .040); m = turn(ry=-14); l = (q - c) @ m.T
-        lens = np.maximum(np.hypot(l[:, 1], l[:, 2]) - .0235, np.abs(l[:, 0]) - .0016) if rnd else np.maximum(np.maximum(np.abs(l[:, 1] - .001 + .12 * l[:, 2]) - .0170, np.abs(l[:, 2]) - .0290), np.abs(l[:, 0] + 3 * l[:, 2] ** 2) - .0022)
-        rim = np.hypot(np.hypot(l[:, 1], l[:, 2]) - .0245, l[:, 0]) - .0022 if rnd else lens
-        d = np.minimum(np.minimum(lens, rim), cone(p, (.133, .008, -.016), (.133, .008, .016), .0026, .0026)); return np.minimum(d, cone(q, (.110, .006, .070), (-.012, .004, .107), .0028, .0030))
-    S['shades'] = (lambda p: specs(p, False), 420); S['glasses'] = (lambda p: specs(p, True), 700)
     return S
 # How far to look for each one.
 def bounds(name): return ((-.29, -.32 if name.startswith(('long_s', 'long_w', 'sleek')) else -.26, -.24), (.19, .36, .24))

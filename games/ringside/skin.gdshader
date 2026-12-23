@@ -37,6 +37,22 @@ void vertex() {
 	here = CUSTOM2.xyz;
 }
 
+// How far inside a painted top a spot of skin lies, in metres: `what` 0.3 a tank
+// top, 0.6 a sports top, 1 a long tight shirt. The same in both skin shaders, so
+// a strap runs on over the seam between the body and the neck.
+float garment(float what, vec3 p) {
+	if (what < 0.1) return -1.0;
+	float side = abs(p.z);
+	if (what > 0.8) return min(p.y - 0.80, length(vec3(p.x - 0.022, (p.y - 1.482) * 0.95, p.z)) - 0.112);
+	bool sport = what > 0.4;
+	float inner = sport ? 0.084 : 0.088;
+	float deep = p.x < 0.0 ? (sport ? 0.045 : 0.060) : (sport ? 0.105 : 0.095);
+	float up = p.y - 1.405;
+	float neck = up > 0.0 ? side - inner : (length(vec2(side / inner, up / deep)) - 1.0) * inner;
+	float hole = mix(sport ? 0.124 : 0.132, 0.215, smoothstep(1.335, 1.175, p.y));
+	return min(min(neck, hole - side), p.y - (sport ? 1.128 : 0.80));
+}
+
 // One drop per square, some of them with a short run below.
 float drops(vec2 p, float share) {
 	vec2 cell = floor(p);
@@ -52,9 +68,10 @@ void fragment() {
 	float ao = r.b;
 	NORMAL_MAP = vec3(r.rg, 1.0);
 	NORMAL_MAP_DEPTH = 1.25;
-	vec3 tops = texture(inks, vec2(0.5 + UV2.x * 0.5, UV2.y)).rgb;
-	float dressed = top_kind < 0.1 ? 0.0 : smoothstep(0.35, 0.65, top_kind < 0.4 ? tops.r : top_kind < 0.8 ? tops.g : tops.b);
-	float tattoo = dot(texture(inks, vec2(UV2.x * 0.5, UV2.y)).rgb, ink);
+	float cover = garment(top_kind, here);
+	float soft = max(fwidth(cover) * 0.75, 0.0006);
+	float dressed = smoothstep(-soft, soft, cover);
+	float tattoo = dot(texture(inks, UV2).rgb, ink);
 	vec3 g = detail > 0.5 ? around(here, 3.2) : vec3(0.5);
 	bool cotton = kind < 0.9;
 	vec3 c = first * (0.92 + 0.16 * g.g);
@@ -63,8 +80,8 @@ void fragment() {
 	c = mix(c, c * vec3(0.17, 0.20, 0.25), clamp(tattoo, 0.0, 1.0) * 0.86);
 	float wet = clamp(sweat_on, 0.0, 1.0);
 	float sweat = smoothstep(0.62 - 0.34 * wet, 0.80 - 0.18 * wet, g.r) * (0.45 + 0.55 * wet);
-	ROUGHNESS = mix(0.46, 0.30, sweat);
-	SPECULAR = 0.42 + 0.20 * sweat;
+	ROUGHNESS = mix(0.54, 0.32, sweat);
+	SPECULAR = 0.32 + 0.26 * sweat;
 	flesh = 1.0;
 	rim = 0.32;
 	if (gore > 0.35 && detail > 0.5 && front > 0.01) {
@@ -80,7 +97,7 @@ void fragment() {
 		vec3 cloth = (cotton ? first : top) * (0.84 + 0.30 * g.g) * mix(0.5, 1.0, smoothstep(0.2, 0.9, ao));
 		c = mix(c, cloth, w);
 		// A stitched edge.
-		c *= 1.0 - 0.45 * (cotton ? 0.0 : smoothstep(0.0, 0.5, dressed) * smoothstep(1.0, 0.5, dressed));
+		c *= 1.0 - 0.38 * (cotton ? 0.0 : smoothstep(0.0016 + soft, 0.0, abs(cover - 0.0045)));
 		ROUGHNESS = mix(ROUGHNESS, 0.74, w);
 		SPECULAR = mix(SPECULAR, 0.22, w);
 		flesh = 1.0 - w;

@@ -19,7 +19,7 @@ WOMEN = {
     'powerful': dict(m=.92, waist=.92, wide=-.008, chest=.95, belly=0., neck=.86, leg=1.06, cutup=.6, woman=1.),
     'heavy':    dict(m=.96, waist=1.08, wide=-.004, chest=1.0, belly=.6, neck=.92, leg=1.13, cutup=.3, woman=1.),
     # The round card crew: small, with a dancer's waist, hips and legs.
-    'crew':     dict(m=.62, waist=.74, wide=-.036, chest=.84, belly=0., neck=.66, leg=1.02, cutup=.15, woman=1., hips=1.),
+    'crew':     dict(m=.56, waist=.74, wide=-.036, chest=.84, belly=0., neck=.66, leg=1.02, cutup=.15, woman=1., hips=1.),
 }
 
 class Body:
@@ -27,6 +27,9 @@ class Body:
         s.__dict__.update(m=m, waist=waist, wide=wide, chest=chest, belly=belly, neck=neck, leg_=leg, cutup=cutup, woman=woman, hips=hips)
         s.sh = SHOULDER + v(0, 0, wide); s.el = ELBOW + v(0, 0, wide); s.ha = HAND + v(0, 0, wide)
 
+    def toward(s, o, t):
+        """The body a part t of the way from this one to another."""
+        return Body(**{k: (1 - t) * getattr(s, a) + t * getattr(o, a) for k, a in (('m', 'm'), ('waist', 'waist'), ('wide', 'wide'), ('chest', 'chest'), ('belly', 'belly'), ('neck', 'neck'), ('leg', 'leg_'), ('cutup', 'cutup'), ('woman', 'woman'), ('hips', 'hips'))}) if t < 1 else o
     @staticmethod
     def half(p):
         q = p.copy(); q[:, 2] = np.abs(q[:, 2]); return q
@@ -71,8 +74,9 @@ class Body:
 
     def neck_(s, p):
         n = s.neck; q = s.half(p)
-        d = cone(p, (-.024, 1.36, 0), (.026, 1.56, 0), .078 * n, .073 * n)
-        return join(d, cone(q, (.066, 1.376, .018), (.010, 1.55, .060 * n), .012 - .006 * s.hips, .016 - .008 * s.hips), .035 + .02 * s.hips)   # the V at the throat
+        d = cone(p, (-.024, 1.36, 0), (.012, 1.528, 0), .078 * n, .063 * n)
+        if s.hips: return d
+        return join(d, cone(q, (.066, 1.376, .018), (.004, 1.525, .052 * n), .012, .013), .035)   # the V at the throat
 
     def arm(s, p):
         q = s.half(p); m = s.m; S, E, H = s.sh, s.el, s.ha; u = unit(E - S); L = float(np.linalg.norm(E - S))

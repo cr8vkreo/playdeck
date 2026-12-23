@@ -32,7 +32,7 @@ publish() { # version, word printed by its library
   godot --headless --path "$tmp/app" --export-pack 'Launcher pack' "$tmp/out/CR8V-Launcher.pck" >"$tmp/pack.log" 2>&1
   head -c 1000 /dev/urandom > "$tmp/out/Playdeck-Linux.x86_64"
   mkdir -p "$tmp/repo/games" "$tmp/repo/tools"
-  cp -r "$root/games/corner_plus" "$tmp/repo/games/"; cp "$root"/tools/*.py "$tmp/repo/tools/"
+  cp -r "$root/tests/sample" "$tmp/repo/games/"; cp "$root"/tools/*.py "$tmp/repo/tools/"
   rm -rf "$tmp/repo/app"; cp -a "$tmp/app" "$tmp/repo/app"
   python3 "$tmp/repo/tools/publish.py" "$tmp/www" --launcher "$tmp/out" --key "$tmp/test.pem" >/dev/null
   cp "$tmp/out/CR8V-Launcher.pck" "$tmp/www/releases/v$1/"

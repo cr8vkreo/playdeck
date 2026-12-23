@@ -7,6 +7,7 @@ signal opened
 signal closed
 signal friend_pressed
 
+const Look = preload("look.gd")
 const QUICK := ["Good fight!", "Rematch?", "Ready when you are", "One sec", "Nice shot", "GG"]
 const WIDTH := 430.0
 var sources := []            # [{key, name, note}] to page through
@@ -32,7 +33,7 @@ func _ready():
 	bold.variation_embolden = 0.7
 	panel.set_anchors_preset(PRESET_RIGHT_WIDE)
 	panel.offset_left = -WIDTH
-	panel.add_theme_stylebox_override("panel", skin(Color(0, 0.1, 0.36, 0.97), 0, 18))
+	panel.add_theme_stylebox_override("panel", skin(Color(Look.deep, 0.97), 0, 18))
 	add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
@@ -50,7 +51,7 @@ func _ready():
 	head.add_child(make("✕", hide_panel, 44))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_size_override("font_size", 15)
-	note.add_theme_color_override("font_color", Color("b7d0f2"))
+	note.add_theme_color_override("font_color", Look.muted)
 	column.add_child(note)
 	friend_button = make("Add friend", friend_pressed.emit, 0)
 	column.add_child(friend_button)
@@ -153,7 +154,7 @@ func update():
 		l.custom_minimum_size.x = WIDTH - 130
 		l.size_flags_horizontal = SIZE_SHRINK_END if m.me else SIZE_SHRINK_BEGIN
 		l.add_theme_font_size_override("font_size", 18)
-		l.add_theme_color_override("font_color", Color("00307f") if m.me else Color.WHITE)
+		l.add_theme_color_override("font_color", Look.ink if m.me else Color.WHITE)
 		l.add_theme_stylebox_override("normal", skin(Color(0.9, 0.96, 1) if m.me else Color(1, 1, 1, 0.14), 12, 10))
 		list.add_child(l)
 	await get_tree().process_frame
@@ -193,8 +194,8 @@ func _draw():
 	for i in toasts.size():
 		var r := toast_rect(i)
 		var a := clampf((toasts[i].until - Time.get_ticks_msec()) / 500.0, 0, 1)
-		var s := skin(Color(0, 0.12, 0.42, 0.93 * a), 14, 0)
+		var s := skin(Color(Look.deep, 0.95 * a), 14, 0)
 		draw_style_box(s, r)
-		draw_rect(Rect2(r.position + Vector2(14, 14), Vector2(4, 38)), Color(0.5, 0.84, 1, a))
-		draw_string(bold, r.position + Vector2(30, 27), toasts[i].who, HORIZONTAL_ALIGNMENT_LEFT, 380, 17, Color(0.6, 0.88, 1, a))
+		draw_rect(Rect2(r.position + Vector2(14, 14), Vector2(4, 38)), Color(Look.accent, a))
+		draw_string(bold, r.position + Vector2(30, 27), toasts[i].who, HORIZONTAL_ALIGNMENT_LEFT, 380, 17, Color(Look.accent, a))
 		draw_string(ThemeDB.fallback_font, r.position + Vector2(30, 51), toasts[i].text, HORIZONTAL_ALIGNMENT_LEFT, 380, 18, Color(1, 1, 1, a), TextServer.JUSTIFICATION_NONE)

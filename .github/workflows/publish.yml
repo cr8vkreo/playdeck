@@ -47,11 +47,7 @@ jobs:
           fi
 
       - name: Sign the games built into the launcher
-        run: |
-          tools/sign_bundled.sh "$RUNNER_TEMP/catalog.pem"
-          # Ship the newest Corner, so a fresh launcher does not start with an
-          # update for a game that did not change.
-          python3 tools/pack.py games/corner_plus app/corner.deck --key "$RUNNER_TEMP/catalog.pem"
+        run: tools/sign_bundled.sh "$RUNNER_TEMP/catalog.pem"
 
       - name: Get the updates branch
         env:

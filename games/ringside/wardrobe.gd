@@ -62,7 +62,7 @@ const PLANS := [
 	[[4,3,4,3],1.05,0,1.06,0.99,2],
 	[[3,4,2,3],1.02,1,0.93,1.0,5]]
 #            frame build skin freck mark tat jaw eye brow hair hc beard hat hc gls jwl top tc trk tc trim belt glv gc wrap boot bc sock knee guard plan pose home height reach
-const DARIUS := [0,1,3,2,0,0,1,0,2,5,1,3,0,4,0,1,0,4,7,1,9,0,4,12,0,0,12,0,0,2,3,2,7,4,2]
+const DARIUS := [0,1,3,2,0,0,1,0,1,6,0,4,0,4,0,1,0,4,7,1,9,0,4,12,0,0,12,0,0,2,3,2,7,3,2]
 const SHARKIESHA := [1,1,8,0,0,0,1,1,0,12,0,0,3,21,0,2,2,20,0,1,20,0,1,20,1,1,1,0,0,0,5,2,6,3,2]
 const STARTERS := [
 	[0,1,6,0,0,0,1,1,1,2,0,3,0,4,0,0,0,4,1,12,0,0,0,12,0,0,1,0,0,0,0,0,0,4,1],

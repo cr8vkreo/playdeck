@@ -1,4 +1,5 @@
 extends Node
+const Keep = preload("keep.gd")
 
 
 
@@ -79,7 +80,7 @@ func setup(cfg: ConfigFile, v):
 func set_auto(value: bool):
 	auto = value
 	settings.set_value("online", "auto", auto)
-	settings.save("user://wifi.cfg")
+	Keep.save(settings)
 	if auto: install_next()
 	changed.emit()
 
@@ -102,7 +103,7 @@ func fetch(kind: String, url: String, limit: int, file := ""):
 	if client.request(url, ["User-Agent: Playdeck/" + installed]) != OK:
 		busy = false
 		stage = ""
-		info = "No connection. CR8V Games will try again later."
+		info = "No connection. CR8V Station will try again later."
 
 func done(result: int, status: int, _headers, body: PackedByteArray):
 	busy = false
@@ -113,7 +114,7 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 		changed.emit()
 		return
 	if result != HTTPRequest.RESULT_SUCCESS or status != 200:
-		info = "No connection. CR8V Games will try again later." if kind == "feed" else "Download interrupted. It will retry on the next check."
+		info = "No connection. CR8V Station will try again later." if kind == "feed" else "Download interrupted. It will retry on the next check."
 		changed.emit()
 		return
 	match kind:
@@ -209,7 +210,7 @@ func got_game(body: PackedByteArray):
 		var fresh = settings.get_value("display", "fresh", [])
 		if had and not current in fresh: fresh.append(current)
 		settings.set_value("display", "fresh", fresh)
-		settings.save("user://wifi.cfg")
+		Keep.save(settings)
 		offers.erase(current)
 		get_parent().wifi.pending.erase(current)
 		info = d.title + " " + d.version + " is installed and ready to play."
@@ -218,7 +219,7 @@ func got_game(body: PackedByteArray):
 
 func download_launcher():
 	if busy or launcher.is_empty() or get_parent().playing or restart_ready: return
-	info = "Downloading CR8V Games " + launcher.version + "…"
+	info = "Downloading CR8V Station " + launcher.version + "…"
 	if light:
 		fetch("launcher", downloads + "v" + launcher.version + "/" + PACK, int(launcher.pack.size) + 1, PACKS + "part")
 		changed.emit()
@@ -235,7 +236,7 @@ func got_launcher():
 	if f: f.close()
 	if not ok or FileAccess.get_sha256(path) != expected.sha256:
 		DirAccess.remove_absolute(path)
-		info = "The CR8V Games download did not match its signature and was discarded."
+		info = "The CR8V Station download did not match its signature and was discarded."
 		return
 	if light:
 		var f2 = FileAccess.open(PACKS + launcher.version + ".sig", FileAccess.WRITE)
@@ -243,8 +244,8 @@ func got_launcher():
 			f2.store_string(launcher.line)
 			f2.close()
 			restart_ready = true
-			info = "CR8V Games " + launcher.version + " is ready. It opens with the new version from now on."
-		else: info = "Could not save the CR8V Games update. Check free storage."
+			info = "CR8V Station " + launcher.version + " is ready. It opens with the new version from now on."
+		else: info = "Could not save the CR8V Station update. Check free storage."
 		return
 	match platform:
 		"Android":
@@ -253,11 +254,11 @@ func got_launcher():
 		"Linux":
 			if replace_linux(path):
 				restart_ready = true
-				info = "CR8V Games " + launcher.version + " is installed. Restart to use it."
-			else: info = "Could not replace the CR8V Games file. Download it from the update page instead."
+				info = "CR8V Station " + launcher.version + " is installed. Restart to use it."
+			else: info = "Could not replace the CR8V Station file. Download it from the update page instead."
 		_:
 			browse()
-			info = "This update changes the program itself. Put the downloaded CR8V Games over this one."
+			info = "This update changes the program itself. Put the downloaded CR8V Station over this one."
 
 
 
@@ -280,7 +281,7 @@ func restart():
 	if platform != "Android" and OS.create_process(restart_path, []) > 0:
 		get_tree().quit()
 	else:
-		info = "Close CR8V Games and open it again to finish."
+		info = "Close CR8V Station and open it again to finish."
 		changed.emit()
 
 func browse():

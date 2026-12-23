@@ -1,11 +1,14 @@
 extends Control
-# Side-scrolling home screen. Game cases ride an endless belt: they swing
+# Side-scrolling home screen, the "Station" theme and what the others build
+# on (home_ribbon.gd, home_edge.gd). Game cases ride an endless belt: they swing
 # towards the centre in 3D as they pass, titles fly by at a different speed,
 # and nothing ever sits completely still. Swipe, wheel, stick, D-pad and
 # arrow keys all scroll; down reaches the buttons, up the system bar with
 # Play together, Friends, Updates, Wi-Fi and Settings; confirm opens;
 # Triangle / Y (or Tab) shows options. Fills any screen shape.
 # The library fills `tiles` and answers the signals.
+const Look = preload("look.gd")
+const Picture = preload("picture.gd")
 signal activated(cat_key, item_key)
 signal option_chosen(cat_key, item_key, option_key)
 
@@ -13,7 +16,7 @@ const WHITE := Color(1, 1, 1)
 const CARD := Vector2(288, 400)
 const REACH := 5
 # System bar: [icon, key, label]
-const BAR := [["play", "netplay", "Play together"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"]]
+const BAR := [["play", "netplay", "Play together"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
 
 # Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
 # badge, buttons: [[key, label]], news}
@@ -26,7 +29,7 @@ var vel := 0.0
 var row := 0                 # -1 system bar, 0 cases, 1 buttons
 var button_index := 0
 var bar_index := 0
-var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0]
+var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var hover := -1
 var badges := {}             # system bar key -> count
 var settings_for: Callable
@@ -49,7 +52,9 @@ var row_glow := 0.0
 var font := FontVariation.new()
 var bold := FontVariation.new()
 var display := FontVariation.new()
-var logo: Texture2D = preload("logo_white.png")
+var emblem: Texture2D            # the turning mark, from emblem.gd
+var columns_for: Callable        # the lists the other themes show
+var picture := ""
 var halo := GradientTexture2D.new()
 var faces := {}
 var marks := []
@@ -72,7 +77,7 @@ func _ready():
 	display.base_font = preload("Display.ttf")
 	display.spacing_glyph = 1
 	halo.gradient = Gradient.new()
-	halo.gradient.colors = PackedColorArray([Color(0.55, 0.85, 1, 0.75), Color(0.3, 0.7, 1, 0.25), Color(0.2, 0.6, 1, 0)])
+	paint()
 	halo.gradient.offsets = PackedFloat32Array([0, 0.5, 1])
 	halo.fill = GradientTexture2D.FILL_RADIAL
 	halo.fill_from = Vector2(0.5, 0.5)
@@ -86,6 +91,11 @@ func _ready():
 		draw_menu()
 		cv = self)
 	add_child(layer)
+
+# Takes the chosen colours.
+func paint():
+	var c := Look.accent
+	halo.gradient.colors = PackedColorArray([Color(c.lerp(Color.WHITE, 0.1), 0.75), Color(c.lerp(Look.glow, 0.35), 0.25), Color(Look.glow, 0)])
 
 # ---- Tiles -----------------------------------------------------------------
 
@@ -209,7 +219,12 @@ func press_bar(i: int):
 	row = -1
 	bar_index = i
 	if BAR[i][1] == "settings": open_settings()
+	elif BAR[i][1] == "exit": ask_exit()
 	else: activated.emit(BAR[i][1], "page")
+
+# Leaving is one press away on every home screen, and asks once.
+func ask_exit():
+	show_menu("exit", "Exit CR8V Station?", [["quit", "Save and exit"], ["stay", "Stay here"]])
 
 func show_menu(cat: String, title: String, list: Array):
 	menu_cat = cat
@@ -259,6 +274,7 @@ func handle(e: InputEvent) -> bool:
 	elif row != 0 and e.is_action_pressed("ui_cancel"):
 		row = 0
 		moved()
+	elif e.is_action_pressed("ui_cancel"): ask_exit()
 	elif pushed(e, "ui_up"):
 		if row > -1:
 			row -= 1
@@ -326,7 +342,8 @@ func tap(p: Vector2):
 				activate()
 			"menu": choose(h[2])
 			"bar": press_bar(h[2])
-			"profile": activated.emit("friends", "page")
+			"profile": activated.emit("look", "page")
+			"exit": ask_exit()
 		return
 	if not menu.is_empty(): close_menu()
 
@@ -492,7 +509,7 @@ func draw_titles():
 		if a <= 0.0: continue
 		var line = str(tile.get("tag", "")) if tile.get("tag", "") != "" else str(tile.get("sub", ""))
 		text(Vector2(d*980.0, y), str(tile.title).to_upper(), 58, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, display)
-		text(Vector2(d*1250.0, y + 29), line, 17, Color(0.82, 0.93, 1, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, font)
+		text(Vector2(d*1250.0, y + 29), line, 17, Color(Look.accent.lerp(WHITE, 0.6), a), HORIZONTAL_ALIGNMENT_CENTER, size.x, font)
 
 func draw_buttons():
 	var buttons = current().get("buttons", [])
@@ -513,7 +530,7 @@ func draw_buttons():
 		var r := Rect2(x, y, widths[i], 54)
 		var focused: bool = row == 1 and button_index == i
 		pill(r, Color(1, 1, 1, (0.97 if i == 0 else 0.17)*calm), focused, calm)
-		text(Vector2(x, y + 35), buttons[i][1], 20, Color(Color("003a9e") if i == 0 else WHITE, calm), HORIZONTAL_ALIGNMENT_CENTER, widths[i], bold, i != 0)
+		text(Vector2(x, y + 35), buttons[i][1], 20, Color(Look.ink if i == 0 else WHITE, calm), HORIZONTAL_ALIGNMENT_CENTER, widths[i], bold, i != 0)
 		if calm > 0.5: hits.append([r, "button", i])
 		x += widths[i] + 14.0
 	if more:
@@ -521,6 +538,9 @@ func draw_buttons():
 		pill(r, Color(1, 1, 1, 0.17*calm), row == 1 and button_index == buttons.size(), calm)
 		for k in 3: draw_circle(Vector2(x + 16 + k*11, y + 27), 3, Color(1, 1, 1, calm), true, -1.0, true)
 		if calm > 0.5: hits.append([r, "button", buttons.size()])
+
+func hint() -> String:
+	return "✕ Select     △ Options     ▲ Menu bar     ○ Exit"
 
 # A news line that keeps rolling along the bottom.
 func draw_ticker():
@@ -530,51 +550,55 @@ func draw_ticker():
 	var room := size.x - 112.0
 	var a := entrance*(1.0 - zoom)
 	if line != "":
-		draw_rect(Rect2(0, y - 25, size.x, 38), Color(0, 0.05, 0.25, 0.28*a))
+		draw_rect(Rect2(0, y - 25, size.x, 38), Color(Look.dark, 0.42*a))
 		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 90.0
 		if status != "":
 			text(Vector2(0, y), line, 16, Color(1, 1, 1, 0.95*a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		else:
 			var at := -fposmod(ticker*62.0, w)
 			while at < size.x:
-				text(Vector2(at + x, y), line, 16, Color(0.88, 0.95, 1, 0.95*a))
+				text(Vector2(at + x, y), line, 16, Color(Look.accent.lerp(WHITE, 0.75), 0.95*a))
 				at += w
-	text(Vector2(x, size.y - 17), "✕ Select     △ Options     ▲ Menu bar", 14, Color(1, 1, 1, 0.65*a), HORIZONTAL_ALIGNMENT_CENTER, room)
+	text(Vector2(x, size.y - 17), hint(), 14, Color(1, 1, 1, 0.65*a), HORIZONTAL_ALIGNMENT_CENTER, room)
 
-# The mark turns like a coin every so often: one or two spins, then still.
-# The clock drives it, so every page shows the same moment.
-const TURN_EVERY := 11.0
-static func logo_turn() -> float:
-	var now := Time.get_ticks_msec()/1000.0
-	var part := fposmod(now, TURN_EVERY)
-	var spins := 2.0 if int(now/TURN_EVERY) % 3 == 2 else 1.0
-	var length := 1.1 + 0.6*(spins - 1.0)
-	if part >= length: return 1.0
-	# Flat side on is a hairline, not nothing, and the mark never mirrors.
-	return maxf(0.03, absf(cos(TAU*spins*smoothstep(0.0, 1.0, part/length))))
+func draw_brand(at: Vector2, a: float):
+	if emblem: draw_texture_rect(emblem, Rect2(at.x - 18, at.y - 41, 116, 81), false, Color(1, 1, 1, a))
+	text(at + Vector2(98, 10), "CR8V STATION", 27, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, -1, display)
+
+# Clock and the player's picture, ending at `right`. Returns where they start.
+func draw_status(right: float, y: float, a: float, ink := WHITE, named := false) -> float:
+	var clock := clock_text()
+	var cw := bold.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	text(Vector2(right - cw, y + 8), clock, 22, Color(ink, a), HORIZONTAL_ALIGNMENT_LEFT, -1, bold, ink == WHITE)
+	var px := right - cw - 64.0
+	Picture.paint(self, Vector2(px + 22, y), 22, picture, profile, a)
+	draw_circle(Vector2(px + 38, y + 16), 7, Color(Look.deep, a), true, -1.0, true)
+	draw_circle(Vector2(px + 38, y + 16), 5, Color(Color("3dffa0") if online else Look.muted.darkened(0.2), a), true, -1.0, true)
+	hits.append([Rect2(px - 4, y - 24, 52, 50), "profile", 0])
+	if named:
+		var nw := bold.get_string_size(profile, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		text(Vector2(px - 14 - nw, y + 7), profile, 18, Color(ink, a), HORIZONTAL_ALIGNMENT_LEFT, -1, bold, ink == WHITE)
+		return px - 14 - nw
+	return px
+
+# The way out, always in the same corner. Returns where it starts.
+func draw_power(right: float, y: float, a: float) -> float:
+	var r := Rect2(right - 98.0, y - 22.0, 98.0, 44.0)
+	var on := row == -1 and bar_index == BAR.size() - 1
+	pill(r, Color(1, 1, 1, lerpf(0.16, 0.97, bar_open[BAR.size() - 1])*a), on, a)
+	text(Vector2(r.position.x + 43, y + 7), "Exit", 18, Color(WHITE.lerp(Look.ink, bar_open[BAR.size() - 1]), a), HORIZONTAL_ALIGNMENT_LEFT, -1, bold, not on)
+	hits.append([r, "exit" if get_script().resource_path != "res://home.gd" else "bar", BAR.size() - 1])
+	return r.position.x - 26.0
 
 func draw_top() -> int:
 	var a := entrance*(1.0 - zoom)
 	var n := 0
-	var lh := 38.0
-	var lw := lh*logo.get_width()/logo.get_height()
-	var turn := logo_turn()
-	draw_set_transform(Vector2(52 + lw/2.0, 26 + lh/2.0), 0.0, Vector2(turn, 1.0))
-	draw_texture_rect(logo, Rect2(-lw/2.0, -lh/2.0, lw, lh), false, Color(1, 1, 1, a).lerp(Color(0.62, 0.84, 1.0, a), 1.0 - absf(turn)))
-	draw_set_transform(Vector2.ZERO)
-	text(Vector2(128, 56), "CR8V GAMES", 27, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, -1, display)
-	var right := size.x - 56.0
-	var clock := clock_text()
-	var cw := bold.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	text(Vector2(right - cw, 54), clock, 22, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, -1, bold)
-	var px := right - cw - 58.0
-	draw_circle(Vector2(px + 18, 46), 18, Color(1, 1, 1, a), true, -1.0, true)
-	text(Vector2(px, 53), profile.left(1).to_upper(), 19, Color(Color("0047b3"), a), HORIZONTAL_ALIGNMENT_CENTER, 36, bold, false)
-	draw_circle(Vector2(px + 32, 60), 6, Color(Color("3dffa0") if online else Color("8fb2dd"), a), true, -1.0, true)
-	hits.append([Rect2(px - 4, 24, 44, 44), "profile", 0])
+	draw_brand(Vector2(52, 46), a)
+	var px := draw_status(draw_power(size.x - 40.0, 46.0, a), 46.0, a)
+	n = icon("power", Rect2(size.x - 40.0 - 98.0 + 15.0, 36.0, 20, 20), Color(Look.ink if row == -1 and bar_index == BAR.size() - 1 else WHITE, a), n)
 	# The highlighted icon opens into a pill with its name.
 	var ix := px - 26.0
-	for i in range(BAR.size() - 1, -1, -1):
+	for i in range(BAR.size() - 2, -1, -1):
 		var o: float = bar_open[i]
 		var name_w := bold.get_string_size(BAR[i][2], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 12.0
 		var w := 48.0 + name_w*o
@@ -582,7 +606,7 @@ func draw_top() -> int:
 		var r := Rect2(ix, 22, w, 48)
 		var on := row == -1 and bar_index == i
 		pill(r, Color(1, 1, 1, lerpf(0.12, 0.97, o)*a), on, a)
-		var ink := WHITE.lerp(Color("003a9e"), o)
+		var ink := WHITE.lerp(Look.ink, o)
 		n = icon(BAR[i][0], Rect2(ix + 13, 35, 22, 22), Color(ink, a), n)
 		if o > 0.35:
 			text(Vector2(ix + 44, 53), BAR[i][2], 18, Color(ink, a*clampf((o - 0.35)*2.0, 0, 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, bold, false)
@@ -612,11 +636,11 @@ func pill(r: Rect2, fill: Color, focused: bool, a: float):
 
 func draw_menu():
 	if menu_open <= 0.0: return
-	cv.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.03, 0.15, 0.5*menu_open))
+	cv.draw_rect(Rect2(Vector2.ZERO, size), Color(Look.dark, 0.5*menu_open))
 	var w := 420.0
 	var x := size.x - w*ease(menu_open, 0.4)
-	cv.draw_rect(Rect2(x, 0, w + 4, size.y), Color(0.0, 0.13, 0.42, 0.97))
-	cv.draw_rect(Rect2(x, 0, 3, size.y), Color("35b6ff"))
+	cv.draw_rect(Rect2(x, 0, w + 4, size.y), Color(Look.deep, 0.97))
+	cv.draw_rect(Rect2(x, 0, 3, size.y), Look.accent)
 	var top := size.y/2.0 - 190.0
 	text(Vector2(x + 40, top), menu_title, 28, WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 80, bold)
 	for i in menu.size():
@@ -628,7 +652,7 @@ func draw_menu():
 
 func text(p: Vector2, s: String, px: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, f: Font = null, shadow := true):
 	var use = f if f else font
-	if shadow: cv.draw_string(use, p + Vector2(0, 2), s, align, width, px, Color(0, 0.03, 0.2, 0.4*col.a))
+	if shadow: cv.draw_string(use, p + Vector2(0, 2), s, align, width, px, Color(Look.dark, 0.5*col.a))
 	cv.draw_string(use, p, s, align, width, px, col)
 
 static func clock_text() -> String:

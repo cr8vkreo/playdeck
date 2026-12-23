@@ -23,7 +23,7 @@ func run():
 	var w=lib.wifi
 	var bytes=v.read(opts[-1])
 	var valid=v.parse(bytes)
-	check(valid.get("id")=="corner","signed update")
+	check(valid.get("id")=="sample","signed update")
 	var bad=bytes.duplicate()
 	bad[-1]^=123
 	check(not v.install(bad),"corrupt data rejected")
@@ -34,7 +34,7 @@ func run():
 	if "--host" in opts:
 		lib.set_inbox(opts[-1].get_base_dir())
 		lib._process(0.0)
-		check(v.installed.corner.build==2,"watch folder imported signed update")
+		check(v.installed.sample.build==2,"watch folder imported signed update")
 		w.host_code="486201"
 		w.share("127.0.0.1")
 		check(w.server.is_listening(),"server bound")
@@ -44,9 +44,10 @@ func run():
 			if FileAccess.file_exists(opts[-2]): break
 		quit(failures)
 		return
-	check(v.installed.size()==3 and v.installed.corner.build==1 and v.installed.has("ringside_i"),"three built-in games")
+	check(v.installed.size()==3 and v.installed.has("ringside_i") and v.installed.sample.build==1,"two built-in games and the older sample")
+	check(not v.installed.has("corner") and not v.newer({id="corner",build=99}),"withdrawn game stays away")
 	var initial=v.installed.ringside.sha256
-	for id in ["corner","ringside"]:
+	for id in ["sample","ringside"]:
 		lib.select(id)
 		lib.low=true
 		lib.launch()
@@ -69,7 +70,8 @@ func run():
 			lib.pad.show_keys=true
 			lib.pad._input(touch)
 			Input.flush_buffered_events()
-			check(lib.game.queued==0 or lib.game.a.tick>=0,"touch jab")
+			await process_frame
+			check(lib.game.thrown==1,"touch jab")
 		lib.leave()
 		await process_frame
 		check(not lib.playing and lib.ui.visible,"library restored")
@@ -84,7 +86,11 @@ func run():
 	belt.handle(act("ui_accept"))
 	check(belt.menu.size()>=2 and belt.menu_cat=="settings","settings open from the menu bar")
 	belt.close_menu()
-	for i in 4: belt.move(-1)
+	belt.move(1)
+	belt.activate()
+	check(belt.menu_cat=="exit" and belt.menu[0][0]=="quit","exit is one step further")
+	belt.close_menu()
+	for i in 5: belt.move(-1)
 	belt.activate()
 	check(lib.tab==4,"netplay opens from the menu bar")
 	lib.change(0)
@@ -104,32 +110,56 @@ func run():
 	belt.vel=0.0
 	belt.settle()
 	check(belt.index==posmod(start-1,belt.tiles.size()),"swipe locks to a case")
-	belt.select_key("games","corner")
-	check(belt.current().key=="corner" and is_equal_approx(belt.pos,belt.target),"home highlights a chosen game")
+	belt.select_key("games","sample")
+	check(belt.current().key=="sample" and is_equal_approx(belt.pos,belt.target),"home highlights a chosen game")
 	w.pair("127.0.0.1","000000")
 	await wait_feed()
 	check(w.pending.is_empty() and "code" in w.status,"incorrect code denied")
 	w.pair("127.0.0.1","486201")
 	await wait_feed()
 	print(w.status)
-	check(w.pending.keys()==["corner"],"catalog offers only newer Corner")
-	if w.pending.has("corner"):
-		w.check("corner")
+	check(w.pending.keys()==["sample"],"catalog offers only the newer sample")
+	if w.pending.has("sample"):
+		w.check("sample")
 		await wait_feed()
 		print(w.status)
-	check(v.installed.corner.build==2,"updated across TCP")
+	check(v.installed.sample.build==2,"updated across TCP")
 	check(v.installed.ringside.sha256==initial,"other game unchanged")
 	check(not v.install(bytes),"same build refused")
 	w.forget()
 	v.scan()
-	check(v.installed.corner.build==2,"offline rescan")
-	var g=v.open_game("corner")
+	check(v.installed.sample.build==2,"offline rescan")
+	var g=v.open_game("sample")
 	check(g!=null and g.get("thrown")==0,"updated scene mounted")
-	if g: g.free()
-	v.rollback("corner")
-	check(v.installed.corner.build==1,"rollback")
+	if g:
+		root.add_child(g)
+		check(g.saved==1,"progress survives the update")
+		g.free()
+	v.rollback("sample")
+	check(v.installed.sample.build==1,"rollback")
+	saves()
 	print("FAILURES ",failures)
 	quit(failures)
+
+# Saves are swapped in whole, and a damaged one falls back to its spare.
+func saves():
+	var K=load("res://keep.gd")
+	var path="user://keep-test.cfg"
+	for n in 2:
+		var c=ConfigFile.new()
+		c.set_value("a","n",n)
+		check(K.save(c,path),"saved %d"%n)
+	var f=FileAccess.open(path,FileAccess.WRITE)
+	f.store_string("[a\nn=\"torn")
+	f.close()
+	var back=ConfigFile.new()
+	check(K.open(back,path) and back.get_value("a","n")==0,"spare used when a save is damaged")
+	DirAccess.remove_absolute(path)
+	check(K.open(back,path) and back.get_value("a","n")==0,"spare used when a save is missing")
+	lib.friends.nickname="Dre"
+	lib.save_all()
+	var kept=ConfigFile.new()
+	check(kept.load("user://wifi.cfg")==OK and kept.get_value("friends","name")=="Dre" and kept.get_value("stats","ringside").plays>=1,"exit keeps name and play time")
 
 # Cross selects and Circle goes back on every page, with a real pad's events.
 func tap(button):
@@ -149,6 +179,10 @@ func pad_presses():
 	check(belt.row==-1,"pad reaches the menu bar")
 	await tap(JOY_BUTTON_B)
 	check(belt.row==0,"Circle goes back to the games")
+	await tap(JOY_BUTTON_B)
+	check(belt.menu_cat=="exit" and not belt.menu.is_empty(),"Circle on the home screen offers the way out")
+	await tap(JOY_BUTTON_B)
+	check(belt.menu.is_empty(),"Circle again stays")
 	await tap(JOY_BUTTON_Y)
 	check(not belt.menu.is_empty(),"Triangle opens options")
 	await tap(JOY_BUTTON_B)

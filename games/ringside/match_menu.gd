@@ -26,7 +26,7 @@ const ROWS = [
 	["Clinch","L2 + R2 together","H + Ctrl","Decimal point + plus"],
 	["Pause / rematch","Options / Share","Esc / R","Esc / R"]
 ]
-const LEAVE := "BACK TO CR8V GAMES"
+const LEAVE := "BACK TO CR8V STATION"
 const STORY := 3
 const ONLINE := 4
 # Pages: "" is the main or pause menu.

@@ -1,0 +1,16 @@
+extends RefCounted
+# Settings, friends, messages and play time, written so that a power cut or a
+# full disk in the middle of a save cannot lose them: the new file is finished
+# first, then takes the place of the old one, which stays as a spare.
+const FILE := "user://wifi.cfg"
+
+static func save(cfg: ConfigFile, path := FILE) -> bool:
+	if cfg.save(path + ".new") != OK: return false
+	if FileAccess.file_exists(path): DirAccess.rename_absolute(path, path + ".bak")
+	return DirAccess.rename_absolute(path + ".new", path) == OK
+
+static func open(cfg: ConfigFile, path := FILE) -> bool:
+	for name in [path, path + ".bak"]:
+		if FileAccess.file_exists(name) and cfg.load(name) == OK: return true
+		cfg.clear()
+	return false

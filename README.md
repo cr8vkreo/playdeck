@@ -1,4 +1,4 @@
-# Playdeck 0.3.0
+# CR8V Station
 
 Read START-HERE.md for installation and local sharing. The Godot 4.7.2 Standard project is in app/. The Windows, Linux, macOS and Android presets share the same launcher and portable game modules. No browser or external runtime is used.
 
@@ -12,9 +12,9 @@ To release a launcher change, increment config/version in app/project.godot and 
 
 ## Work on a game
 
-The separate sources in games/ are the launcher versions. The original standalone projects remain unchanged. Use games/corner_plus for the next Corner build. games/corner is the bundled baseline. games/ringside incorporates the host’s Android Back handling. Each project has game.json with a stable ID, a version label and a strictly increasing integer build. Keep the format and signing identity stable. Save paths are namespaced by game ID. Nothing migrates standalone saves automatically.
+The separate sources in games/ are the launcher versions. The original standalone projects remain unchanged. games/ringside incorporates the host’s Android Back handling. Each project has game.json with a stable ID, a version label and a strictly increasing integer build. Keep the format and signing identity stable. Save paths are namespaced by game ID. Nothing migrates standalone saves automatically.
 
-From the Playdeck directory, run `python3 tools/pack.py games/corner_plus feed/Corner-0.2.0.deck` to package an example. Supply a private publisher key with --key or PLAYDECK_KEY. The cloud project keeps signing material in a separate owner-only sibling directory DeckPrivate, excluded from downloads. Back up your keys privately before moving workspaces. If rebuilding independently, create your own private RSA key with OpenSSL, replace app/catalog.pub with its matching PEM public key and repack both app/*.deck files and the example before exporting. A different publisher key requires installing a new launcher build. Keep the same Android key for in-place upgrades.
+From the Playdeck directory, run `python3 tools/pack.py games/ringside ringside.deck` to package one. Supply a private publisher key with --key or PLAYDECK_KEY. The cloud project keeps signing material in a separate owner-only sibling directory DeckPrivate, excluded from downloads. Back up your keys privately before moving workspaces. If rebuilding independently, create your own private RSA key with OpenSSL, replace app/catalog.pub with its matching PEM public key and repack both app/*.deck files before exporting. A different publisher key requires installing a new launcher build. Keep the same Android key for in-place upgrades.
 
 The packer creates a signed metadata line followed by a ZIP. It signs game ID, build, display data, byte count and SHA-256 using OpenSSL. The client verifies these with Godot Crypto, stages the file and renames it after a successful read-back. It mounts only verified game resources in version-specific paths. No subsequent game overwrites another game's files. The library scans installed versions and selects the newest per ID at startup. Previous releases stay available for rollback. Avoid reusing build numbers.
 

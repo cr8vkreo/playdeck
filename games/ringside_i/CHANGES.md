@@ -1,5 +1,19 @@
 # Ringside release notes
 
+## 0.9.10 (build 11)
+
+- Fights are three rounds of one minute. Punches do more, and knockdowns come sooner, to suit the shorter clock.
+- A stunned fighter is weaker for as long as it lasts: a looser guard that lets more through, slower slips and slower, softer punches.
+- A title sequence opens the game. Any button skips it.
+- Four ring girls in bikinis take turns with the round cards.
+- Arenas have more going on around the ring: rigging, screens, ringside tables, photographers and a crowd in better light.
+- Faces are rebuilt on every fighter, with a finer mouth, eyelids, brows, cheeks and beards. DARIUS has a new face and big curls, and stands 5'8".
+- Everything in the fighter editor was checked on every build. Chains hang from the neck and lie on the chest or the shirt. Vests, T-shirts and tank tops fit from lean to heavy. Hats cover the hair, headbands tie it in, and glasses sit on the eyes.
+- Women have their own body shape under the arms and shoulders instead of an altered men's one.
+- A big punch can knock the gum shield out. It flies, bounces and stays on the canvas.
+- Saves are written with a spare copy, so a power cut in the middle of saving loses nothing.
+- Both players need the same version online.
+
 ## 0.9.9 (build 10)
 
 - Every boxer is a new 3D character with one continuous body that bends at the shoulders, elbows, hips and knees. Four builds for men and four for women, from lean to heavy, and seventeen different heads.

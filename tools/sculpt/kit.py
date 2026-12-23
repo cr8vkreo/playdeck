@@ -45,19 +45,28 @@ def fist(p, fine=False):
     t = join(cone(p, (-.014, -.045, .038), (.022, -.014, .050), .0165, .0145), cone(p, (.022, -.014, .050), (.046, .006, .022), .0142, .0125), .008)
     return join(d, t, .008)
 
-# ---- the crew's skirt ---------------------------------------------------------
-def skirt(body, n=96):
-    """Short and pleated, standing off the hips."""
-    a = np.linspace(0, 2 * np.pi, n + 1); w = np.stack([np.cos(a), 0 * a, np.sin(a)], 1).astype(F); f = lambda p: join(body.torso(p), body.legs(p), .03); P = []; hold = 0; rows = np.linspace(0, 1, 7)
-    for i, k in enumerate(rows):
-        y = .965 - .285 * k; o = np.tile(v(0, y, 0), (n + 1, 1)); r = np.full(n + 1, .27, F)
-        for _ in range(60): r -= np.clip(f(o + w * r[:, None]), -.01, .02) * .8
-        r = np.convolve(np.r_[r[-9:-1], r, r[1:9]], np.ones(17) / 17, 'valid') if k > 0 else r; r = np.maximum(r + (.011 if i == 0 else .021) + .026 * k, hold + (.012 if i else 0)); hold = r
-        P.append(o + w * (r + .0085 * k * np.sign(np.sin(a * 24)) * np.abs(np.sin(a * 24)) ** .5)[:, None])
-    t = []; m = n + 1
-    for r in range(len(rows) - 1):
-        for c in range(n): i, j, x, y = r * m + c, r * m + c + 1, (r + 1) * m + c, (r + 1) * m + c + 1; t += [(i, j, x), (j, y, x)]
-    uv = np.stack([np.tile(a / 2 / np.pi, len(rows)), np.repeat(rows, m)], 1); return np.concatenate(P).astype(F), np.array(t, np.int32), uv.astype(F)
+# ---- the crew's bikinis -------------------------------------------------------
+def spine(body, y):
+    """How far back the skin is beside the spine: a strap stretches straight across the groove."""
+    x = np.linspace(-.30, 0, 1200); return float(x[np.argmax(join(body.torso(np.c_[x, np.full(1200, y), np.full(1200, .040)].astype(F)), body.legs(np.c_[x, np.full(1200, y), np.full(1200, .040)].astype(F)), .03) < 0)])
+def bikini_top(body):
+    """Two cups on a band, tied behind the neck."""
+    xb = spine(body, 1.194)
+    def f(p):
+        q = body.half(p); y, z, x = p[:, 1], q[:, 2], p[:, 0]; s = body.torso(p); s = join(s, body.neck_(p), .035)
+        cup = np.maximum(np.maximum(1.186 - y, (z - .141) * .93 + (y - 1.196) * .37), np.maximum((.010 - z) * .90 + (y - 1.206) * .44, .015 - x)); cup = cup - .004
+        band_ = np.abs(y - 1.184 - .010 * smooth(.02, -.08, x)) - .0085
+        # The ties run over the collarbone and meet behind the neck.
+        a, b = np.array([1.335, .081]), np.array([1.436, .056]); d = b - a; w = np.stack([y, z], 1); t = np.clip(((w - a) @ d) / (d @ d), 0, 1); tie = np.maximum(length(w - a - t[:, None] * d) - .0070, -.035 - x); back = np.maximum(np.maximum(np.abs(y - 1.436) - .0070, z - .066), x - .004)
+        return common(np.maximum(s - .0042, -(s + .004)), join(np.minimum(cup, band_), np.minimum(tie, back), .004), .0030).clip(None, np.maximum(np.maximum(np.abs(x - xb + .0005) - .0034, np.abs(y - 1.194) - .0082), z - .046))
+    return f
+def bikini_bottom(body):
+    xb = [spine(body, y) for y in np.linspace(.80, .92, 25)]
+    def f(p):
+        q = body.half(p); y, z, x = p[:, 1], q[:, 2], p[:, 0]; s = join(body.torso(p), body.legs(p), .03); back = smooth(.03, -.05, x)
+        leg = .752 + mix(.128 * np.clip((z - .036) / .125, 0, 2) ** .85, .118 * np.clip((z - .058) / .105, 0, 2) ** 1.5, back); top = .893 - .012 * smooth(.02, .11, x) + .020 * back; across = np.maximum(np.maximum(np.abs(x - np.interp(y, np.linspace(.80, .92, 25), xb) + .0005) - .0034, z - .046), np.maximum(.862 - y, y - top))
+        return common(np.maximum(s - .0042, -(s + .004)), np.maximum(leg - y, y - top), .0030).clip(None, across)
+    return f
 
 # ---- trunks -----------------------------------------------------------------
 class Trunks:
@@ -163,3 +172,33 @@ def tassel(p):
     for z0, z1, y1 in ((.006, .010, .085), (.010, .030, .080), (.013, .050, .092)):
         a = v(LX[5] + .012, LY[5], z0); b = v(LX[4] + .030, LY[4] + .006, (z0 + z1) / 2); c = v(LX[3] + .020, y1, z1); d = np.minimum(d, np.minimum(cone(q, a, b, .0042, .0050), cone(q, b, c, .0050, .0066)))
     return np.minimum(d, ball(p, (LX[5] + .012, LY[5], 0), .013))
+
+# ---- glasses: made by hand, thin parts are lost on a grid ----------------------
+def sheet(rows, n):
+    t = []
+    for r in range(rows - 1):
+        for c in range(n): i, j, x, y = r * (n + 1) + c, r * (n + 1) + c + 1, (r + 1) * (n + 1) + c, (r + 1) * (n + 1) + c + 1; t += [(i, j, x), (j, y, x)]
+    return np.array(t, np.int32)
+def wire(path, r, n=6):
+    path = np.asarray(path, F); d = np.gradient(path, axis=0); d /= length(d)[:, None]; a = np.linspace(0, 2 * np.pi, n + 1); P = []
+    for p, u in zip(path, d): x = unit(np.cross(u, v(.1, 1, .05) if abs(u[1]) < .8 else v(1, 0, 0))); y = np.cross(u, x); P.append(p + (np.outer(np.cos(a), x) + np.outer(np.sin(a), y)) * r)
+    t = sheet(len(path), n); m = len(path) * (n + 1); P += [path[:1], path[-1:]]; e = (len(path) - 1) * (n + 1); t = np.concatenate([t, [(m, c + 1, c) for c in range(n)], [(m + 1, e + c, e + c + 1) for c in range(n)]]); return np.concatenate(P).astype(F), t.astype(np.int32), None
+def specs(rnd, scalp):
+    """{'lens' | 'rims': (points, triangles, middle)}, on the standard head from its joint."""
+    a = np.linspace(0, 2 * np.pi, 29); M = turn(ry=-14 if rnd else -17); c = v(.1270, -.003, .0385)
+    if rnd: y, z = .0225 * np.sin(a), .0235 * np.cos(a)
+    else:
+        e = lambda x: np.sign(x) * np.abs(x) ** .55; y, z = e(np.sin(a)) * .0165, e(np.cos(a)) * .0275; y = y - .10 * z - (y < 0) * np.maximum(0, -z) * .12
+    ring_ = lambda s, x: np.stack([x + 0 * a, y * s, z * s], 1); lens = np.concatenate([ring_(s, .0030 * (1 - s * s) + .001) for s in (.01, .4, .75, 1.)] + [ring_(1., -.0014), ring_(.01, -.0014)]) @ M + c; lt = sheet(6, 28)
+    rim = ring_(1.02, 0) @ M + c; R = []
+    d = np.roll(rim[:-1], -1, 0) - np.roll(rim[:-1], 1, 0); d = np.r_[d, d[:1]]; d /= length(d)[:, None]; b = np.linspace(0, 2 * np.pi, 7); front = v(1, 0, 0) @ M; r = .0017 if rnd else .0021
+    for p, u in zip(rim, d): x = np.cross(u, front); R.append(p + (np.outer(np.cos(b), front) + np.outer(np.sin(b), x)) * r)
+    parts = [(np.concatenate(R).astype(F), sheet(29, 6))]
+    # The arms run outside the temples and hook behind the ears.
+    out = c + v(0, .006, .026 if rnd else .028) @ M; x = np.linspace(out[0] - .002, -.030, 9); h = np.linspace(out[1], .008, 9); zz = np.full(9, .2, F)
+    for _ in range(60): zz -= np.clip(scalp(np.stack([x, h, zz], 1).astype(F)), -.01, .03) * .8
+    side = np.maximum(zz + .0045, np.linspace(out[2], .098, 9)); side[0] = out[2]; path = np.stack([x, h, side], 1); path = np.r_[path, [[-.040, -.006, path[-1, 2] - .002]]]; parts.append(wire(path, .0021)[:2])
+    both_ = []
+    for P, t in parts: both_ += [(P, t), (P * v(1, 1, -1), t[:, ::-1])]
+    k = np.linspace(-1, 1, 7); both_.append(wire(np.stack([.1305 + .004 * (1 - k ** 2), .004 + .003 * (1 - k ** 2), k * .0155], 1), .0020)[:2]); merge = lambda q: (np.concatenate([p for p, _ in q]).astype(F), np.concatenate([t + sum(len(p) for p, _ in q[:i]) for i, (_, t) in enumerate(q)]).astype(np.int32))
+    return {'lens': (*merge([(lens, lt), (lens * v(1, 1, -1), lt[:, ::-1])]), v(.05, 0, 0)), 'rims': (*merge(both_), v(.0, 0, 0))}
