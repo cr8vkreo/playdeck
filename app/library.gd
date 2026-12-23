@@ -472,6 +472,38 @@ func save_all():
 	friends.save_chats()
 
 # Leaving on purpose: save, fade out, close.
+# ---- A new launcher that waits ---------------------------------------------
+# A downloaded version opens with the next start. Somebody who never closes the
+# launcher would keep the old one, so it offers the restart where it is seen
+# and does it alone once nobody is using it.
+const REST := 45000           # ms without a touch, on the home screen, alone
+var touched_at := 0
+var told_update := ""
+
+func restart_word() -> String: return "Close to update" if OS.get_name() == "Android" else "Restart to update"
+
+func use_update():
+	# Android starts no second copy of itself; opening it again is enough.
+	if OS.get_name() == "Android": shut_down()
+	else:
+		save_all()
+		clips.stop()
+		quick.stop()
+		party.leave()
+		releases.restart()
+
+func resting(now: int) -> bool:
+	return releases.restart_ready and not releases.busy and not playing and tab == 0 and not details and not party.live() and not table.on() and not quick.on and wifi.peer == null and not lock.visible and not chat.showing and not guide.showing and not adder.visible and not invite.visible and now - touched_at > REST
+
+func watch_update():
+	var now := Time.get_ticks_msec()
+	if releases.restart_ready and told_update != releases.launcher.get("version", "") and not playing and not lock.visible:
+		told_update = releases.launcher.get("version", "")
+		touched_at = now
+		chat.toast("CR8V Station " + told_update, "New version ready. " + restart_word() + ".")
+		if tab in [0, 1]: refresh()
+	if OS.get_name() != "Android" and get_window().has_focus() and resting(now): use_update()
+
 func shut_down():
 	save_all()
 	clips.stop()
@@ -550,6 +582,7 @@ static func mic_button(device: int) -> bool:
 	return "DualSense" in pad_name or "PS5" in pad_name
 
 func _input(e):
+	if not e is InputEventJoypadMotion or absf(e.axis_value) > 0.3: touched_at = Time.get_ticks_msec()
 	if lock.visible: return
 	if chat.showing:
 		if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK) or (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB):
@@ -813,6 +846,7 @@ func library():
 		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
 		var buttons = [["play", "Play"]]
 		if party_games().has(id): buttons.append(["together", "Play with party" if party.live() else "Play with friends"])
+		if releases.restart_ready: buttons.append(["restart", restart_word()])
 		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, base = base, film = FILMS.get(base), cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else ("update" if pending or id in wifi.config.get_value("display", "fresh", []) else ""),
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
@@ -850,6 +884,7 @@ func home_options(cat_key, item_key):
 	if cat_key != "games" or not vault.installed.has(item_key): return []
 	var favorites = wifi.config.get_value("display", "favorites", [])
 	var list = [["play", "Play"]]
+	if releases.restart_ready: list.append(["restart", restart_word()])
 	if party_games().has(item_key): list.append(["together", "Play with party" if party.live() else "Play with friends"])
 	list.append(["controls", "Controls"])
 	list.append(["favorite", "Remove from favorites" if item_key in favorites else "Add to favorites"])
@@ -879,7 +914,7 @@ func home_option(cat_key, item_key, option):
 		"favorite": favorite()
 		"updates": change(1)
 		"check": releases.check()
-		"restart": releases.restart()
+		"restart": use_update()
 		"graphics":
 			toggle_low()
 			back_to_settings(option)
@@ -974,14 +1009,14 @@ func updates():
 	label(143, 221, 770, 56, about, 16, MUTED, false, true)
 	progress_label = label(73, 280, 1127, 38, releases.info, 17, MINT)
 	if releases.restart_ready:
-		focus_target = button(930, 201, 279, 58, "Restart", releases.restart, true)
+		focus_target = button(930, 201, 279, 58, restart_word(), use_update, true)
 	elif releases.latest != "":
 		var word = "Install" if releases.light or OS.get_name() in ["Android", "Linux"] else "Download"
 		button(930, 201, 279, 58, word + " v" + releases.latest, releases.download_launcher, true).disabled = releases.busy
 	elif releases.checked != "":
 		label(924, 204, 281, 51, "Last checked   " + releases.checked, 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	else:
-		label(930, 204, 276, 51, "Checks every 30 minutes", 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label(930, 204, 276, 51, "Checks every 10 minutes", 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label(45, 335, 508, 58, "Games", 24, TEXT, true)
 	button(887, 338, 348, 50, "Automatic updates   ·   " + ("On" if releases.auto else "Off"), func (): releases.set_auto(not releases.auto))
 	var recent = wifi.config.get_value("display", "fresh", [])
@@ -2717,6 +2752,7 @@ func set_inbox(path: String):
 func _process(_dt):
 	if is_instance_valid(clock_label): clock_label.text = home.clock_text()
 	sync_home()
+	watch_update()
 	party_bar.covered = chat.showing or invite.visible or not playing and (tab == 6 or guide.showing or not chat.toasts.is_empty())
 	party_bar.small = playing
 	for r in voice_rings: r.queue_redraw()
@@ -2885,6 +2921,8 @@ func finish_game():
 	game.free()
 	game = null
 	playing = false
+	touched_at = Time.get_ticks_msec()
+	releases.next_check = mini(releases.next_check, touched_at + 4000)
 	releases.install_next()
 	get_tree().paused = false
 	get_viewport().scaling_3d_scale = 1

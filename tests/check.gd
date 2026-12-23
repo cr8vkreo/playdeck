@@ -146,6 +146,7 @@ func run():
 	await prizes()
 	await avatar()
 	await strangers()
+	waiting_update()
 	await parties()
 	await clip_checks()
 	saves()
@@ -260,6 +261,30 @@ func strangers():
 	check(lib.net_state().known and lib.settings_buttons().any(func (r): return r[0]=="hide"),"with one there is nothing to warn about")
 	lib.relay.accept("")
 	lib.change(0)
+
+# A launcher that stays open says that a new version waits, and takes it when
+# nobody is there.
+func waiting_update():
+	var offered := func (): return lib.home.tiles.any(func (x): return x.buttons.any(func (b): return b[0]=="restart"))
+	lib.change(0)
+	check(not offered.call(),"nothing to restart for")
+	lib.releases.launcher={version="99.0.0"}
+	lib.releases.restart_ready=true
+	lib.watch_update()
+	check(offered.call() and lib.home_options("games","ringside").any(func (r): return r[0]=="restart"),"the home screen offers the new version")
+	check(lib.chat.toasts.any(func (n): return "99.0.0" in n.who),"and says so once")
+	var now := Time.get_ticks_msec()
+	check(not lib.resting(now+lib.REST-1000) and lib.resting(now+lib.REST+1000),"left alone for a while it restarts by itself")
+	lib.tab=1
+	check(not lib.resting(now+lib.REST+1000),"not in the middle of something")
+	lib.tab=0
+	lib.playing=true
+	check(not lib.resting(now+lib.REST+1000),"and never in a game")
+	lib.playing=false
+	lib.releases.launcher={}
+	lib.releases.restart_ready=false
+	lib.chat.toasts.clear()
+	lib.refresh()
 
 # The avatar: one short word, checked, and only sent when something was changed.
 func avatar():

@@ -127,7 +127,7 @@ Friends uses the public PeerJS service. It only introduces the two devices, so i
 
 ## Online updates
 
-Playdeck 0.3.0 and newer update themselves. Whenever the device is online, Playdeck checks this public repository (the updates branch of github.com/cr8vkreo/playdeck) at startup and every 30 minutes while you are in the library. Nothing needs to be typed in.
+Playdeck 0.3.0 and newer update themselves. Whenever the device is online, Playdeck checks this public repository (the updates branch of github.com/cr8vkreo/playdeck) at startup and every 10 minutes while you are in the library. A new launcher that arrives while it is open shows as **Restart to update** on the home screen; left alone there for 45 seconds, outside a party, it restarts by itself. Settings shows which version is running. Nothing needs to be typed in.
 
 - **Games** download and install in the background, never during a fight. A message appears when an update is ready. Turn this off with **Updates → Playdeck online → Automatic game updates**. Undo an update under **Game updates**.
 - **CR8V Station itself**: from 0.5.8 on it checks when it starts, fetches a small signed pack (about 3 MB) and opens with the new version, on every system and without a browser. While it is open it keeps checking and shows **Restart CR8V Station** when a new version is ready. With no connection it opens the newest version it has. A version that fails to start three times is dropped and the one before it returns. A complete new program is only needed when the engine or an add-on changes, which is rare; then **Updates** offers it.
