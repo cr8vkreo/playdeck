@@ -2,7 +2,8 @@ extends Control
 # Side-scrolling home screen. Game cases ride an endless belt: they swing
 # towards the centre in 3D as they pass, titles fly by at a different speed,
 # and nothing ever sits completely still. Swipe, wheel, stick, D-pad and
-# arrow keys all scroll; down reaches the buttons; confirm opens;
+# arrow keys all scroll; down reaches the buttons, up the system bar with
+# Netplay, Friends, Updates, Wi-Fi and Settings; confirm opens;
 # Triangle / Y (or Tab) shows options. Fills any screen shape.
 # The library fills `tiles` and answers the signals.
 signal activated(cat_key, item_key)
@@ -11,6 +12,8 @@ signal option_chosen(cat_key, item_key, option_key)
 const WHITE := Color(1, 1, 1)
 const CARD := Vector2(288, 400)
 const REACH := 5
+# System bar: [icon, key, label]
+const BAR := [["play", "netplay", "Netplay"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"]]
 
 # Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
 # badge, buttons: [[key, label]], news}
@@ -20,8 +23,15 @@ var index := 0
 var target := 0              # unwrapped, so the belt can loop for ever
 var pos := 0.0
 var vel := 0.0
-var row := 0                 # 0 cases, 1 buttons
+var row := 0                 # -1 system bar, 0 cases, 1 buttons
 var button_index := 0
+var bar_index := 0
+var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0]
+var hover := -1
+var badges := {}             # system bar key -> count
+var settings_for: Callable
+var menu_title := ""
+var menu_cat := ""           # "settings" when the menu is not about a game
 var menu := []
 var menu_row := 0
 var menu_open := 0.0
@@ -144,9 +154,16 @@ func moved():
 	if get_parent().has_method("sound"): get_parent().sound(get_parent().tap)
 
 func move(delta: int):
-	if row == 0:
+	if row == -1:
+		var b = clampi(bar_index + delta, 0, BAR.size() - 1)
+		if b == bar_index: return
+		bar_index = b
+	elif row == 0:
 		if tiles.size() < 2: return
-		target += delta
+		var next = target + delta
+		if tiles.size() < 3: next = clampi(next, 0, tiles.size() - 1)
+		if next == target: return
+		target = next
 		index = posmod(target, tiles.size())
 		button_index = 0
 		ticker = 0.0
@@ -164,13 +181,9 @@ func has_options() -> bool:
 	return options_for.is_valid() and not tile.is_empty() and not options_for.call(tile.cat, tile.key).is_empty()
 
 func activate():
+	if row == -1: return press_bar(bar_index)
 	var tile = current()
 	if tile.is_empty() or launching: return
-	# A case with only settings on it hands over to its buttons.
-	if row == 0 and tile.cat == "settings":
-		row = 1
-		moved()
-		return
 	var choice = "open"
 	if row == 1:
 		var buttons = tile.get("buttons", [])
@@ -186,7 +199,22 @@ func activate():
 
 func open_menu():
 	if not has_options(): return
-	menu = options_for.call(current().cat, current().key)
+	show_menu("", str(current().title), options_for.call(current().cat, current().key))
+
+func open_settings(at := 0):
+	show_menu("settings", "Settings", settings_for.call())
+	menu_row = clampi(at, 0, menu.size() - 1)
+
+func press_bar(i: int):
+	row = -1
+	bar_index = i
+	if BAR[i][1] == "settings": open_settings()
+	else: activated.emit(BAR[i][1], "page")
+
+func show_menu(cat: String, title: String, list: Array):
+	menu_cat = cat
+	menu_title = title
+	menu = list
 	menu_row = 0
 	menu_open = maxf(menu_open, 0.01)
 	moved()
@@ -198,7 +226,8 @@ func choose(i: int):
 	var choice = menu[i][0]
 	var tile = current()
 	close_menu()
-	option_chosen.emit(tile.cat, tile.key, choice)
+	if menu_cat != "": option_chosen.emit(menu_cat, "", choice)
+	else: option_chosen.emit(tile.cat, tile.key, choice)
 
 # A stick reports many events while it is pushed; count the push once.
 func pushed(e: InputEvent, action: String, echo := false) -> bool:
@@ -223,13 +252,16 @@ func handle(e: InputEvent) -> bool:
 	if pushed(e, "ui_left"): hold(-1)
 	elif pushed(e, "ui_right"): hold(1)
 	elif pushed(e, "ui_down"):
-		if row == 0 and button_count() > 0:
-			row = 1
+		if row == -1 or (row == 0 and button_count() > 0):
+			row += 1
 			button_index = 0
 			moved()
-	elif pushed(e, "ui_up") or (row == 1 and e.is_action_pressed("ui_cancel")):
-		if row == 1:
-			row = 0
+	elif row != 0 and e.is_action_pressed("ui_cancel"):
+		row = 0
+		moved()
+	elif pushed(e, "ui_up"):
+		if row > -1:
+			row -= 1
 			moved()
 	elif e.is_action_pressed("ui_accept"): activate()
 	elif options: open_menu()
@@ -255,6 +287,12 @@ func _gui_input(e):
 				pressed_at = Vector2.INF
 				dragging = false
 		accept_event()
+	elif e is InputEventMouseMotion and pressed_at == Vector2.INF:
+		var was = hover
+		hover = -1
+		for h in hits:
+			if h[1] == "bar" and h[0].has_point(e.position): hover = h[2]
+		if hover != was: lively = maxf(lively, 1.0)
 	elif e is InputEventMouseMotion and pressed_at != Vector2.INF and menu.is_empty() and tiles.size() > 1:
 		if not dragging and absf(e.position.x - pressed_at.x) > 14: dragging = true
 		if dragging:
@@ -266,6 +304,7 @@ func _gui_input(e):
 # Let go of a swipe: carry on in the same direction, then lock to a case.
 func settle():
 	target = roundi(pos + clampf(vel*0.16, -3.0, 3.0))
+	if tiles.size() < 3: target = clampi(target, 0, tiles.size() - 1)
 	var was = index
 	index = posmod(target, tiles.size())
 	button_index = 0
@@ -286,7 +325,8 @@ func tap(p: Vector2):
 				button_index = h[2]
 				activate()
 			"menu": choose(h[2])
-			"top": activated.emit(h[2], "page")
+			"bar": press_bar(h[2])
+			"profile": activated.emit("friends", "page")
 		return
 	if not menu.is_empty(): close_menu()
 
@@ -313,7 +353,9 @@ func _process(delta: float):
 			vel += ((target - pos)*120.0 - vel*17.0)*delta/steps
 			pos += vel*delta/steps
 	if not waiting: entrance = minf(1.0, entrance + delta/0.9)
-	row_glow = move_toward(row_glow, float(row), delta*6.0)
+	row_glow = move_toward(row_glow, 1.0 if row == 1 else 0.0, delta*6.0)
+	for i in BAR.size():
+		bar_open[i] = lerpf(bar_open[i], 1.0 if (row == -1 and bar_index == i) or hover == i else 0.0, 1.0 - exp(-14.0*delta))
 	menu_open = move_toward(menu_open, 1.0 if not menu.is_empty() else 0.0, delta*6.0)
 	ticker += delta
 	if launching:
@@ -372,7 +414,7 @@ func draw_belt():
 		c.y += sin(t*1.25 + i*1.3)*(5.0 + 3.0*close) + 14.0*(1.0 - close)
 		var s := lerpf(0.72, 1.0, close*close*(3.0 - 2.0*close))*(1.0 - 0.04*row_glow*close)
 		var turn := -clampf(d, -1.0, 1.0)*0.72 + sin(t*0.85 + i)*0.09*(0.4 + close) + clampf(vel*0.035, -0.35, 0.35)
-		var alpha := clampf(reach + 0.6 - away, 0.0, 1.0)*come
+		var alpha := clampf(maxi(reach, 1) + 0.6 - away, 0.0, 1.0)*come
 		var fade := lerpf(0.62, 1.0, close)
 		if launching:
 			if i == target:
@@ -497,7 +539,7 @@ func draw_ticker():
 			while at < size.x:
 				text(Vector2(at + x, y), line, 16, Color(0.88, 0.95, 1, 0.95*a))
 				at += w
-	text(Vector2(x, size.y - 17), "✕ Select     △ Options     ◯ Back", 14, Color(1, 1, 1, 0.65*a), HORIZONTAL_ALIGNMENT_CENTER, room)
+	text(Vector2(x, size.y - 17), "✕ Select     △ Options     ▲ Menu bar", 14, Color(1, 1, 1, 0.65*a), HORIZONTAL_ALIGNMENT_CENTER, room)
 
 func draw_top() -> int:
 	var a := entrance*(1.0 - zoom)
@@ -513,12 +555,27 @@ func draw_top() -> int:
 	draw_circle(Vector2(px + 18, 46), 18, Color(1, 1, 1, a), true, -1.0, true)
 	text(Vector2(px, 53), profile.left(1).to_upper(), 19, Color(Color("0047b3"), a), HORIZONTAL_ALIGNMENT_CENTER, 36, bold, false)
 	draw_circle(Vector2(px + 32, 60), 6, Color(Color("3dffa0") if online else Color("8fb2dd"), a), true, -1.0, true)
-	hits.append([Rect2(px - 4, 24, 44, 44), "top", "friends"])
-	var ix := px - 60.0
-	for item in [["wifi", "wifi"], ["friends", "friends"], ["download", "updates"]]:
-		n = icon(item[0], Rect2(ix, 34, 24, 24), Color(1, 1, 1, 0.92*a), n)
-		hits.append([Rect2(ix - 10, 24, 44, 44), "top", item[1]])
-		ix -= 52.0
+	hits.append([Rect2(px - 4, 24, 44, 44), "profile", 0])
+	# The highlighted icon opens into a pill with its name.
+	var ix := px - 26.0
+	for i in range(BAR.size() - 1, -1, -1):
+		var o: float = bar_open[i]
+		var name_w := bold.get_string_size(BAR[i][2], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 12.0
+		var w := 48.0 + name_w*o
+		ix -= w
+		var r := Rect2(ix, 22, w, 48)
+		var on := row == -1 and bar_index == i
+		pill(r, Color(1, 1, 1, lerpf(0.12, 0.97, o)*a), on, a)
+		var ink := WHITE.lerp(Color("003a9e"), o)
+		n = icon(BAR[i][0], Rect2(ix + 13, 35, 22, 22), Color(ink, a), n)
+		if o > 0.35:
+			text(Vector2(ix + 44, 53), BAR[i][2], 18, Color(ink, a*clampf((o - 0.35)*2.0, 0, 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, bold, false)
+		var count := int(badges.get(BAR[i][1], 0))
+		if count > 0:
+			draw_circle(Vector2(ix + w - 6, 26), 10, Color(Color("2fd98a") if BAR[i][1] == "friends" else Color("ff5a5f"), a), true, -1.0, true)
+			text(Vector2(ix + w - 16, 31), str(count), 13, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 20, bold, false)
+		hits.append([r, "bar", i])
+		ix -= 10.0
 	return n
 
 func rounded(r: Rect2, rad: float) -> PackedVector2Array:
@@ -545,7 +602,7 @@ func draw_menu():
 	cv.draw_rect(Rect2(x, 0, w + 4, size.y), Color(0.0, 0.13, 0.42, 0.97))
 	cv.draw_rect(Rect2(x, 0, 3, size.y), Color("35b6ff"))
 	var top := size.y/2.0 - 190.0
-	text(Vector2(x + 40, top), str(current().get("title", "")), 28, WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 80, bold)
+	text(Vector2(x + 40, top), menu_title, 28, WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 80, bold)
 	for i in menu.size():
 		var r := Rect2(x + 24, top + 36 + i*64, w - 48, 54)
 		var sel := i == menu_row

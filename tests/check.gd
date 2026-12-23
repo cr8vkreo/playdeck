@@ -76,6 +76,26 @@ func run():
 		check(lib.home.visible and lib.backdrop.visible,"home screen restored")
 	var belt=lib.home
 	belt.select_key("games","ringside")
+	check(belt.tiles.all(func(x): return x.cat=="games"),"only games in cases")
+	belt.row=0
+	belt.handle(act("ui_up"))
+	check(belt.row==-1,"up reaches the menu bar")
+	for i in 4: belt.handle(act("ui_right"))
+	belt.handle(act("ui_accept"))
+	check(belt.menu.size()>=2 and belt.menu_cat=="settings","settings open from the menu bar")
+	belt.close_menu()
+	for i in 4: belt.move(-1)
+	belt.activate()
+	check(lib.tab==4,"netplay opens from the menu bar")
+	lib.change(0)
+	belt.row=0
+	var all_tiles=belt.tiles.duplicate()
+	belt.set_tiles(all_tiles.slice(0,2))
+	for i in 5: belt.move(1)
+	check(belt.target==belt.index and belt.index==1,"two games stop at the end")
+	belt.set_tiles(all_tiles)
+	belt.select_key("games","ringside")
+	invites()
 	var start=belt.index
 	for i in belt.tiles.size(): belt.move(1)
 	check(belt.index==start and belt.target==start+belt.tiles.size(),"home belt loops")
@@ -109,3 +129,41 @@ func run():
 	check(v.installed.corner.build==1,"rollback")
 	print("FAILURES ",failures)
 	quit(failures)
+
+func act(name):
+	var e=InputEventAction.new()
+	e.action=name
+	e.pressed=true
+	return e
+
+# Short codes, and two friends lists talking without a network.
+func invites():
+	var Link=load("res://duel_link.gd")
+	var code=Link.generate()
+	check(code.length()==6 and Link.valid(code) and Link.valid(Link.generate(12)) and not Link.valid("ABCDE"),"six character codes")
+	check(Link.stretch(code)==Link.stretch(code) and Link.stretch(code)!=Link.stretch("AAAAAA"),"code stretching")
+	var F=load("res://friends.gd")
+	var a=F.new()
+	var id="0123456789abcdef0123456789abcdef"
+	a.settings=ConfigFile.new()
+	a.peers={id:{ip="192.168.1.9",name="Marcus"}}
+	var got=[]
+	a.fight_asked.connect(func(v): got.append(["asked",v]))
+	a.fight_agreed.connect(func(v,c): got.append(["agreed",c]))
+	a.fight_ended.connect(func(r): got.append(["ended",r]))
+	var msg={type="fight",id=id,name="Marcus",ticket="00000000000000aa",game="ringside",build="a".repeat(64),code="ABCDEFGHJKLM"}
+	a.receive("192.168.1.8",msg,1000)
+	check(got.is_empty(),"invite from a stranger address ignored")
+	a.receive("192.168.1.9",msg,1000)
+	a.receive("192.168.1.9",msg,2000)
+	check(got.size()==1 and got[0][0]=="asked","invite asked once")
+	a.answer_fight(false)
+	check(a.invited.is_empty() and got.size()==1,"invite declined")
+	a.receive("192.168.1.9",msg.merged({ticket="00000000000000bb",code="short"},true),1000)
+	check(a.invited.is_empty(),"broken invite ignored")
+	a.fight={id=id,ip="192.168.1.9",name="Marcus",ticket="00000000000000cc",until=9000,next=0}
+	a.receive("192.168.1.9",{type="fight_yes",id=id,name="Marcus",ticket="00000000000000dd"},1000)
+	check(not a.fight.is_empty(),"old reply ignored")
+	a.receive("192.168.1.9",{type="fight_yes",id=id,name="Marcus",ticket="00000000000000cc"},1000)
+	check(got[-1]==["agreed",true] and a.fight.is_empty(),"invite accepted")
+	a.free()

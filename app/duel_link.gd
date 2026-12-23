@@ -13,6 +13,7 @@ var stun = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]
 var creator = false
 var lan = false
 var code = ""
+var secret = ""
 var status = ""
 var self_id = ""
 var target = ""
@@ -37,18 +38,28 @@ var active = false
 var signaled = false
 var setup_ms = 0
 var last_packet = 0
-var discovery = "255.255.255.255"
+const BROADCAST = "255.255.255.255"
+var discovery = BROADCAST
 
-static func generate():
+# The room service sees an id made from the code. Hashing it many times over
+# keeps a short code from being guessed back before the room expires.
+static func stretch(value: String) -> String:
+	var h = "ringside:" + value
+	for i in 40000: h = h.sha256_text()
+	return h
+
+# Codes people type are 6 characters. Friend invites travel by themselves,
+# so they use the full 12.
+static func generate(length := 6):
 	var s = ""
-	for b in Crypto.new().generate_random_bytes(12): s += ALPHABET[b % 32]
+	for b in Crypto.new().generate_random_bytes(length): s += ALPHABET[b % 32]
 	return s
 
 static func clean(s):
 	return s.strip_edges().to_upper().replace("-", "").replace(" ", "")
 
 static func valid(s):
-	if s.length() != 12: return false
+	if s.length() not in [6, 12]: return false
 	for c in s:
 		if not c in ALPHABET: return false
 	return true
@@ -57,17 +68,20 @@ func announce(s):
 	status = s
 	status_changed.emit()
 
-func begin(host: bool, local: bool, key: String = ""):
+func begin(host: bool, local: bool, key: String = "", friend_ip: String = ""):
 	stop()
+	# A friend's address is known, so skip the network-wide search.
+	discovery = friend_ip if friend_ip != "" else BROADCAST
 	creator = host
 	lan = local
-	code = generate() if host else clean(key)
-	if not valid(code): return abort_room("Enter the 12 letters and numbers from the room.")
+	code = generate() if host and key == "" else clean(key)
+	if not valid(code): return abort_room("Enter the 6 letters and numbers from the room.")
+	secret = stretch(code)
 	active = true
 	started = Time.get_ticks_msec()
 	deadline = started + 15000
 	nonce = Crypto.new().generate_random_bytes(16).hex_encode()
-	var id = "pd5-" + ("room:" + code).sha256_text().left(32)
+	var id = "pd5-" + ("room:" + secret).sha256_text().left(32)
 	self_id = id if host else "pd5-" + nonce
 	target = "" if host else id
 	announce("Opening a private room…" if host else "Finding your opponent…")
@@ -112,6 +126,7 @@ func stop():
 	channel = null
 	rtc = null
 	code = ""
+	secret = ""
 
 func abort_room(why):
 	stop()
@@ -122,11 +137,11 @@ func _exit_tree(): stop()
 
 func mac(src, dst, kind, body):
 	var message = (src + "|" + dst + "|" + kind + "|" + body).to_utf8_buffer()
-	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, code.to_utf8_buffer(), message).hex_encode()
+	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, secret.to_utf8_buffer(), message).hex_encode()
 
 func transmit(kind, body):
 	if not active or open: return
-	var payload = {type = "data", connectionId = "dc_" + ("channel:" + code).sha256_text().left(16), kind = kind, body = body, tag = mac(self_id, target, kind, body)}
+	var payload = {type = "data", connectionId = "dc_" + ("channel:" + secret).sha256_text().left(16), kind = kind, body = body, tag = mac(self_id, target, kind, body)}
 	payload.sdp = {type = kind, sdp = body}
 	payload.label = "ringside-v1"
 	payload.serialization = "raw"

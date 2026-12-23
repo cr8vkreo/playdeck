@@ -9,11 +9,13 @@ const MUTED = Color("b7d0f2")
 const LINE = Color("3f74c4")
 const ART = {"ringside_i": preload("city.jpg"), "ringside": preload("dark.jpg"), "corner": preload("corner.jpg")}
 const ICON = preload("icon.svg")
+const Matches = preload("matches.gd")
+const CodeBox = preload("code_box.gd")
 var vault = preload("vault.gd").new()
 var wifi = preload("wifi.gd").new()
 var releases = preload("releases.gd").new()
 var duel = preload("duel.gd").new()
-var room_edit: LineEdit
+var room_edit: Control
 var room_draft = ""
 var friends = preload("friends.gd").new()
 var alias_edit: LineEdit
@@ -58,6 +60,7 @@ var started_at := 0
 var splash: Control
 var backdrop = preload("backdrop.gd").new()
 var home = preload("home.gd").new()
+var invite = preload("invite.gd").new()
 var slide: Tween
 var travel := 0.0        # pushes the background along on page changes
 var drift := 0.0
@@ -65,6 +68,11 @@ var clock_label: Label
 
 
 func _ready():
+	var matches = Matches.repair()
+	if "--check-matches" in OS.get_cmdline_user_args():
+		print("Matches ready" if matches else "Matches unavailable")
+		get_tree().quit(0 if matches else 1)
+		return
 	font.base_font = ThemeDB.fallback_font
 	font.variation_embolden = 0.68
 	title_font.base_font = ThemeDB.fallback_font
@@ -76,8 +84,11 @@ func _ready():
 	DisplayServer.window_set_title("CR8V Games")
 	home.option_chosen.connect(home_option)
 	home.options_for = home_options
+	home.settings_for = settings_buttons
 	add_child(ui)
 	ui.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(invite)
+	invite.picked.connect(invite_picked)
 	add_child(wifi)
 	wifi.setup(vault)
 	add_child(duel)
@@ -85,6 +96,10 @@ func _ready():
 	duel.launch_match.connect(launch)
 	duel.closed.connect(exit_match)
 	add_child(friends)
+	friends.can_fight = can_fight
+	friends.fight_asked.connect(fight_asked)
+	friends.fight_agreed.connect(fight_agreed)
+	friends.fight_ended.connect(fight_ended)
 	friends.setup(wifi.config)
 	nick_draft = friends.nickname
 	friends.changed.connect(friend_change)
@@ -198,9 +213,13 @@ func friend_change():
 		get_viewport().gui_release_focus()
 	on_change()
 
+func typing() -> bool:
+	var owner_now = get_viewport().gui_get_focus_owner()
+	return owner_now is LineEdit or owner_now is CodeBox
+
 func on_change():
 	if playing: return
-	if get_viewport().gui_get_focus_owner() is LineEdit: return
+	if typing(): return
 	call_deferred("refresh")
 
 func _notification(what):
@@ -211,7 +230,11 @@ func _notification(what):
 
 func _input(e):
 	if playing or not e.is_pressed() or (e is InputEventKey and e.echo): return
-	if get_viewport().gui_get_focus_owner() is LineEdit:
+	if invite.visible:
+		invite.handle(e)
+		if not e is InputEventMouse: get_viewport().set_input_as_handled()
+		return
+	if typing():
 		if e.is_action_pressed("ui_cancel"):
 			get_viewport().gui_release_focus()
 			refresh()
@@ -447,15 +470,7 @@ func library():
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
 		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
-	var update_sub = releases.info if releases.info != "" else "Games and CR8V Games update automatically."
-	if releases.restart_ready: update_sub = "Restart CR8V Games to finish updating."
-	elif releases.latest != "": update_sub = "CR8V Games " + releases.latest + " is available."
-	var waiting = wifi.pending.size() + releases.offers.size() + int(releases.latest != "")
-	list.append({cat = "netplay", key = "page", title = "Netplay", sub = "Ringside online with a friend, by room code.", icon = "play", buttons = [["open", "Private match"]]})
-	list.append({cat = "updates", key = "page", title = "Updates", sub = update_sub, icon = "download", badge = "new" if waiting else "", buttons = [["restart", "Restart now"]] if releases.restart_ready else [["open", "Open Updates"], ["check", "Check now"]]})
-	list.append({cat = "friends", key = "page", title = "Friends", sub = ("Online as " + friends.nickname) if friends.active() else "Offline   ·   friends on the same Wi-Fi", icon = "friends", badge = "request" if not friends.incoming.is_empty() else "", buttons = [["open", "Open Friends"]]})
-	list.append({cat = "wifi", key = "page", title = "Wi-Fi Sharing", sub = "Share and receive games on your Wi-Fi.", icon = "wifi", buttons = [["open", "Open"]]})
-	list.append({cat = "settings", key = "graphics", title = "Settings", sub = "Graphics: " + ("Low, faster on small devices" if low else "Auto") + "   ·   v" + releases.installed + "   ·   " + system_name(), icon = "settings", buttons = settings_buttons()})
+	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), friends = friends.seen.size()}
 	var first_time = home.tiles.is_empty()
 	home.set_tiles(list)
 	if first_time and selected in ids: home.select_key("games", selected)
@@ -475,7 +490,7 @@ func library():
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
-	var list = [["graphics", "Graphics: " + ("Low" if low else "Auto")]]
+	var list = [["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
 	if desktop():
 		list.append(["screen", "Screen: " + ("Full" if wifi.config.get_value("display", "fullscreen", true) else "Window")])
 		list.append(["quit", "Quit"])
@@ -504,7 +519,6 @@ func home_activate(cat_key, item_key):
 		"updates": change(1)
 		"friends": change(3)
 		"wifi": change(2)
-		"settings": toggle_low()
 
 func home_option(cat_key, item_key, option):
 	if cat_key == "games": pick(item_key)
@@ -517,8 +531,13 @@ func home_option(cat_key, item_key, option):
 		"updates": change(1)
 		"check": releases.check()
 		"restart": releases.restart()
-		"graphics": toggle_low()
-		"screen": toggle_fullscreen()
+		"graphics":
+			toggle_low()
+			home.open_settings()
+		"screen":
+			toggle_fullscreen()
+			home.open_settings(2)
+		"version": change(1)
 		"quit": get_tree().quit()
 
 # Highlighting a game on the home screen makes it the selected game.
@@ -639,10 +658,18 @@ func room_page():
 		focus_target = button(650, 329, 553, 62, "Create room", open_room.bind(true), true)
 		panel(650, 419, 553, 1, CARD, 0)
 		badge(650, 441, "JOIN WITH A CODE", MUTED)
-		room_edit = edit(650, 478, 339, "XXXX-XXXX-XXXX", room_draft, 16)
-		room_edit.text_submitted.connect(join_code)
-		button(1003, 479, 200, 62, "Join room", open_room.bind(false))
-		label(651, 562, 539, 109, "Both devices need the same game and Wi-Fi network. No internet or account is needed." if duel.lan else "PeerJS introduces the players. WebRTC encrypts the fight. Play with trusted people, as direct connections reveal your network address.", 17, MUTED, false, true)
+		room_edit = CodeBox.new(room_draft)
+		room_edit.position = Vector2(650, 470)
+		room_edit.size = Vector2(339, 82)
+		room_edit.submitted.connect(open_room.bind(false))
+		ui.add_child(room_edit)
+		button(1003, 480, 200, 62, "Join room", open_room.bind(false))
+		var rivals = friends.seen.keys().filter(func (id): return friends.peers.has(id) and friends.seen[id].game == "")
+		if not rivals.is_empty():
+			badge(650, 577, "OR FIGHT A FRIEND   /   SAME WI-FI", MUTED)
+			for i in mini(rivals.size(), 2):
+				button(650 + i * 283, 612, 270, 58, "Fight  " + friends.peers[rivals[i]].name.left(12), fight_friend.bind(rivals[i]))
+		else: label(651, 577, 539, 109, "Both devices need the same game and Wi-Fi network. No internet or account is needed." if duel.lan else "PeerJS introduces the players. WebRTC encrypts the fight. Play with trusted people, as direct connections reveal your network address.", 17, MUTED, false, true)
 	elif lobby or duel.phase == "loading":
 		badge(653, 247, "OPPONENT")
 		label(653, 284, 545, 45, duel.peer_name, 26, TEXT, true)
@@ -665,8 +692,7 @@ func room_page():
 	label(46, 727, 1172, 48, "For two players on one device, select Play in Library and choose Player vs Player.", 17, MUTED)
 
 func formatted_code():
-	var code = duel.link.code
-	return code.left(4) + "-" + code.substr(4, 4) + "-" + code.right(4)
+	return duel.link.code.left(3) + " " + duel.link.code.substr(3)
 
 func copy_room():
 	DisplayServer.clipboard_set(formatted_code())
@@ -675,9 +701,6 @@ func copy_room():
 
 func cancel_room():
 	duel.close("Room closed.")
-
-func join_code(_text):
-	open_room(false)
 
 func transport(local):
 	duel.lan = local
@@ -693,11 +716,9 @@ func open_room(creator):
 		duel.info = "Finishing an update check. Try again in a moment."
 		refresh()
 		return
-	var code = room_edit.text if is_instance_valid(room_edit) else room_draft
-	if is_instance_valid(room_edit):
-		room_edit.release_focus()
-		room_edit.clear()
-	room_draft = ""
+	var code = "" if creator else (room_edit.text if is_instance_valid(room_edit) else room_draft)
+	if not creator: room_draft = code
+	if is_instance_valid(room_edit): room_edit.release_focus()
 	var d = vault.installed[selected]
 	if not str(d.version).begins_with("0.9."):
 		duel.info = "This netplay build supports Ringside 0.9. Check your installed version."
@@ -731,7 +752,7 @@ func friends_page():
 		focus_target = button(74, 472, 210, 54, "Go online", friends.enable.bind(addr), true)
 		focus_target.disabled = addr == ""
 		if interfaces.size() > 1: button(302, 472, 266, 54, "Switch address", switch_friend_ip)
-	label(74, 545, 489, 164, "Use this on trusted private Wi-Fi. Friends can see when you’re online and which game you’re playing. Game sharing is separate. This doesn’t start an online match.", 18, MUTED, false, true)
+	label(74, 545, 489, 164, "Use this on trusted private Wi-Fi. Friends can see when you’re online and which game you’re playing. Press Fight next to a friend to challenge them. When they accept, you both go straight to the fighter screen.", 18, MUTED, false, true)
 	label(649, 232, 535, 51, "Add a friend", 25, TEXT, true)
 	if not friends.incoming.is_empty():
 		var req = friends.incoming
@@ -755,16 +776,81 @@ func friends_page():
 	friend_page = clampi(friend_page, 0, pages - 1)
 	if ids.is_empty():
 		label(651, 460, 504, 109, "No friends yet. Go online on both devices, then send a request. Accepted friends stay on this device.", 18, MUTED, false, true)
+	var chosen = false
 	for i in mini(ids.size() - friend_page * 3, 3):
 		var id = ids[i + friend_page * 3]
 		var online = friends.seen.has(id)
 		var y = 455 + i * 75
 		panel(649, y + 26, 11, 11, MINT if online else MUTED, 6)
-		label(677, y, 337, 34, friends.peers[id].name, 18, TEXT, true)
+		label(677, y, 215, 34, friends.peers[id].name, 18, TEXT, true)
 		var title = friends.seen[id].game if online else ""
-		label(678, y + 33, 332, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
-		button(1032, y + 7, 172, 49, "Confirm" if confirm_id == id else "Remove", remove_friend.bind(id))
+		label(678, y + 33, 215, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
+		var challenge = button(902, y + 7, 142, 49, "Fight", fight_friend.bind(id), true)
+		challenge.disabled = not online or title != ""
+		if online and title == "" and friends.incoming.is_empty() and not chosen:
+			focus_target = challenge
+			chosen = true
+		button(1056, y + 7, 148, 49, "Confirm" if confirm_id == id else "Remove", remove_friend.bind(id))
 	if pages > 1: button(650, 692, 262, 46, "Next   %d / %d" % [friend_page + 1, pages], next_friends.bind(pages))
+
+# ---- Friend fights ---------------------------------------------------------
+
+# The Ringside edition to fight in: the selected one, or whichever is here.
+func fight_game() -> String:
+	if selected in ["ringside", "ringside_i"] and vault.installed.has(selected): return selected
+	for id in ["ringside", "ringside_i"]:
+		if vault.installed.has(id): return id
+	return ""
+
+# Why an incoming invite cannot be taken; empty when it can.
+func can_fight(id, build) -> String:
+	if playing or duel.phase != "idle" or releases.stage in ["game", "launcher"] or wifi.peer or invite.visible: return "busy"
+	if id not in ["ringside", "ringside_i"] or not vault.installed.has(id) or vault.installed[id].sha256 != build: return "version"
+	return ""
+
+func fight_friend(id):
+	var game_id = fight_game()
+	if game_id == "" or duel.phase != "idle": return
+	var d = vault.installed[game_id]
+	if not str(d.version).begins_with("0.9.") or releases.stage in ["game", "launcher"] or wifi.peer:
+		friends.message("Finish updating Ringside first.")
+		return
+	if friends.challenge(id, game_id, d.sha256): show_invite(false, friends.peers[id].name, d.title)
+
+func show_invite(ask, who, title):
+	get_viewport().gui_release_focus()
+	invite.open(ask, who, title)
+	sound(go)
+
+func fight_asked(v):
+	show_invite(true, v.name, vault.installed[v.game].title)
+	get_window().request_attention()
+
+func invite_picked(yes):
+	invite.hide()
+	if invite.asking: friends.answer_fight(yes)
+	else: friends.cancel_fight()
+	if duel.phase == "idle": refresh()
+
+func fight_ended(reason):
+	invite.hide()
+	note = reason
+	friends.status = reason
+	duel.info = reason
+	if not playing: refresh()
+
+# Both sides agreed: open the same private room and meet in the lobby.
+func fight_agreed(v, creator):
+	invite.hide()
+	var why = can_fight(v.game, v.build)
+	if why != "":
+		fight_ended("Could not start the fight. Finish what is open and try again.")
+		return
+	pick(v.game)
+	duel.lan = true
+	if tab != 4: change(4)
+	duel.begin(creator, v.code, v.game, v.build, friends.nickname, v.ip)
+	refresh()
 
 func next_friends(pages):
 	friend_page = (friend_page + 1) % pages

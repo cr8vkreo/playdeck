@@ -116,12 +116,20 @@ jobs:
           tmp="$RUNNER_TEMP/webrtc"
           mkdir -p "$tmp/x"
           gh release download --repo godotengine/webrtc-native --pattern '*.zip' --dir "$tmp"
-          for z in "$tmp"/*.zip; do unzip -qo "$z" -d "$tmp/x"; done
-          ext=$(find "$tmp/x" -name '*.gdextension' | head -1)
+          # The release also carries a Godot 3 build with the same file names,
+          # so unpack each archive on its own and take the Godot 4 one.
+          i=0
+          for z in "$tmp"/*.zip; do i=$((i+1)); unzip -qo "$z" -d "$tmp/x/$i"; done
+          ext=$(find "$tmp/x" -name '*.gdextension' | sort | tail -1)
           if [ -z "$ext" ]; then echo "::error::No add-on found in the godotengine/webrtc-native release."; exit 1; fi
           rm -rf app/addons/webrtc_native
           mkdir -p app/addons
           cp -r "$(dirname "$ext")" app/addons/webrtc_native
+          so=$(find app/addons/webrtc_native -name 'libwebrtc_native.linux.template_release.x86_64.so')
+          if ! nm -D --defined-only "$so" | grep -q ' webrtc_extension_init$'; then
+            echo "::error::$so is not the Godot 4 add-on. Online matches would not connect."; exit 1; fi
+          # Carried inside the Linux launcher, which repairs its folder with it.
+          cp "$so" app/addons/webrtc_native/linux.bin
           ls app/addons/webrtc_native
 
       - name: Build the launcher
@@ -137,6 +145,14 @@ jobs:
           godot --headless --import >/dev/null 2>&1 || true
           godot --headless --export-release Linux "$out/Ubuntu/Playdeck.x86_64"
           cp "$out/Ubuntu/Playdeck.x86_64" "$out/Playdeck-Linux.x86_64"
+          # Start the finished build, once complete and once as a lone file the
+          # way an in-app update leaves it, and see that matches can connect.
+          mkdir -p "$RUNNER_TEMP/alone"
+          cp "$out/Playdeck-Linux.x86_64" "$RUNNER_TEMP/alone/"
+          for exe in "$out/Ubuntu/Playdeck.x86_64" "$RUNNER_TEMP/alone/Playdeck-Linux.x86_64"; do
+            XDG_DATA_HOME="$RUNNER_TEMP/try" timeout 60 "$exe" --headless -- --check-matches | grep "Matches ready" \
+              || { echo "::error::$exe cannot open online matches."; exit 1; }
+          done
           cp ../START-HERE.md "$out/Ubuntu/"
           cp addons/webrtc_native/LICENSE* "$out/Ubuntu/" 2>/dev/null || true
           cp OpenSans-LICENSE.txt "$out/Ubuntu/"

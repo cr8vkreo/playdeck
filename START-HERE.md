@@ -17,11 +17,11 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 For two players on the same device, choose Play → Player vs Player. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need Playdeck 0.5.1 or newer (the Ubuntu folder), including the WebRTC .so file next to Playdeck.x86_64. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Games 0.5.5 or newer. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
-1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs a friend account or manual IP entry.
-2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 12-character code with one trusted opponent. Waiting rooms expire after five minutes.
-3. On the other device, enter the code and choose Join room. Check the opponent, select a fighter and press Ready on both devices.
+1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or manual IP entry.
+2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 6-character code with one trusted opponent. Waiting rooms expire after five minutes.
+3. On the other device, enter the code and choose Join room. With a controller, up and down change a letter and left and right move along. Check the opponent, select a fighter and press Ready on both devices.
 4. Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10 or holding Start leaves a bout. Create another room for a rematch.
 
 Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. It cannot read Wi-Fi signal strength. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement cancels the fight. Online exhibitions do not change the solo record.
@@ -32,9 +32,11 @@ There is no TURN relay in this build. Some carrier networks, strict routers, fir
 
 ## Friends on private Wi-Fi
 
-On both devices open Friends, save a display name and select Go online. Choose the private address for your Wi-Fi if several are available. Enter the other player's full address-code in Send request. The other person must accept within one minute. You can see when a friend is online and which game they are playing. Go offline to stop presence. Remove a contact to stop sharing with that player. Pair again if the network address changes.
+On both devices open Friends, save a display name and select Go online. Choose the private address for your Wi-Fi if several are available. Enter the other player's full address-code in Send request. The other person must accept within one minute. You can see when a friend is online and which game they are playing. Go offline to stop presence. Remove a contact to stop sharing with that player. A friend who gets a new network address is picked up again by itself.
 
-Use trusted private networks only. Friends uses UDP 46941. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. The two features are independent. Local traffic is unencrypted. Never forward these ports to the internet. Guest Wi-Fi isolation or a firewall can prevent connections. Friends has no central account service, internet matchmaking or online bouts.
+To fight a friend, press **Fight** next to their name in Friends or Netplay. A pop-up appears on their screen with Accept and Decline for 30 seconds. When they accept, both devices go straight to the fighter screen with no code to type. Both need the same Ringside version and must be on the same Wi-Fi, in the launcher rather than in a game. For a friend somewhere else, use Internet and a room code.
+
+Use trusted private networks only. Friends uses UDP 46941. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. The two features are independent. Local traffic is unencrypted. Never forward these ports to the internet. Guest Wi-Fi isolation or a firewall can prevent connections. Friends has no central account service or internet matchmaking, so Fight invites reach only friends on the same Wi-Fi.
 
 ## Online updates
 

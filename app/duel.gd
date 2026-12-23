@@ -52,7 +52,7 @@ func _ready():
 	link.failed.connect(close)
 	link.status_changed.connect(func (): info = link.status; changed.emit())
 
-func begin(creator, code, id, hash_value, alias):
+func begin(creator, code, id, hash_value, alias, friend_ip = ""):
 	phase = "pairing"
 	side = 0 if creator else 1
 	peer_name = ""
@@ -79,7 +79,7 @@ func begin(creator, code, id, hash_value, alias):
 	final_sent = false
 	waiting_since = 0
 	last_progress = 0
-	link.begin(creator, lan, code)
+	link.begin(creator, lan, code, friend_ip)
 
 func close(reason = "Left the room."):
 	if phase == "idle": return

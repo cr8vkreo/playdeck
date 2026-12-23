@@ -1,9 +1,11 @@
 extends Node
-
-
-
-
+# People on the same private Wi-Fi: who is online, what they are playing, and
+# fight invites between them.
 signal changed
+signal fight_asked(invite)
+signal fight_agreed(invite, creator)
+signal fight_ended(reason)
+const Link = preload("duel_link.gd")
 const PORT = 46941
 const Net = preload("wifi.gd")
 var socket = PacketPeerUDP.new()
@@ -20,19 +22,39 @@ var tick := 0
 var port := PORT
 var failures := 0
 var cooldown := 0
+var wanted := false          # stay online, also after the address changes
+var next_look := 0
+var fight := {}              # invite we sent
+var invited := {}            # invite we received
+var agreed := {}             # last one we accepted, in case the reply is lost
+var can_fight := func (_game, _build): return ""
 
 func setup(cfg: ConfigFile):
 	settings = cfg
 	nickname = settings.get_value("friends", "name", "Player")
 	peers = settings.get_value("friends", "contacts", {})
-	if settings.get_value("friends", "enabled", false):
-		var ip = settings.get_value("friends", "address", "")
-		if ip in IP.get_local_addresses(): enable(ip)
+	wanted = settings.get_value("friends", "enabled", false)
+	address = settings.get_value("friends", "address", "")
+	if wanted: reconnect()
+
+# Routers hand out new addresses. Follow ours instead of dropping offline.
+func reconnect():
+	next_look = Time.get_ticks_msec() + 5000
+	var mine = IP.get_local_addresses()
+	if active() and address in mine: return
+	var ip = address
+	if not ip in mine:
+		ip = ""
+		for a in mine:
+			if ip == "" and Net.local(a) and a != "127.0.0.1": ip = a
+	if ip == "": return
+	if active(): socket.close()
+	enable(ip)
 
 func save():
 	settings.set_value("friends", "name", nickname)
 	settings.set_value("friends", "contacts", peers)
-	settings.set_value("friends", "enabled", active())
+	settings.set_value("friends", "enabled", wanted)
 	settings.set_value("friends", "address", address)
 	settings.save("user://wifi.cfg")
 
@@ -44,9 +66,11 @@ func message(s: String):
 
 func enable(ip: String):
 	if not Net.local(ip) or socket.bind(port, ip) != OK:
-		message("Could not open Friends. Check your Wi-Fi address or close other Playdeck windows.")
+		var trouble = "Could not open Friends. Check your Wi-Fi address or close other CR8V Games windows."
+		if status != trouble: message(trouble)
 		return
 	address = ip
+	wanted = true
 	rotate_pin()
 	save()
 	tick = 0
@@ -57,7 +81,10 @@ func rotate_pin():
 
 func disable():
 	for id in peers: send_contact(id, "away")
+	cancel_fight()
+	invited = {}
 	socket.close()
+	wanted = false
 	outgoing.clear()
 	incoming.clear()
 	seen.clear()
@@ -158,7 +185,14 @@ func receive(ip: String, p, now: int):
 		send_contact(id, "ping")
 		message("Added " + alias + ".")
 		return
-	if not peers.has(id) or peers[id].ip != ip: return
+	if not peers.has(id): return
+	if peers[id].ip != ip:
+		# Only the friend knows this id, so a ping from elsewhere is them on a
+		# new address.
+		if kind != "ping": return
+		peers[id].ip = ip
+		save()
+	if kind is String and kind.begins_with("fight"): return receive_fight(id, kind, p, now)
 	if kind == "remove":
 		peers.erase(id)
 		seen.erase(id)
@@ -176,9 +210,89 @@ func receive(ip: String, p, now: int):
 	seen[id] = {time = now, game = game}
 	if refresh: changed.emit()
 
+# ---- Fight invites ---------------------------------------------------------
+# The invite is repeated until it is answered, since packets can go missing.
+# It carries the room code, so nobody has to type anything.
+
+func challenge(id: String, game: String, build: String) -> bool:
+	if not active() or not seen.has(id) or not fight.is_empty() or not invited.is_empty(): return false
+	fight = {id = id, ip = peers[id].ip, name = peers[id].name, game = game, build = build, ticket = Crypto.new().generate_random_bytes(8).hex_encode(), code = Link.generate(12), until = Time.get_ticks_msec() + 30000, next = 0}
+	return true
+
+func reply(id: String, ticket: String, kind: String, why := ""):
+	send(peers[id].ip, {type = kind, id = id, name = nickname, ticket = ticket, why = why})
+
+func cancel_fight():
+	if fight.is_empty(): return
+	if peers.has(fight.id): reply(fight.id, fight.ticket, "fight_off")
+	fight = {}
+
+func answer_fight(yes: bool):
+	if invited.is_empty(): return
+	var v = invited
+	invited = {}
+	if not peers.has(v.id): return
+	reply(v.id, v.ticket, "fight_yes" if yes else "fight_no", "" if yes else "declined")
+	if yes:
+		agreed = v
+		fight_agreed.emit(v, false)
+
+func receive_fight(id: String, kind: String, p: Dictionary, now: int):
+	var ticket = p.get("ticket")
+	if not ticket is String or ticket.length() != 16 or not ticket.is_valid_hex_number(): return
+	var who = peers[id].name
+	match kind:
+		"fight":
+			if agreed.get("ticket") == ticket: return reply(id, ticket, "fight_yes")
+			if invited.get("ticket") == ticket: return
+			var game = p.get("game")
+			var build = p.get("build")
+			var code = p.get("code")
+			if not game is String or game.length() > 24 or not build is String or build.length() != 64: return
+			if not code is String or code.length() != 12 or not Link.valid(code): return
+			var v = {id = id, ip = peers[id].ip, name = who, game = game, build = build, ticket = ticket, code = code, until = now + 30000}
+			if fight.get("id") == id:
+				# Both pressed Fight at once: the lower ticket is the match.
+				if fight.ticket < ticket: return
+				fight = {}
+				invited = v
+				return answer_fight(true)
+			var why = "busy" if not fight.is_empty() or not invited.is_empty() else str(can_fight.call(game, build))
+			if why != "": return reply(id, ticket, "fight_no", why)
+			invited = v
+			fight_asked.emit(v)
+		"fight_yes":
+			if fight.get("ticket") != ticket: return
+			var v = fight
+			fight = {}
+			fight_agreed.emit(v, true)
+		"fight_no":
+			if fight.get("ticket") != ticket: return
+			fight = {}
+			fight_ended.emit({"busy": who + " is busy right now.", "version": who + " has a different version of this game. Update it on both devices."}.get(p.get("why"), who + " declined the fight."))
+		"fight_off":
+			if invited.get("ticket") != ticket: return
+			invited = {}
+			fight_ended.emit(who + " cancelled the fight.")
+
+func tick_fight(now: int):
+	if not fight.is_empty():
+		if now > fight.until or not peers.has(fight.id):
+			var who = fight.name
+			cancel_fight()
+			fight_ended.emit(who + " didn’t answer.")
+		elif now >= fight.next:
+			fight.next = now + 1000
+			send(fight.ip, {type = "fight", id = fight.id, name = nickname, ticket = fight.ticket, game = fight.game, build = fight.build, code = fight.code})
+	if not invited.is_empty() and now > invited.until:
+		invited = {}
+		fight_ended.emit("The invite expired.")
+
 func _process(_dt):
-	if not active(): return
 	var now = Time.get_ticks_msec()
+	if wanted and now >= next_look: reconnect()
+	if not active(): return
+	tick_fight(now)
 	for i in mini(socket.get_available_packet_count(), 8):
 		var data = socket.get_packet()
 		if data.size() <= 512 and socket.get_packet_port() == port:
