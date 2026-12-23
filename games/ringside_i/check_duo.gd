@@ -46,7 +46,7 @@ func run():
 		for i in E.ROUND-1: r.simulate(REST,REST)
 		r.points=[[14,11],[15,21],[12,12]][n]
 		if n==1: r.a.drops=1
-		r.a.hp=hp-18
+		r.a.hurt(18,1.0)   # lasting damage, so little of it may heal
 		r.a.bruises[0]=0.7
 		r.simulate(REST,REST)
 		check(r.round_scores.size()==n+1,"bell scored once")
@@ -54,7 +54,7 @@ func run():
 			check(r.rest_ticks==420 and not r.finished() and not r.circuit.completed,"early decision")
 			for i in 420: r._physics_process(1.0/60.0)
 			check(r.round_no==n+2 and r.frame==E.ROUND*(n+1),"intermission clock")
-			check(r.a.hp==hp-9 and r.a.bruises[0]==0.7,"damage carry")
+			check(r.a.hp>hp-18 and r.a.hp<hp-12 and r.a.vital<hp-12 and r.a.bruises[0]==0.7,"damage carry")
 	check(r.finished() and r.cards==[28,29] and r.circuit.result==-1 and not r.circuit.knockout,"three-round decision")
 	start(0)
 	shot(3,F.LEAN,F.BLOCK)

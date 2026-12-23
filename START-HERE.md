@@ -17,7 +17,7 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 For two players on the same device, choose Play → Player vs Player. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need CR8V Games 0.5.7 or newer, on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Games 0.5.8 or newer, on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
 1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or manual IP entry.
 2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 6-character code with one trusted opponent. Waiting rooms expire after five minutes.
@@ -49,15 +49,15 @@ Friends uses the public PeerJS service that room codes use. The service only int
 Playdeck 0.3.0 and newer update themselves. Whenever the device is online, Playdeck checks this public repository (the updates branch of github.com/cr8vkreo/playdeck) at startup and every 30 minutes while you are in the library. Nothing needs to be typed in.
 
 - **Games** download and install in the background, never during a fight. A message appears when an update is ready. Turn this off with **Updates → Playdeck online → Automatic game updates**. Undo an update under **Game updates**.
-- **Playdeck itself**: when a new version is out, **Updates** shows **Playdeck • v…**. On Android, tap **Download and install**, then **Install** on the Android screen. The first time, Android asks you to allow Playdeck to install apps. On Ubuntu, tap **Update and restart**. On Windows and macOS the download opens in your browser.
+- **CR8V Games itself**: from 0.5.8 on it checks when it starts, fetches a small signed pack (about 3 MB) and opens with the new version, on every system and without a browser. While it is open it keeps checking and shows **Restart CR8V Games** when a new version is ready. With no connection it opens the newest version it has. A version that fails to start three times is dropped and the one before it returns. A complete new program is only needed when the engine or an add-on changes, which is rare; then **Updates** offers it.
 
 Every file is checked against your publisher signature before it is used. A file from anyone else is refused. Games and saves stay when Playdeck updates.
 
-Install 0.3.0 over 0.2.0 once by hand. Updates after that arrive on their own. On Android keep the app installed and accept **Update**. Uninstalling or clearing app data can erase local games and saves.
+Versions before 0.5.8 could not replace themselves on Windows and macOS, so install 0.5.8 once by hand. Updates after that arrive on their own. On Android keep the app installed and accept **Update**. Uninstalling or clearing app data can erase local games and saves.
 
 ### How updates get published
 
-Pushing to the main branch of the playdeck repository runs **.github/workflows/publish.yml** on GitHub. It packs and signs every game whose build number went up. When `config/version` in app/project.godot goes up, it also builds and signs the launcher for every platform. It publishes the signed game packages to the **updates** branch and launcher builds to a GitHub release. Keys never leave GitHub's encrypted secrets.
+Pushing to the main branch of the playdeck repository runs **.github/workflows/publish.yml** on GitHub. It packs and signs every game whose build number went up. When `config/version` in app/project.godot goes up, it also builds and signs the launcher for every platform, plus CR8V-Launcher.pck, the pack installed launchers update themselves with. It publishes the signed game packages to the **updates** branch and launcher builds to a GitHub release. Keys never leave GitHub's encrypted secrets.
 
 One-time setup, done in the playdeck repository under **Settings → Secrets and variables → Actions → New repository secret**:
 

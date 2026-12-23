@@ -31,8 +31,35 @@ const TIP=["Double the jab. Catch his right hook on your left glove.","Cut off h
 const GOAL=["Land 4 jabs","Land 3 body shots","Land 2 uppercuts","Land a counter","Land 2 power shots","Win by knockout"]
 const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power hits","Parries" if E.FIRST else "Pump blocks"]
 const SAVE="user://last_bell_v1.cfg"
+# Story opponents start out beatable and grow into the final. Each row is
+# stamina recovery, punch power, chin, and the share of openings he lets go.
+const LEVEL=[[0.26,0.76,0.95,0.34],[0.48,0.82,0.97,0.28],[0.62,0.87,0.99,0.23],[0.67,0.90,1.0,0.18],[0.72,0.93,1.0,0.13],[0.78,0.96,1.03,0.09]]
+# Brass gets his wind back a little quicker than he used to.
+const OWN_ENGINE:=1.2
+const CPU_ENGINE:=0.78
+# A computer fighter out of breath drops his work rate until he has it back.
+const SPENT:=22.0
+const RESTED:=52.0
+var winded:=false
+
+func handicap(player,rival_fighter):
+	var row:Array=LEVEL[chapter]
+	player.engine=OWN_ENGINE
+	rival_fighter.engine=row[0]
+	rival_fighter.power_rating=row[1]
+	rival_fighter.chin=row[2]
+
+# Whether he passes on this opening. Same fight, same answer.
+func lets_go(n:int) -> bool:
+	return chapter>=0 and fposmod(n*0.61803,1.0)<LEVEL[chapter][3]
+
+func catching_breath(f) -> bool:
+	if f.gas<SPENT: winded=true
+	elif f.gas>RESTED: winded=false
+	return winded
+
 var path:=SAVE
-var speed:=90
+var speed:=100
 # Roster picks for each corner and each player's right-stick layout.
 var picks:=[0,1]
 var layouts:=[1,1] if E.FIRST else [0,0]
@@ -68,8 +95,10 @@ func restore():
 	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
-	# 0.3 defaulted to 75% pace. Move old saves to full speed once.
-	if cfg.get_value("career","pace_v",0)!=1 and speed==75: speed=100
+	# Full speed is the default. Saves from when it was 75 and then 90 move
+	# over once; whatever is picked in the menu after that stays.
+	var marker=cfg.get_value("career","pace_v",0)
+	if (marker!=1 and marker!=2 and speed==75) or (marker!=2 and speed==90): speed=100
 	# 0.5 makes R1 + right stick up the high guard by default, as in the
 	# console game. Move old saves over once; the drill menu can switch back.
 	if cfg.get_value("career","guard_v",0)!=1: high_up=1
@@ -88,7 +117,7 @@ func store_record():
 	var cfg:=ConfigFile.new()
 	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
 		cfg.set_value("career",key,get(key))
-	cfg.set_value("career","pace_v",1)
+	cfg.set_value("career","pace_v",2)
 	cfg.set_value("career","guard_v",1)
 	for i in 2:
 		cfg.set_value("career","pick%d"%i,picks[i])
@@ -100,6 +129,7 @@ func reset():
 	result=0
 	medal=false
 	knockout=false
+	winded=false
 	stats=[[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]]
 	thrown=[0,0]
 
@@ -166,7 +196,9 @@ func corner(scene,dir:Vector3,dist:float):
 	var lap:int=scene.frame/period
 	var lateral:=dir.cross(Vector3.UP)*(1 if lap%2 else -1)
 	var near:float=[0.94,1.04,0.81,0.94,0.87,0.93][id]
-	if f.gas<23: return [lateral*0.36-dir*0.44,-1,F.BLOCK]
+	if catching_breath(f):
+		# Backing off, gloves dropping every other breath. That is the opening.
+		return [lateral*0.36-dir*0.40,-1,F.BLOCK if t%84<38 else 0]
 	if dist>near+0.21: return [dir*0.96,-1,0]
 	if id in [3,5] and scene.a.tick>=3 and not scene.a.spent and f.tick<0 and (lap+scene.frame-scene.a.tick)%5!=0:
 		var read:int=scene.a.read_direction()
@@ -176,6 +208,7 @@ func corner(scene,dir:Vector3,dist:float):
 		return [Vector3.ZERO,-1,flag]
 	for entry in PATTERNS[id]:
 		if entry[0]!=t: continue
+		if lets_go(lap*7+t): return [lateral*0.3,-1,0]
 		var shot:int=entry[1]
 		if id==5 and t in [63,136]: shot=[3,4,2,5][(lap+int(t==136))%4]
 		return [dir*0.52 if dist>near else Vector3.ZERO,shot,entry[2]]

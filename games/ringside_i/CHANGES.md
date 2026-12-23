@@ -1,5 +1,17 @@
 # Ringside release notes
 
+## 0.9.5 (build 6)
+
+- Health has two parts. The solid bar is what you have; the hatched part behind it comes back when you stay out of trouble for two seconds. Every clean hit also takes a small piece for good. The rest between rounds brings back most of the hatched part, never more.
+- Being stunned costs a chunk at once and burns most of the hatched part. It lasts about half as long again. You can still block while stunned, but the hands come up late, shots leak through and blocking costs more. The same goes for the computer.
+- A punch that is going to miss opens up into its wide version: a cross becomes a flared straight, a hook an overhand, an uppercut a hookercut. The body leans after it to reach, a different distance every time. It can miss, graze for a little, or land wild. Missing leaves you stretched out for longer. A timed slip or step still beats it, and a jab from the outside stays a jab.
+- Last Bell is fairer. Early opponents recover stamina slower, hit softer and let openings go; each chapter takes some of that away. A computer fighter who runs out of breath now backs off with his hands dropping. Brass gets his wind back faster. Exhibition opponents tire more too.
+- Landing clean gives a little stamina back, and blocking costs slightly less.
+- Heavy shots hit harder: a real stop on impact, the camera leans in and shakes, the body goes with the punch, and there is more low end. Light punches stay quick.
+- Full speed (100%) is the default pace and what online matches use. A save set to 90% moves over once.
+- Sparring shows your inputs like a fighting game: newest on top down the left, with direction, stick flick, buttons and how long each was held. The combination runs along the bottom with the damage.
+- Online: needs CR8V Games 0.5.8 on both devices.
+
 ## 0.9.4 (build 5)
 
 - Clicking the sticks (L3 and R3) does nothing now. Picture quality is a row in the main menu and the pause menu.

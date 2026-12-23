@@ -249,6 +249,8 @@ func play_clip(key,volume,pitch):
 	player.pitch_scale = pitch*rng.randf_range(0.94,1.055)
 	player.play()
 
+var weight:=0.0            # how hard the camera leans in on a heavy hit
+
 func clear():
 	for v in voices: v.stop()
 	for b in bursts:
@@ -259,10 +261,17 @@ func clear():
 		d[0].hide()
 	jolt=Vector3.ZERO
 	kick=0
+	weight=0
 	roll=0
 	excitement=CALM
 	flash=0
 	bells=0
+
+# A glove skimming past: mostly air, a little leather.
+func graze(attacker,victim):
+	burst(attacker.to_global(attacker.glove(attacker.kind%2)),0.2,true)
+	play_clip("swish" if clips.has("swish") else "air",-12,1.2)
+	play_clip("light" if clips.has("light") else "guard",-15,1.25)
 
 func strike(attacker,victim,pads,slot):
 	var force:float = victim.impact
@@ -283,18 +292,22 @@ func strike(attacker,victim,pads,slot):
 	if attacker.bare and not blocked: play_clip("smack",-11+force*5,1.0-force*0.15)
 	if force>0.69 and not blocked and not victim.folded:
 		play_clip("body",-18+force*3,0.68)
-	if force>0.8 and not blocked: play_clip("thump",-12+force*4,1.0)
+	if victim.heavy():
+		# Low end, a second crack a hair lower, and room for the camera.
+		play_clip("thump",-7+force*4,0.92)
+		play_clip("heavy",-9+force*3,0.62)
+		weight=clampf((force-0.6)*1.9,0.4,1.0)
 	if not blocked and force>0.69:
 		excitement=minf(1,excitement+0.14*force)
 		flash=maxf(flash,0.35*force)
 	for i in mini(pads.size(),2):
 		var pad_slot:int = 1 if get_parent().mode==2 and pads.size()==1 else i
 		var gain := clampf(force*(0.82 if pad_slot==slot else 0.52),0.06,1)
-		Input.start_joy_vibration(pads[i],gain*0.52,gain,0.035+0.083*gain)
+		Input.start_joy_vibration(pads[i],gain*0.52,gain,(0.17 if victim.heavy() else 0.035)+0.083*gain)
 	if enabled:
 		jolt += (push*0.04+Vector3.UP*(0.035 if attacker.rising() else 0.014))*force
 		kick = maxf(kick,force)
-		roll = force*signf(push.dot(get_parent().axis))*0.009
+		roll = force*signf(push.dot(get_parent().axis))*(0.02 if victim.heavy() else 0.009)
 	if not blocked and not victim.folded and force>0.48:
 		for i in roundi((20 if victim.grit else 11)*force):
 			var d = spray[spray_index]
@@ -342,6 +355,7 @@ func advance():
 		mat.set_shader_parameter("flash",flash)
 	jolt *= 0.69
 	kick *= 0.87
+	weight *= 0.86
 	roll *= 0.75
 	for d in spray:
 		if d[2]<=0: continue

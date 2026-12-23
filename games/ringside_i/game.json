@@ -1,10 +1,10 @@
 {
   "id": "ringside_i",
-  "version": "0.9.4",
-  "build": 5,
+  "version": "0.9.5",
+  "build": 6,
   "title": "Ringside I",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
-  "notes": "New: beat the ten count with a balance challenge, fighter introductions, a winner's scene, DYNAMO the robot, and Sparring that shows your sticks, buttons and combinations. Clicking L3 or R3 no longer changes anything.",
+  "notes": "New: health in two parts (the hatched part heals, a stun burns it), longer stuns with a weak guard, missed punches open up and can graze or land wild, heavier hits, 100% pace, a fairer Last Bell story, and a fighting-game input history in Sparring.",
   "controls": "Sweep from low through the side for an uppercut. Hold R1 and aim the right stick left or right for hooks, up for uppercuts or down for the body. L1 leans. R2 adds power. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks and N/M uppercuts."
 }

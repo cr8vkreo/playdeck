@@ -7,7 +7,7 @@ openssl genrsa -out "$tmp/test.pem" 2048 2>/dev/null
 openssl rsa -in "$tmp/test.pem" -pubout -out "$tmp/test.pub" 2>/dev/null
 version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' app/project.godot)
 mkdir -p "$tmp/www/releases/v$version" "$tmp/bin"
-for name in Playdeck-Linux.x86_64 Playdeck-Windows.zip Playdeck-macOS.zip Playdeck-Android.apk; do
+for name in CR8V-Launcher.pck Playdeck-Linux.x86_64 Playdeck-Windows.zip Playdeck-macOS.zip Playdeck-Android.apk; do
   head -c 4096 /dev/urandom > "$tmp/bin/$name"
   cp "$tmp/bin/$name" "$tmp/www/releases/v$version/"
 done

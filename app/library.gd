@@ -68,6 +68,7 @@ var slide: Tween
 var travel := 0.0        # pushes the background along on page changes
 var drift := 0.0
 var clock_label: Label
+var logo_image: Control
 
 
 func _ready():
@@ -421,7 +422,8 @@ func refresh():
 	backdrop.show()
 	if tab != 0:
 		curtain(0, 80, Color(0, 0.04, 0.2, 0.35))
-		image_at(preload("logo_white.png"), 46, 22, 58, 36)
+		logo_image = image_at(preload("logo_white.png"), 46, 22, 58, 36)
+		logo_image.pivot_offset = logo_image.size / 2
 		heading(118, 12, 400, 56, "CR8V GAMES", 28)
 		var back = button(990, 18, 130, 44, "◯  Home", change.bind(0), false, true)
 		back.add_theme_font_size_override("font_size", 16)
@@ -608,7 +610,7 @@ func updates():
 	if releases.restart_ready:
 		focus_target = button(930, 201, 279, 58, "Restart CR8V Games", releases.restart, true)
 	elif releases.latest != "":
-		var word = "Install" if OS.get_name() in ["Android", "Linux"] else "Download"
+		var word = "Install" if releases.light or OS.get_name() in ["Android", "Linux"] else "Download"
 		button(930, 201, 279, 58, word + " v" + releases.latest, releases.download_launcher, true).disabled = releases.busy
 	elif releases.checked != "":
 		label(924, 204, 281, 51, "Last checked   " + releases.checked, 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1130,6 +1132,7 @@ func set_inbox(path: String):
 	wifi.notice("Watching for signed updates in " + path if path != "" else "Folder watching stopped.")
 
 func _process(_dt):
+	if is_instance_valid(logo_image) and not playing: logo_image.scale.x = home.logo_turn()
 	if is_instance_valid(clock_label): clock_label.text = home.clock_text()
 	sync_home()
 	if not playing and releases.busy and is_instance_valid(progress_label):

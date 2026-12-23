@@ -149,6 +149,9 @@ jobs:
           godot --headless --import >/dev/null 2>&1 || true
           godot --headless --export-release Linux "$out/Ubuntu/Playdeck.x86_64"
           cp "$out/Ubuntu/Playdeck.x86_64" "$out/Playdeck-Linux.x86_64"
+          # The small signed pack installed launchers update themselves with.
+          godot --headless --export-pack 'Launcher pack' "$out/CR8V-Launcher.pck"
+          test -s "$out/CR8V-Launcher.pck"
           # Start the finished build, once complete and once as a lone file the
           # way an in-app update leaves it, and see that matches can connect.
           mkdir -p "$RUNNER_TEMP/alone"
@@ -189,7 +192,7 @@ jobs:
           # Upload whichever builds exist: Android needs the optional keystore
           # secrets, and Windows or macOS may fail to export.
           files=()
-          for name in Playdeck-Android.apk Playdeck-Linux.x86_64 Playdeck-Ubuntu.tar.gz Playdeck-Windows.zip Playdeck-macOS.zip; do
+          for name in CR8V-Launcher.pck Playdeck-Android.apk Playdeck-Linux.x86_64 Playdeck-Ubuntu.tar.gz Playdeck-Windows.zip Playdeck-macOS.zip; do
             if [ -f "$out/$name" ]; then files+=("$out/$name"); fi
           done
           if [ ${#files[@]} -eq 0 ]; then echo "::error::No launcher builds were produced."; exit 1; fi

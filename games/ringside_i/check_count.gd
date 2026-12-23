@@ -148,6 +148,19 @@ func sparring_suite():
 	check(ring.inputs.combo==3 and ring.inputs.rows.size()==3,"Three punch combination %d"%ring.inputs.combo)
 	check(ring.inputs.rows[0].text=="JAB" and ring.inputs.rows[2].text=="LEFT HOOK","Punches named %s"%[ring.inputs.rows])
 	check(ring.inputs.rows[0].result!="","Result shown")
+	# The input history: a rolled stick is one line, each new press another.
+	var log=ring.inputs
+	log.clear()
+	log.watch(0,0,0)
+	for i in 8: log.watch(3,0,0)
+	log.watch(3,2,0)
+	log.watch(3,1,0)
+	for i in 6: log.watch(3,1,1<<log.R2)
+	log.watch(0,0,0)
+	var seen:=[]
+	for line in log.lines: seen.append([line.move,line.punch,line.buttons,line.frames])
+	check(seen.size()==3 and seen[1]==[3,1,1<<log.R2,8] and seen[2]==[3,0,0,9],"Input history %s"%[seen])
+	check(log.octant(Vector2(0,-1),0.5)==1 and log.octant(Vector2(1,0),0.5)==3 and log.octant(Vector2(-0.7,-0.7),0.5)==8 and log.octant(Vector2(0.1,0),0.5)==0,"Directions read clockwise from up")
 	for i in 90: ring.inputs._physics_process(0)
 	for i in 40: ring.simulate([Vector3.ZERO,0 if i==30 else -1,0],REST)
 	check(ring.inputs.combo==1,"A pause starts a new combination")

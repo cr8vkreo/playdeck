@@ -80,7 +80,7 @@ func _ready():
 	add_child(arena)
 	add_child(cam)
 	add_child(hud)
-	cam.fov = 35
+	cam.fov = cam.lens
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("07080c")
@@ -175,6 +175,7 @@ func _ready():
 	curtain.add_child(previous_screen)
 	if E.FIRST:
 		keys[0].light_color=Color("ffe9d2")
+		cam.lens=38
 		cam.fov=38
 	perf.visible=false
 	Input.joy_connection_changed.connect(_on_joy_changed)
@@ -236,6 +237,7 @@ func dress(id:int):
 	names=["BRASS",Circuit.NAMES[id]]
 	for f in [a,b]: Roster.neutral(f)
 	b.style_id=id+1
+	if circuit.chapter>=0: circuit.handicap(a,b)
 	keys[1].light_color=Color("85d4ff").lerp(Color(Circuit.INK[id]),0.24 if id>0 else 0)
 	cam.environment.ambient_light_color=Color("98abd2").lerp(Color(Circuit.INK[id]),0.32 if id>0 else 0)
 
@@ -266,7 +268,7 @@ func main_menu():
 	present()
 
 # Exhibition bouts use the roster picks for both corners.
-func dress_roster():
+func dress_roster(vs_cpu:=false):
 	var picks:Array=circuit.picks
 	var alt:bool=picks[0]==picks[1]
 	a.get_child(0).dress(Roster.look(picks[0]))
@@ -275,13 +277,14 @@ func dress_roster():
 	names=[Roster.NAMES[picks[0]],Roster.NAMES[picks[1]]]
 	Roster.apply(a,picks[0])
 	Roster.apply(b,picks[1])
+	if vs_cpu: b.engine*=circuit.CPU_ENGINE
 	var ink:=Color(Roster.INK[picks[1]])
 	keys[1].light_color=Color("85d4ff").lerp(ink,0.24 if picks[1]>0 else 0)
 	cam.environment.ambient_light_color=Color("98abd2").lerp(ink,0.32 if picks[1]>0 else 0)
 
 func start_match(which:int,knuckles:bool,chapter:=-1):
 	circuit.chapter=chapter
-	if chapter<0 and which in [0,1,2]: dress_roster()
+	if chapter<0 and which in [0,1,2]: dress_roster(which==0)
 	else: dress(chapter if chapter>=0 else 0)
 	mode=which
 	bare=knuckles and mode in [0,2]
@@ -551,12 +554,14 @@ func cpu():
 			return [Vector3.ZERO,[0,1,1,2,2,3,4,5][lesson()],[0,1,4,4,4,4,0,4][lesson()]]
 		if beat<CUE-8 and dist>0.92: return [dir*0.67,-1,0]
 		return [Vector3.ZERO,-1,0]
-	if b.opening>0: return [Vector3.ZERO,1,4]
+	if b.opening>0 and not circuit.lets_go(frame/60): return [Vector3.ZERO,1,4]
 	if b.rocked>0:
 		var pivot:=dir.cross(Vector3.UP)*(-0.65 if b.position.dot(dir.cross(Vector3.UP))>0 else 0.65)
 		if b.rocked%75<23 and b.gas>=9: return [pivot,-1,Fighter.ROLL_RIGHT]
 		return [pivot-dir*0.58,-1,Fighter.BLOCK]
-	if a.rocked>0 and b.gas>14:
+	if circuit.chapter<0 and circuit.rival==0 and circuit.catching_breath(b):
+		return [dir.cross(Vector3.UP)*0.36-dir*0.40,-1,Fighter.BLOCK if frame%84<38 else 0]
+	if a.rocked>0 and b.gas>14 and not circuit.winded:
 		if dist>0.99: return [dir,-1,0]
 		if b.tick<0 and b.stun==0:
 			if b.gas>35 and a.guard: return [Vector3.ZERO,2,Fighter.LEAN]
@@ -620,6 +625,16 @@ func bare_tactics(dir:Vector3,dist:float):
 		return [Vector3.ZERO,-1,0]
 	return null
 
+# Bodies are frozen on a hit pause, but whoever took a heavy one shakes in
+# place. Picture only. Online matches call this from the launcher.
+func hold_step():
+	if freeze<=0 or reduced and freeze<3: return
+	for f in [a,b]:
+		if f.reaction_age>0 or not f.heavy() or f.notice<26: continue
+		var side:=1.0 if freeze%2 else -1.0
+		f.get_child(0).position=Vector3(0.35,0.12*side,side)*0.009*minf(freeze,7)
+	cam.shake(freeze)
+
 func finished() -> bool:
 	if bare: return a.finish!="" or b.finish!=""
 	if mode==1: return false
@@ -644,13 +659,16 @@ func next_round():
 	round_no+=1
 	points=[0,0]
 	for f in [a,b]:
-		var health:float=minf(100,f.hp+9)
+		# A minute on the stool brings back nearly all that can come back.
+		var most:float=minf(100,f.vital+5)
+		var health:float=lerpf(f.hp,most,0.85)
 		var fuel:float=minf(100,f.gas+60)
 		var marks:Array=f.bruises
 		var cut:bool=f.bleeding
 		var tally:int=f.falls
 		f.reset_state()
 		f.hp=health
+		f.vital=most
 		f.gas=fuel
 		f.bruises=marks
 		f.bleeding=cut
@@ -767,6 +785,7 @@ func count_step(steers=null):
 				f.falls=0
 				f.drops=0
 				if f.hp<60: f.hp=100
+				f.vital=100
 		reset_sticks()
 	present()
 
@@ -844,6 +863,7 @@ func _physics_process(_dt):
 			read_controls(0)
 			if mode==2: read_controls(1)
 		freeze-=1
+		hold_step()
 		return
 	if finished():
 		if ending>=128:
@@ -975,7 +995,16 @@ func simulate(x,y):
 		fx.play_clip("body",-18,0.64)
 	for f in [a,b]:
 		if f.tick==0 and f.timed_counter: slow_tail=3
-	if mode==1 and b.reaction_age>150: b.hp=minf(100,b.hp+0.4)
+	for i in 2:
+		var f=[a,b][i]
+		var foe=[b,a][i]
+		if not f.grazes(foe): continue
+		foe.graze(f)
+		fx.graze(f,foe)
+		if i==0 and mode in [1,DRILL]: inputs.outcome(foe)
+	if mode==1 and b.reaction_age>150:
+		b.vital=minf(100,b.vital+0.3)
+		b.hp=minf(b.vital,b.hp+0.4)
 	if not finished() and (a.buckled or b.buckled):
 		start_count()
 	at_bell()
@@ -1007,24 +1036,26 @@ func resolve(attacker,victim,slot):
 	if victim.event=="PARRY":
 		fx.play_clip("air",-7,0.41)
 		fx.play_clip("body",-16,0.59)
-	var hold := 0 if victim.defended() else (1 if victim.impact<0.42 else (2 if victim.impact<0.87 else 4))
+	# Light shots stay crisp so combinations flow. Heavy ones stop the fight
+	# for a moment, and the big moments a little longer.
+	var hold := 0 if victim.defended() else (1 if victim.impact<0.5 else (2 if victim.impact<0.68 else (4 if victim.impact<0.95 else 6)))
 	if victim.rocked==Fighter.ROCK_TIME:
-		hold=5
+		hold=9
 		fx.play_clip("air",-9,0.30)
 		fx.cheer(0.5)
 	# Keep slow motion for the big moments so combinations stay crisp.
-	if not victim.defended() and (victim.impact>=0.87 or attacker.timed_counter):
-		impact_tail=maxi(impact_tail,14)
-	freeze=maxi(freeze,mini(hold,2))
+	if victim.heavy() or (attacker.timed_counter and not victim.defended()):
+		impact_tail=maxi(impact_tail,16 if victim.impact<0.95 else 22)
+	freeze=maxi(freeze,hold)
 	if victim.hp<=0 or attacker.finish!="":
-		freeze=5
+		freeze=12
 		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-3 if fx.has_clip("ko") else -5,0.9 if fx.has_clip("ko") else 0.67)
 		fx.cheer(1.0)
 		fx.flash=1.0
 		replay.mark_finish()
 		if fx.enabled: fx.kick=1.72
 	elif victim.buckled:
-		freeze=5
+		freeze=12
 		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-5,1.0)
 		fx.cheer(0.8)
 		fx.flash=0.8
@@ -1048,6 +1079,7 @@ func set_intensity(value:float):
 	grade.material.set_shader_parameter("urgency",value)
 
 func present():
+	for f in [a,b]: f.get_child(0).position=Vector3.ZERO
 	for f in [a,b]:
 		# Back on their feet, or an online correction undid the knockdown.
 		if f.get_child(0).fall and not f.buckled and not finished(): f.get_child(0).plant(f)

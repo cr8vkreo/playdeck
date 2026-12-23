@@ -58,12 +58,33 @@ func run():
 		var mat=glove.surface_get_material(0)
 		expect(mat is ShaderMaterial and mat.get_shader_parameter("grain")!=null,"fighter detail texture loads from the package")
 		game.free()
+	# The launcher fetches its own pack in the background, no button needed.
+	await wait(r)
+	var kept="user://launcher/"+current
+	expect(r.light and r.restart_ready and FileAccess.get_sha256(kept+".pck")==r.launcher.pack.sha256 and FileAccess.get_file_as_string(kept+".sig")==r.launcher.line,"launcher pack stored for the next start")
+	r.restart_ready=false
+	r.launcher.pack.sha256="0".repeat(64)
+	r.download_launcher()
+	await wait(r)
+	expect("did not match" in r.info and not r.restart_ready,"altered launcher pack discarded")
+	# A pack for a newer program is left alone and the whole program offered.
+	r.launcher.pack.base=99
+	expect(not r.usable(r.launcher),"pack for a newer program is not used")
+	r.launcher.pack.engine="4.6"
+	r.launcher.pack.base=1
+	expect(not r.usable(r.launcher),"pack for another engine is not used")
+	r.set_auto(false)
+	r.check()
+	await wait(r)
+	r.light=false
 	r.download_launcher()
 	await wait(r)
 	expect(not "did not match" in r.info,"launcher download matches its signature")
 	r.latest=""
+	r.restart_ready=false
 	r.check()
 	await wait(r)
+	r.light=false
 	r.launcher.files[r.platform].sha256="0".repeat(64)
 	r.download_launcher()
 	await wait(r)

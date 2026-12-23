@@ -11,6 +11,11 @@ signal changed
 const REPO = "cr8vkreo/playdeck"
 const RAW = "https://raw.githubusercontent.com/" + REPO + "/updates/"
 const DOWNLOADS = "https://github.com/" + REPO + "/releases/download/"
+# The launcher itself, as a pack start.gd loads. It works on every system and
+# needs no installer. The FILES below are whole programs, which are needed
+# only when the pack asks for a newer engine or add-on than this one has.
+const PACK := "CR8V-Launcher.pck"
+const PACKS := "user://launcher/"
 const FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64", "Windows": "Playdeck-Windows.zip", "macOS": "Playdeck-macOS.zip"}
 const EVERY := 30 * 60 * 1000
 const FEED_LIMIT := 262144
@@ -26,6 +31,7 @@ var stage := ""
 var current := ""
 var restart_ready := false
 var restart_path := ""
+var light := false          # the offered launcher is a pack we can use
 var auto := true
 var next_check := 0
 var client := HTTPRequest.new()
@@ -64,6 +70,10 @@ func setup(cfg: ConfigFile, v):
 	add_child(client)
 	client.request_completed.connect(done)
 	DirAccess.make_dir_recursive_absolute("user://download")
+	DirAccess.make_dir_recursive_absolute(PACKS)
+	restart_path = OS.get_executable_path()
+	# Tells start.gd that this version runs, see its trial file.
+	get_tree().create_timer(5.0).timeout.connect(func (): DirAccess.remove_absolute(PACKS + "trial"))
 	next_check = Time.get_ticks_msec() + 3000
 
 func set_auto(value: bool):
@@ -74,7 +84,7 @@ func set_auto(value: bool):
 	changed.emit()
 
 func _process(_dt):
-	if not online or busy or get_parent().duel.phase != "idle" or get_parent().playing or restart_ready: return
+	if not online or busy or get_parent().duel.phase != "idle" or get_parent().playing or (restart_ready and offers.is_empty()): return
 	if Time.get_ticks_msec() >= next_check: check()
 
 func check():
@@ -135,7 +145,8 @@ func read_feed(text: String) -> bool:
 	offers = found
 	latest = ""
 	launcher = {}
-	if not entry.is_empty() and newer(entry.version, installed) and entry.files.has(platform):
+	light = usable(entry)
+	if not entry.is_empty() and newer(entry.version, installed) and (light or entry.files.has(platform)):
 		launcher = entry
 		latest = entry.version
 	var parts = []
@@ -145,6 +156,11 @@ func read_feed(text: String) -> bool:
 	return true
 
 func verify_launcher(line: String) -> Dictionary:
+	var d = check_launcher(line)
+	if not d.is_empty(): d.line = line
+	return d
+
+func check_launcher(line: String) -> Dictionary:
 	if line == "" or line.length() > 8192 or line.count(".") != 1: return {}
 	for part in line.split("."):
 		if part.is_empty() or part.length() % 4 != 0: return {}
@@ -159,11 +175,22 @@ func verify_launcher(line: String) -> Dictionary:
 		if not f is Dictionary or not FILES.has(name) or str(f.get("sha256", "")).length() != 64 or int(f.get("size", 0)) <= 0 or int(f.size) > APP_LIMIT: return {}
 	return d
 
+# Whether this program can run the launcher pack of a release.
+func usable(d: Dictionary) -> bool:
+	if not d.get("pack") is Dictionary: return false
+	var engine = Engine.get_version_info()
+	return str(d.pack.get("engine", "")) == "%d.%d" % [engine.major, engine.minor] and int(d.pack.get("base", 0)) <= base_level() and str(d.pack.get("sha256", "")).length() == 64 and int(d.pack.get("size", 0)) > 0 and int(d.pack.size) <= APP_LIMIT
+
+# What this program offers a pack: BASE in the start.gd inside it.
+func base_level() -> int:
+	return int(ProjectSettings.get_setting("application/config/base", 1))
+
 func install_next():
 	if busy or not auto or get_parent().duel.phase != "idle" or get_parent().playing or get_parent().wifi.peer != null: return
 	for id in offers:
 		get_game(id)
 		return
+	if light and latest != "" and not restart_ready and FileAccess.get_file_as_string(PACKS + "dropped").strip_edges() != latest: download_launcher()
 
 func get_game(id: String):
 	if busy or not offers.has(id) or get_parent().playing or get_parent().wifi.peer != null: return
@@ -191,21 +218,33 @@ func got_game(body: PackedByteArray):
 
 func download_launcher():
 	if busy or launcher.is_empty() or get_parent().playing or restart_ready: return
-	var name = FILES[platform]
 	info = "Downloading CR8V Games " + launcher.version + "…"
+	if light:
+		fetch("launcher", downloads + "v" + launcher.version + "/" + PACK, int(launcher.pack.size) + 1, PACKS + "part")
+		changed.emit()
+		return
+	var name = FILES[platform]
 	fetch("launcher", downloads + "v" + launcher.version + "/" + name, int(launcher.files[platform].size) + 1, "user://download/" + name)
 	changed.emit()
 
 func got_launcher():
-	var name = FILES[platform]
-	var path = "user://download/" + name
-	var expected = launcher.files[platform]
+	var path = PACKS + "part" if light else "user://download/" + FILES[platform]
+	var expected = launcher.pack if light else launcher.files[platform]
 	var f = FileAccess.open(path, FileAccess.READ)
 	var ok = f and f.get_length() == int(expected.size)
 	if f: f.close()
 	if not ok or FileAccess.get_sha256(path) != expected.sha256:
 		DirAccess.remove_absolute(path)
 		info = "The CR8V Games download did not match its signature and was discarded."
+		return
+	if light:
+		var f2 = FileAccess.open(PACKS + launcher.version + ".sig", FileAccess.WRITE)
+		if f2 and DirAccess.rename_absolute(path, PACKS + launcher.version + ".pck") == OK:
+			f2.store_string(launcher.line)
+			f2.close()
+			restart_ready = true
+			info = "CR8V Games " + launcher.version + " is ready. It opens with the new version from now on."
+		else: info = "Could not save the CR8V Games update. Check free storage."
 		return
 	match platform:
 		"Android":
@@ -218,7 +257,7 @@ func got_launcher():
 			else: info = "Could not replace the CR8V Games file. Download it from the update page instead."
 		_:
 			browse()
-			info = "Install the downloaded CR8V Games over this one."
+			info = "This update changes the program itself. Put the downloaded CR8V Games over this one."
 
 
 
@@ -238,10 +277,10 @@ func replace_linux(path: String) -> bool:
 
 func restart():
 	if not restart_ready: return
-	if OS.create_process(restart_path, []) > 0:
+	if platform != "Android" and OS.create_process(restart_path, []) > 0:
 		get_tree().quit()
 	else:
-		info = "Close CR8V Games and open the updated executable to finish."
+		info = "Close CR8V Games and open it again to finish."
 		changed.emit()
 
 func browse():

@@ -82,7 +82,7 @@ func layouts_suite():
 func latency_suite():
 	var ring=load("res://Ring.tscn").instantiate()
 	root.add_child(ring)
-	check(ring.circuit.speed==90,"Default pace is 90 percent")
+	check(ring.circuit.speed==100,"Default pace is 100 percent")
 	ring.start_match(2,false)
 	ring.active=true
 	ring.a.position=Vector3(-0.9,0,0)

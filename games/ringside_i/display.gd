@@ -152,7 +152,7 @@ func _draw():
 				var pulse:=0.5+0.5*cos((f.ROCK_TIME-f.rocked)*TAU/38)
 				stamina=Color("d31324").lerp(Color("ff9975"),pulse)
 				draw_rect(Rect2(x,629,452,41),Color("480c14ed"))
-				caption(x,657,452,"STUNNED",21)
+				caption(x,657,452,"STUNNED     /     WEAK GUARD" if f.guard else "STUNNED",21)
 				var left:float=452.0*f.rocked/f.ROCK_TIME
 				draw_rect(Rect2(x+i*(452-left),666,left,4),stamina)
 			var info:String = f.event if f.notice>0 else ""
@@ -213,8 +213,15 @@ func _draw():
 					continue
 				var length:float = 4.04*(f.hp if j==0 else f.gas)
 				if j==0:
+					# What can still come back, under what is there now.
+					var most:float=4.04*f.vital
+					draw_rect(Rect2(x+24+i*(404-most),y,most,h),Color(c.darkened(0.52),1.0))
+					for n in range(0,int(most),8):
+						if n<length: continue
+						var at:float=x+24+(n if i==0 else 404-n-3)
+						draw_rect(Rect2(at,y,3,h),Color(c,0.45))
 					var trail:float=4.04*trailing[i]
-					draw_rect(Rect2(x+24+i*(404-trail),y,trail,h),Color.WHITE)
+					if trail>length: draw_rect(Rect2(x+24+(length if i==0 else 404-trail),y,trail-length,h),Color(1,1,1,0.85))
 				draw_rect(Rect2(x+24+i*(404-length),y,length,h),c if j==0 else stamina)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	draw_rect(Rect2(0,764,1280,36),ink)
@@ -226,7 +233,7 @@ func _draw():
 	if scene.mode==scene.DRILL:
 		controls="D-pad right   Hooks     /     D-pad left   Uppercuts     /     R1 + RS left, right or up     /     Counter with a face button" if pad else "G   Hooks     /     B   Uppercuts     /     Space + Q or E   Side guard     /     Space + X   Chin guard     /     Punch from guard"
 		if not E.FIRST: controls="Tap R1 in time with each punch     /     L1 + LS to slip     /     Punch with RS from guard" if pad else "Tap Space before each impact     /     Shift + WASD to slip     /     Q or E to roll"
-	if scene.mode==1: controls="Every stick move and button shows on the left     /     Your combination shows on the right     /     "+("Options   Pause" if pad else "Esc   Pause")
+	if scene.mode==1: controls="Your inputs run down the left, newest on top     /     Your combination runs along the bottom     /     "+("Options   Pause" if pad else "Esc   Pause")
 	if scene.ending>=22:
 		controls="RINGSIDE"
 		if scene.bare:

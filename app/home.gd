@@ -541,11 +541,27 @@ func draw_ticker():
 				at += w
 	text(Vector2(x, size.y - 17), "✕ Select     △ Options     ▲ Menu bar", 14, Color(1, 1, 1, 0.65*a), HORIZONTAL_ALIGNMENT_CENTER, room)
 
+# The mark turns like a coin every so often: one or two spins, then still.
+# The clock drives it, so every page shows the same moment.
+const TURN_EVERY := 11.0
+static func logo_turn() -> float:
+	var now := Time.get_ticks_msec()/1000.0
+	var part := fposmod(now, TURN_EVERY)
+	var spins := 2.0 if int(now/TURN_EVERY) % 3 == 2 else 1.0
+	var length := 1.1 + 0.6*(spins - 1.0)
+	if part >= length: return 1.0
+	# Flat side on is a hairline, not nothing, and the mark never mirrors.
+	return maxf(0.03, absf(cos(TAU*spins*smoothstep(0.0, 1.0, part/length))))
+
 func draw_top() -> int:
 	var a := entrance*(1.0 - zoom)
 	var n := 0
 	var lh := 38.0
-	draw_texture_rect(logo, Rect2(52, 26, lh*logo.get_width()/logo.get_height(), lh), false, Color(1, 1, 1, a))
+	var lw := lh*logo.get_width()/logo.get_height()
+	var turn := logo_turn()
+	draw_set_transform(Vector2(52 + lw/2.0, 26 + lh/2.0), 0.0, Vector2(turn, 1.0))
+	draw_texture_rect(logo, Rect2(-lw/2.0, -lh/2.0, lw, lh), false, Color(1, 1, 1, a).lerp(Color(0.62, 0.84, 1.0, a), 1.0 - absf(turn)))
+	draw_set_transform(Vector2.ZERO)
 	text(Vector2(128, 56), "CR8V GAMES", 27, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, -1, display)
 	var right := size.x - 56.0
 	var clock := clock_text()

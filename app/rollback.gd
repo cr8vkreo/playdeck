@@ -46,7 +46,7 @@ func setup(game, slot):
 	r.curtain.hide()
 	r.pads = Input.get_connected_joypads()
 	r.circuit.path = ""
-	r.circuit.speed = 90
+	r.circuit.speed = 100
 	r.mode = 2
 
 func snapshot(obj, keys):
@@ -152,6 +152,7 @@ func step(n):
 		if pair[i][2] >= 0: buffer[i] = [pair[i][2], pair[i][3] & 5]
 	if r.freeze > 0:
 		r.freeze -= 1
+		if r.has_method("hold_step") and not r.fx.silenced: r.hold_step()
 		return
 	if not r.pace_step(): return
 	var x = command(0, pair[0])
@@ -160,11 +161,15 @@ func step(n):
 	r.simulate(x, y)
 	r.present()
 
+# Health that can still come back, in Ringside 0.9.5 and later.
+func lasting(f):
+	return roundi(f.vital * 100) if "vital" in f else 0
+
 func checksum():
 
 	return hash([r.frame, r.round_no, r.cards, r.points, r.count_ticks, r.rest_ticks, r.circuit.stats,
 		r.a.position.snapped(Vector3.ONE * 0.001), r.b.position.snapped(Vector3.ONE * 0.001),
-		roundi(r.a.hp * 100), roundi(r.b.hp * 100), r.a.tick, r.b.tick, r.a.sequence, r.b.sequence,
+		roundi(r.a.hp * 100), roundi(r.b.hp * 100), lasting(r.a), lasting(r.b), r.a.tick, r.b.tick, r.a.sequence, r.b.sequence,
 		r.a.guard_roll.state, r.b.guard_roll.state, r.circuit.result])
 
 func run_tick():

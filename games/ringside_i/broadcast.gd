@@ -6,6 +6,7 @@ var bias := 0.0
 var elevation := 1.62
 var finish_mix:=0.0
 var headroom:=0.0
+var lens:=35.0
 var ringside := true
 var zoom := 0.0
 var drive:=0.0
@@ -22,7 +23,20 @@ func reset():
 	finish_mix=0
 	headroom=0
 
+# A hit pause: the picture punches in and rattles while the bodies hold.
+var punch:=0.0
+
+func shake(left:int):
+	if not ringside or left<3: return
+	var side:=1.0 if left%2 else -1.0
+	h_offset=0.006*side*minf(left,8)
+	v_offset=0.004*(1.0 if left%4<2 else -1.0)*minf(left,8)
+
 func follow(a,b,axis:Vector3,fx):
+	h_offset=0
+	v_offset=0
+	punch=lerpf(punch,fx.weight if ringside else 0.0,0.5 if fx.weight>punch else 0.12)
+	fov=lens-3.2*punch
 	var mid:Vector3 = (a.position+b.position)*0.5
 	var target:=mid
 	var falling:=false
@@ -89,6 +103,6 @@ func follow(a,b,axis:Vector3,fx):
 	framing=lerpf(framing,0.66,finish_mix)+headroom*0.84
 	var offset:Vector3 = fx.jolt if ringside else Vector3.ZERO
 	var kick:float = fx.kick if ringside else 0
-	position = focus+normal*(range_m-kick*0.085-zoom*0.26)+Vector3.UP*elevation-axis*(0.35+bias+zoom*0.36)-offset*0.4
+	position = focus+normal*(range_m-kick*0.13-zoom*0.26)+Vector3.UP*elevation-axis*(0.35+bias+zoom*0.36)-offset*0.4
 	look_at(focus+Vector3.UP*(framing+zoom*0.092+(drive*0.079 if ringside else 0.0))+offset*0.56)
 	if ringside: rotate_object_local(Vector3.BACK,fx.roll)

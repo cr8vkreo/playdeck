@@ -72,6 +72,13 @@ if args.launcher:
             files[platform] = {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(), "size": f.stat().st_size}
     assert files, "no launcher files found"
     meta = {"format": 2, "kind": "launcher", "version": version, "files": files}
+    pack = args.launcher / 'CR8V-Launcher.pck'
+    if pack.is_file():
+        # What start.gd in the installed program needs to run this pack.
+        base = int(re.search(r'^const BASE := (\d+)', (ROOT / 'app/start.gd').read_text(), re.M).group(1))
+        engine = '.'.join(os.environ.get('GODOT_VERSION', '4.7').split('.')[:2])
+        meta["pack"] = {"sha256": hashlib.sha256(pack.read_bytes()).hexdigest(), "size": pack.stat().st_size,
+                        "base": base, "engine": engine}
     notes = ROOT / 'app/WHATS-NEW.txt'
     if notes.is_file():
         meta["notes"] = ' '.join(notes.read_text().split())[:600]

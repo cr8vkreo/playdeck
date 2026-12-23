@@ -115,7 +115,7 @@ func close(reason = "Left the room."):
 func on_connect():
 	phase = "testing"
 	info = "Testing the connection…"
-	link.send({t = "hello", v = 3, card = card, id = game_id, build = build, alias = nickname, pick = pick, rules = rules})
+	link.send({t = "hello", v = 4, card = card, id = game_id, build = build, alias = nickname, pick = pick, rules = rules})
 	changed.emit()
 
 func choose(delta):
@@ -141,7 +141,7 @@ func start_if_ready():
 func loaded(game, layer):
 	sim = Simulation.new()
 	game.circuit.picks = [pick, opponent] if side == 0 else [opponent, pick]
-	game.circuit.speed = 90
+	game.circuit.speed = 100
 	game.menu.rules = rules
 	game.start_match(2, rules != 0)
 	sim.setup(game, side)
@@ -194,7 +194,7 @@ func on_packet(m):
 		"keep": pass
 		"hello":
 			if phase != "testing" or opponent >= 0: return
-			if m.get("id") != game_id or m.get("build") != build or m.get("v") != 3:
+			if m.get("id") != game_id or m.get("build") != build or m.get("v") != 4:
 				return close("Your versions don’t match. Update CR8V Games and Ringside on both devices.")
 			if not valid_pick(m.get("pick")) or m.get("rules") not in [0.0, 1.0, 2.0] or not m.get("alias") is String:
 				return close("Invalid room settings.")

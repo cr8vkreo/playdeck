@@ -1,9 +1,9 @@
 config_version=5
 [application]
 config/name="Playdeck"
-config/version="0.5.7"
+config/version="0.5.8"
 config/icon="res://icon.svg"
-run/main_scene="res://Library.tscn"
+run/main_scene="res://Start.tscn"
 config/quit_on_go_back=false
 [display]
 window/size/viewport_width=1280
