@@ -558,8 +558,8 @@ func camera():
 	if not some: box = Rect2(-60, -10, 120, 70)
 	box = box.merge(Rect2(-16, 2, 32, 22))
 	var shape := hud.size.x / maxf(1.0, hud.size.y)
-	var tall := maxf(box.size.y * 1.12, box.size.x / shape * 1.06)
-	var far := clampf(tall / (2.0 * tan(deg_to_rad(cam.fov / 2.0))), 122.0, 560.0)
+	var tall := maxf(box.size.y * 1.02, box.size.x / shape * 0.98)
+	var far := clampf(tall / (2.0 * tan(deg_to_rad(cam.fov / 2.0))), 108.0, 560.0)
 	var mid := box.get_center() + Vector2(0, tall * 0.07 - 1.0)
 	if mode == "title":
 		far = 128.0 + 4.0 * sin(hud.t * 0.3)
