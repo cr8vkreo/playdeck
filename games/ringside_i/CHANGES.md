@@ -1,5 +1,11 @@
 # Ringside release notes
 
+## 0.9.3 (build 4)
+
+- Stamina lasts longer. Punches cost about a third less, blocking a hit costs 6 instead of 9, and body shots take less wind. Going all out still empties you: about 13 punches instead of 8.
+- Tiredness starts to slow your hands at 30 stamina instead of 40.
+- The pause menu has Messages and Back to CR8V Games, so nothing sits over the fight.
+
 ## 0.9.2 (build 3)
 
 - Fixed: fighters were invisible in 0.9.1 unless RETRO graphics was on.

@@ -47,6 +47,8 @@ var mode := 0
 var frame := 0
 var active := false
 var paused := false
+# Set by the launcher: {messages = Callable, home = Callable}
+var launcher := {}
 const Stick = preload("punch_stick.gd")
 var sticks := [Stick.new(),Stick.new()]
 const Motion=preload("movement.gd")

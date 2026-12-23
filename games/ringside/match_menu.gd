@@ -30,6 +30,7 @@ var roster_mode:=0
 var roster_side:=0
 var cursor:=[0,1]
 var page:=""
+const LEAVE := "BACK TO CR8V GAMES"
 var chapter:=0
 var guide=preload("stick_guide.gd").new()
 var scene
@@ -72,8 +73,12 @@ func resume():
 func items() -> Array:
 	var pace:="PACE    %d%%"%scene.circuit.speed
 	var tune:="MUSIC    "+("ON" if scene.circuit.music else "OFF")
-	if scene.paused: return ["RESUME","RESTART","CONTROLS","MAIN MENU",pace,"PUNCH CONTROL",tune]
-	return [E.RULES[rules],"PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","DEFENSE DRILL",pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL",tune]
+	if scene.paused: return ["RESUME","RESTART","CONTROLS","MAIN MENU",pace,"PUNCH CONTROL",tune]+(["MESSAGES",LEAVE] if scene.launcher else [])
+	return [E.RULES[rules],"PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","DEFENSE DRILL",pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL",tune]+([LEAVE] if scene.launcher else [])
+
+# The rows close up a little when the launcher adds its own.
+func gap() -> int:
+	return 49 if items().size()<11 else 45
 
 func change_rules(delta:=1):
 	rules=posmod(rules+delta,3)
@@ -96,6 +101,8 @@ func choose():
 			4: adjust(1)
 			5: guide.open()
 			6: toggle_music()
+			7: scene.launcher.messages.call()
+			8: scene.launcher.home.call()
 	else:
 		match choice:
 			0: change_rules()
@@ -108,6 +115,7 @@ func choose():
 			7: help=true
 			8: guide.open()
 			9: toggle_music()
+			10: scene.launcher.home.call()
 	queue_redraw()
 
 func toggle_music():
@@ -256,7 +264,7 @@ func handle(e):
 			elif click: choose()
 			return
 		for i in items().size():
-			if Rect2(54,187+i*49,448,44).has_point(e.position):
+			if Rect2(54,187+i*gap(),448,gap()-5).has_point(e.position):
 				choice=i
 				queue_redraw()
 				if click:
@@ -585,16 +593,17 @@ func _draw():
 		label(51,152,"PAUSED" if scene.paused else E.TITLE,72,Color("a6372c"),poster)
 		label(48,148,"PAUSED" if scene.paused else E.TITLE,72,Color("fff4db"),poster)
 	var options:=items()
+	var step:=gap()
 	for i in options.size():
-		var y:=187+i*49
+		var y:=187+i*step
 		var sel:=i==choice
 		var ink:=NIGHT if sel else Color.WHITE
 		if sel:
-			draw_colored_polygon(PackedVector2Array([Vector2(38,y+2),Vector2(517,y-2),Vector2(501,y+43),Vector2(31,y+46)]),GOLD)
-			draw_line(Vector2(35,y+46),Vector2(510,y+44),Color("e43827"),3)
+			draw_colored_polygon(PackedVector2Array([Vector2(38,y+2),Vector2(517,y-2),Vector2(501,y+step-6),Vector2(31,y+step-3)]),GOLD)
+			draw_line(Vector2(35,y+step-3),Vector2(510,y+step-5),Color("e43827"),3)
 		else:
-			draw_rect(Rect2(54,y,448,44),Color("492e2580") if E.FIRST else Color("1c303e80"))
-			draw_line(Vector2(54,y+43),Vector2(502,y+43),Color(PALE,0.19))
+			draw_rect(Rect2(54,y,448,step-5),Color("492e2580") if E.FIRST else Color("1c303e80"))
+			draw_line(Vector2(54,y+step-6),Vector2(502,y+step-6),Color(PALE,0.19))
 		if i in ([4] if scene.paused else [0,5]):
 			label(72,y+29,"<",21,ink,bold)
 			draw_string(bold,Vector2(109,y+30),options[i],HORIZONTAL_ALIGNMENT_CENTER,332,20,ink)
@@ -626,7 +635,8 @@ func _draw():
 			["FIGHT RECORD","See your solo record, fastest knockout, chapter wins and optional bonuses."],
 			["CONTROLS","See both players’ controls and swap the power and push triggers."],
 			["PUNCH CONTROL","Classic uses three wide lanes. Full Spectrum adds angled punches. Total Control traces arcs. Practice on the dial."],
-			["SOUNDTRACK","Toggle the music in the menus. Punch sounds and the crowd stay on."]
+			["SOUNDTRACK","Toggle the music in the menus. Punch sounds stay on."],
+			["CR8V GAMES","Leave Ringside and go back to your games."]
 		][choice]
 	draw_rect(Rect2(555,613,675,142),Color(NIGHT,0.95))
 	if not scene.paused:

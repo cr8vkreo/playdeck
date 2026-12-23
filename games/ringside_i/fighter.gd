@@ -91,6 +91,9 @@ func track(foe):
 const START = [8, 11, 12, 13, 13, 14, 10, 12, 14, 15, 12, 14]
 const RECOVERY = [12, 15, 16, 17, 17, 18, 14, 16, 19, 20, 17, 18]
 const REACH = [0.94, 1.0, 0.79, 0.82, 0.72, 0.75, 0.89, 0.94, 0.87, 0.91, 0.76, 0.79]
+# Share of COST a punch really takes. Tuned so a full burst leaves you
+# breathing hard, not empty: about 13 nonstop punches.
+const EFFORT := 0.65
 const COST = [7, 11, 12, 13, 14, 15, 9, 12, 15, 16, 13, 15]
 const DRIVE = [0.26, 0.58, 0.62, 0.72, 0.66, 0.78, 0.39, 0.60, 0.73, 0.81, 0.64, 0.75]
 const DAMAGE = [5,6,7,8,9,10,6,7,9,10,8,9]
@@ -255,7 +258,7 @@ func begin_step(flags:int,attack:int):
 	var cost:=8 if weave else 6
 	if gas<cost or (weave and (tick>=0 or roll_held)): return
 	if not weave:
-		if attack>=0 and gas<cost+COST[attack]*(2 if flags&POWER else 1): return
+		if attack>=0 and gas<cost+effort(attack,flags&POWER): return
 		gas-=cost
 	var unit:=Vector3.RIGHT
 	if flags&RETREAT: unit=Vector3.LEFT
@@ -302,6 +305,9 @@ func handoff() -> float:
 	if not linked or tick<0: return 0.0
 	return 1.0-smoothstep(0,4,tick)
 
+func effort(punch:int,hard) -> float:
+	return COST[punch]*EFFORT*(1.8 if hard else 1.0)
+
 func wind() -> int:
 	if double_jab: return 6+fatigue
 	return maxi(4,START[kind] + (2 if E.FIRST and kind>1 and not linked else 0) + (jab_wind if quick_jab() else 0) - (3 if linked else 0) + (2 if step_shot>0 else 0) + (5 if power else 0) + fatigue - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
@@ -342,14 +348,14 @@ func start_attack(gap:Vector3,dir:Vector3):
 	overextended = false
 	near_miss = false
 	roll_tick = 0
-	fatigue = ceili(maxf(0,40-gas)/10.0) + (3 if rocked else 0)
+	fatigue = ceili(maxf(0,30-gas)/10.0) + (3 if rocked else 0)
 	# Let the first burst fly. The arm being worked loses snap on
 	# repeated efforts. The other arm continues recovering independently.
 	var hand:=kind%2
 	strain=clampf((arm_effort[hand]-0.8)*0.38,0,1)
 	arm_effort[hand]=minf(3.6,arm_effort[hand]+(1.4 if power else 1.0))
 	fatigue+=roundi(strain*3)
-	gas -= COST[kind]*(2 if power else 1)
+	gas -= effort(kind,power)
 	spent = false
 	tick = 0
 	glove_compression = 0
@@ -523,12 +529,12 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 				var shade:float=(basis.inverse()*dir).z
 				if absf(shade)>0.54: flags|=LEFT_COVER if shade<0 else RIGHT_COVER
 			var from_guard:=not requests.is_empty() and bool(requests[0].y&BLOCK)
-			if not catch_ticks and not requests.is_empty() and (roll_tick==0 or opening>0 or from_guard) and gas>=COST[requests[0].x]*(2 if requests[0].y & POWER else 1):
+			if not catch_ticks and not requests.is_empty() and (roll_tick==0 or opening>0 or from_guard) and gas>=effort(requests[0].x,requests[0].y&POWER):
 				guard=false
 				low=false
 				start_attack(gap,dir)
 			elif roll_tick==0:
-				gas = minf(100,gas+(0.12 if guard else 0.31)*(0.55 if rocked else 1.0)*engine*(1.0-0.28*ribs))
+				gas = minf(100,gas+(0.15 if guard else 0.31)*(0.55 if rocked else 1.0)*engine*(1.0-0.28*ribs))
 		var local := basis.inverse()*dir
 		var planted := defense(local,flags) or bool(flags&PLANTED_PUNCH) or (tick>=0 and bool(flags&LEAN))
 		var speed := 1.25 if local.x>0.3 else (0.98 if local.x < -0.3 else 1.08)
@@ -898,7 +904,7 @@ func take_hit(other):
 			catch_motion=0.85
 		elif not E.FIRST and not bare:
 			hp-=minf(maxf(0.0,hp-1.0),0.058*impact)
-		gas -= 3 if parried or fresh else 9
+		gas -= 2 if parried or fresh else 6
 		strength = maxf(0,strength-(4 if parried or fresh else 10+9*impact))
 		if bare and other.power and not parried and not fresh:
 			var arm:int=1-other.kind%2
@@ -928,7 +934,7 @@ func take_hit(other):
 			var cheek:int = other.kind%2
 			bruises[cheek] = minf(1.0,bruises[cheek]+damage*(0.073 if grit else (0.052 if bare else 0.009)))
 			if (grit and impact>0.43) or bruises[cheek]>0.75: bleeding = true
-		if folded: gas = maxf(0,gas-damage*1.4)
+		if folded: gas = maxf(0,gas-damage)
 		if bare and folded and other.power and ribs<2:
 			ribs+=1
 			wound_note="RIBS HURT"
