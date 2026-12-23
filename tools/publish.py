@@ -86,7 +86,9 @@ if args.launcher:
     launcher = sign(json.dumps(meta, separators=(',', ':'), sort_keys=True).encode())
     print(f"launcher {version} {', '.join(files)}")
 
-feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher}, indent=1) + '\n')
+# Betas and developer access are the business of betas.py.
+kept = {k: old[k] for k in ('beta', 'access') if k in old}
+feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher, **kept}, indent=1) + '\n')
 print(feed_path)
 
 # What players will actually receive, for the workflow's summary page.

@@ -9,6 +9,7 @@ var crypto:=Crypto.new()
 var installed:={}
 var mounted:={}
 var error:=""
+var local:={}      # a changed copy from the Developer page: not signed, never shared
 func _init():
 	key.load_from_string(FileAccess.get_file_as_string("res://catalog.pub"),true)
 	DirAccess.make_dir_recursive_absolute(ROOT)
@@ -20,6 +21,7 @@ func scan():
 		if FileAccess.file_exists(path): register(path)
 	for file in DirAccess.get_files_at(ROOT):
 		if file.ends_with(".deck"): register(ROOT+file)
+	installed.merge(local)
 
 func metadata(line:String)->Dictionary:
 	if line.length()>8192 or line.count(".")!=1: return {}
@@ -92,7 +94,24 @@ func rollback(id:String):
 func zip_of(id:String)->String: return "user://"+id+"-"+str(installed[id].build)+".zip"
 func tag_of(id:String)->String: return id+"/"+str(installed[id].build)
 
+func add_local(d:Dictionary):
+	local[d.id]=d
+	installed[d.id]=d
+
+func drop_local(id:String):
+	if not local.has(id): return
+	local.erase(id)
+	installed.erase(id)
+
+# Games other devices may ask for.
+func shared()->Array:
+	return installed.values().filter(func (d): return not d.has("beta"))
+
 func unpack(id:String)->bool:
+	if local.has(id):
+		# Read the folder afresh, so an edit shows the next time it starts.
+		local[id].build=maxi(int(Time.get_unix_time_from_system()),local[id].build+1)
+		return preload("studio.gd").pack_folder(local[id],zip_of(id))
 	if mounted.has(tag_of(id)): return true
 	var d=installed[id]
 	var bytes=read(d.path)
@@ -110,8 +129,15 @@ func mount(id:String)->String:
 	if not mounted.has(tag):
 		if not ProjectSettings.load_resource_pack(zip_of(id),false): return ""
 		mounted[tag]=true
-	DirAccess.make_dir_recursive_absolute("user://saves/"+id)
+	var saves="user://saves/"+id
+	if installed[id].has("beta") and not DirAccess.dir_exists_absolute(saves): begin_saves("user://saves/"+installed[id].base,saves)
+	DirAccess.make_dir_recursive_absolute(saves)
 	return "res://games/"+tag+"/Ring.tscn"
+
+# A beta starts with a copy of the real game's progress and never writes to it.
+func begin_saves(from:String,to:String):
+	DirAccess.make_dir_recursive_absolute(to)
+	for file in DirAccess.get_files_at(from): DirAccess.copy_absolute(from+"/"+file,to+"/"+file)
 
 func bring(scene):
 	if not scene: return null

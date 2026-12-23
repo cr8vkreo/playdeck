@@ -563,7 +563,6 @@ func draw_ticker():
 
 func draw_brand(at: Vector2, a: float):
 	if emblem: draw_texture_rect(emblem, Rect2(at.x - 18, at.y - 41, 116, 81), false, Color(1, 1, 1, a))
-	text(at + Vector2(98, 10), "CR8V STATION", 27, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, -1, display)
 
 # Clock and the player's picture, ending at `right`. Returns where they start.
 func draw_status(right: float, y: float, a: float, ink := WHITE, named := false) -> float:

@@ -5,8 +5,21 @@ ap=argparse.ArgumentParser()
 ap.add_argument('game',type=P)
 ap.add_argument('output',type=P)
 ap.add_argument('--key',type=P,default=P(os.environ.get('PLAYDECK_KEY','../DeckPrivate/catalog.pem')))
+# A beta sits beside the real game: a name of its own, and so its own saves.
+ap.add_argument('--beta',metavar='NAME',help='publish as a beta, e.g. mike')
+ap.add_argument('--label',default='')
+ap.add_argument('--build',type=int)
 args=ap.parse_args()
+# Never follow a link out of the folder: it could carry a file of this machine.
+for f in [args.game/'game.json',*args.game.rglob('*')]:
+ if f.is_symlink(): raise SystemExit(f'{f} is a link. Put the file itself there.')
 d=json.loads((args.game/'game.json').read_text())
+if args.beta:
+ KNOWN=('id','version','build','title','genre','players','seats','notes','controls','entry')
+ d={k:v for k,v in d.items() if k in KNOWN}
+ assert re.fullmatch('[a-z0-9]{1,14}',args.beta)
+ d.update(beta=True,base=d['id'],branch=args.beta,title=d['title']+' · '+(args.label or 'BETA')[:18],id=d['id']+'__'+args.beta)
+if args.build: d['build']=args.build
 assert re.fullmatch('[a-z][a-z0-9_]{0,31}',d['id']) and 0<d['build']<2**31
 entry=d.pop("entry","Ring.tscn")
 assert (args.game/entry).is_file() and entry.endswith(".tscn")

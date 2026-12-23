@@ -37,6 +37,7 @@ var auto := true
 var next_check := 0
 var client := HTTPRequest.new()
 var vault
+var studio
 var settings: ConfigFile
 var platform := OS.get_name()
 var online := DisplayServer.get_name() != "headless"
@@ -138,11 +139,14 @@ func read_feed(text: String) -> bool:
 		if d.is_empty():
 			info = "The update feed has a different publisher. Nothing was installed."
 			return false
-		if vault.newer(d): found[d.id] = d
+		if vault.newer(d) and not d.has("beta"): found[d.id] = d
 	var entry = verify_launcher(str(feed.get("launcher", "")))
 	if feed.get("launcher", "") != "" and entry.is_empty():
 		info = "The launcher signature could not be verified. Try checking again."
 		return false
+	studio.accept(str(feed.get("access", "")))
+	studio.read_betas(feed.get("beta"))
+	found.merge(studio.updates())
 	offers = found
 	latest = ""
 	launcher = {}

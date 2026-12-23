@@ -1,0 +1,37 @@
+#!/bin/bash
+# Beta builds and developer codes, published from a throwaway repository.
+set -u
+cd "$(dirname "$0")/.."; ROOT=$PWD; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+bad=0; ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=$((bad+1)); fi; }
+g() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
+openssl genrsa -out "$T/key.pem" 2048 2>/dev/null
+mkdir -p "$T/src/games/toy" "$T/out"; cp -r tools "$T/src/"; echo '{"developers": []}' > "$T/src/developers.json"
+cat > "$T/src/games/toy/game.json" <<J
+{"id":"toy","version":"1.0.0","build":3,"title":"Toy","genre":"g","players":"p","notes":"n","controls":"c"}
+J
+echo '[gd_scene format=3]' > "$T/src/games/toy/Ring.tscn"; cp -r "$T/src/games/toy" "$T/src/games/other"; sed -i 's/"toy"/"other"/' "$T/src/games/other/game.json"
+cd "$T/src"; g init -qb main; g add -A; g commit -qm one; git clone -q --bare . "$T/origin.git"; git remote add origin "$T/origin.git"; git fetch -q
+run() { DEVELOPERS="${1:-}" python3 tools/betas.py "$T/out" --key "$T/key.pem"; }
+look() { python3 -I - "$T/out/feed.json" "$1" <<'P'
+import base64,json,sys
+o=lambda l:json.loads(base64.b64decode(l.split('.')[0])); f=json.load(open(sys.argv[1])); b=[o(x) for x in f['beta']]; a=o(f['access'])['people']
+print(eval(sys.argv[2]))
+P
+}
+echo '{"format":1,"games":["g"],"launcher":"l"}' > "$T/out/feed.json"
+run >/dev/null; ok "nothing to try yet" '[ "$(look "b==[] and a==[] and f[\"games\"]==[\"g\"] and f[\"launcher\"]==\"l\"")" = True ]'
+g checkout -qb beta/Mike; echo '; new' >> games/toy/Ring.tscn; g commit -qam two; git push -q origin beta/Mike; g checkout -q main
+run "Darius : AAAA-BBBB-CCCC : *
+Mike:aaaabbbbdddd:toy, other" >/dev/null
+ok "only the changed game becomes a beta" '[ "$(look "[(x[\"id\"],x[\"base\"],x[\"title\"],x[\"beta\"]) for x in b]==[(\"toy__mike\",\"toy\",\"Toy · MIKE\",True)]")" = True ]'
+ok "its package is there" 'ls "$T"/out/decks/toy__mike-*.deck >/dev/null'
+ok "codes are only published as hashes" '[ "$(look "[x[\"games\"] for x in a]==[[\"*\"],[\"toy\",\"other\"]] and \"AAAA\" not in str(a) and all(len(x[\"hash\"])==64 for x in a)")" = True ]'
+one=$(look 'b[0]["build"]'); run "Darius:AAAABBBBCCCC:*
+Mike:AAAABBBBDDDD:toy,other" > "$T/log"; ok "running again changes nothing" '[ "$(look "b[0][\"build\"]")" = "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
+g checkout -q beta/Mike; echo '; newer' >> games/toy/Ring.tscn; g commit -qam three; git push -q origin beta/Mike; g checkout -q main
+run "" >/dev/null; ok "a new change gets a higher build" '[ "$(look "b[0][\"build\"]")" -gt "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
+ln -s /etc/hostname games/toy/leak.txt; g checkout -qb beta/evil; g add -A; g commit -qm link; git push -q origin beta/evil; g checkout -q main; rm -f games/toy/leak.txt
+run "" >/dev/null 2>&1; ok "a link never reads this machine" '! grep -aq "$(cat /etc/hostname)" "$T"/out/decks/*evil*.deck 2>/dev/null'
+run "Mike:short:*" > "$T/log" 2>&1; ok "a short code is refused, and not repeated" '[ $? != 0 ] || grep -q "line 1" "$T/log" && ! grep -q short: "$T/log"'
+git push -q origin :beta/Mike :beta/evil; run "" >/dev/null; ok "a removed branch takes its beta along" '[ "$(look "b==[]")" = True ] && [ -z "$(ls "$T/out/decks")" ]'
+cd "$ROOT"; echo "FAILURES $bad"; exit $((bad>0))

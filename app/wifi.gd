@@ -113,9 +113,9 @@ func payload(request:String)->PackedByteArray:
 	var id=request.get_slice(" ",1)
 	if id=="*":
 		var rows=[]
-		for d in vault.installed.values(): rows.append(d.header)
+		for d in vault.shared(): rows.append(d.header)
 		return JSON.stringify(rows).to_utf8_buffer()
-	if vault.installed.has(id): return vault.read(vault.installed[id].path)
+	if vault.installed.has(id) and not vault.installed[id].has("beta"): return vault.read(vault.installed[id].path)
 	return data
 
 func serve(now:int):

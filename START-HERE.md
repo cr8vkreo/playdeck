@@ -120,6 +120,43 @@ One-time setup, done in the playdeck repository under **Settings → Secrets and
 
 Only `PLAYDECK_KEY` is required. The workflow checks it matches app/catalog.pub, then re-signs the games built into the launcher with it (tools/sign_bundled.sh), so the copies of app/*.deck in the repository don't need to be signed by hand. Without the two Android secrets, games still publish but no Android launcher is built. To publish again without a code change, open **Actions → Publish updates → Run workflow**.
 
+## Developer: betas, changes and friends who help
+
+Options, **Developer**. It is for trying games before they are out and for changing them.
+
+- **Beta builds** are listed there and install beside the real game, marked BETA. They start with a copy of your progress and never touch the real saves. They update by themselves, and Remove takes one away.
+- **Get an editable copy** writes a game as an ordinary Godot project. Change it, then **Open a changed copy**: it stands on the home screen as MY COPY and is read again at every start. Nobody else gets it.
+- **Save as one file** makes a zip to send. A friend opens it with **Open a zip somebody sent**. A game is a program, so open only copies from people you trust.
+
+### Codes
+
+As long as there are no codes, a switch opens the page for anybody. To decide who gets in, add a repository secret called `DEVELOPERS` on GitHub (Settings, Secrets and variables, Actions), one line for each person:
+
+```
+Darius : a-code-only-you-know : *
+Mike : another-long-code : ringside
+```
+
+That is a name, a code of at least 12 letters and numbers, and the games they may see (`*` is all). It takes effect with the next publish. The code is never published, only a slow hash of it. Lost a code, or somebody should be out? Write the secret again: old codes stop working at the next update check. The names are readable in the public feed, so use nicknames. The source of the games is public too: a code decides what the launcher shows, it does not hide the files on GitHub.
+
+### Two people changing the same game
+
+1. Both start from **Get an editable copy**. `STARTED-FROM.json` inside remembers the version.
+2. Your friend sends the zip. `python3 tools/bring.py THE.zip` lists what they changed and what you changed too.
+3. `python3 tools/bring.py THE.zip --beta mike`, then `git push origin beta/mike`, publishes it as a beta, so you can play both.
+4. `python3 tools/bring.py THE.zip --take ring.gd,sfx` merges just the parts you like. Where both changed the same lines, both stay in the file, marked, to choose from.
+5. Raise version and build in `game.json`, test, push. Delete the branch `beta/mike` and the beta goes away.
+
+### A developer with one game of their own
+
+Do **not** make developers collaborators of this repository: whoever can push here can change the publishing steps and reach the signing key. Instead each has a repository of their own with just their game, and `developers.json` here lists it:
+
+```
+{"developers": [{"name": "Mike", "repository": "mike/his-game", "branch": "main", "game": "ringside"}]}
+```
+
+Whatever is in there is published as the beta "MIKE" of that one game. They cannot reach other games, the launcher, the key, or what players have: that changes only when you merge it into `games/`. Publishing runs when something is pushed here or when you press Run workflow; to pick up their pushes by itself, add `schedule: [{cron: '23 */2 * * *'}]` under `on:` in `.github/workflows/publish.yml`. Take the line out of the list to end it. Their game runs on the computers of everybody who installs that beta, so list only people you trust.
+
 ## Try an individual update
 
 1. Choose a desktop host. In its **Updates** tab select **Import .deck file** and open a signed .deck file. You can also drop the file onto the launcher.

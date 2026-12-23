@@ -25,6 +25,9 @@ const Matches = preload("matches.gd")
 var vault = preload("vault.gd").new()
 var wifi = preload("wifi.gd").new()
 var releases = preload("releases.gd").new()
+var studio = preload("studio.gd").new()
+var door_edit: LineEdit
+var comebacks = 0
 var duel = preload("duel.gd").new()
 var friends = preload("friends.gd").new()
 var party = preload("party.gd").new()
@@ -208,6 +211,10 @@ func _ready():
 		party.voice.muted = wifi.config.get_value("party", "muted", false)
 		if reason != "": chat.toast("Party", reason))
 	selected = wifi.config.get_value("display", "last", "ringside")
+	add_child(studio)
+	studio.setup(wifi.config, vault)
+	studio.changed.connect(func (): if not playing and tab in [0, 9]: refresh())
+	releases.studio = studio
 	add_child(releases)
 	releases.setup(wifi.config, vault)
 	releases.changed.connect(on_change)
@@ -229,13 +236,48 @@ func _ready():
 	refresh()
 	if Lock.there(): lock.ask("open", friends.nickname, friends.pic)
 	if DisplayServer.get_name() != "headless":
-		if wifi.config.get_value("look", "intro", true): intro(false)
+		if wifi.config.get_value("look", "intro", true): intro()
 
-# The start-up animation, or its shorter version on the way back from a game.
-func intro(back: bool):
+# The start-up: the chosen one, or the next of them each time.
+func intro():
 	var boot = preload("boot.gd").new()
-	boot.back = back
+	var all = boot.KINDS.keys()
+	var want = wifi.config.get_value("look", "startup", "")
+	if not want in all:
+		var last = int(wifi.config.get_value("look", "startup_last", -1))
+		want = all[(last + 1) % all.size()]
+		wifi.config.set_value("look", "startup_last", (last + 1) % all.size())
+		Keep.save(wifi.config)
+	boot.kind = want
 	boot.emblem = emblem
+	put_up(boot)
+
+func startup_word() -> String:
+	if not wifi.config.get_value("look", "intro", true): return "Off"
+	return preload("boot.gd").KINDS.get(wifi.config.get_value("look", "startup", ""), "Mix them")
+
+# Mix, each one by name, off. Choosing one shows it.
+func next_startup():
+	var all = [""] + preload("boot.gd").KINDS.keys() + ["off"]
+	var now = wifi.config.get_value("look", "startup", "") if wifi.config.get_value("look", "intro", true) else "off"
+	var next = all[(all.find(now) + 1) % all.size()]
+	wifi.config.set_value("look", "intro", next != "off")
+	wifi.config.set_value("look", "startup", "" if next == "off" else next)
+	Keep.save(wifi.config)
+	refresh()
+	if not next in ["", "off"] and DisplayServer.get_name() != "headless": intro()
+
+# Back from a game: its last picture turns into its case.
+func come_back(shot):
+	var way = preload("comeback.gd").new()
+	way.shot = shot
+	comebacks += 1
+	way.blinds = comebacks % 2 == 0
+	var face = home.faces.get(home.current().get("face", "")) if not way.blinds and home.current().get("key", "") == selected else null
+	if face: way.cover = ImageTexture.create_from_image(face.get_texture().get_image())
+	put_up(way)
+
+func put_up(boot):
 	boot.quiet = muted()
 	home.waiting = true
 	home.entrance = 0.0
@@ -632,6 +674,7 @@ func refresh():
 	if is_instance_valid(code_edit): code_draft = code_edit.text
 	code_edit = null
 	alias_edit = null
+	door_edit = null
 	progress_label = null
 	voice_rings.clear()
 	for n in ui.get_children():
@@ -646,7 +689,6 @@ func refresh():
 	if tab != 0:
 		curtain(0, 80, Color(Look.dark, 0.4))
 		image_at(emblem.get_texture(), 28, 0, 114, 80)
-		heading(150, 12, 400, 56, "CR8V STATION", 28)
 		var back = button(930, 18, 130, 44, "◯  Home", change.bind(0), false, true)
 		face_at(1092, 40, 19, friends.pic, friends.nickname)
 		var mine = link(1066, 14, 52, 52, open_guide)
@@ -663,6 +705,7 @@ func refresh():
 		6: party_page()
 		7: clips_page()
 		8: safe_page()
+		9: studio_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -714,22 +757,25 @@ func favorite():
 
 func library():
 	var favorites = wifi.config.get_value("display", "favorites", [])
-	var ids = vault.installed.keys()
+	var ids = shown_games()
 	ids.sort_custom(func (a, b):
 		if (a in favorites) != (b in favorites): return a in favorites
 		return vault.installed[a].title.naturalnocasecmp_to(vault.installed[b].title) < 0)
-	if not ids.is_empty() and not vault.installed.has(selected): selected = ids[0]
+	if not ids.is_empty() and not selected in ids: selected = ids[0]
 	var list = []
 	for id in ids:
 		var d = vault.installed[id]
 		var pending = wifi.pending.has(id) or releases.offers.has(id)
-		var sub = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(id, "")
+		var base = base_of(id)
+		var beta = d.has("beta")
+		var sub = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(base, "")
+		if beta: sub = "Your changed copy" if d.has("local") else "Beta build   ·   " + str(d.get("branch", "")).to_upper()
 		var st = stats(id)
 		var mins = int(st.seconds / 60)
 		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
 		var buttons = [["play", "Play"]]
 		if party_games().has(id): buttons.append(["together", "Play with party" if party.live() else "Play with friends"])
-		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(id, ICON), titled = ART.has(id), ink = TINTS.get(id, Look.accent), badge = "update" if pending or id in wifi.config.get_value("display", "fresh", []) else "",
+		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else ("update" if pending or id in wifi.config.get_value("display", "fresh", []) else ""),
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
 		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
@@ -754,10 +800,10 @@ func library():
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
-	var list = [["look", "Personalize"], ["safe", "Backup and PIN"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
+	var list = [["look", "Personalize"], ["safe", "Backup and PIN"], ["developer", "Developer"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
 	if desktop():
 		list.append(["screen", "Screen: " + ("Full" if wifi.config.get_value("display", "fullscreen", true) else "Window")])
-		list.append(["exit", "Exit CR8V Station"])
+		list.append(["exit", "Exit"])
 	return list
 
 func home_options(cat_key, item_key):
@@ -803,6 +849,7 @@ func home_option(cat_key, item_key, option):
 			back_to_settings(option)
 		"look": change(5)
 		"safe": change(8)
+		"developer": change(9)
 		"version": change(1)
 		"exit": home.ask_exit.call_deferred()
 		"quit": shut_down()
@@ -823,7 +870,7 @@ func columns() -> Array:
 			continue
 		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
 	var settings = []
-	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", safe = "Yours to keep, on any drive"}
+	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
 	settings[0].pic = friends.pic
 	settings.push_front({title = "Clips", sub = "Watch, copy and set up your clips", act = change.bind(7)})
@@ -883,7 +930,7 @@ func updates():
 	label(143, 221, 770, 56, about, 16, MUTED, false, true)
 	progress_label = label(73, 280, 1127, 38, releases.info, 17, MINT)
 	if releases.restart_ready:
-		focus_target = button(930, 201, 279, 58, "Restart CR8V Station", releases.restart, true)
+		focus_target = button(930, 201, 279, 58, "Restart", releases.restart, true)
 	elif releases.latest != "":
 		var word = "Install" if releases.light or OS.get_name() in ["Android", "Linux"] else "Download"
 		button(930, 201, 279, 58, word + " v" + releases.latest, releases.download_launcher, true).disabled = releases.busy
@@ -901,6 +948,7 @@ func updates():
 		if not ids.has(id) and vault.installed.has(id): ids.append(id)
 	for id in vault.installed:
 		if not ids.has(id): ids.append(id)
+	ids = ids.filter(func (id): return not vault.local.has(id) and (not vault.installed.has(id) or studio.shows(vault.installed[id])))
 	var pages = maxi(1, ceili(ids.size() / 3.0))
 	update_page = clampi(update_page, 0, pages - 1)
 	if ids.is_empty(): label(45, 426, 1170, 79, "Check for updates to find games, or import a signed .deck file.", 20, MUTED)
@@ -913,7 +961,7 @@ func updates():
 		var d = net if online else (lan if lan != null else cur)
 		var y = 401 + i * 88
 		panel(45, y, 1190, 80, PANEL, 6)
-		image_at(ART.get(id, ICON), 57, y + 9, 105, 62)
+		image_at(ART.get(base_of(id), ICON), 57, y + 9, 105, 62)
 		label(183, y + 5, 400, 38, d.title, 20, TEXT, true)
 		if id in recent: badge(330, y + 14, "UPDATED", MINT)
 		var version = "Installed   v" + cur.version + "   ·   Build " + str(cur.build) if cur else "New game"
@@ -942,8 +990,9 @@ func updates():
 # Games several people can play, by the version that brought it.
 func party_games() -> Dictionary:
 	var out = {}
-	for id in vault.installed:
+	for id in shown_games():
 		var d = vault.installed[id]
+		if d.has("local"): continue
 		var s = d.get("seats")
 		if s is Dictionary and s.get("least") is float and s.get("most") is float and s.most >= 2:
 			out[id] = {build = d.sha256, title = d.title, least = clampi(int(s.least), 1, 10), most = clampi(int(s.most), 2, 10), watch = s.get("watch") == true}
@@ -1243,13 +1292,14 @@ func guide_rows(page_now) -> Array:
 		out.append({head = "YOU"})
 		out.append({title = "Name, picture and theme", icon = "star", act = to_page.bind(5)})
 		out.append({title = "Backup and PIN", icon = "settings", act = to_page.bind(8)})
+		if studio.allowed(): out.append({title = "Developer", icon = "download", act = to_page.bind(9)})
 		if Lock.there(): out.append({title = "Lock now", icon = "power", act = lock_now})
 		out.append({title = "Settings", icon = "settings", act = func ():
 			guide.close()
 			if tab != 0: change(0)
 			home.open_settings.call_deferred()})
 		out.append({title = "Go offline" if friends.wanted else "Go online", icon = "wifi", act = go_offline if friends.wanted else friends.enable})
-		out.append({title = "Exit CR8V Station", icon = "power", act = func ():
+		out.append({title = "Exit", icon = "power", act = func ():
 			guide.close()
 			if tab != 0: change(0)
 			home.ask_exit.call_deferred()})
@@ -1403,7 +1453,7 @@ func party_page():
 	panel(910, 98, 325, 430, PANEL, 14)
 	if lobby_game != "":
 		var info = games_now[lobby_game]
-		art(ART.get(lobby_game, ICON), 922, 110, 301, 170, 10)
+		art(ART.get(base_of(lobby_game), ICON), 922, 110, 301, 170, 10)
 		if games_now.size() > 1 and boss and not table.on():
 			for way in [-1, 1]: button(930 if way < 0 else 1171, 172, 44, 44, "‹" if way < 0 else "›", hold_spot.bind(930 if way < 0 else 1171, 172, next_game.bind(way)))
 		heading(926, 288, 300, 42, info.title.to_upper(), 30)
@@ -1477,6 +1527,141 @@ func avoid(peer):
 	guide.close()
 	party.leave()
 	chat.toast("Quick play", "You won’t be matched with them again.")
+
+# ---- Developer -------------------------------------------------------------
+# Beta builds and copies to edit. studio.gd does the work.
+
+# The game a beta or a changed copy belongs to; any other game is its own.
+func base_of(id) -> String:
+	return studio.base_of(vault.installed[id]) if vault.installed.has(id) else str(id).get_slice("__", 0)
+
+func shown_games() -> Array:
+	return vault.installed.keys().filter(func (id): return studio.shows(vault.installed[id]))
+
+func studio_page():
+	heading(45, 94, 900, 65, "DEVELOPER", 42)
+	var who = studio.person()
+	var line = studio.word
+	if line == "": line = ("Signed in as " + str(who.get("name", ""))) if not who.is_empty() else "Try games before they are out, and make your own changes to them."
+	label(46, 158, 1190, 42, line, 18, MINT if studio.word != "" else MUTED)
+	if not studio.allowed(): return studio_door()
+	if studio.asking != "": return studio_question()
+	panel(45, 216, 700, 542, PANEL, 14)
+	panel(765, 216, 470, 542, PANEL, 14)
+	badge(74, 238, "BETA BUILDS")
+	var list = studio.listed()
+	var pages = maxi(1, ceili(list.size() / 4.0))
+	studio.page = clampi(studio.page, 0, pages - 1)
+	if list.is_empty(): label(74, 280, 640, 110, "Nothing to try right now. New betas show up here by themselves, next to the games everybody has.", 19, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	for i in mini(4, list.size() - studio.page * 4):
+		var d = list[studio.page * 4 + i]
+		var cur = vault.installed.get(d.id)
+		var y = 272 + i * 100
+		label(74, y, 400, 34, d.title, 21, TEXT, true)
+		label(74, y + 34, 400, 48, "v" + d.version + ("   ·   " + d.notes if d.notes != "" else ""), 15, MUTED, false, true)
+		if cur == null or vault.newer(d):
+			var got = button(486, y + 14, 230, 52, "Update" if cur else "Install   ·   " + String.humanize_size(d.size), studio_get.bind(d), true)
+			got.disabled = releases.busy
+			if focus_target == null: focus_target = got
+		else:
+			var play = button(486, y + 14, 112, 52, "Play", studio_play.bind(d.id), true)
+			if focus_target == null: focus_target = play
+			button(606, y + 14, 110, 52, "Sure?" if confirm_id == d.id else "Remove", studio_remove.bind(d.id))
+	button(74, 690, 230, 48, "Checking…" if releases.busy else "Check now", releases.check).disabled = releases.busy
+	if pages > 1: button(486, 690, 230, 48, "Page %d of %d" % [studio.page + 1, pages], func ():
+		studio.page = (studio.page + 1) % pages
+		refresh())
+	badge(794, 238, "MAKE CHANGES")
+	var dialog = DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) or not OS.has_feature("mobile")
+	var games = studio.workable()
+	if not studio.pick in games: studio.pick = games[0] if not games.is_empty() else ""
+	if studio.pick != "":
+		var g = vault.installed[studio.pick]
+		var turn = button(794, 270, 412, 48, g.title + "   v" + g.version + ("   ▸" if games.size() > 1 else ""), func ():
+			studio.pick = games[(games.find(studio.pick) + 1) % games.size()]
+			refresh())
+		turn.disabled = games.size() < 2
+		var give = button(794, 328, 412, 54, "Get an editable copy…", pick_place.bind("out"), true)
+		give.disabled = not dialog
+		if focus_target == null: focus_target = give
+	button(794, 392, 412, 54, "Open a changed copy…", pick_place.bind("folder")).disabled = not dialog
+	button(794, 456, 412, 54, "Open a zip somebody sent…", pick_place.bind("zip")).disabled = not dialog
+	if studio.copy != "" and not vault.local.is_empty():
+		var id = vault.local.keys()[0]
+		label(794, 520, 412, 30, vault.local[id].title + "   ·   " + studio.copy.get_file(), 16, MINT)
+		button(794, 554, 200, 50, "Play it", studio_play.bind(id))
+		button(1006, 554, 200, 50, "Save as one file…", pick_place.bind("save"))
+		button(794, 614, 412, 48, "Take it off the home screen", studio.forget_copy)
+	else: label(794, 520, 412, 150, "An editable copy is a normal Godot project. Change what you like, open it here, and it sits beside the real game.", 17, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	button(794, 690, 412, 48, "Turn developer access off", studio.turn.bind(false))
+
+func studio_door():
+	panel(45, 216, 700, 330, PANEL, 14)
+	if studio.open_door():
+		badge(74, 238, "BETA BUILDS")
+		label(74, 268, 640, 130, "Betas are games before they are finished. They sit beside the ones you have and keep their own saves, so nothing you have can break.", 19, TEXT, false, true)
+		focus_target = button(74, 430, 300, 58, "Turn on", studio.turn.bind(true), true)
+		return
+	badge(74, 238, "DEVELOPER CODE")
+	label(74, 268, 640, 70, "Type the code you were given. It stays on this device.", 19, TEXT, false, true)
+	door_edit = edit(74, 350, 640, "XXXX-XXXX-XXXX", "", 64)
+	door_edit.secret = true
+	door_edit.text_submitted.connect(studio.enter)
+	focus_target = button(74, 440, 300, 58, "Checking…" if studio.working else "Unlock", func (): studio.enter(door_edit.text), true)
+	focus_target.disabled = studio.working
+
+func studio_question():
+	var d = studio.look(studio.asking)
+	panel(45, 216, 860, 400, PANEL, 14)
+	badge(74, 238, "OPEN THIS COPY?")
+	label(74, 268, 800, 44, str(d.get("title", "")) + "   v" + str(d.get("version", "")), 26, TEXT, true)
+	label(74, 312, 800, 40, studio.asking, 16, MUTED)
+	label(74, 360, 800, 110, "A game is a program. This one is not checked or signed, so it could do anything on this computer that you can. Open it only if you made it or trust the person who did.", 19, TEXT, false, true)
+	button(74, 500, 300, 58, "Yes, open it", studio.accept_copy)
+	focus_target = button(390, 500, 300, 58, "No", func ():
+		studio.asking = ""
+		refresh(), true)
+
+func studio_get(d):
+	releases.offers[d.id] = d
+	releases.get_game(d.id)
+
+func studio_play(id):
+	if not vault.installed.has(id): return
+	select(id)
+	launch()
+
+func studio_remove(id):
+	if confirm_id != id: confirm_id = id
+	else:
+		confirm_id = ""
+		vault.rollback(id)
+	refresh()
+
+func pick_place(what):
+	picker = FileDialog.new()
+	picker.file_mode = {save = FileDialog.FILE_MODE_SAVE_FILE, zip = FileDialog.FILE_MODE_OPEN_FILE}.get(what, FileDialog.FILE_MODE_OPEN_DIR)
+	picker.access = FileDialog.ACCESS_FILESYSTEM
+	picker.title = {out = "Where should your copy go?", folder = "Choose the folder of the changed game", zip = "Choose the zip", save = "Save your changed game"}[what]
+	if what in ["zip", "save"]: picker.add_filter("*.zip", "Changed game")
+	if what == "save": picker.current_file = studio.copy.get_file() + ".zip"
+	picker.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	picker.use_native_dialog = true
+	add_child(picker)
+	var chosen = func (path):
+		picker.queue_free()
+		match what:
+			"out":
+				var folder = studio.hand_out(studio.pick, path)
+				if folder != "":
+					studio.say("Your copy is in " + folder)
+					OS.shell_open(folder)
+			"save": studio.save_copy(path)
+			_: studio.bring_in(path)
+	picker.file_selected.connect(chosen)
+	picker.dir_selected.connect(chosen)
+	picker.canceled.connect(picker.queue_free)
+	picker.popup_centered_ratio(0.8)
 
 # ---- Backup and PIN --------------------------------------------------------
 
@@ -1738,8 +1923,8 @@ func personalize():
 		if i == 0: focus_target = b
 	if not OS.has_feature("mobile"): button(186, 578, 172, 52, "Your own…", choose_picture).add_theme_font_size_override("font_size", 17)
 	label(66, 640, 352, 58, "Your own picture is made small on this device and only sent to friends you accepted.", 15, MUTED, false, true)
-	button(66, 700, 168, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 16)
-	button(246, 700, 170, 46, "Start-up: " + ("On" if wifi.config.get_value("look", "intro", true) else "Off"), flip_look.bind("intro")).add_theme_font_size_override("font_size", 16)
+	button(66, 700, 124, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 16)
+	button(198, 700, 220, 46, "Start-up: " + startup_word(), next_startup).add_theme_font_size_override("font_size", 16)
 	# What it looks like.
 	badge(462, 169, "THEME")
 	for i in Look.THEMES.size():
@@ -2252,12 +2437,12 @@ func launch():
 	if DisplayServer.get_name() != "headless":
 		splash = preload("launch.gd").new()
 		splash.quiet = muted()
-		splash.cover = ART.get(selected, ICON)
-		splash.ink = TINTS.get(selected, Look.accent)
+		splash.cover = ART.get(base_of(selected), ICON)
+		splash.ink = TINTS.get(base_of(selected), Look.accent)
 		var face = home.faces.get(home.current().get("face", ""))
 		if face and home.current().key == selected: splash.case_face = ImageTexture.create_from_image(face.get_texture().get_image())
 		splash.title = vault.installed[selected].title
-		splash.line = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(selected, "")
+		splash.line = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(base_of(selected), "")
 		add_child(splash)
 	call_deferred("start_game")
 
@@ -2299,7 +2484,7 @@ func start_game():
 	Engine.max_fps = 60
 	add_child(game)
 	move_child(ears, -1)
-	if selected in ["ringside", "ringside_i"] and low:
+	if base_of(selected) in ["ringside", "ringside_i"] and low:
 		game.perf.level = 5
 		game.perf.ceiling = 5
 		game.perf.apply()
@@ -2308,8 +2493,8 @@ func start_game():
 	add_child(overlay)
 	pad = preload("pad.gd").new()
 	pad.game = game
-	pad.ring = selected in ["ringside", "ringside_i"]
-	pad.with_touch = selected in ART
+	pad.ring = base_of(selected) in ["ringside", "ringside_i"]
+	pad.with_touch = base_of(selected) in ART
 	pad.leave.connect(leave)
 	pad.duel = table
 	pad.talk.connect(strip.open)
@@ -2339,6 +2524,10 @@ func leave():
 	call_deferred("finish_game")
 
 func finish_game():
+	var shot = null
+	if DisplayServer.get_name() != "headless":
+		var image = get_viewport().get_texture().get_image()
+		if image: shot = ImageTexture.create_from_image(image)
 	clips.stop()
 	guide.close()
 	count_time()
@@ -2355,7 +2544,7 @@ func finish_game():
 	ui.show()
 	refresh()
 	if DisplayServer.get_name() == "headless": home.enter()
-	else: intro(true)
+	else: come_back(shot)
 
 func count_time():
 	var st := stats(selected)

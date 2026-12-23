@@ -56,7 +56,7 @@ func _draw():
 	draw_rect(Rect2(20, 49, 334, 3), tile.get("ink", Look.accent))
 	var logo: Texture2D = preload("logo_white.png")
 	draw_texture_rect(logo, Rect2(30, 14, 46, 46.0*logo.get_height()/logo.get_width()), false)
-	draw_string(display, Vector2(150, 37), "CR8V STATION", HORIZONTAL_ALIGNMENT_RIGHT, 194, 25, Color.WHITE)
+	draw_string(display, Vector2(150, 37), "CR8V GAMES", HORIZONTAL_ALIGNMENT_RIGHT, 194, 25, Color.WHITE)
 	# Clear plastic over it all: a soft edge and one long reflection.
 	draw_rect(sleeve, Color(1, 1, 1, 0.16), false, 1.5)
 	draw_polygon(PackedVector2Array([Vector2(20, 6), Vector2(150, 6), Vector2(20, 250)]), PackedColorArray([Color(1, 1, 1, 0.13), Color(1, 1, 1, 0.02), Color(1, 1, 1, 0.0)]))
@@ -65,4 +65,4 @@ func _draw():
 		tag.bg_color = Color("ffd23f")
 		tag.set_corner_radius_all(15)
 		draw_style_box(tag, Rect2(266, 64, 76, 30))
-		draw_string(display, Vector2(266, 86), "NEW", HORIZONTAL_ALIGNMENT_CENTER, 76, 20, Color("20160a"))
+		draw_string(display, Vector2(266, 86), {update = "NEW"}.get(tile.badge, str(tile.badge)), HORIZONTAL_ALIGNMENT_CENTER, 76, 20, Color("20160a"))

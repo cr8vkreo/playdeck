@@ -266,7 +266,7 @@ func parties():
 	pt.set_muted(was)
 	await tap(JOY_BUTTON_DPAD_LEFT)
 	await tap(JOY_BUTTON_A)
-	check(lib.guide.showing and not lib.strip.showing and lib.guide.rows[0].head.begins_with("PARTY"),"its last button opens friends and party")
+	check(lib.guide.showing and not lib.strip.showing and lib.guide.rows.any(func (r): return str(r.get("head","")).begins_with("PARTY")),"its last button opens friends and party")
 	await tap(JOY_BUTTON_B)
 	check(not lib.guide.showing and lib.playing,"Circle closes only that")
 	await tap(JOY_BUTTON_BACK)
