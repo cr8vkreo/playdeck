@@ -146,6 +146,7 @@ func run():
 	await prizes()
 	await avatar()
 	await strangers()
+	await accounts()
 	waiting_update()
 	await parties()
 	await clip_checks()
@@ -261,6 +262,49 @@ func strangers():
 	check(lib.net_state().known and lib.settings_buttons().any(func (r): return r[0]=="hide"),"with one there is nothing to warn about")
 	lib.relay.accept("")
 	lib.change(0)
+
+# The account page is there only when there is a place for accounts.
+func accounts():
+	var a=lib.account
+	check(not a.exists() and not lib.settings_buttons().any(func (r): return r[0]=="account") and not lib.guide_rows("").any(func (r): return r.get("title","")=="Account"),"without a service nobody sees accounts")
+	a.server={url="http://127.0.0.1:1",key="x"}
+	check(lib.settings_buttons().any(func (r): return r[0]=="account") and lib.guide_rows("").any(func (r): return r.get("title","")=="Account"),"with one they do")
+	a.choice={device="Mac",at="2026-01-01 10:00",version=2}
+	for stage in ["start","new","code","forgot","pass","pick","drop","in"]:
+		a.stage=stage
+		lib.change(12)
+		await process_frame
+		check(lib.ui.get_children().any(func (n): return n is Button and not n.disabled),"account page: "+stage)
+	a.stage="start"
+	lib.change(12)
+	await process_frame
+	await process_frame
+	var mail=lib.ui.get_node("Email")
+	mail.grab_focus()
+	await press_pad(JOY_BUTTON_A)
+	check(lib.typer.visible,"X on a field opens letters for the pad")
+	await press_pad(JOY_BUTTON_A)
+	await press_pad(JOY_BUTTON_DPAD_RIGHT)
+	await press_pad(JOY_BUTTON_A)
+	await press_pad(JOY_BUTTON_LEFT_SHOULDER)
+	await press_pad(JOY_BUTTON_DPAD_DOWN)
+	await press_pad(JOY_BUTTON_A)
+	check(mail.text=="qwS","and types: "+mail.text)
+	await press_pad(JOY_BUTTON_X)
+	check(mail.text=="qw","and rubs out")
+	await press_pad(JOY_BUTTON_B)
+	check(not lib.typer.visible and lib.tab==12,"B puts them away and stays on the page")
+	a.server={}
+	a.word=""
+	lib.change(0)
+
+func press_pad(button):
+	for down in [true,false]:
+		var e=InputEventJoypadButton.new()
+		e.button_index=button
+		e.pressed=down
+		Input.parse_input_event(e)
+		await process_frame
 
 # A launcher that stays open says that a new version waits, and takes it when
 # nobody is there.

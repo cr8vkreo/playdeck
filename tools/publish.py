@@ -99,7 +99,7 @@ if not args.launcher and hashlib.sha256(launcher.encode()).hexdigest() == (
     changes.insert(0, ('Android', None, meta["version"], 'ATOTO installer added to the existing release.'))
 
 # Betas and developer access are the business of betas.py.
-kept = {k: old[k] for k in ('beta', 'access', 'relay') if k in old}
+kept = {k: old[k] for k in ('beta', 'access', 'relay', 'accounts') if k in old}
 feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher, **kept}, indent=1) + '\n')
 print(feed_path)
 

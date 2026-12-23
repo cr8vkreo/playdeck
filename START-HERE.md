@@ -38,6 +38,10 @@ Both devices simulate the fight. The connection check selects the countdown coor
 
 Connections are encrypted. Without a relay they go directly between you, and everybody in a party may see your IP address (see Hiding IP addresses). The introduction needs the internet, also on the same Wi-Fi (see Friends). Some routers and mobile networks block direct connections.
 
+### Player accounts
+
+Optional: an email, a password that can be set anew, and saves that follow the player. Off until you set it up once, see `ACCOUNTS.md`.
+
 ### Hiding IP addresses
 
 A VPN hides somebody from the whole internet and has to be installed by every player. What a game needs is smaller: a **relay** between the players, so each one only ever sees the relay. CR8V Station has that built in and uses it as soon as there is one:
