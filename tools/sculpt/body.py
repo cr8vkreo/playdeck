@@ -50,15 +50,13 @@ class Body:
         d = cut(d, cone(p, (-.136 * w, .90, 0), (-.158 * c, 1.36, 0), .012, .020), .035)
         if s.belly: d = join(d, egg(p, (.05, 1.0, 0), (.098 * w, .135, .128 * w)), .07)
         d = join(d, egg(q, (.010, 1.0, .098 * w), (.066, .085, .040)), .05)
-        # Stomach: three rows in two columns.
-        depth = (.094 if not s.belly else .119) * w
-        for y, r, x in () if s.belly else ((1.138, .036, .012), (1.066, .036, .007), (.994, .036, .001)):
-            d = join(d, box(q, (depth + x - .012, y, .0375), (.026 * k, r - .001, .0365), .020 * k + .001), .010)
+        # Stomach: two long columns. Their rows are cut in by relief().
+        if not s.belly: d = join(d, egg(q, (.070 * w, 1.065, .034), (.030, .135, .037)), .022)
         if s.belly:   # A big stomach: soft creases pressed into the surface instead of blocks.
             on = smooth(.02, .08, p[:, 0]) * smooth(.94, .98, p[:, 1]) * smooth(1.215, 1.17, p[:, 1])
             deep = np.exp(-(p[:, 2] / .010) ** 2)
             for y in (1.03, 1.105, 1.175): deep = np.maximum(deep, np.exp(-((p[:, 1] - y - .10 * q[:, 2] ** 1.5) / .010) ** 2) * smooth(.105, .070, q[:, 2]))
-            d = d + .0055 * on * deep
+            d = d + .0030 * on * deep
         # Traps: a slope from the point of the shoulder that runs out low on the
         # side of the neck, well under the jaw, and a sheet down to the back.
         t = m ** .7
@@ -90,14 +88,14 @@ class Body:
         q = s.half(p); m = s.m; S, E, H = s.sh, s.el, s.ha; u = unit(E - S); L = float(np.linalg.norm(E - S))
         f = unit(H - E); fl = float(np.linalg.norm(H - E)); hinge = unit(np.cross(u, f))
         fro = unit(np.cross(hinge, u)); U = basis(u, fro)     # x to the biceps side
-        d = cone(q, S, E, .062 * m, .050 * m)
+        d = cone(q, S, E, .056 * m, .040 * m)
         d = join(d, egg(q, S + u * .026 + v(-.004, .0, .010), (.090 * m, .106 * m ** .9, .080 * m), basis(u, fro)), .035)
         d = join(d, egg(q, S + u * .120 + v(0, .012, .024), (.058 * m, .100, .046 * m), U), .03)         # its point, down the arm
         d = join(d, egg(q, S + u * (L * .62) + fro * .032 * m, (.050 * m, .092, .056 * m), U), .016)       # biceps
         d = join(d, egg(q, S + u * (L * .55) - fro * .034 * m, (.050 * m, .116, .062 * m), U), .020)       # triceps
         d = join(d, egg(q, E - fro * .012, (.046 * m ** .5, .048, .050 * m ** .5), U), .035)
         V = basis(f, hinge)
-        o = cone(q, E, H, .052 * m, .040 * m ** .5)
+        o = cone(q, E, H, .046 * m, .033 * m ** .5)
         o = join(o, egg(q, E + f * (fl * .27) - hinge * .026 * m, (.046 * m, .108, .050 * m), V), .035)
         o = join(o, egg(q, E + f * (fl * .30) + hinge * .024 * m, (.044 * m, .104, .048 * m), V), .035)
         return join(d, o, .03)
@@ -115,7 +113,87 @@ class Body:
         o = join(o, egg(q, K + v(.030, .004, 0), (.026, .036, .031)), .022)
         o = join(o, egg(q, K + f * (al * .30) - v(.027, 0, -.013) * l, (.050 * l, .098, .043 * l), V), .02)
         o = join(o, egg(q, K + f * (al * .27) - v(.024, 0, .017) * l, (.047 * l, .090, .037 * l), V), .02)
+        # The sock is one size: the calf ends above it.
+        c = p[:, 1] - .360; w = np.hypot(q[:, 0] - A[0] + .013, q[:, 2] - A[2] + .008) - .0545 - .9 * np.maximum(0, c)
+        o = np.where(c < .05, common(o, w, .012), o)
         return join(d, o, .03)
+
+    # ---- what the relief picture adds: how each muscle parts from the next ------
+    def arm_at(s, p):
+        """Along the upper arm and the forearm (0 to 1 each) and the angle round
+        them: 0 at the biceps, half pi outside, pi at the triceps."""
+        q = s.half(p); u = unit(s.el - s.sh); f = unit(s.ha - s.el); hinge = unit(np.cross(u, f)); L, M = float(np.linalg.norm(s.el - s.sh)), float(np.linalg.norm(s.ha - s.el))
+        if hinge[2] < 0: hinge = -hinge
+        d = q - s.sh; e = q - s.el; fu, ff = np.cross(hinge, u), np.cross(hinge, f); fu = fu * np.sign(fu[0]); ff = ff * np.sign(fu @ ff)
+        return d @ u / L, np.arctan2(d @ hinge, d @ fu), e @ f / M, np.arctan2(e @ hinge, e @ ff)
+
+    def relief(s, p):
+        """Height over the plain skin, in metres. The body has few triangles, so
+        this is only ever seen as light and shadow."""
+        q = s.half(p); x, y, z = p[:, 0], p[:, 1], q[:, 2]; k = s.cutup; w = s.waist; g = s.wide
+        arm = s.arm(p); on = smooth(.012, .030, arm - s.torso(p)); front = smooth(-.01, .03, x) * on; back = smooth(.0, -.04, x) * on
+        o = np.zeros(len(p), F)
+        def cut_(pts, wide, deep, mask, ends=.012):
+            """A groove along points given as (height, distance from the middle)."""
+            best = np.full(len(p), 9., F)
+            for (a, b), (c, d) in zip(pts, pts[1:]):
+                n = max(1e-9, (c - a) ** 2 + (d - b) ** 2); t = np.clip(((y - a) * (c - a) + (z - b) * (d - b)) / n, 0, 1)
+                best = np.minimum(best, np.hypot(y - a - t * (c - a), z - b - t * (d - b)))
+            return -deep * np.exp(-(best / wide) ** 2) * mask
+        def rise(cy, cz, ry, rz, high, mask): return high * np.exp(-((y - cy) / ry) ** 2 - ((z - cz) / rz) ** 2) * mask
+        if not s.belly:
+            col = .064 * w
+            o += cut_([(1.205, 0), (.925, 0)], .0065, .0032, front)
+            o += cut_([(1.178, col * .92), (1.10, col * 1.06), (1.02, col * 1.00), (.93, col * .62)], .0150, .0030, front)
+            for a, deep in ((1.166, .0026), (1.106, .0031), (1.044, .0030), (.984, .0020)):
+                o += cut_([(a - .004, .000), (a + .004, col * .45), (a - .003, col * .88)], .0066 + .0040 * smooth(.3, 1., z / col), deep, front * mix(1., .35, smooth(.35, .95, z / col)))
+            for a in (1.136, 1.075, 1.014): o += rise(a, col * .46, .022, col * .42, .0032, front)
+            # The arch of the ribs, the slips of muscle along it, and the flank.
+            o += cut_([(1.196, .020), (1.160, .070), (1.105, .108), (1.060, .130)], .012, .0024, front)
+            turned = np.arctan2(z, x + .02); slips = np.sin((y + .055 * (turned - .9)) * 2 * np.pi / .037)
+            o += .0021 * slips * np.exp(-((turned - 1.06) / .27) ** 2) * smooth(1.045, 1.085, y) * smooth(1.215, 1.175, y) * on
+            o += cut_([(1.000, .150 * w), (.955, .125 * w), (.900, .080 * w)], .011, .0040, smooth(-.03, .02, x) * on)
+        o -= .0060 * np.exp(-(((y - .985) / .0085) ** 2 + (z / .0060) ** 2)) * front
+        if not s.woman:
+            # Chest: where it meets the shoulder, and its lower edge.
+            o += cut_([(1.372, .118 + g * .5), (1.325, .168 + g * .8), (1.262, .196 + g)], .0105, .0034, smooth(-.01, .03, x))
+            o += cut_([(1.385, 0), (1.205, 0)], .0060, .0020, front)
+            o += cut_([(1.200, .012), (1.190, .070), (1.200, .125), (1.236, .176 + g), (1.262, .196 + g)], .0085, .0040, front) + rise(1.222, .090, .020, .060, .0022, front)
+        # Collar bones stand clear of the hollows above and below them.
+        o += .0022 * np.exp(-((y - 1.374 - .10 * z) / .0075) ** 2) * front * smooth(.018, .035, z) * smooth(.165, .12, z)
+        # Back: columns along the spine, blades, the kite of the trapezius and the edge of the lats.
+        o += cut_([(1.37, 0), (.93, 0)], .0090, .0034, back)
+        o += cut_([(1.13, .062 * w), (1.02, .068 * w), (.93, .060 * w)], .012, .0032, back)
+        o += cut_([(1.365, .070), (1.290, .066), (1.215, .078), (1.200, .105)], .0110, .0040, back)
+        o += cut_([(1.212, .100), (1.236, .140), (1.258, .176 + g)], .0095, .0032, back) + cut_([(1.318, .085), (1.336, .135), (1.342, .180 + g)], .0100, .0032, back)
+        o += rise(1.278, .122, .030, .034, .0032, back) + rise(1.085, .036, .070, .020, .0026, back)
+        o += cut_([(1.255, .058), (1.180, .032), (1.110, .008)], .0095, .0028, back) + cut_([(1.165, .112), (1.080, .096), (1.000, .060)], .0110, .0030, back)
+        o *= smooth(.905, .925, y)
+        # Arms.
+        t, a, r, b = s.arm_at(p); limb = smooth(.020, .006, arm); up = limb * smooth(1.04, .98, t); lo = limb * smooth(-.02, .05, r); da = lambda q0, c: np.arctan2(np.sin(q0 - c), np.cos(q0 - c))
+        out = np.abs(da(a, np.pi / 2 + .10)); edge = .56 - .30 * out                        # the shoulder ends in a point outside
+        o -= up * .0046 * np.exp(-((t - edge) / .042) ** 2) * smooth(1.75, 1.35, out) * smooth(.02, .12, t)
+        for c in (.55, 2.15): o -= up * .0024 * np.exp(-(da(a, c) / .13) ** 2) * smooth(.46, .30, t) * smooth(-.12, .04, t)
+        o -= up * .0046 * np.exp(-(da(a, 1.62) / .17) ** 2) * smooth(.48, .60, t) * smooth(1.0, .90, t)           # biceps from triceps, outside
+        o -= up * .0050 * np.exp(-(da(a, -1.50) / .19) ** 2) * smooth(.18, .34, t) * smooth(1.0, .92, t)          # and inside
+        o += up * .0030 * np.exp(-(da(a, .05) / .55) ** 2 - ((t - .66) / .16) ** 2)
+        o -= up * .0034 * np.exp(-(da(a, 2.95) / .15) ** 2) * smooth(.40, .52, t) * smooth(.84, .72, t)           # the two heads of the triceps
+        o -= up * .0036 * np.exp(-((t - .80 + .14 * np.abs(da(a, 2.95))) / .034) ** 2) * smooth(.95, .60, np.abs(da(a, 2.95)))
+        for c, deep, bend in ((.75, .0030, .5), (1.75, .0034, .3), (2.45, .0026, .1), (-1.3, .0026, -.3), (-2.3, .0022, -.2)):
+            o -= lo * deep * np.exp(-(da(b, c - bend * r) / .16) ** 2) * smooth(.10, .20, r) * smooth(.74, .50, r)
+        o -= lo * .0022 * np.exp(-((r - .04) / .035) ** 2) * smooth(1.0, .5, np.abs(da(b, 0)))                     # the fold of the elbow
+        if k > .85:   # Veins: over the biceps and down the forearm.
+            vein = lambda along, round_, c, amp, hz, on_: on_ * .0011 * np.exp(-(da(round_, c + amp * np.sin(along * hz)) * .042 / .0021) ** 2)
+            o += vein(t, a, .38, .12, 9., up * smooth(.44, .52, t)) + vein(r, b, .45, .22, 8., lo * smooth(.04, .1, r)) + vein(r, b, 1.25, .16, 11., lo * smooth(.22, .30, r)) + vein(r, b, -.55, .20, 9., lo * smooth(.12, .2, r))
+        # Legs: the kneecap, the shin and the two heads of the calf.
+        K, A = KNEE, FOOT; n = unit(A - K); e = q - K; h = e @ n; c = np.arctan2(e[:, 2] - h * n[2], e[:, 0] - h * n[0]); leg = smooth(.62, .58, y)
+        ring_ = np.hypot(q[:, 1] - K[1] - .004, q[:, 2] - K[2]); o += leg * smooth(.0, .03, e[:, 0]) * (.0030 * np.exp(-(ring_ / .022) ** 2) - .0034 * np.exp(-((ring_ - .037) / .0085) ** 2))
+        o -= leg * .0040 * np.exp(-(da(c, np.pi) / .16) ** 2) * smooth(.03, .06, h) * smooth(.19, .14, h)
+        o -= leg * .0034 * np.exp(-((h - .185 + .030 * np.abs(np.sin(c))) / .011) ** 2) * smooth(1.5, 2.1, np.abs(c))
+        for c0 in (.62, -.55, 1.55): o -= leg * .0026 * np.exp(-(da(c, c0) / .14) ** 2) * smooth(.03, .07, h) * smooth(.24, .17, h)
+        return (o * k * (.72 if s.woman else 1.)).astype(F)
+
+    def fine(s, p): return s.skin(p) - s.relief(p)
 
     def skin(s, p):
         d = join(s.torso(p), s.neck_(p), .035)

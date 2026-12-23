@@ -17,7 +17,7 @@ def glove(p, fine=False):
         seam = np.abs(length((p - v(-.012, .01, 0)) * v(1, .1, 1)) - .058); a = np.arctan2(p[:, 2], p[:, 0] + .02)
         d = d + .0016 * np.exp(-(np.abs(p[:, 0] - .034) / .0022) ** 2) * (p[:, 2] < .05)
         crease = np.sin(p[:, 1] * 420 + 2.5 * np.sin(a * 3)); d = d - .0007 * crease * smooth(-.045, -.07, p[:, 1])
-        d = d - .0004 * np.sin(p[:, 0] * 260 + np.sin(p[:, 2] * 90) * 2) * np.sin(p[:, 2] * 240 + np.sin(p[:, 1] * 80) * 2)
+        d = d - .0009 * np.sin(p[:, 0] * 52 + 1.3 * np.sin(p[:, 2] * 41)) * np.sin(p[:, 2] * 47 + 1.1 * np.sin(p[:, 1] * 38))     # padding under the leather
     return d
 def loft(profile, n=20, flat=(1, 1), at=(0, 0, 0)):
     """Rings of (y, radius) with uv: u around, v up."""

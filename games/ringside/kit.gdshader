@@ -19,6 +19,7 @@ vec3 tan_(vec3 c) { return pow(c, vec3(1.55)); }   // skin, a touch lighter
 vec3 around(vec3 p, float scale) {
 	return (texture(grain, p.zy * scale).rgb + texture(grain, p.xz * scale).rgb + texture(grain, p.xy * scale).rgb) / 3.0;
 }
+uniform sampler2D pores : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sheet : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float drawn = 1.0;   // 0 for hair and hats, which have no sheet
@@ -27,6 +28,16 @@ varying vec3 trim;
 varying vec3 accent;
 varying float open;
 
+// Which way the relief lies. The compatibility renderer loses the tangents of
+// everything that bends on bones, so they come along as they were at rest and
+// are turned here just like this spot of the surface was.
+varying vec4 lie;
+vec3 turned(vec3 way, vec3 rest_x, vec3 rest_y, vec3 now_x, vec3 now_y) {
+	vec3 a = normalize(rest_x), c = normalize(cross(rest_x, rest_y)), b = cross(c, a);
+	vec3 p = normalize(now_x), r = normalize(cross(now_x, now_y)), q = cross(r, p);
+	return p * dot(a, way) + q * dot(b, way) + r * dot(c, way);
+}
+
 void vertex() {
 	first = COLOR.a > 0.95 ? tan_(COLOR.rgb) : lin(COLOR.rgb);
 	kind = COLOR.a;
@@ -34,9 +45,25 @@ void vertex() {
 	open = CUSTOM0.a;
 	accent = lin(CUSTOM1.rgb);
 	here = CUSTOM2.xyz;
+	lie = CUSTOM3;
+}
+
+// What wet skin and leather reflect: the lamp rig overhead, the glow of the
+// hall and the canvas. Painted, since nothing here is mirrored for real.
+vec3 rig_light(vec3 r, float blur) {
+	vec2 p = r.xz / max(r.y, 0.08);
+	vec2 q = abs(fract(p * vec2(0.55, 0.85) + vec2(0.5, 0.25)) - 0.5);
+	float lamps = smoothstep(0.24 + blur, 0.20 - blur, q.x) * smoothstep(0.17 + blur, 0.13 - blur, q.y) * smoothstep(0.22, 0.60, r.y) * smoothstep(4.0, 1.5, length(p));
+	return vec3(1.0, 0.95, 0.86) * lamps * mix(1.5, 0.75, clamp(blur * 4.0, 0.0, 1.0)) + vec3(0.20, 0.15, 0.13) * smoothstep(-0.10, 0.10, r.y) * smoothstep(0.55, 0.15, r.y) + vec3(0.035, 0.045, 0.065) * smoothstep(0.0, -0.4, r.y);
 }
 
 void fragment() {
+	vec3 along = turned(lie.xyz, dFdx(here), dFdy(here), dFdx(VERTEX), dFdy(VERTEX));
+	along -= NORMAL * dot(along, NORMAL);
+	if (dot(along, along) > 0.01) {
+		TANGENT = normalize(along);
+		BINORMAL = cross(NORMAL, TANGENT) * sign(lie.w);
+	}
 	bool skin = kind > 0.95;
 	bool metal = kind > 0.81 && !skin;
 	bool satin = kind > 0.71 && kind <= 0.81;
@@ -75,6 +102,19 @@ void fragment() {
 		EMISSION = first * 1.3;
 		c = vec3(0.0);
 		SPECULAR = 0.0;
+	}
+	if ((leather || satin) && drawn > 0.5) {
+		vec3 lean = NORMAL_MAP;
+		if (leather && detail > 0.5) {
+			vec3 fine_ = texture(pores, UV2 * 20.0).rgb;
+			lean.rg += (fine_.rg - 0.5) * 0.20;
+			ROUGHNESS += (0.5 - fine_.b) * 0.16;
+			NORMAL_MAP = lean;
+		}
+		vec3 leaning = normalize(NORMAL + TANGENT * (lean.x * 2.0 - 1.0) + BINORMAL * (lean.y * 2.0 - 1.0));
+		vec3 seen = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, leaning), 0.0)).xyz;
+		float graze = pow(1.0 - clamp(dot(leaning, VIEW), 0.0, 1.0), 5.0);
+		EMISSION = rig_light(seen, leather ? 0.05 : 0.14) * (leather ? 0.085 + 0.45 * graze : 0.03 + 0.18 * graze) * ao * ao;
 	}
 	ALBEDO = c;
 }

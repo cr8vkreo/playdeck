@@ -22,8 +22,10 @@ void vertex() {
 	spot = UV * vec2(8.0, 6.0);
 }
 void fragment() {
-	if (texture(cut, UV).r < 0.5) discard;
-	vec3 c = texture(sheet, UV).rgb * COLOR.rgb;
+	// A long lens on the ring: the seats are out of focus and stay in the dark.
+	if (texture(cut, UV, 0.7).r < 0.5) discard;
+	vec3 c = texture(sheet, UV, 1.7).rgb * COLOR.rgb;
+	c = mix(vec3(dot(c, vec3(0.30, 0.59, 0.11))), c, 0.66) * vec3(0.60, 0.59, 0.66);
 	vec2 q = fract(spot) - vec2(0.5, 0.42);
 	c += pop * vec3(1.0, 0.98, 0.92) * (smoothstep(0.10, 0.03, length(q)) * 2.0 + 0.10);
 	ALBEDO = c;

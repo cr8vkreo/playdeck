@@ -13,6 +13,11 @@ class Shirt:
         if s.k == 'tee': d = join(d, np.maximum(join(b.arm(p) - .015, cone(q, b.sh, b.sh + u * .20, .098 * b.m, .088 * b.m), .03), t - .60), .035)
         if fine:
             a = np.arctan2(p[:, 2], p[:, 0]); d = d - .0035 * np.sin(a * 7 + 3 * np.sin(y * 11)) * smooth(1.12, .92, y) - .0026 * np.sin((q[:, 2] - y) * 62 + p[:, 0] * 20) * np.exp(-((q[:, 2] - .16) / .06) ** 2) * smooth(1.15, 1.25, y)
+            # Folds: pulled down and in from the armpits, slack above the hem, rings on the sleeves.
+            crease = lambda k: (1 - np.abs(np.sin(k))) ** 2.2; r = np.hypot(q[:, 2] - .165, 1.300 - y); way = np.arctan2(.165 - q[:, 2], 1.300 - y); trunk = smooth(1.31, 1.27, y)
+            d = d - .0046 * crease(way * 4.2 + .6 + 7 * r) * np.exp(-((r - .10) / .09) ** 2) * trunk
+            d = d - .0040 * crease(y * 38 + 1.5 * np.sin(a * 2 + 1) + a * .8) * smooth(1.06, .95, y) * smooth(.845, .875, y)
+            if s.k == 'tee': d = d - .0030 * crease(t * 11 + 1.2 * q[:, 0] * 20) * smooth(.18, .30, t) * smooth(.60, .52, t)
         return d
     def neckline(s, p):
         """Below zero inside the hole for the neck: a crew neck, or a wider one."""

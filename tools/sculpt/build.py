@@ -64,7 +64,7 @@ def both(P, N, Tn, Tw, idx):
 
 # ---- the skin of the bodies ----------------------------------------------------
 def half_body(base):
-    B = FRAMES[base]; p, t = shell(B.skin, (-.25, 0, 0), (.30, 1.70, .75), .006); keep = np.ones(len(t), bool); p, t = tidy.thin(p, t, 2850)
+    B = FRAMES[base]; p, t = shell(B.skin, (-.25, 0, 0), (.30, 1.70, .75), .006); keep = np.ones(len(t), bool); p, t = tidy.thin(p, t, 4100)
     from collections import Counter
     c = Counter(); e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
     for a in map(tuple, e.tolist()): c[a] += 1
@@ -109,8 +109,11 @@ def ink(p, B):
     sleeve = lines * on * smooth(.02, .08, k) * smooth(1.62, 1.56, k) ; bands = on * np.maximum(line(t - .50, .030, .006), np.maximum(line(t - .60, .010, .005), line(t - .40, .010, .005)))
     y, z, x = p[:, 1], q[:, 2], p[:, 0]; r = np.sqrt((z - .02) ** 2 + (y - 1.33) ** 2); wing = np.sin(np.arctan2(y - 1.20, z + .01) * 15) * smooth(.045, .06, np.hypot(y - 1.20, z)) * smooth(.175, .15, np.hypot(y - 1.20, z)); chest = (x > .02) * (y > 1.19) * w(np.maximum(wing - .1, 0)) * ~on * (z < .18)
     return sleeve, chest, bands
+GRAIN = 768      # texels a side for each body in the relief sheet
 def bake_body(args):
-    name, P, N, uv, idx, Tn, Tw = args; B = FRAMES[name]; c = Cell(P, N, uv, idx, (512, 512), Tn, Tw); x, y, q, g = c.normal(B.skin); s = np.maximum(smooth(1.420, 1.450, c.p[:, 1] + dip(c.p[:, 0] - HEAD[0])), smooth(.0060, .0015, np.abs(c.p[:, 2]))); return name, c.image(x * (1 - s) + .5 * s, y * (1 - s) + .5 * s, s + (1 - s) * shade(B.skin, q, g, .06), empty=(128, 128, 255))
+    name, P, N, uv, idx, Tn, Tw = args; B = FRAMES[name]; c = Cell(P, N, uv, idx, (GRAIN, GRAIN), Tn, Tw); x, y, q, g = c.normal(B.fine, B.skin)
+    # Flat where the neck of the head takes over. Across the middle both halves share a picture, so only the ambient shade may differ from flat there.
+    s = smooth(1.420, 1.450, c.p[:, 1] + dip(c.p[:, 0] - HEAD[0])); e = np.maximum(s, smooth(.0024, .0006, np.abs(c.p[:, 2]))); ao = np.minimum(shade(B.skin, q, slope(B.skin, q), .06), .35 + .65 * shade(B.fine, q - g * B.fine(q)[:, None], g, .018)); return name, c.image(x * (1 - e) + .5 * e, y * (1 - e) + .5 * e, s + (1 - s) * ao, empty=(128, 128, 255))
 
 # ---- trunks --------------------------------------------------------------------
 DESIGNS = ['plain', 'stripe', 'two_tone', 'flames', 'stars', 'checked', 'split', 'bolt']
@@ -155,7 +158,7 @@ def patch(f_at):
         for c in range(4): i, j, x, y = r * 5 + c, r * 5 + c + 1, (r + 1) * 5 + c, (r + 1) * 5 + c + 1; t += [(i, x, j), (j, x, y)]
     return P, np.array(t, np.int32), np.stack([1 - np.tile(np.linspace(0, 1, 5), 4), 1 - np.repeat(np.linspace(0, 1, 4), 5)], 1).astype(F)
 def bake_shirt(args):
-    kind, base, P, N, uv, idx, Tn, Tw = args; S = shirts.Shirt(FRAMES[base], kind); c = Cell(P, N, uv, idx, (512, 512), Tn, Tw); x, y, q, g = c.normal(lambda p: S.f(p, True), S.f); ao = .45 + .55 * shade(S.f, q, g, .05); x, y = .5 + (x - .5) * .7, .5 + (y - .5) * .7; p = c.p; e = lambda d: smooth(-.0014, .0014, d); b = S.b; u = unit(b.el - b.sh); t = (b.half(p) - b.sh) @ u / .33
+    kind, base, P, N, uv, idx, Tn, Tw = args; S = shirts.Shirt(FRAMES[base], kind); c = Cell(P, N, uv, idx, (512, 512), Tn, Tw); x, y, q, g = c.normal(lambda p: S.f(p, True), S.f); ao = .45 + .55 * shade(S.f, q, g, .05); x, y = .5 + (x - .5) * .9, .5 + (y - .5) * .9; p = c.p; e = lambda d: smooth(-.0014, .0014, d); b = S.b; u = unit(b.el - b.sh); t = (b.half(p) - b.sh) @ u / .33
     trim = np.maximum(e(S.HEM + .012 - p[:, 1]), e(t - .565) * (np.abs(p[:, 2]) > .30) if kind == 'tee' else e(.0035 - np.abs(p[:, 2])) * (p[:, 0] > 0) * (p[:, 1] < 1.33)); trim = np.maximum(trim, e(.015 - S.neckline(p))); inside = S.outer(p) < -.004
     return kind, c.image(x, y, 0 * x + 1, empty=(128, 128, 255)), c.image(trim * ~inside, 0 * trim, ao * np.where(inside, .5, 1))
 CURL = 384
@@ -313,8 +316,8 @@ def main(out):
     t = words('RINGSIDE', 220, (256, 160), False, .12); yy, xx = np.mgrid[0:160, 0:256]; edge = np.minimum(np.minimum(xx, 255 - xx), np.minimum(yy, 159 - yy)); b = np.clip((15 - edge) / 2, 0, 1); paste(M, np.stack([b, t * (1 - b), np.ones_like(b)], -1) * 255, 1024, 1536)
     fat, let = emblem(); im = np.stack([np.clip(fat - let, 0, 1), let, 0 * let + 1], -1)[::2, ::2] * 255; paste(M, im, 1280, 1536)
     R[-8:, -8:] = (128, 128, 255)
-    BN = np.zeros(((len(FRAMES) + 3) // 4 * 512, 2048, 3), F); BN[:] = (128, 128, 255)
-    for i, (name, img) in enumerate(baked): paste(BN, img, i % 4 * 512, i // 4 * 512)
+    BN = np.zeros(((len(FRAMES) + 3) // 4 * GRAIN, 4 * GRAIN, 3), F); BN[:] = (128, 128, 255)
+    for i, (name, img) in enumerate(baked): paste(BN, img, i % 4 * GRAIN, i // 4 * GRAIN)
     H['rest'] = {n: [[round(float(x), 5) for x in j] for j in [HIP, CHEST, HEAD] + [q * f for f in (v(1, 1, -1), v(1, 1, 1)) for q in (B_.sh, B_.el, B_.ha, THIGH, KNEE, FOOT)]] for n, B_ in FRAMES.items()}; H['order'] = [n for n, _ in ALL]; H['designs'] = DESIGNS
     jpg(out, 'kit', M, 86); jpg(out, 'kit_relief', R, 92, True); jpg(out, 'body_relief', BN, 91, True); jpg(out, 'body_marks', BM, 86); jpg(out, 'hair_relief', HN, 84, True); K.write(os.path.join(out, 'flesh.txt')); say('done', sum(os.path.getsize(os.path.join(out, x)) for x in os.listdir(out)))
 import robot

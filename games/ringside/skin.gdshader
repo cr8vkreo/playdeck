@@ -19,6 +19,7 @@ vec3 tan_(vec3 c) { return pow(c, vec3(1.55)); }   // skin, a touch lighter
 vec3 around(vec3 p, float scale) {
 	return (texture(grain, p.zy * scale).rgb + texture(grain, p.xz * scale).rgb + texture(grain, p.xy * scale).rgb) / 3.0;
 }
+uniform sampler2D pores : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler2D inks : hint_default_black, filter_linear_mipmap_anisotropic;
 varying vec3 first;
@@ -26,6 +27,16 @@ varying vec3 top;
 varying float top_kind;
 varying vec3 ink;
 varying float front;
+
+// Which way the relief lies. The compatibility renderer loses the tangents of
+// everything that bends on bones, so they come along as they were at rest and
+// are turned here just like this spot of the surface was.
+varying vec4 lie;
+vec3 turned(vec3 way, vec3 rest_x, vec3 rest_y, vec3 now_x, vec3 now_y) {
+	vec3 a = normalize(rest_x), c = normalize(cross(rest_x, rest_y)), b = cross(c, a);
+	vec3 p = normalize(now_x), r = normalize(cross(now_x, now_y)), q = cross(r, p);
+	return p * dot(a, way) + q * dot(b, way) + r * dot(c, way);
+}
 
 void vertex() {
 	first = COLOR.a > 0.9 ? tan_(COLOR.rgb) : lin(COLOR.rgb);
@@ -35,6 +46,7 @@ void vertex() {
 	ink = CUSTOM1.rgb;
 	front = CUSTOM1.a;
 	here = CUSTOM2.xyz;
+	lie = CUSTOM3;
 }
 
 // How far inside a painted top a spot of skin lies, in metres: `what` 0.3 a tank
@@ -53,6 +65,21 @@ float garment(float what, vec3 p) {
 	return min(min(neck, hole - side), p.y - (sport ? 1.128 : 0.80));
 }
 
+// What wet skin and leather reflect: the lamp rig overhead, the glow of the
+// hall and the canvas. Painted, since nothing here is mirrored for real.
+vec3 rig_light(vec3 r, float blur) {
+	vec2 p = r.xz / max(r.y, 0.08);
+	vec2 q = abs(fract(p * vec2(0.55, 0.85) + vec2(0.5, 0.25)) - 0.5);
+	float lamps = smoothstep(0.24 + blur, 0.20 - blur, q.x) * smoothstep(0.17 + blur, 0.13 - blur, q.y) * smoothstep(0.22, 0.60, r.y) * smoothstep(4.0, 1.5, length(p));
+	return vec3(1.0, 0.95, 0.86) * lamps * mix(1.5, 0.75, clamp(blur * 4.0, 0.0, 1.0)) + vec3(0.20, 0.15, 0.13) * smoothstep(-0.10, 0.10, r.y) * smoothstep(0.55, 0.15, r.y) + vec3(0.035, 0.045, 0.065) * smoothstep(0.0, -0.4, r.y);
+}
+// Living skin is uneven: blood shows in patches, and no tone is one flat colour.
+vec3 alive(vec3 c, float patches, float fine_) {
+	float grey = dot(c, vec3(0.30, 0.59, 0.11));
+	c = mix(vec3(grey), c, 0.93);
+	c *= mix(vec3(1.05, 0.955, 0.93), vec3(0.955, 1.01, 1.0), smoothstep(0.35, 0.65, patches));
+	return c * (0.88 + 0.24 * fine_);
+}
 // One drop per square, some of them with a short run below.
 float drops(vec2 p, float share) {
 	vec2 cell = floor(p);
@@ -64,9 +91,16 @@ float drops(vec2 p, float share) {
 }
 
 void fragment() {
+	vec3 along = turned(lie.xyz, dFdx(here), dFdy(here), dFdx(VERTEX), dFdy(VERTEX));
+	along -= NORMAL * dot(along, NORMAL);
+	if (dot(along, along) > 0.01) {
+		TANGENT = normalize(along);
+		BINORMAL = cross(NORMAL, TANGENT) * sign(lie.w);
+	}
 	vec3 r = texture(relief, UV).rgb;
 	float ao = r.b;
-	NORMAL_MAP = vec3(r.rg, 1.0);
+	vec3 pore = detail > 0.5 ? texture(pores, UV * vec2(88.0, 66.0)).rgb : vec3(0.5);
+	vec2 bare_lean = r.rg;
 	NORMAL_MAP_DEPTH = 1.25;
 	float cover = garment(top_kind, here);
 	float soft = max(fwidth(cover) * 0.75, 0.0006);
@@ -74,13 +108,13 @@ void fragment() {
 	float tattoo = dot(texture(inks, UV2).rgb, ink);
 	vec3 g = detail > 0.5 ? around(here, 3.2) : vec3(0.5);
 	bool cotton = kind < 0.9;
-	vec3 c = first * (0.92 + 0.16 * g.g);
+	vec3 c = cotton ? first * (0.92 + 0.16 * g.g) : alive(first, detail > 0.5 ? texture(grain, here.xy * 0.9 + here.z * 0.6).b : 0.5, pore.b);
 	// The creases hold warmer, deeper colour: painted muscle.
 	c *= mix(vec3(0.46, 0.33, 0.31), vec3(1.0), smoothstep(0.25, 0.92, ao));
 	c = mix(c, c * vec3(0.17, 0.20, 0.25), clamp(tattoo, 0.0, 1.0) * 0.86);
 	float wet = clamp(sweat_on, 0.0, 1.0);
 	float sweat = smoothstep(0.62 - 0.34 * wet, 0.80 - 0.18 * wet, g.r) * (0.45 + 0.55 * wet);
-	ROUGHNESS = mix(0.54, 0.32, sweat);
+	ROUGHNESS = mix(0.56, 0.30, sweat) + (0.5 - pore.b) * 0.22;
 	SPECULAR = 0.32 + 0.26 * sweat;
 	flesh = 1.0;
 	rim = 0.32;
@@ -107,8 +141,14 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.74, w);
 		SPECULAR = mix(SPECULAR, 0.22, w);
 		flesh = 1.0 - w;
+		pore.rg = mix(pore.rg, vec2(0.5), w);
 		rim = mix(rim, 0.16, w);
 	}
+	NORMAL_MAP = vec3(bare_lean + (pore.rg - 0.5) * 0.34, 1.0);
+	vec3 leaning = normalize(NORMAL * 1.0 + TANGENT * (NORMAL_MAP.x * 2.0 - 1.0) * 1.2 + BINORMAL * (NORMAL_MAP.y * 2.0 - 1.0) * 1.2);
+	vec3 seen = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, leaning), 0.0)).xyz;
+	float graze = pow(1.0 - clamp(dot(leaning, VIEW), 0.0, 1.0), 5.0);
+	EMISSION = rig_light(seen, 0.12) * (0.045 + 0.34 * graze) * flesh * (0.40 + 1.9 * sweat) * ao * ao;
 	AO = ao;
 	ALBEDO = c;
 }
@@ -128,7 +168,10 @@ void light() {
 	float nh = max(dot(NORMAL, h), 0.0);
 	float a = max(ROUGHNESS * ROUGHNESS, 0.03);
 	float d = nh * nh * (a * a - 1.0) + 1.0;
+	// Skin shines twice: a tight glint off the sweat and a broad sheen under it.
+	float a2 = min(a * 2.6, 0.9);
+	float d2 = nh * nh * (a2 * a2 - 1.0) + 1.0;
 	float f0 = 0.08 * SPECULAR_AMOUNT;
 	float fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(LIGHT, h), 0.0), 5.0);
-	SPECULAR_LIGHT += ((a * a / (PI * d * d)) * fresnel * lit * 0.32 + edge * 0.08) * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += (mix(a * a / (PI * d * d), 0.55 * a * a / (PI * d * d) + 0.45 * a2 * a2 / (PI * d2 * d2), flesh) * fresnel * lit * 0.34 + edge * 0.08) * ATTENUATION * LIGHT_COLOR;
 }

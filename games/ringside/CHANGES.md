@@ -1,5 +1,15 @@
 # Ringside release notes
 
+## 0.9.14 (build 50)
+
+- Fighters have real anatomy under the lights: shoulders, chest, ribs, abs, back, arms, collar bones and veins on the leanest. How much shows depends on the build, and women have their own.
+- Every body is lit correctly from every side. The engine lost track of which way the muscles face once a fighter moved, so half of the shading never showed.
+- Skin has pores, uneven colour and two kinds of shine. Sweat builds up as the fight goes on and catches the lamps.
+- Gloves are leather with padding under it. T-shirts and hoodies fold.
+- Beards are hair with skin between, and no longer look grey on dark skin.
+- The crowd sits in the dark, out of focus, like behind a television camera.
+- Nothing about the fighting changed. Both players need the same version online.
+
 ## 0.9.13 (build 49)
 
 - **Draw it** is the new standard for the right stick. Flick up for a straight. Start at the side and go half a circle to the top for a hook. Start at the bottom and go half a circle up and round for an uppercut. The side you draw on is the hand that throws. Practise under Settings, Punch Control, where the shapes are shown with your own stick drawn over them.

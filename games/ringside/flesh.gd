@@ -63,11 +63,22 @@ static func detail_texture() -> Texture2D:
 		grain=ImageTexture.create_from_image(img)
 	return grain
 
+static var pore:Texture2D
+static func pores() -> Texture2D:
+	var path:="res://tex/pores.jpg"
+	if pore==null and ResourceLoader.exists(path): pore=load(path)
+	if pore==null and FileAccess.file_exists(path):
+		var img:=Image.load_from_file(path)
+		img.generate_mipmaps()
+		pore=ImageTexture.create_from_image(img)
+	return pore
+
 static func fabric(key:String) -> ShaderMaterial:
 	if not stuff.has(key):
 		var m:=ShaderMaterial.new()
 		m.shader={skin=preload("skin.gdshader"),kit=preload("kit.gdshader"),hair=preload("kit.gdshader"),face=preload("face.gdshader")}[key]
 		m.set_shader_parameter("grain",detail_texture())
+		if key!="hair": m.set_shader_parameter("pores",pores())
 		m.set_shader_parameter("detail",1.0 if fine else 0.0)
 		match key:
 			"skin":
@@ -117,6 +128,7 @@ class Batch:
 		s[Mesh.ARRAY_CUSTOM0]=c0.to_byte_array().to_float32_array()
 		s[Mesh.ARRAY_CUSTOM1]=c1.to_byte_array().to_float32_array()
 		s[Mesh.ARRAY_CUSTOM2]=a[0].to_byte_array().to_float32_array()
+		s[Mesh.ARRAY_CUSTOM3]=a[2]
 		if not bones.is_empty():
 			s[Mesh.ARRAY_BONES]=bones
 			s[Mesh.ARRAY_WEIGHTS]=weights
@@ -124,7 +136,7 @@ class Batch:
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,s,[],{},LAYOUT)
 		out.surface_set_material(out.get_surface_count()-1,material)
 		return out
-const LAYOUT:=(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)|(Mesh.ARRAY_CUSTOM_RGB_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
+const LAYOUT:=(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)|(Mesh.ARRAY_CUSTOM_RGB_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT)
 
 static func paint(c:String,kind:float) -> Color:
 	var k:=Color(c)
