@@ -244,7 +244,7 @@ func arms(st: String, t: float, own: bool, dt: float):
 		if not lay or u < 0.45:
 			if not dunk or shot.get("two", false) or u < 0.3:
 				reach_ball(off_, bp, Vector3(-0.1 * -sx, lerpf(0.4, 0.9, u), 0.5), Vector3(sx * 0.95, 0.10, 0.18), 1.0 if u < 0.92 or dunk else 0.4, dt, 45.0); set_[off_] = true
-			else: hand_goal(off_, Vector3(-sx * 0.45, b.tall * 0.62 + y0, 0.2), Vector3(-sx * 0.4, -0.1, 0.9), Vector3(0, -1, 0), 0.8, dt, 9.0); set_[off_] = true
+			else: hand_goal(off_, Vector3(-sx * 0.62, b.tall * 0.53 + y0, 0.02), Vector3(-sx * 0.8, -0.45, 0.3), Vector3(0, -1, 0.2), 0.9, dt, 17.0); set_[off_] = true
 	elif st == "shot" and gone and shot.get("kind", "") != "dunk":
 		# the hand stays up there and waves the ball goodbye
 		var since: float = t - float(shot.get("at", 0)); if since < 22 and b.air > 0.02: hand_goal(lead, Vector3(0.13 * sx, b.reach + y0 - 0.23, 0.30), Vector3(0, 0.15, 1), Vector3(0, -1, 0.1), 0.9, dt, 24.0, 0.15); set_[lead] = true

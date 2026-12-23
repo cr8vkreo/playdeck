@@ -12,7 +12,7 @@ var k := 1.0
 var w := 1920.0
 var clock := 0.0
 var words: Array = []           # [text, colour, age, seat, size]
-var call_ := {text = "", sub = "", age = 9.0, tone = PAPER}
+var call_ := {text = "", sub = "", age = 9.0, tone = PAPER, aside = false}
 var shot := {age = 9.0}
 var bursts: Array = []
 var bar := [0.0, 0.0]
@@ -21,7 +21,8 @@ var nudge := 0.0
 var hits: Array = []            # what the mouse can press: [rect, call]
 func _ready(): mouse_filter = MOUSE_FILTER_IGNORE
 func tell(text: String, tone: Color, seat := -1, size := 34): words.push_front([text, tone, 0.0, seat, size]); if words.size() > 5: words.pop_back()
-func shout(text: String, sub: String, tone: Color): call_ = {text = text, sub = sub, age = 0.0, tone = tone}
+# aside: during play it stands on the left, clear of the hoop
+func shout(text: String, sub: String, tone: Color, aside := false): call_ = {text = text, sub = sub, age = 0.0, tone = tone, aside = aside}
 func tick(dt: float):
 	size = get_viewport_rect().size; position = Vector2.ZERO
 	clock += dt; for q in words: q[2] += dt
@@ -70,7 +71,7 @@ func court(still := false):
 	for q in words:
 		var t: float = q[2]; var al := clampf(minf(t * 12.0, (1.7 - t) * 3.0), 0, 1) * a; out(q[0], Vector2(74 - 40 * exp(-t * 16.0), y), q[4], Color(q[1], al), Kit.big(), 0, 9); y -= q[4] * 1.12
 	if call_.age < 2.0:
-		var t: float = call_.age; var al := clampf(minf(t * 10.0, (2.0 - t) * 2.6), 0, 1) * a; var sz := int(96 + 60 * exp(-t * 14.0)); out(call_.text, Vector2(w / 2, 300), sz, Color(call_.tone, al), Kit.big(), 1, 16); if call_.sub != "": out(call_.sub, Vector2(w / 2, 350), 34, Color(PAPER, al), Kit.bold(), 1, 8)
+		var t: float = call_.age; var al := clampf(minf(t * 10.0, (2.0 - t) * 2.6), 0, 1) * a; var sz := int(96 + 60 * exp(-t * 14.0)); var left: bool = call_.aside; var at_ := Vector2(84, 470) if left else Vector2(w / 2, 300); out(call_.text, at_, sz, Color(call_.tone, al), Kit.big(), 0 if left else 1, 16); if call_.sub != "": out(call_.sub, at_ + Vector2(4 if left else 0, 50), 34, Color(PAPER, al), Kit.bold(), 0 if left else 1, 8)
 	if shot.age < 1.5 and shot.has("text"):
 		var al := clampf((1.5 - shot.age) * 3.0, 0, 1) * a; out(shot.text, Vector2(w / 2, 988), 44, Color(shot.tone, al), Kit.big(), 1, 10); out(shot.sub, Vector2(w / 2, 1024), 24, Color(PAPER, 0.85 * al), Kit.bold(), 1, 6)
 	if wo.phase == "live" and wo.ball.mode == "held" and not wo.cleared: var g := 1.0 + 0.5 * nudge; slab(Rect2(w / 2 - 190 * g, 210 - 20 * g, 380 * g, 40 * g), Color(INK, 0.76 * a)); txt("TAKE IT OUT PAST THE ARC", Vector2(w / 2, 210 + 8 * g), int(24 * g), Color(HOT.lerp(PAPER, nudge), a), Kit.bold(), 1)

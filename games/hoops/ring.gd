@@ -197,7 +197,7 @@ func note(e: Dictionary):
 		"style": if set_.words and (by_me or e.points >= 25): hud.tell("%s  +%d" % [e.word, e.points], tone, e.seat, 40 if e.points >= 25 else 28)
 		"handle": if by_me and world.practice: done[e.move] = true; if set_.words: hud.tell(world.H.ALL[e.move].name, hud.PAPER, e.seat, 30)
 		"ankles":
-			if e.big: hud.shout("ANKLES", "%s put %s on the floor" % [b.kit.nick.capitalize(), world.men[e.on].kit.nick.capitalize()], tone); big(0.9)
+			if e.big: hud.shout("ANKLES", "%s put %s on the floor" % [b.kit.nick.capitalize(), world.men[e.on].kit.nick.capitalize()], tone, true); big(0.9)
 			buzz(e.on, 0.5, 0.6, 0.25)
 		"release":
 			if by_me and e.kind_ != "dunk":
@@ -209,12 +209,12 @@ func note(e: Dictionary):
 			place.kick = clampf(e.speed * 0.16, 0.5, 1.4)
 			if e.green: place.flash = Color(0.05, 0.9, 0.4); hud.bursts.append({at = C.RIM - Vector3(0, 0.2, 0), age = 0.0, tone = hud.GREEN})
 		"slam":
-			place.bend = 1.0; place.kick = 1.4; eye.jolt = 1.0; hud.shout({true: "ALLEY-OOP"}.get(e.get("oop", false), "POSTER" if e.over >= 0 else "SLAM"), b.kit.name.capitalize(), tone); big(0.55 if e.over < 0 else 0.9); buzz(e.seat, 0.8, 1.0, 0.35)
+			place.bend = 1.0; place.kick = 1.4; eye.jolt = 1.0; hud.shout({true: "ALLEY-OOP"}.get(e.get("oop", false), "POSTER" if e.over >= 0 else "SLAM"), b.kit.name.capitalize(), tone, true); big(0.55 if e.over < 0 else 0.9); buzz(e.seat, 0.8, 1.0, 0.35)
 		"clank": place.bend = maxf(place.bend, clampf(e.power * 0.05, 0, 0.4))
-		"block": hud.shout("REJECTED", b.kit.name.capitalize(), tone); eye.jolt = 0.5; buzz(e.seat, 0.6, 0.6, 0.2)
-		"strip": hud.shout("STOLEN", b.kit.name.capitalize(), tone); buzz(e.seat, 0.4, 0.3, 0.15)
+		"block": hud.shout("REJECTED", b.kit.name.capitalize(), tone, true); eye.jolt = 0.5; buzz(e.seat, 0.6, 0.6, 0.2)
+		"strip": hud.shout("STOLEN", b.kit.name.capitalize(), tone, true); buzz(e.seat, 0.4, 0.3, 0.15)
 		"score":
-			if e.kind_ != "dunk" or e.dark: hud.shout("+%d" % e.worth if not world.practice else "GOOD", ("and %d taken away" % e.took) if e.took > 0 else b.kit.name.capitalize(), hud.GREEN if e.green else tone)
+			if e.kind_ != "dunk" or e.dark: hud.shout("+%d" % e.worth if not world.practice else "GOOD", ("and %d taken away" % e.took) if e.took > 0 else b.kit.name.capitalize(), hud.GREEN if e.green else tone, true)
 			if world.phase == "over" and set_.slow: slow = 1.2
 		"lights": hud.shout("LIGHTS OUT", Menu.CREWS[set_.mine if e.team == 0 else set_.theirs].name.capitalize() + " cannot be blocked", hud.NEON); big(0.6)
 		"snuffed": hud.shout("LIGHTS BACK ON", b.kit.nick.capitalize() + " paid for it", hud.PAPER)
