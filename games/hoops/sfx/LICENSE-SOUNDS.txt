@@ -1,0 +1,12 @@
+The ball, rim, glass, net, fence, slam, catch and signal sounds were made for
+this game by tools/hoops/sounds.py.
+Music, all given to the public domain (CC0) by omfgdude on opengameart.org:
+  street1.ogg  "Funky Hip Hop Lofi Jam"
+  street2.ogg  "lofi hip hop"
+  menu.ogg     "Lofi Hip Hop Loop"
+Steps, squeaks and voices were mixed for CR8V Station (tools/sound/mix.py) from
+recordings their makers gave to the public domain (CC0) on opengameart.org:
+"50 RPG sound effects" by Kenney, "100 CC0 SFX #2", "Male grunt/yelling sounds"
+by megaboots, "Grunts, male death and pain" by Pompei2 and "Female hurt
+grunts/groans" by AuraVoice.
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

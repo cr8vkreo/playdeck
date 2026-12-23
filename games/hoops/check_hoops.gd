@@ -1,0 +1,130 @@
+extends SceneTree
+# Does the stick do what the pages say, does a green always drop, do the menus lead where they say. PART=rules|menus|soak
+const World = preload("world.gd")
+const Brain = preload("brain.gd")
+const H = preload("handles.gd")
+const C = preload("court.gd")
+const People = preload("people.gd")
+var bad := 0
+func ok(b: bool, what: String): if not b: bad += 1; print("WRONG  ", what)
+func blank() -> Dictionary: return {m = Vector2.ZERO, s = Vector2.ZERO, turbo = false, guard = false, shoot = false, pass_ = false, steal = false, jump = false, pick = false, lights = false}
+func alone(who := "vale", at := Vector2(0, 7.8), foe := Vector2(5, 0), per := 1):
+	var w := World.new(); var p := [[who], ["osei"]]; if per == 2: p = [[who, "crowe"], ["osei", "booker"]]
+	w.setup(p, 7); w.practice = true; w.phase = "live"; w.men[0].pos = at; w.men[per].pos = foe; w.men[0].face = atan2(-at.x, -at.y); for b in w.men: b.pad = blank()
+	return w
+func _initialize(): go()
+func go():
+	var part := OS.get_environment("PART")
+	if part in ["", "rules"]: rules()
+	if part in ["", "menus"]: await menus()
+	if part in ["", "soak"]: await soak()
+	print("HOOPS ", part, " ", "ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(1 if bad else 0)
+
+func flick(w, dir: Vector2, turbo := false, guard := false, turn := 0.0) -> String:
+	var b = w.men[0]; var got := ""
+	for i in 34:
+		var h: Vector2 = b.to_hoop(); var side: Vector2 = Vector2(-h.y, h.x) * -b.hand; var d := dir.rotated(0.0) if turn == 0.0 else Vector2(1, 0).rotated(turn * clampf((i - 2) / 6.0, 0, 1)); b.pad = blank(); b.pad.turbo = turbo; b.pad.guard = guard
+		if i >= 2 and i < (7 if turn == 0.0 else 10): b.pad.s = h * d.x + side * d.y
+		w.step()
+		for e in w.events: if e.kind == "handle" and got == "": got = e.move
+		w.events.clear()
+	return got
+
+func rules():
+	for hand in [1, -1]:
+		for q in [["cross", Vector2(0, 1), false, false], ["power", Vector2(0, 1), true, false], ["hesi", Vector2(0, -1), false, false], ["hang", Vector2(0, -1), true, false], ["back", Vector2(-1, 0), false, false], ["wrap", Vector2(-1, 0), true, false], ["size", Vector2(1, 0), false, false], ["legs", Vector2(-0.7, 0.7), false, false], ["inout", Vector2(0.7, 0.7), false, false], ["retreat", Vector2(-0.7, -0.7), false, false], ["shamm", Vector2(1, 0), false, true], ["yoyo", Vector2(0, 1), false, true], ["around", Vector2(-1, 0), false, true]]:
+			var w = alone(); w.men[0].hand = hand; for i in 6: w.step()
+			w.events.clear(); var got := flick(w, q[1], q[2], q[3]); ok(got == q[0], "flick for %s with hand %d gave '%s'" % [q[0], hand, got])
+		for q in [["half", 2.3], ["spin", 4.4], ["half", -2.3], ["spin", -4.4]]:
+			var w = alone(); w.men[0].hand = hand; for i in 6: w.step()
+			w.events.clear(); var got := flick(w, Vector2.ZERO, false, false, q[1]); ok(got == q[0], "turning the stick %s gave '%s'" % [q[1], got])
+	# letting go at the top, from everywhere, by button and by stick
+	var made := 0; var all := 0; var green := 0; var how := {}
+	for who in ["cruz", "monroe", "reyes", "duarte"]:
+		for k in 14:
+			for stick in [false, true]:
+				var t := -1.2 + k * 0.185; var far := 4.6 + (k % 3) * 1.45; var w = alone(who, Vector2(sin(t), cos(t)) * far, Vector2(-sin(t), 0.2) * 7.0); var b = w.men[0]; var scored := false; var gr := false; for i in 6: w.step()
+				for i in 260:
+					b.pad = blank(); var hold: bool = b.state != "shot" or not b.shot.has("at") or b.t < b.shot.at - 0
+					if not gr and hold and i < 80:
+						if stick: b.pad.s = b.to_hoop() if false else b.to_hoop() * 0.98
+						else: b.pad.shoot = true
+					w.step()
+					for e in w.events:
+						if e.kind == "release": gr = true; how[e.kind_] = how.get(e.kind_, 0) + 1; if e.green: green += 1
+						if e.kind == "score": scored = true
+					w.events.clear(); if scored: break
+				all += 1; made += 1 if scored else 0
+	print("greens %d of %d, made %d, by kind %s" % [green, all, made, how]); ok(green > all * 0.9, "timed shots are green: %d of %d" % [green, all]); ok(made >= green, "greens drop: %d of %d" % [made, green])
+	# a tap is a fake
+	var w = alone(); var b = w.men[0]; for i in 4: w.step()
+	b.pad.shoot = true; for i in 4: w.step()
+	b.pad.shoot = false; for i in 6: w.step()
+	ok(w.events.any(func (e): return e.kind == "fake") and w.ball.mode == "held", "a tap is a pump fake")
+	# sprint at the rim and shoot
+	for who in ["crowe", "booker", "osei"]:
+		w = alone(who, Vector2(1.0, 7.0), Vector2(-6, 3)); b = w.men[0]; var slam := false
+		for i in 260:
+			b.pad = blank(); b.pad.m = b.to_hoop(); b.pad.turbo = true; b.pad.shoot = b.dist() < 3.2 and b.state != "land"; w.step(); slam = slam or w.events.any(func (e): return e.kind == "slam"); w.events.clear(); if slam: break
+		ok(slam, who + " dunks")
+	# away from the hoop is a step back, on the drive a floater
+	for q in [["stepback", 8.0, 1.0], ["floater", 5.6, 1.0]]:
+		w = alone("reyes", Vector2(0, q[1] + q[2] * 1.6), Vector2(6, 3)); b = w.men[0]; var kind := ""
+		for i in 90:
+			b.pad = blank(); if q[2] > 0: b.pad.m = b.to_hoop()
+			if i > (6 if q[0] == "stepback" else 34): b.pad.s = -b.to_hoop()
+			w.step(); for e in w.events: if e.kind == "windup" and kind == "": kind = e.kind
+			if b.state == "shot" and kind == "windup": kind = b.shot.kind
+			w.events.clear()
+		ok(kind == q[0], "stick held away: %s, got %s" % [q[0], kind])
+	# pass, lob, pick
+	w = alone("vale", Vector2(0, 8), Vector2(6, 0), 2); w.men[1].pos = Vector2(4, 5); w.men[3].pos = Vector2(-6, 0); b = w.men[0]; for i in 4: w.step()
+	b.pad.m = (w.men[1].pos - b.pos).normalized(); b.pad.pass_ = true; for i in 80: w.step(); b.pad.pass_ = false; b.pad.m = Vector2.ZERO
+	ok(w.ball.mode == "held" and w.ball.by == 1, "a pass arrives (%s by %d)" % [w.ball.mode, w.ball.by])
+	# lights out
+	w = alone(); w.practice = false; b = w.men[0]; w.meter[0] = 100.0; for i in 3: w.step()
+	b.pad.lights = true; w.step(); ok(w.lights.team == 0 and w.meter[0] < 1, "a full bar puts the lights out"); w.meter[1] = 100.0; w.men[1].pad.lights = true; w.step(); ok(w.lights.team == -1, "the other side can pay to turn them on"); w.step()
+	# steal, shot clock, out of bounds
+	w = alone(); w.practice = false; w.clock = 30; w.events.clear(); for i in 60: w.step()
+	ok(w.events.any(func (e): return e.kind == "dead" and e.word == "SHOT CLOCK"), "the shot clock runs out")
+	w = alone("vale", Vector2(5, 6)); w.practice = false; for i in 300: w.men[0].pad = blank(); w.men[0].pad.m = Vector2(1, 0); w.step()
+	ok(C.inside_lines(w.men[0].pos), "he keeps inside the lines")
+
+func key(k: Key):
+	for down in [true, false]: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e); await process_frame; await process_frame
+func menus():
+	var r = load("res://Ring.tscn").instantiate(); root.add_child(r); for i in 5: await process_frame
+	ok(r.mode == "menu" and r.menu.name() == "main", "opens on the menu")
+	for q in r.menu.rows.duplicate():
+		if q.key == "leave": continue
+		r.menu.open("main"); r.menu.at = r.menu.rows.find(r.menu.rows.filter(func (z): return z.key == q.key)[0]); r.menu.press(); ok(r.menu.name() == q.key and not r.menu.rows.is_empty(), "page " + q.key)
+		for i in r.menu.rows.size():
+			if r.menu.rows[i].get("turns", false): r.menu.at = i; for n in 3: r.menu.turn(1)
+			if r.menu.rows[i].get("turns", false): r.menu.at = i; for n in 3: r.menu.turn(-1)
+		await process_frame
+	r.eye.choose("BEHIND THE BALL")
+	for per in [1, 2, 3]:
+		r.to_menu(); r.set_.second = 0; r.set_.per = per; r.menu.go("play"); await key(KEY_ENTER); ok(r.mode == "select", "to the roster")
+		for n in per * 2: await key(KEY_ENTER)
+		ok(r.mode == "game" and r.world.men.size() == per * 2, "%d on %d starts (%s)" % [per, per, r.mode]); for i in 60: await process_frame
+		await key(KEY_ESCAPE); ok(r.mode == "pause", "pauses"); await key(KEY_ESCAPE); ok(r.mode == "game", "goes on"); r.world.score = [10, 0]; r.world.rules.winners = true
+		r.world.ball.merge({outside = false, green = false, kind = "layup"}, true); r.world.count(r.world.men[0]); for i in 260: await process_frame
+		ok(r.mode == "over", "ends (%s %s)" % [r.mode, r.world.score]); r.menu.at = 0; r.menu.press(); ok(r.mode == "game" and r.world.score == [0, 0], "run it back")
+	r.to_menu(); r.menu.go("practice"); await key(KEY_ENTER); await key(KEY_X); ok(r.mode == "game" and r.world.practice, "shootaround")
+	for d in 3: r.set_.dummy = d; r.dummy_changed(); for i in 90: await process_frame
+	await key(KEY_LEFT); for i in 40: await process_frame
+	ok(r.done.size() == 1, "an arrow key is a dribble move %s" % [r.done]); r.set_.court = "night"; r.dress_court(); await process_frame; r.keep_save()
+	var f := FileAccess.open(r.SAVE, FileAccess.WRITE); f.store_string("[set]\nper=9\ncourt=\"moon\"\nmine=2\ntheirs=2\nlevel=\"x\"\n[eye]\nzoom=99\npreset=\"no\"\n"); f.close(); r.keep_load(); ok(r.set_.per == 3 and r.set_.court == "golden" and r.set_.mine != r.set_.theirs and r.eye.o.zoom <= 10 and r.eye.o.preset == "BEHIND THE BALL", "a broken save is put right"); DirAccess.remove_absolute(ProjectSettings.globalize_path(r.SAVE)); r.queue_free(); await process_frame
+
+func soak():
+	var r = load("res://Ring.tscn").instantiate(); root.add_child(r); await process_frame; var luck := RandomNumberGenerator.new(); luck.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3; var keys := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_J, KEY_K, KEY_L, KEY_U, KEY_I, KEY_SHIFT, KEY_SPACE]; var down := {}; var seen := {}; var until := Time.get_ticks_msec() + 42000; var games := 0; var n := 0; var still := 0; var last := Vector3.ZERO
+	while Time.get_ticks_msec() < until:
+		if r.mode != "game": games += 1; r.set_.per = 1 + games % 3; r.set_.second = [0, 1, 2, 0][games % 4] if r.set_.per > 1 else games % 2; r.set_.lock = games % 5 == 0; r.set_.level = games % 4; r.to_select(false); r.random_rest(); r.world.rules.to = 5; still = 0
+		if n % 7 == 0:
+			var k: Key = keys[luck.randi() % keys.size()]; down[k] = not down.get(k, false); var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down[k]; Input.parse_input_event(e)
+		if n % 400 == 0: r.world.meter = [120.0, 120.0]
+		await process_frame; n += 1; seen[r.world.phase] = true; still = still + 1 if r.world.ball.p.distance_to(last) < 0.0002 else 0; last = r.world.ball.p
+		if still > 900 and r.mine.size() < r.world.men.size(): ok(false, "ball stands still: %s %s" % [r.world.phase, r.world.ball]); break
+		for b in r.world.men: if not is_finite(b.pos.x) or b.pos.length() > 25: ok(false, "lost " + b.id); return
+		for bo in r.bodies: if not is_finite(bo.hip.x + bo.hands[0].x + bo.hands[1].x): ok(false, "a body came apart in " + bo.state); return
+	print("soak: %d frames, %d games, %s" % [n, games, seen.keys()])
