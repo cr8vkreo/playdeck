@@ -71,6 +71,7 @@ func _ready():
 		music.stream=beat
 	music.volume_db=-15
 	add_child(music)
+	add_child(speaker)
 	set_music.call_deferred(true)
 	for i in 10:
 		var v := AudioStreamPlayer.new()
@@ -83,12 +84,12 @@ func _ready():
 	mesh.material = white
 	blood.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	blood.albedo_color=Color("ca142a")
-	for i in 24:
+	for i in 90:
 		var m := MeshInstance3D.new()
 		m.mesh = mesh
 		add_child(m)
 		m.hide()
-		spray.append([m, Vector3.ZERO, 0])
+		spray.append([m, Vector3.ZERO, 0, 1.0])
 
 func synth(sound:String) -> AudioStreamWAV:
 	var rate := 24000
@@ -171,6 +172,18 @@ func load_recorded():
 		if not stream and ResourceLoader.exists(path): stream=load(path)
 		if stream: clips[key]=stream
 
+# The ring announcer. One line at a time; the music makes room for it.
+var speaker:=AudioStreamPlayer.new()
+func say(line:String):
+	if silenced or DisplayServer.get_name()=="headless": return
+	var path:="res://sfx/voice/"+line+".ogg"
+	var stream=AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
+	if not stream and ResourceLoader.exists(path): stream=load(path)
+	if not stream: return
+	speaker.stream=stream
+	speaker.volume_db=-2
+	speaker.play()
+
 func has_clip(key:String) -> bool:
 	return clips.has(key)
 
@@ -224,6 +237,8 @@ func shutdown():
 	silenced=true
 	music.stop()
 	music.stream=null
+	speaker.stop()
+	speaker.stream=null
 	for voice in voices:
 		voice.stop()
 		voice.stream=null
@@ -259,6 +274,8 @@ func clear():
 	for d in spray:
 		d[2]=0
 		d[0].hide()
+	for s in spots: s.hide()
+	speaker.stop()
 	jolt=Vector3.ZERO
 	kick=0
 	weight=0
@@ -309,16 +326,74 @@ func strike(attacker,victim,pads,slot):
 		kick = maxf(kick,force)
 		roll = force*signf(push.dot(get_parent().axis))*(0.02 if victim.heavy() else 0.009)
 	if not blocked and not victim.folded and force>0.48:
-		for i in roundi((20 if victim.grit else 11)*force):
+		# Worse off, wetter: sweat flies all night, blood once they are cut up.
+		var worn:float=0.0 if victim.bare else 1.0-victim.hp/100.0
+		for i in roundi(((20 if victim.grit else 11)+15*worn)*force):
 			var d = spray[spray_index]
 			spray_index=(spray_index+1)%spray.size()
-			var red:bool = victim.bleeding and victim.style_id!=15 and i%(5 if victim.grit else 3)!=0
+			var red:bool = victim.bleeding and victim.style_id!=15 and (worn>0.6 or i%(5 if victim.grit else 3)!=0)
 			d[0].material_override=blood if red else null
 			d[0].position = victim.to_global(victim.head()+Vector3(0.105,-0.055 if red else 0.073,0))
 			d[1]=push*rng.randf_range(0.65,2.45)+Vector3(rng.randf_range(-0.35,0.35),rng.randf_range(0.35,1.9),rng.randf_range(-1,1))
-			d[2]=rng.randi_range(9,20)
+			d[2]=rng.randi_range(12,26)
+			d[3]=1.0
 			d[0].scale=Vector3.ONE*0.01
 			d[0].show()
+
+# The punch that puts somebody down: a sheet of sweat, and blood with it.
+func burst_out(attacker,victim):
+	if silenced or victim.folded: return
+	var push:Vector3=attacker.position.direction_to(victim.position)
+	var side:Vector3=push.cross(Vector3.UP)*(1.0 if attacker.kind%2==0 else -1.0)
+	var machine:bool=victim.style_id==15
+	for i in 64:
+		var red:bool=not machine and i%5<(3 if victim.bleeding else 2)
+		var way:Vector3=push*rng.randf_range(0.5,2.9)+side*rng.randf_range(-0.3,1.9)+Vector3.UP*rng.randf_range(0.2,2.3)+Vector3(rng.randf_range(-0.5,0.5),0,rng.randf_range(-0.5,0.5))
+		drop(victim.to_global(victim.head()+Vector3(0.10,-0.04 if red else 0.06,0)),way,red,rng.randi_range(34,72),1.35)
+
+func drop(at:Vector3,way:Vector3,red:bool,life:int,size:=1.0):
+	var d=spray[spray_index]
+	spray_index=(spray_index+1)%spray.size()
+	d[0].material_override=blood if red else null
+	d[0].position=at
+	d[1]=way
+	d[2]=life
+	d[3]=size
+	d[0].scale=Vector3.ONE*0.01
+	d[0].show()
+
+# Sweat and blood running off a fighter who is in trouble.
+func drip(f):
+	if f.style_id==15 or f.buckled or rng.randf()>0.05+0.10*(1.0-f.hp/100.0)+(0.10 if f.rocked>0 else 0.0): return
+	var red:bool=f.bleeding and rng.randf()<0.6
+	drop(f.to_global(f.head()+Vector3(0.10,-0.10,rng.randf_range(-0.05,0.05))),Vector3(0,-0.2,0)+f.velocity*0.4,red,rng.randi_range(22,34),0.7)
+
+# Spots left on the canvas.
+var spots:=[]
+var spot_index:=0
+func stain(at:Vector3):
+	if spots.size()<26:
+		var m:=MeshInstance3D.new()
+		var disc:=CylinderMesh.new()
+		disc.height=0.0015
+		disc.top_radius=1.0
+		disc.bottom_radius=1.0
+		disc.radial_segments=9
+		disc.rings=0
+		m.mesh=disc
+		var mat:=StandardMaterial3D.new()
+		mat.albedo_color=Color("5d0d14")
+		mat.roughness=0.35
+		m.material_override=mat
+		add_child(m)
+		spots.append(m)
+	var s:MeshInstance3D=spots[spot_index%spots.size()]
+	spot_index=(spot_index+1)%26
+	s.position=Vector3(at.x,0.003,at.z)
+	var wide:=rng.randf_range(0.008,0.024)
+	s.scale=Vector3(wide,1,wide*rng.randf_range(0.6,1.0))
+	s.rotation.y=rng.randf()*TAU
+	s.show()
 
 func advance():
 	for b in bursts:
@@ -348,7 +423,8 @@ func advance():
 	flash*=0.965
 	var quiet:bool=scene.menu.visible
 	# Music sits back during the fight and comes up in the menus.
-	music.volume_db=move_toward(music.volume_db,-11.0 if quiet else -17.0,0.25)
+	if speaker.playing and (quiet or scene.active and scene.ending==0 and scene.rest_ticks==0 and scene.show_ticks==0): speaker.stop()
+	music.volume_db=move_toward(music.volume_db,-21.0 if speaker.playing else (-11.0 if quiet or scene.show_ticks>0 else -17.0),0.4)
 	for c in scene.extras:
 		var mat:ShaderMaterial=c.multimesh.mesh.material
 		mat.set_shader_parameter("excite",excitement)
@@ -357,11 +433,24 @@ func advance():
 	kick *= 0.87
 	weight *= 0.86
 	roll *= 0.75
+	if scene.active and scene.ending==0 and not scene.menu.visible:
+		for f in [scene.a,scene.b]:
+			if f.hp<52 or f.rocked>0 or f.bleeding: drip(f)
+	# Drops hang in the air while the fight itself is in slow motion.
+	var pace:float=0.36 if scene.close.hit or scene.close.mix>0.0 else 1.0
 	for d in spray:
 		if d[2]<=0: continue
-		d[1].y -= 0.16
-		d[0].position += d[1]/60
-		d[0].scale = Vector3.ONE*minf(0.016 if d[0].material_override else 0.009,d[2]*0.0016)
+		if pace<1.0 and rng.randf()>0.5: d[2]+=1
+		d[1].y -= 0.16*pace
+		d[0].position += d[1]*pace/60
+		# A drop stretches along the way it flies.
+		var big:float=minf(0.0085 if d[0].material_override else 0.0062,d[2]*0.0011)*d[3]
+		var speed:float=d[1].length()
+		if speed>0.2: d[0].quaternion=Quaternion(Vector3.UP,d[1]/speed)
+		d[0].scale=Vector3(big,big*(1.0+minf(speed,3.0)*0.7),big)
+		if d[0].position.y<0.006:
+			if d[0].material_override and not scene.bare: stain(d[0].position)
+			d[2]=1
 		d[2]-=1
 		if d[2]==0: d[0].hide()
 

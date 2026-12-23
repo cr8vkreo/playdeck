@@ -19,6 +19,7 @@ var material:=ShaderMaterial.new()
 const SKIN:=1.0
 const LINE:=0.94
 const CLOTH:=0.75
+const COTTON:=0.68
 const LEATHER:=0.5
 const HAIR:=0.25
 const PLAIN:=0.0
@@ -143,24 +144,34 @@ const FACE_SHADE:=[0.72,0.92,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]
 
 # Chest and stomach drawn as lines on a smooth torso, not modelled.
 # `rows` is the torso's own profile, so the lines follow its surface.
-func outline(rows:Array):
+func outline(rows:Array,chest:=true):
 	var skin_rows:=refine(rows)
 	var ink:=skin.darkened(0.42)
-	var line:=func(marks:Array,thick:float):
+	# Each line sits in a soft shadow with a lit edge beside it, so it reads
+	# as a shallow fold rather than a pen stroke.
+	var line:=func(marks:Array,thick:float,lit:=Vector2(-0.013,0)):
 		var path:=[]
+		var glow:=[]
 		for i in marks.size()-1:
 			var p0:Vector2=marks[maxi(i-1,0)]
 			var p3:Vector2=marks[mini(i+2,marks.size()-1)]
-			for k in 6: path.append(torso_at(skin_rows,marks[i].cubic_interpolate(marks[i+1],p0,p3,k/6.0)))
+			for k in 6:
+				var at:Vector2=marks[i].cubic_interpolate(marks[i+1],p0,p3,k/6.0)
+				path.append(torso_at(skin_rows,at))
+				glow.append(torso_at(skin_rows,at+lit))
 		path.append(torso_at(skin_rows,marks[-1]))
-		strand(LINE,ink,path,thick,thick*0.75,6)
+		glow.append(torso_at(skin_rows,marks[-1]+lit))
+		var sink:=func(list:Array,by:float): return list.map(func(p:Vector3): return p-Vector3(p.x,0,p.z).normalized()*by)
+		strand(SKIN,skin.darkened(0.17),sink.call(path,0.0135),0.0165,0.012,8)
+		strand(SKIN,skin.lightened(0.05),sink.call(glow,0.0066),0.0085,0.005,6)
+		strand(LINE,ink,sink.call(path,thick*0.12),thick,thick*0.6,6)
 	# Each mark is (height, angle from straight ahead).
 	for s in [-1.0,1.0]:
-		line.call([Vector2(0.835,0.05*s),Vector2(0.80,0.18*s),Vector2(0.785,0.45*s),Vector2(0.805,0.75*s),Vector2(0.865,1.0*s),Vector2(0.95,1.13*s)],0.0075)
-		line.call([Vector2(0.70,0.40*s),Vector2(0.56,0.47*s),Vector2(0.40,0.45*s),Vector2(0.24,0.33*s)],0.006)
+		if chest: line.call([Vector2(0.835,0.05*s),Vector2(0.80,0.18*s),Vector2(0.785,0.45*s),Vector2(0.805,0.75*s),Vector2(0.865,1.0*s),Vector2(0.95,1.13*s)],0.0075)
+		line.call([Vector2(0.70,0.40*s),Vector2(0.56,0.47*s),Vector2(0.40,0.45*s),Vector2(0.24,0.33*s)],0.006,Vector2(0,-0.06*s))
 		for y in [0.61,0.475,0.34]: line.call([Vector2(y,0.05*s),Vector2(y-0.012,0.22*s),Vector2(y+0.004,0.40*s)],0.006)
-	line.call([Vector2(0.98,0),Vector2(0.835,0)],0.006)
-	line.call([Vector2(0.72,0),Vector2(0.20,0)],0.006)
+	if chest: line.call([Vector2(0.98,0),Vector2(0.835,0)],0.006,Vector2(0,0.05))
+	line.call([Vector2(0.72 if chest else 0.66,0),Vector2(0.20,0)],0.006,Vector2(0,0.05))
 
 func torso_at(rows:Array,mark:Vector2) -> Vector3:
 	var j:=0

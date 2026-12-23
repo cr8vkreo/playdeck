@@ -22,7 +22,7 @@ signal heard(data)           # for the game, from the game on the other side
 signal arrived               # the other side opened the game we are in
 const Link = preload("duel_link.gd")
 const Simulation = preload("rollback.gd")
-const VERSION = 6
+const VERSION = 7
 var link = Link.new()
 var lan = false
 var nickname = ""

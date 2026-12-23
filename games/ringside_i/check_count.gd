@@ -103,27 +103,47 @@ func robot_suite():
 	ring.dress_roster()
 	check(not ring.a.get_child(0).robot,"People stay people")
 
-func scene_suite():
-	ring.scenes.forced=true
-	ring.start_match(0,false)
-	check(ring.scenes.stage==ring.scenes.INTRO,"Introduction is queued")
-	for i in 60: ring._physics_process(0)
-	check(ring.scenes.visible and ring.a.visible and not ring.b.visible,"Blue is introduced alone")
+func any_button():
 	var e:=InputEventJoypadButton.new()
 	e.button_index=JOY_BUTTON_A
 	e.pressed=true
 	ring._input(e)
+
+func scene_suite():
+	var show=ring.scenes
+	show.forced=true
+	ring.start_match(0,false)
+	check(ring.show_ticks==show.TOTAL and not ring.active,"Entrances are queued")
+	for i in 60: ring._physics_process(0)
+	check(show.stage==show.INTRO and show.visible and ring.a.visible and not ring.b.visible,"Blue walks out alone")
+	check(ring.a.position.z>30,"Away from the ring")
+	for i in show.WALK: ring._physics_process(0)
+	check(absf(ring.a.position.z)<1 and ring.a.visible and not ring.b.visible,"Then the ring")
+	any_button()
 	for i in 60: ring._physics_process(0)
 	check(ring.b.visible and not ring.a.visible,"Then red")
-	for i in ring.scenes.SHOT: ring._physics_process(0)
-	check(ring.scenes.stage==0 and ring.a.visible and ring.b.visible and ring.frame==0 and not ring.active,"Then the fight is set up")
-	check(ring.a.position.x<0 and ring.a.gas==100 and ring.circuit.thrown==[0,0],"Showing off costs nothing")
-	# An online match takes over before the first tick.
+	any_button()
+	for i in 30: ring._physics_process(0)
+	check(ring.a.visible and ring.b.visible and ring.frame==0 and not ring.active,"Then the round card")
+	any_button()
+	for i in 92: ring._physics_process(0)
+	var gap:float=ring.a.get_child(0).rig["glove1"].global_position.distance_to(ring.b.get_child(0).rig["glove1"].global_position)
+	check(ring.show_ticks>0 and gap<0.4,"Gloves touch %.2f"%gap)
+	for i in show.TOUCH:
+		ring._physics_process(0)
+		if ring.show_ticks==0: break
+	check(ring.show_ticks==0 and show.stage==0 and ring.active,"Then the bell")
+	check(ring.a.position.x<0 and ring.a.gas==100 and ring.circuit.thrown==[0,0] and ring.frame==0,"Showing off costs nothing")
+	# Straight to the bell when nothing is shown.
+	show.forced=false
 	ring.start_match(2,false)
 	ring.active=true
 	ring._physics_process(0)
-	check(ring.scenes.stage==0 and ring.b.visible,"Online match never sees the introduction")
+	check(show.stage==0 and ring.show_ticks==0 and ring.b.visible,"No entrance without a screen")
+	show.forced=true
 	floor_red(3,0)
+	ring.show_ticks=0
+	show.clear()
 	ring.active=true
 	var seen:=false
 	for i in 2000:

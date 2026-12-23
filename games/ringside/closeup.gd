@@ -14,6 +14,11 @@ var foe
 var from:=[]
 var to:=[]
 var gliding:=false
+# A knockdown or knockout: in on the punch itself, then back out with the fall.
+var hit:=false
+var spot:=Vector3.ZERO
+var line:=Vector3.RIGHT
+var flank:=Vector3.BACK
 var straight:=Basis.IDENTITY
 var turned:=Basis.IDENTITY
 
@@ -48,10 +53,52 @@ func showing() -> bool:
 	return mix>0.0
 
 func calm() -> bool:
-	return scene.menu.visible or scene.count_ticks>0 or scene.rest_ticks>0 or scene.ending>0 or scene.replay.playing or scene.scenes.stage!=0 or scene.card.holding()
+	return scene.menu.visible or scene.count_ticks>0 or scene.rest_ticks>0 or scene.ending>0 or scene.replay.playing or scene.show_ticks>0 or scene.scenes.stage!=0 or scene.card.holding()
+
+func knock(down,up):
+	if DisplayServer.get_name()=="headless" or scene.fx.silenced or not scene.cam.ringside: return
+	hit=true
+	victim=down
+	foe=up
+	clock=0.0
+	mix=0.0
+	spot=up.to_global(up.glove(up.kind%2))
+	line=scene.axis
+	flank=scene.axis.cross(Vector3.UP).normalized()
+
+func follow_knock(delta:float):
+	if scene.menu.visible or scene.replay.playing or scene.scenes.stage!=0 or not (victim.buckled or scene.finished()):
+		hit=false
+		if mix>0.0:
+			mix=0.0
+			scene.cam.transform=base
+			scene.cam.fov=lens
+		return
+	clock+=delta
+	var steps:=minf(delta*60.0,4.0)
+	mix=move_toward(mix,1.0 if clock<0.95 else 0.0,steps*(0.17 if clock<0.95 else 0.017))
+	var w:=smoothstep(0,1,mix)
+	if mix<=0.0:
+		hit=false
+		scene.cam.transform=base
+		scene.cam.fov=lens
+		return
+	# Follow the head down.
+	var model=victim.get_child(0)
+	spot=spot.lerp(model.face_pivot.global_position,1.0-exp(-delta*9.0))
+	var push:=smoothstep(0.0,0.9,clock)
+	var eye:=spot+flank*lerpf(1.62,1.24,push)+line*lerpf(-0.30,0.12,push)*(1.0 if victim==scene.b else -1.0)+Vector3.UP*lerpf(-0.10,-0.02,push)
+	eye.y=maxf(eye.y,0.32)
+	var near:=Transform3D(Basis.IDENTITY,eye).looking_at(spot)
+	near.basis=near.basis.rotated(near.basis.z,0.07*(1.0 if victim==scene.b else -1.0))
+	scene.cam.transform=Transform3D(Basis(base.basis.get_rotation_quaternion().slerp(near.basis.get_rotation_quaternion(),w)),base.origin.lerp(eye,w))
+	scene.cam.fov=lerpf(lens,33.0,w)
+	scene.cull()
+	scene.overlay.queue_redraw()
 
 func _process(delta:float):
 	if DisplayServer.get_name()=="headless": return
+	if hit: return follow_knock(delta)
 	if calm():
 		mix=0.0
 		gliding=false

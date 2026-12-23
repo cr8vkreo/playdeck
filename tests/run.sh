@@ -18,7 +18,7 @@ pid=$!
 trap 'touch "$tempdir/stop"' EXIT
 for t in {1..80}; do grep -q READY "$tempdir/host.log" && break; sleep 0.1; done
 cat "$tempdir/host.log"
-XDG_DATA_HOME="$tempdir/client" godot --headless "$@" -s "$testscript" --quit-after 1250 -- --isolated --touch "$fixture"
+XDG_DATA_HOME="$tempdir/client" godot --headless "$@" -s "$testscript" --quit-after 1800 -- --isolated --touch "$fixture"
 touch "$tempdir/stop"
 wait "$pid"
 cat "$tempdir/host.log"

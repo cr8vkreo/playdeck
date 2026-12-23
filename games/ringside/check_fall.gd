@@ -33,10 +33,14 @@ func finish(kind:int,flags:int,position:Vector3,dir:Vector3,bare:=false):
 	var finite:=true
 	var thuds:=0
 	var in_frame:=true
-	for i in 136:
+	var first:=PackedVector3Array()
+	for i in 235:
 		ring._physics_process(0)
 		if not model.fall: continue
 		var d=model.fall
+		# Slow motion: wait for the first step.
+		if first.is_empty(): first=d.points.duplicate()
+		if d.points==first: continue
 		peak=maxf(peak,d.points[0].y)
 		in_frame=in_frame and ring.cam.is_position_in_frustum(d.points[2]+Vector3.UP*0.16)
 		if d.thud>0: thuds+=1

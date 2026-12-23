@@ -1,5 +1,19 @@
 # Ringside release notes
 
+## 0.9.8 (build 44)
+
+- Entrances: each fighter walks out under their name while the ring announcer reads them in, then shows off in the ring next to their tale of the tape. A round card opens every round, and both fighters touch gloves before the first bell. Any button skips. Online, both players have to press it.
+- Every fighter has a height, reach, weight, record and two facts, on the select page and in the entrance. Wins and losses on this device count toward the record. Height and reach matter in the ring, and the fighter editor has both.
+- Straights fly straight and aim at the opponent's real head height. Hooks wind up from the hip like the uppercuts do.
+- A stun lasts longer, from five and a half seconds when fresh to eleven and a half when badly hurt. The whole picture loses its colour while it lasts: red when it is you, amber when it is them.
+- Knockdowns and knockouts zoom in on the punch, and the fall is in slow motion. Counters and parries stay in slow motion longer.
+- Getting up is staged: over onto the front, hands and knees, one knee, then up.
+- More sweat the more tired a fighter is, more blood when badly hurt, and drops that stay on the canvas.
+- Health and stamina are back along the bottom of the screen.
+- SHARKIESHA replaces DUCHESS, with a new outfit. Chest and stomach outlines have a little depth.
+- Skin, cotton and leather react to light differently. The announcer is a synthetic voice.
+- Needs CR8V Games 0.6.1 on both devices.
+
 ## 0.9.7 (build 43)
 
 - Online play happens inside the game. Pick a game together in the launcher and you both land on the fighter select, where you see each other's choice as it happens. The player who opened the room picks rules and arena. After the scorecard you go straight back to the fighter select.

@@ -3,7 +3,7 @@ extends RefCounted
 
 const WINDOW = 10
 const EMPTY = [0, 0, -1, 0, false]
-const RING = ["axis", "frame", "pace_credit", "rate", "freeze", "impact_tail", "slow_tail", "count_ticks", "rest_ticks", "round_no", "cards", "points", "round_scores"]
+const RING = ["axis", "frame", "pace_credit", "rate", "freeze", "impact_tail", "slow_tail", "count_ticks", "rest_ticks", "round_no", "cards", "points", "round_scores", "show_ticks", "keen"]
 const SCORE = ["stats", "thrown", "result", "completed", "elapsed", "knockout"]
 const MASK = 255 | 16384 | 131072 | 262144 | 524288 | 1048576
 var r
@@ -127,7 +127,7 @@ func command(i, raw):
 	var cmd = [dir, buffer[i][0], raw[3] | buffer[i][1]]
 	var forward = r.axis if i == 0 else - r.axis
 	var v = Vector2(dir.dot(forward), dir.dot(forward.cross(Vector3.UP)))
-	var outside = cmd[1] >= 0 and r.a.position.distance_to(r.b.position) > r.Fighter.REACH[cmd[1]] + 0.26
+	var outside = cmd[1] >= 0 and r.a.position.distance_to(r.b.position) > [r.a, r.b][i].reach(cmd[1]) + 0.26
 	var action = r.motions[i].sample(v, cmd[2], cmd[1], raw[4], outside)
 	cmd[2] = (cmd[2] & ~r.Fighter.PUSH) | action
 	if action & (r.Fighter.CLINCH | r.Fighter.PUSH): cmd[1] = -1
@@ -137,6 +137,11 @@ func step(n):
 	if n > received: history[n] = save()
 	var other = remote[n] if remote.has(n) else guess(n)
 	var pair = [inputs[n], other] if side == 0 else [other, inputs[n]]
+	# Entrances and touching gloves. A punch button from both sides skips.
+	if r.show_ticks:
+		buffer = [[-1, 0], [-1, 0]]
+		r.show_step([pair[0][2] >= 0, pair[1][2] >= 0])
+		return
 	if r.count_ticks:
 		buffer = [[-1, 0], [-1, 0]]
 		# Both corners steer their own balance. Builds before 0.9.4 take no input.
@@ -147,10 +152,7 @@ func step(n):
 		else: r.count_step()
 		return
 	if r.rest_ticks:
-		r.rest_ticks -= 1
-		if r.rest_ticks == 0: r.next_round()
-		else:
-			for f in [r.a, r.b]: f.settle()
+		r.rest_step()
 		r.present()
 		return
 	for i in 2:
@@ -172,7 +174,7 @@ func lasting(f):
 
 func checksum():
 
-	return hash([r.frame, r.round_no, r.cards, r.points, r.count_ticks, r.rest_ticks, r.circuit.stats,
+	return hash([r.frame, r.show_ticks, r.round_no, r.cards, r.points, r.count_ticks, r.rest_ticks, r.circuit.stats,
 		r.a.position.snapped(Vector3.ONE * 0.001), r.b.position.snapped(Vector3.ONE * 0.001),
 		roundi(r.a.hp * 100), roundi(r.b.hp * 100), lasting(r.a), lasting(r.b), r.a.tick, r.b.tick, r.a.sequence, r.b.sequence,
 		r.a.guard_roll.state, r.b.guard_roll.state, r.circuit.result])

@@ -195,7 +195,7 @@ func confirm():
 		var both:=[0,0]
 		both[side()]=pick
 		both[1-side()]=their_pick
-		room.go({picks=both,made=made,rules=rules,arena=arena})
+		room.go({picks=both,made=made,rules=rules,arena=arena,show=DisplayServer.get_name()!="headless"})
 
 func back():
 	menu.notice=""
@@ -235,10 +235,14 @@ func play(setup:Dictionary) -> bool:
 	scene.circuit.arena=arena
 	scene.circuit.speed=100
 	scene.start_match(2,rules!=0)
+	scene.show_ticks=0
+	if setup.get("show")==true: scene.open_show()
+	scene.online_side=side()
 	return true
 
 # Fought to the end, or stopped for a reason.
 func over(why:String):
+	scene.online_side=-1
 	if why=="":
 		menu.scorecard()
 		send()

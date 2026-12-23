@@ -45,8 +45,8 @@ func follow(a,b,axis:Vector3,fx):
 		var doll=f.get_child(0).fall
 		if doll:
 			falling=true
-			lift=maxf(lift,clampf(doll.points[2].y-1.51,0,0.36))
-			var point:Vector3=doll.points[0].lerp(doll.points[1],0.57)
+			lift=maxf(lift,clampf(doll.shown[2].y-1.51,0,0.36))
+			var point:Vector3=doll.shown[0].lerp(doll.shown[1],0.57)
 			target=target.lerp(Vector3(point.x,0,point.z),0.55)
 	# Rise with an uppercut, then ease down as the shoulders fall.
 	headroom=lerpf(headroom,lift,0.38 if lift>headroom else 0.12)

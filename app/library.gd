@@ -79,6 +79,7 @@ func _ready():
 		print("Matches ready" if matches else "Matches unavailable")
 		get_tree().quit(0 if matches else 1)
 		return
+	pad_buttons()
 	font.base_font = ThemeDB.fallback_font
 	font.variation_embolden = 0.68
 	title_font.base_font = ThemeDB.fallback_font
@@ -185,6 +186,16 @@ func toggle_fullscreen():
 	fit_monitor()
 	get_window().content_scale_aspect = aspect
 	refresh()
+
+# Godot only knows Enter and Escape for these: add the pad's bottom button
+# (Cross, A) and right button (Circle, B). In code, not project.godot, so a
+# launcher that updated itself has them too.
+static func pad_buttons():
+	for pair in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var press = InputEventJoypadButton.new()
+		press.device = -1
+		press.button_index = pair[1]
+		if not InputMap.action_has_event(pair[0], press): InputMap.action_add_event(pair[0], press)
 
 func _unhandled_key_input(e):
 	if e.is_pressed() and not e.is_echo() and desktop() and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
@@ -742,8 +753,8 @@ func open_page(match_games):
 # Games with a room of their own inside, by the build that brought it.
 func online_games() -> Dictionary:
 	var out = {}
-	for id in {ringside = 43, ringside_i = 8}:
-		if vault.installed.has(id) and int(vault.installed[id].build) >= {ringside = 43, ringside_i = 8}[id]: out[id] = vault.installed[id].sha256
+	for id in {ringside = 44, ringside_i = 9}:
+		if vault.installed.has(id) and int(vault.installed[id].build) >= {ringside = 44, ringside_i = 9}[id]: out[id] = vault.installed[id].sha256
 	return out
 
 func play_together(id):

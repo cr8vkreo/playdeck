@@ -57,7 +57,7 @@ func same_start(a, b, what):
 	var keys := [a.sim.RING, a.sim.SCORE, a.sim.fighters, a.sim.fighters, null, null, null, null, a.sim.moves, a.sim.moves]
 	for i in p.size():
 		if var_to_str(p[i]) == var_to_str(q[i]): continue
-		if i >= keys.size() or keys[i] == null: odd.append(i)
+		if i >= keys.size() or keys[i] == null: odd.append("%d %s %s" % [i, p[i], q[i]])
 		else:
 			for n in keys[i].size():
 				if var_to_str(p[i][n]) != var_to_str(q[i][n]): odd.append("%d.%s %s %s" % [i, keys[i][n], p[i][n], q[i][n]])

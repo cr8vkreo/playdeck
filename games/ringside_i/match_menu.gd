@@ -709,14 +709,18 @@ func fighter_side(side:int,k:float):
 	U.title(self,x,196,card.name,82,Color(1,1,1,on),w,edge)
 	U.text(self,x,226,card.full,20,Color(Color(card.ink).lightened(0.25),on),U.bold(),edge,w)
 	U.text(self,x,252,card.style+"   /   "+card.home,17,Color(PALE,on),U.medium(),edge,w)
-	stats(card,x if side==0 else x+w-306,290,on)
-	U.text(self,x,448,scene.Fighter.GUARD_NAMES[card.guard]+" GUARD",16,Color(PALE,on),U.wide(),edge,w)
-	if card.name==R.NAMES[R.DARIUS]: U.text(self,x,474,"NEVER GETS TIRED",16,Color(GOLD,on),U.wide(),edge,w)
+	var tale:=R.tale(cursor[side])
+	scene.scenes.tape(self,x,268,tale.tape,k*on,Color(card.ink),w,58)
+	stats(card,x if side==0 else x+w-306,344,on,28)
+	U.text(self,x,470,"NEVER GETS TIRED" if card.name==R.NAMES[R.DARIUS] else scene.Fighter.GUARD_NAMES[card.guard]+" GUARD",15,Color(GOLD if card.name==R.NAMES[R.DARIUS] else PALE,on),U.wide(),edge,w)
+	# One thing about them, a new one every few seconds.
+	var fact:String=tale.facts[int(Time.get_ticks_msec()/5000)%tale.facts.size()]
+	U.text(self,x,498,fact,U.fit(fact,w,17,U.medium()),Color(1,1,1,0.9*on),U.medium(),edge,w)
 
-func stats(card:Dictionary,x:float,y:float,on:=1.0):
+func stats(card:Dictionary,x:float,y:float,on:=1.0,gap:=36):
 	for i in 4:
-		U.text(self,x,y+i*36+11,R.STAT_NAMES[i],16,Color(PALE,on),U.bold())
-		U.pips(self,x+122,y+i*36,card.pips[i]*arrive(0.1+0.05*i),Color(Color(card.ink).lightened(0.12),on),32,11)
+		U.text(self,x,y+i*gap+11,R.STAT_NAMES[i],16,Color(PALE,on),U.bold())
+		U.pips(self,x+122,y+i*gap,card.pips[i]*arrive(0.1+0.05*i),Color(Color(card.ink).lightened(0.12),on),32,11)
 
 func bio_side(k:float):
 	var card:=R.card(cursor[0])
@@ -724,10 +728,14 @@ func bio_side(k:float):
 	U.scrim(self,Rect2(700,0,580,512),Color(NIGHT,0),Color(NIGHT,0.88*k))
 	U.text(self,x,122,"THE FIGHTER",17,GOLD,U.wide())
 	U.paragraph(self,x,160,382,card.bio,23)
+	var tale:=R.tale(cursor[0])
+	for i in tale.facts.size():
+		U.slab(self,Rect2(x,292+i*28,14,4),GOLD,0.4)
+		U.text(self,x+24,300+i*28,tale.facts[i],U.fit(tale.facts[i],360,17,U.medium()),Color(1,1,1,0.92),U.medium())
 	var next:int=mini(scene.circuit.cleared,5)
-	U.text(self,x,340,"NEXT OPPONENT" if scene.circuit.cleared<6 else "CITY CHAMPION",17,GOLD,U.wide())
-	U.title(self,x,396,C.NAMES[next],54)
-	U.text(self,x,424,"Chapter %d   /   %s"%[next+1,C.PLACE[next]],18,PALE)
+	U.text(self,x,370,"NEXT OPPONENT" if scene.circuit.cleared<6 else "CITY CHAMPION",17,GOLD,U.wide())
+	U.title(self,x,424,C.NAMES[next],54)
+	U.text(self,x,452,"Chapter %d   /   %s"%[next+1,C.PLACE[next]],18,PALE)
 
 func draw_arena():
 	var k:=arrive()

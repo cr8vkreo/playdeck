@@ -13,6 +13,22 @@ var landed:=false
 var thud:=0.0
 var rope:=false
 var street:=false
+# Slow motion: the picture between two steps of the fall.
+var shown:=PackedVector3Array()
+var from:=PackedVector3Array()
+var carry:=0.0
+
+# Moves the fall on by part of a step.
+func creep(rate:float):
+	carry+=rate
+	var hit:=0.0
+	while carry>=1.0:
+		carry-=1.0
+		advance()
+		hit=maxf(hit,thud)
+	thud=hit
+	if from.size()!=points.size(): return
+	for i in points.size(): shown[i]=from[i].lerp(points[i],carry)
 
 func link(i:int,j:int,stiff:=1.0):
 	links.append(Vector4(i,j,points[i].distance_to(points[j]),stiff))
@@ -24,6 +40,8 @@ func launch(f, pose:PackedVector3Array):
 	street=f.bare
 	points=f.global_transform*pose
 	previous=points.duplicate()
+	shown=points.duplicate()
+	from=points.duplicate()
 	var push:Vector3=f.impulse.normalized()
 	var energy:float=clampf(f.impact,0.25,1.32)
 	var spin:Vector3=push.cross(Vector3.UP)
@@ -76,6 +94,8 @@ func constrain(i:int,j:int,dist:float,k:float):
 
 func advance():
 	thud=0
+	from=points.duplicate()
+	shown=points.duplicate()
 	if landed: floor_ticks+=1
 	if floor_ticks>48: return
 	var brace_weight:=lerpf(1,0.075,smoothstep(0,12,floor_ticks))
@@ -120,3 +140,4 @@ func advance():
 					previous[i][axis]=p[axis]+v[axis]*0.19
 			points[i]=p
 	if thud>0: landed=true
+	shown=points.duplicate()

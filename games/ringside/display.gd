@@ -95,14 +95,17 @@ func update_bars():
 
 func _draw():
 	var pad:bool = scene.pads.size()>0
+	if scene.show_ticks>0: return
 	if scene.rest_ticks>0: return draw_rest(pad)
 	if scene.count_ticks>0: return count_card()
 	if scene.replay.playing: return draw_replay()
-	if scene.finished() and scene.ending<51 and (scene.bare or minf(scene.a.hp,scene.b.hp)<=0):
+	if scene.finished() and scene.ending<118 and (scene.bare or minf(scene.a.hp,scene.b.hp)<=0):
 		letterbox(smoothstep(0,15,scene.ending)*27.0)
 		return
 	var near:float=scene.close.mix
-	if scene.ending<12: draw_bars(1.0-near)
+	if scene.ending<12:
+		if E.FIRST: draw_bars(1.0-near)
+		else: draw_low(1.0-near)
 	if near>0: draw_stun(near)
 	draw_controls(pad,1.0-near)
 	if near<0.4: draw_words(pad)
@@ -119,6 +122,10 @@ func draw_replay():
 
 func draw_rest(pad:bool):
 	var score:Array=scene.round_scores.back()
+	var girl:int=scene.scenes.GIRL
+	if scene.rest_ticks<=girl:
+		scene.scenes.board_words(self,"ROUND %d"%(scene.round_no+1),"NEXT BELL IN %d"%ceili(scene.rest_ticks/60.0),girl-scene.rest_ticks,girl)
+		return
 	draw_rect(Rect2(0,0,1280,800),Color(U.NIGHT,0.72))
 	U.scrim(self,Rect2(0,196,640,386),Color(U.NIGHT,0.2),Color(U.NIGHT,0.96))
 	U.scrim(self,Rect2(640,196,640,386),Color(U.NIGHT,0.96),Color(U.NIGHT,0.2))
@@ -152,6 +159,71 @@ func draw_bars(k:float):
 	for i in 2: draw_side(i,k)
 	draw_set_transform(Vector2.ZERO)
 
+# After Dark keeps everything along the bottom: a box for each corner and the
+# clock between them, so the top of the picture stays clear.
+const LOW:=686.0
+func draw_low(k:float):
+	if k<=0: return
+	draw_set_transform(Vector2(0,90*(1.0-k)))
+	U.veil(self,Rect2(0,610,1280,190),Color(0,0,0,0),Color(0,0,0,0.72*k))
+	var ink:=Color(U.NIGHT,0.9*k)
+	var mode:String=["VS CPU","SPARRING","VERSUS","DEFENSE"][scene.mode]
+	if scene.circuit.chapter>=0: mode="LAST BELL  %d"%(scene.circuit.chapter+1)
+	if not scene.bare and scene.mode in [0,2]: mode="ROUND %d OF 3"%scene.round_no
+	var seconds:=ceili((scene.E.ROUND*scene.round_no-scene.frame)/60.0)
+	var face:="OPEN" if scene.mode in [1,scene.DRILL] else "%d:%02d"%[seconds/60,seconds%60]
+	if scene.bare: face="GRIT" if scene.grit else "FLASH KO"
+	var late:bool=not scene.bare and scene.mode in [0,2] and seconds<=10
+	draw_rect(Rect2(524,LOW,232,72),ink)
+	draw_rect(Rect2(524,LOW,232,3),Color(U.GOLD,k))
+	U.text(self,524,LOW+23,mode,15,Color(U.GOLD,k),U.wide(),HORIZONTAL_ALIGNMENT_CENTER,232)
+	U.text(self,524,LOW+62,face,42 if face.length()<6 else 32,Color(U.RED if late else Color.WHITE,k),U.display(),HORIZONTAL_ALIGNMENT_CENTER,232)
+	for i in 2:
+		var f=scene.a if i==0 else scene.b
+		var c:Color=U.BLUE if i==0 else U.RED
+		var x:=60.0 if i==0 else 768.0
+		var edge:=HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT
+		var away:=HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT
+		draw_rect(Rect2(x,LOW,452,72),ink)
+		draw_rect(Rect2(x+444*i,LOW,8,72),Color(c,k))
+		var hurt:Color=U.GOLD
+		if f.rocked>0:
+			hurt=Color("d31324").lerp(Color("ff9975"),0.5+0.5*cos((f.rock_total-f.rocked)*TAU/38))
+			draw_rect(Rect2(x,LOW-38,452,34),Color(Color("480c14"),0.93*k))
+			U.text(self,x,LOW-14,"STUNNED     WEAK GUARD" if f.guard else "STUNNED",20,Color(1,1,1,k),U.wide(),HORIZONTAL_ALIGNMENT_CENTER,452)
+			part_bar(x,LOW-8,452,4,float(f.rocked)/f.rock_total,i,Color(hurt,k))
+		elif f.tireless: U.text(self,x+4,LOW-9,"UNLIMITED STAMINA",13,Color(U.GOLD,0.9*k),U.wide(),edge,444)
+		U.text(self,x+24,LOW+25,scene.corner_name(i),24,Color(1,1,1,k),U.display(),edge,404)
+		U.text(self,x+24,LOW+24,status(f),16,Color(hurt,k),U.bold(),away,404)
+		var dim:=Color(1,1,1,0.13*k)
+		if scene.bare:
+			var levels:=[f.wounds[0],f.ribs,f.wounds[1]]
+			var tones:=[dim,Color(Color("e08a2c"),k),Color(Color("e0302c"),k)]
+			var chips:=x+24+(0 if i==0 else 212)
+			var meter:=x+24+(208 if i==0 else 0)
+			for n in 3:
+				draw_rect(Rect2(chips+n*66,LOW+33,60,16),tones[levels[n]])
+				U.text(self,chips+n*66,LOW+46,["L ARM","RIBS","R ARM"][n],12,Color(1,1,1,(1.0 if levels[n] else 0.6)*k),U.bold(),HORIZONTAL_ALIGNMENT_CENTER,60)
+			var glow:Color=U.GOLD if f.focus<1.0 else U.GOLD.lerp(Color.WHITE,0.5+0.5*sin(scene.frame*0.3))
+			draw_rect(Rect2(meter,LOW+36,196,10),dim)
+			part_bar(meter,LOW+36,196,10,f.focus,i,Color(glow,k))
+			U.text(self,meter,LOW+46,"FOCUS",11,Color(1,1,1,0.9*k),U.bold(),HORIZONTAL_ALIGNMENT_CENTER,196)
+			if f.chain>0: U.text(self,x,LOW-(50 if f.rocked>0 else 14),"%d %s     %d DAMAGE"%[f.chain,"HIT" if f.chain==1 else "HITS",f.total],22,Color(c,k),U.display(),edge,452)
+		else:
+			draw_rect(Rect2(x+24,LOW+34,404,14),dim)
+			part_bar(x+24,LOW+34,404,14,f.vital/100.0,i,Color(c.darkened(0.6),k))
+			if trailing[i]>f.hp: part_bar(x+24,LOW+34,404,14,trailing[i]/100.0,i,Color(1,1,1,0.9*k))
+			var fill:=c.lerp(Color.WHITE,0.35+0.35*sin(scene.frame*0.2)) if f.hp<28 else c
+			part_bar(x+24,LOW+34,404,14,f.hp/100.0,i,Color(fill,k))
+			part_bar(x+24,LOW+34,404,5,f.hp/100.0,i,Color(1,1,1,0.22*k))
+		draw_rect(Rect2(x+24,LOW+54,404,8),dim)
+		part_bar(x+24,LOW+54,404,8,f.gas/100.0,i,Color(hurt,k))
+	draw_set_transform(Vector2.ZERO)
+
+func part_bar(x:float,y:float,w:float,h:float,part:float,i:int,c:Color):
+	part=clampf(part,0,1)
+	draw_rect(Rect2(x+(w*(1.0-part) if i else 0.0),y,w*part,h),c)
+
 const LONG:=440.0
 func draw_side(i:int,k:float):
 	var f=scene.a if i==0 else scene.b
@@ -170,7 +242,7 @@ func draw_side(i:int,k:float):
 	draw_rect(frame,Color(c,k),false,2.5)
 	U.text(self,x,38,scene.corner_name(i),27,Color(1,1,1,k),U.display(),edge,LONG)
 	var hurt:Color=U.GOLD
-	if f.rocked>0: hurt=Color("d31324").lerp(Color("ff9975"),0.5+0.5*cos((f.ROCK_TIME-f.rocked)*TAU/38))
+	if f.rocked>0: hurt=Color("d31324").lerp(Color("ff9975"),0.5+0.5*cos((f.rock_total-f.rocked)*TAU/38))
 	var say:=status(f)
 	if f.rocked>0: say="STUNNED     WEAK GUARD" if f.guard else "STUNNED"
 	U.text(self,x,37,say,17,Color(hurt,k),U.bold(),HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT,LONG)
@@ -188,7 +260,7 @@ func draw_side(i:int,k:float):
 	bar(x,y,8,1.0,i,Color(0,0,0,0.6*k),lean)
 	bar(x,y,8,f.gas/100.0,i,Color(hurt,k),lean)
 	if f.tireless: U.text(self,x,96,"UNLIMITED STAMINA",13,Color(U.GOLD,0.9*k),U.wide(),edge,LONG)
-	if f.rocked>0: bar(x,y+11,4,float(f.rocked)/f.ROCK_TIME,i,Color(hurt,k),lean)
+	if f.rocked>0: bar(x,y+11,4,float(f.rocked)/f.rock_total,i,Color(hurt,k),lean)
 	if scene.bare:
 		bare_status(f,x,i,k,lean)
 		if f.chain>0: U.text(self,x,150,"%d %s     %d DAMAGE"%[f.chain,"HIT" if f.chain==1 else "HITS",f.total],24,Color(c,k),U.display(),edge,LONG)
@@ -257,7 +329,7 @@ func draw_stun(k:float):
 	U.text(self,64+slide,222,say,26,Color(1,1,1,k),U.bold())
 	U.text(self,64,775,"COVER UP" if mine else "GET READY",25,Color(c,k),U.display())
 	# How long the moment lasts.
-	var left:=clampf(float(victim.rocked-(victim.ROCK_TIME-scene.STUN_BEAT))/scene.STUN_BEAT,0,1)
+	var left:=clampf(float(victim.rocked-(victim.rock_total-scene.STUN_BEAT))/scene.STUN_BEAT,0,1)
 	U.slab(self,Rect2(250,760,966,6),Color(1,1,1,0.15*k),0.4)
 	U.slab(self,Rect2(250,760,966*left,6),Color(c,k),0.4)
 

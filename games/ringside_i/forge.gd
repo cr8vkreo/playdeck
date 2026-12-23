@@ -5,6 +5,8 @@ const W=preload("wardrobe.gd")
 const GOLD:=Color("e8b23c")
 var look:Array
 var woman:=false
+# The round card crew wear leggings under their shorts.
+var crew:=false
 var trim:Color
 var rng:=RandomNumberGenerator.new()
 var covered:=false   # headwear hides the top of the hair
@@ -12,6 +14,7 @@ var covered:=false   # headwear hides the top of the hair
 func build_look(data:Array,alt:=false) -> Dictionary:
 	look=data
 	woman=look[W.FRAME]==1
+	crew=look.size()>W.OPTIONS.size()
 	blue=true
 	skin=Color(W.SKINS[look[W.SKIN]])
 	hair=Color(W.HAIRS[look[W.HAIR_COLOR]])
@@ -327,15 +330,15 @@ func headwear():
 			if look[W.HAT]==2:
 				for i in 16: put(CLOTH,IVORY,skin_at(0.074+0.034*((i*5)%3),(i-8)*0.37,0.011),0.006,0.006,0.006,0,5)
 		3:
-			shape(CLOTH,c,[[0.038,0.142,0.1155,-0.009],[0.09,0.144,0.12,-0.014],[0.145,0.12,0.105,-0.02],[0.187,0.07,0.064,-0.026],[0.2,0.022,0.022,-0.026]],Vector3.ZERO,20,0.84)
+			shape(COTTON,c,[[0.038,0.142,0.1155,-0.009],[0.09,0.144,0.12,-0.014],[0.145,0.12,0.105,-0.02],[0.187,0.07,0.064,-0.026],[0.2,0.022,0.022,-0.026]],Vector3.ZERO,20,0.84)
 			for i in 26:
 				var a:=TAU*i/26.0
-				put(CLOTH,c.darkened(0.16 if i%2 else 0.02),Vector3(-0.0105+0.147*signf(cos(a))*pow(absf(cos(a)),0.82),0.054,0.1205*signf(sin(a))*pow(absf(sin(a)),0.82)),0.011,0.025,0.011,0,6)
-			for i in 9: put(CLOTH,IVORY,Vector3(-0.026+0.018*cos(i*2.4),0.206+0.012*(i%3),0.018*sin(i*2.4)),0.018,0.017,0.018,0,6)
+				put(COTTON,c.darkened(0.16 if i%2 else 0.02),Vector3(-0.0105+0.147*signf(cos(a))*pow(absf(cos(a)),0.82),0.054,0.1205*signf(sin(a))*pow(absf(sin(a)),0.82)),0.011,0.025,0.011,0,6)
+			for i in 9: put(COTTON,IVORY,Vector3(-0.026+0.018*cos(i*2.4),0.206+0.012*(i%3),0.018*sin(i*2.4)),0.018,0.017,0.018,0,6)
 		4:
-			shape(CLOTH,c,[[0.048,0.14,0.114,-0.01],[0.1,0.137,0.114,-0.014],[0.148,0.1,0.09,-0.02],[0.17,0.04,0.038,-0.022],[0.173,0.012,0.012,-0.022]],Vector3.ZERO,20,0.84)
-			shape(CLOTH,trim,[[0.046,0.075,0.088],[0.055,0.078,0.09],[0.06,0.07,0.082]],Vector3(-0.17,0,0),16,0.86)
-			put(CLOTH,trim,Vector3(-0.022,0.175,0),0.011,0.006,0.011)
+			shape(COTTON,c,[[0.048,0.14,0.114,-0.01],[0.1,0.137,0.114,-0.014],[0.148,0.1,0.09,-0.02],[0.17,0.04,0.038,-0.022],[0.173,0.012,0.012,-0.022]],Vector3.ZERO,20,0.84)
+			shape(COTTON,trim,[[0.046,0.075,0.088],[0.055,0.078,0.09],[0.06,0.07,0.082]],Vector3(-0.17,0,0),16,0.86)
+			put(COTTON,trim,Vector3(-0.022,0.175,0),0.011,0.006,0.011)
 			put(SKIN,skin.darkened(0.1),skin_at(0.078,0,0.004),0.012,0.016,0.038)
 		6:
 			# Sits on top of whatever hair is there.
@@ -385,9 +388,8 @@ func make_body():
 	var c:=paint(W.TOP_COLOR)
 	for s in [-1,1]:
 		put(SKIN,skin,Vector3(-0.02,1.12,s*0.1),0.07,0.06,0.095,s*0.03,10)
-		if woman and look[W.BUILD]<3 and top==3:
-			for j in 3: put(SKIN,skin.darkened(0.05),Vector3(deep*1.08+0.007*j-0.012,0.36+0.125*j,s*0.043),0.021,0.066,0.043,0,12)
 	if not woman and top==0: outline(rows)
+	if woman and top==3: outline(rows,false)
 	if woman: shape(SKIN,skin,[[0.76,0.05,0.12,0.09],[0.87,0.075,0.158,0.105],[0.96,0.066,0.155,0.098],[1.06,0.035,0.12,0.085]],Vector3.ZERO,16,0.8)
 	if look[W.TATTOO] in [5,6]:
 		var ink:=skin.lerp(Color("141a26"),0.72)
@@ -402,17 +404,19 @@ func make_body():
 				if r[0]>(1.1 if top==1 else 1.2): continue
 				cut.append([r[0],r[1]+g,r[2]+g,0 if r.size()<4 else r[3]])
 			if top==1: cut.append([1.1,0.12,0.13,-0.012])
-			shape(CLOTH,c,cut,Vector3.ZERO,16,0.86)
+			shape(COTTON,c,cut,Vector3.ZERO,16,0.86)
 			for s in [-1,1]:
-				if top==1: strand(CLOTH,c,[Vector3(0.145,1.02,s*0.1),Vector3(0.05,1.21,s*0.115),Vector3(-0.09,1.13,s*0.1)],0.024,0.024)
-			if woman: shape(CLOTH,c,[[0.75,0.05,0.12,0.098],[0.87,0.077,0.162,0.113],[0.96,0.068,0.158,0.106],[1.06,0.037,0.122,0.09]],Vector3.ZERO,16,0.8)
+				if top==1: strand(COTTON,c,[Vector3(0.145,1.02,s*0.1),Vector3(0.05,1.21,s*0.115),Vector3(-0.09,1.13,s*0.1)],0.024,0.024)
+			# Loose cloth, hanging straight from the chest.
+			if woman and top!=2: shape(COTTON,c,[[0.75,0.05,0.12,0.098],[0.87,0.077,0.162,0.113],[0.96,0.068,0.158,0.106],[1.06,0.037,0.122,0.09]],Vector3.ZERO,16,0.8)
+			elif woman: shape(COTTON,c,[[0.02,0.07,0.135,0.075],[0.45,0.068,0.14,0.092],[0.78,0.078,0.165,0.104],[0.92,0.074,0.165,0.103],[1.08,0.045,0.13,0.085]],Vector3.ZERO,16,0.84)
 			if top==4:
 				strand(CLOTH,c.darkened(0.12),[Vector3(0.12,1.14,0.05),Vector3(0.06,1.24,0.12),Vector3(-0.08,1.27,0.13),Vector3(-0.17,1.2,0.05),Vector3(-0.17,1.2,-0.05),Vector3(-0.08,1.27,-0.13),Vector3(0.06,1.24,-0.12),Vector3(0.12,1.14,-0.05)],0.045,0.045,8)
 				for s in [-1,1]: strand(CLOTH,IVORY,[Vector3(0.165,1.1,s*0.04),Vector3(0.186,0.98,s*0.045),Vector3(0.182,0.86,s*0.045)],0.005,0.005,5)
 				put(CLOTH,trim,Vector3(0.0,0.02,0),deep+0.03,0.05,waist+0.03,0,16)
 			if top==5:
 				for s in [-1,1]: strand(CLOTH,trim,[Vector3(0.1,0.05,s*waist*0.82),Vector3(0.12,0.5,s*waist*0.95),Vector3(0.12,0.85,s*width*0.88),Vector3(0.08,1.1,s*width*0.72)],0.009,0.009,5)
-			if top in [1,2]:
+			if top==1 or (top==2 and not woman):
 				# A stripe across the chest.
 				put(CLOTH,trim,Vector3(0.157+0.012*big,0.86,0),0.02,0.036,0.13)
 		3:
@@ -434,7 +438,12 @@ func make_body():
 
 func make_hips():
 	var base:=cloth
-	shape(CLOTH,base,[[-0.111,0.152,0.202],[-0.041,0.172,0.211],[0.097,0.157,0.18],[0.149,0.148,0.168]],Vector3.ZERO,14,0.77)
+	# A T-shirt is worn out, over the waistband.
+	if look[W.TOP]==2:
+		var tee:=paint(W.TOP_COLOR)
+		shape(COTTON,tee,[[-0.028,0.204,0.236],[0.02,0.187,0.219],[0.12,0.176,0.206],[0.19,0.166,0.194]],Vector3.ZERO,16,0.82)
+		shape(COTTON,tee.darkened(0.12),[[-0.038,0.203,0.236],[-0.018,0.206,0.238]],Vector3.ZERO,16,0.82)
+	shape(COTTON,base,[[-0.111,0.152,0.202],[-0.041,0.172,0.211],[0.097,0.157,0.18],[0.149,0.148,0.168]],Vector3.ZERO,14,0.77)
 	match look[W.BELT]:
 		0:
 			for i in 3:
@@ -497,7 +506,7 @@ func make_arm(i:int,b:float):
 	if top==2 or top==5:
 		var low:=0.56 if top==2 else 0.05
 		var air:=0.018 if top==2 else 0.006
-		shape(CLOTH,c,[[low,0.09+b+air,0.086+b+air],[0.62,0.09+b+air,0.084+b+air],[0.85,0.105+b+air,0.106+b+air],[1.06,0.102+b+air,0.097+b+air],[1.24,0.086+b*0.6+air,0.082+b*0.6+air],[1.34,0.04,0.041]] if top==2 else
+		shape(COTTON if top==2 else CLOTH,c,[[low,0.09+b+air,0.086+b+air],[0.62,0.09+b+air,0.084+b+air],[0.85,0.105+b+air,0.106+b+air],[1.06,0.102+b+air,0.097+b+air],[1.24,0.086+b*0.6+air,0.082+b*0.6+air],[1.34,0.04,0.041]] if top==2 else
 			[[low,0.07+b*0.5+air,0.07+b*0.5+air],[0.21,0.069+b*0.5+air,0.07+b*0.5+air],[0.49,0.091+b+air,0.086+b+air],[0.62,0.087+b+air,0.08+b+air],[0.85,0.104+b+air,0.105+b+air],[1.06,0.101+b+air,0.095+b+air],[1.24,0.083+b*0.6+air,0.079+b*0.6+air],[1.33,0.038,0.039]])
 		shape(CLOTH,trim,[[low,0.092+b+air if top==2 else 0.073+b*0.5+air,0.088+b+air if top==2 else 0.073+b*0.5+air],[low+0.05,0.093+b+air if top==2 else 0.073+b*0.5+air,0.089+b+air if top==2 else 0.073+b*0.5+air]])
 	finish("arm"+str(i))
@@ -514,7 +523,7 @@ func make_fore(i:int,b:float):
 	finish("fore"+str(i))
 
 func make_leg(b:float):
-	shape(SKIN,skin,[[-0.127,0.055,0.06],[-0.045,0.085,0.078],[0.24,0.096+b*0.4,0.092+b*0.4],[0.72,0.117,0.11]])
+	shape(CLOTH if crew else SKIN,INK if crew else skin,[[-0.127,0.055,0.06],[-0.045,0.085,0.078],[0.24,0.096+b*0.4,0.092+b*0.4],[0.72,0.117,0.11]])
 	var two:bool=look[W.TRUNKS] in [2,6]
 	shape(CLOTH,cloth,[[0.195,0.128,0.127],[0.34,0.133,0.126],[0.79,0.129,0.114],[1.08,0.133,0.11]],Vector3.ZERO,12,0.85)
 	shape(CLOTH,trim,[[0.19,0.132,0.129],[0.255 if look[W.TRUNKS]!=2 else 0.34,0.1355,0.1305],[0.27 if look[W.TRUNKS]!=2 else 0.53,0.134,0.1275]],Vector3.ZERO,12,0.88)
@@ -555,7 +564,7 @@ func make_leg(b:float):
 	finish("leg")
 
 func make_shin():
-	shape(SKIN,skin,[[0,0.047,0.045],[0.37,0.053,0.054],[0.68,0.082,0.074],[0.8,0.079,0.068],[1.04,0.069,0.065]])
+	shape(CLOTH if crew else SKIN,INK if crew else skin,[[0,0.047,0.045],[0.37,0.053,0.054],[0.68,0.082,0.074],[0.8,0.079,0.068],[1.04,0.069,0.065]])
 	if look[W.KNEES]==2: shape(CLOTH,Color("191b22"),[[0.84,0.085,0.074],[1.05,0.075,0.071]])
 	var c:=paint(W.BOOTS_COLOR)
 	var tall:float=[0.39,0.56,0.45][look[W.BOOTS]]

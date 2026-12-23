@@ -25,8 +25,8 @@ func bout(skill:float,rules:int):
 		r.scenes.forced=true
 		r.start_match(2,rules!=0)
 		var sim=Sim.new()
+		r.show_ticks=0
 		sim.setup(r,side)
-		check(r.scenes.stage==0 and r.a.visible and r.b.visible,"No introduction online")
 		r.a.position=Vector3(-0.45,0,0)
 		r.b.position=Vector3(0.45,0,0)
 		if rules==0: r.b.hp=0.1
@@ -76,7 +76,82 @@ func bout(skill:float,rules:int):
 	else: check(sims[0].r.b.falls==sims[1].r.b.falls and sims[0].r.b.falls>=1,"Got up on both sides")
 	for sim in sims: sim.r.free()
 
+# The entrances run on the same clock on both sides. One press asks, two skip.
+func ceremony():
+	var Sim=load("res://rollback.gd")
+	var sims:=[]
+	for side in 2:
+		var r=load("res://Ring.tscn").instantiate()
+		r.circuit.path=""
+		root.add_child(r)
+		r.scenes.forced=true
+		r.start_match(2,false)
+		var sim=Sim.new()
+		sim.setup(r,side)
+		check(r.show_ticks==r.scenes.TOTAL,"Entrances are queued on both sides")
+		sims.append(sim)
+	var lines:=[[],[]]
+	var began:=[0,0]
+	for now in 900:
+		for side in 2:
+			var sim=sims[side]
+			while not lines[side].is_empty() and lines[side][0][0]<=now:
+				var item=lines[side].pop_front()
+				sim.receive(item[1],item[2])
+			sim.reconcile()
+			if not sim.can_step(): continue
+			var cmd:=REST.duplicate()
+			# Blue presses at 60, red at 90; each part again a little later.
+			if sim.tick>=60 and (sim.tick-60-side*30)%120==0: cmd[2]=0
+			if sim.tick==100: check(sim.r.scenes.shot==1,"Both pressed, on to red")
+			if sim.tick==75: check(sim.r.scenes.shot==0,"One press is not enough")
+			lines[1-side].append([now+5,sim.tick,cmd])
+			sim.advance(cmd)
+			if sim.r.show_ticks==0 and began[side]==0: began[side]=sim.tick
+	for i in 20:
+		for side in 2:
+			while not lines[side].is_empty():
+				var item=lines[side].pop_front()
+				sims[side].receive(item[1],item[2])
+			sims[side].reconcile()
+	var same:=0
+	for n in sims[0].hashes:
+		if sims[1].hashes.has(n):
+			same+=1
+			check(sims[0].hashes[n]==sims[1].hashes[n],"Entrance tick %d differs"%n)
+	print("skill ceremony ended ",began," compared ",same)
+	check(began[0]>300 and absi(began[0]-began[1])<10 and same>3,"Both start the fight together")
+	for sim in sims: sim.r.free()
+
+# Between rounds, with a menu open on one side only.
+func rest():
+	var Sim=load("res://rollback.gd")
+	var sims:=[]
+	for side in 2:
+		var r=load("res://Ring.tscn").instantiate()
+		r.circuit.path=""
+		root.add_child(r)
+		r.start_match(2,false)
+		var sim=Sim.new()
+		sim.setup(r,side)
+		r.frame=r.E.ROUND-20
+		r.menu.visible=side==1
+		sims.append(sim)
+	for now in 700:
+		for side in 2: sims[side].advance(REST)
+		for side in 2: sims[side].receive(now,REST)
+	var one=sims[0].r
+	check(one.round_no==2 and one.rest_ticks==0,"The rest is over")
+	var same:=0
+	for n in sims[0].hashes:
+		same+=1
+		check(sims[0].hashes[n]==sims[1].hashes.get(n),"Rest tick %d differs"%n)
+	print("skill rest compared ",same)
+	for sim in sims: sim.r.free()
+
 func run():
+	ceremony()
+	rest()
 	bout(1.0,0)
 	bout(0.0,0)
 	bout(1.0,2)

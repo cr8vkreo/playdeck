@@ -1,13 +1,13 @@
 extends Node
 # Knockout replay. Records the presented pose of both fighters every tick,
-# then plays the finish back at half speed from a low orbiting camera.
+# then plays the finish back in slow motion from a low orbiting camera.
 # Playback only sets node transforms. It never touches combat state.
 
-const CAPACITY := 300
+const CAPACITY := 360
 const LEAD_IN := 50
-const FOLLOW := 112
+const FOLLOW := 190
 const HOLD := 40
-const SPEED := 0.5
+const SPEED := 0.85
 
 var scene
 var nodes := []

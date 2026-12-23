@@ -33,14 +33,14 @@ func knockout() -> bool:
 	return false
 
 func settle_fall():
-	for i in 200:
+	for i in 300:
 		ring._physics_process(0)
-		if ring.ending>=128: break
+		if ring.ending>=ring.ENDING: break
 
 func replay_suite():
 	check(knockout(),"Knockout for replay")
 	settle_fall()
-	check(ring.ending>=128,"Fall did not complete")
+	check(ring.ending>=ring.ENDING,"Fall did not complete")
 	var head=ring.b.get_child(0).rig["body"]
 	var final_head:Transform3D=head.transform
 	var final_cam:Transform3D=ring.cam.global_transform

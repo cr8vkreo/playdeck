@@ -95,6 +95,7 @@ func run():
 	check(belt.target==belt.index and belt.index==1,"two games stop at the end")
 	belt.set_tiles(all_tiles)
 	belt.select_key("games","ringside")
+	await pad_presses()
 	invites()
 	var start=belt.index
 	for i in belt.tiles.size(): belt.move(1)
@@ -129,6 +130,53 @@ func run():
 	check(v.installed.corner.build==1,"rollback")
 	print("FAILURES ",failures)
 	quit(failures)
+
+# Cross selects and Circle goes back on every page, with a real pad's events.
+func tap(button):
+	for down in [true,false]:
+		var e=InputEventJoypadButton.new()
+		e.button_index=button
+		e.pressed=down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await process_frame
+
+func pad_presses():
+	var belt=lib.home
+	lib.change(0)
+	belt.row=0
+	await tap(JOY_BUTTON_DPAD_UP)
+	check(belt.row==-1,"pad reaches the menu bar")
+	await tap(JOY_BUTTON_B)
+	check(belt.row==0,"Circle goes back to the games")
+	await tap(JOY_BUTTON_Y)
+	check(not belt.menu.is_empty(),"Triangle opens options")
+	await tap(JOY_BUTTON_B)
+	check(belt.menu.is_empty(),"Circle closes options")
+	for page in [1,2,3,4]:
+		lib.change(page)
+		await process_frame
+		await tap(JOY_BUTTON_B)
+		check(lib.tab==0,"Circle leaves page %d"%page)
+	lib.change(4)
+	for i in 3: await process_frame
+	var held=root.gui_get_focus_owner()
+	check(held!=null,"netplay page is ready for a pad")
+	if held is Button:
+		var hits=[0]
+		held.pressed.connect(func(): hits[0]+=1)
+		await tap(JOY_BUTTON_A)
+		check(hits[0]==1,"Cross presses the chosen button once")
+	lib.change(0)
+	belt.select_key("games","ringside")
+	belt.row=0
+	await tap(JOY_BUTTON_A)
+	for f in 240:
+		await process_frame
+		if lib.game: break
+	check(lib.playing and lib.game!=null,"Cross starts the chosen game")
+	lib.leave()
+	await process_frame
 
 func act(name):
 	var e=InputEventAction.new()

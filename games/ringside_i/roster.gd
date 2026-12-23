@@ -7,18 +7,18 @@ const C = preload("circuit.gd")
 const W = preload("wardrobe.gd")
 const COUNT := 20
 const DARIUS := 16
-const DUCHESS := 17
+const SHARKIESHA := 17
 # 18 and 19 are the two fighters made in the locker room. In an online match
 # both consoles need both fighters, so there each corner has a seat of its
 # own after the roster: 20 for blue, 21 for red. See seat().
 const CUSTOM := 18
 const SEAT := 20
 static var made := [null,null,null,null]
-const NAMES := ["BRASS","FUSE","KITE","OX","VESPER","SWITCH","CROWN","BANKS","ZIP","SLATE","GHOST","RELAY","JINX","ANVIL","ACE","DYNAMO","DARIUS","DUCHESS"]
-const FULL := ["THE WARD NINE KID","MACK DOYLE","ELI SOTO","DANTE HOLT","LEON VALE","REN ITO","AMOS REED","JULES BANKS","RIO DOMINGO","TEO FORD","NIKO PARK","CAL WINTERS","DEX AMARI","BO KARIM","HUGO CRUZ","WORKSHOP UNIT NINE","UNTOUCHABLE","NIA CALLOWAY"]
+const NAMES := ["BRASS","FUSE","KITE","OX","VESPER","SWITCH","CROWN","BANKS","ZIP","SLATE","GHOST","RELAY","JINX","ANVIL","ACE","DYNAMO","DARIUS","SHARKIESHA"]
+const FULL := ["THE WARD NINE KID","MACK DOYLE","ELI SOTO","DANTE HOLT","LEON VALE","REN ITO","AMOS REED","JULES BANKS","RIO DOMINGO","TEO FORD","NIKO PARK","CAL WINTERS","DEX AMARI","BO KARIM","HUGO CRUZ","WORKSHOP UNIT NINE","UNTOUCHABLE","THE MAIN EVENT"]
 const STYLE := ["All-rounder","Pressure fighter","Outside boxer","Body puncher","Counterpuncher","Combination fighter","City champion","Shoulder roll","Southpaw flurry","Inside brawler","Slip and pivot","Volume fighter","Counter hook","Body breaker","Ring general","Fighting machine","Defensive master","Showtime brawler"]
 const HOME := ["WARD NINE GYM","WARD NINE GYM","PIER 14","THE FOUNDRY","NORTH HALL","STATION EAST","CIVIC ARENA","UPTOWN","PORT 8","RAIL YARD","NEON ROW","WARD SIX","WEST END","DEPOT","PIER 10","THE SCRAPYARD","THE GOLD ROOM","THE ROOFTOP"]
-const INK := ["1687d4","cf2422","19bca0","f38b2c","a574e8","e0e6eb","efb83e","6de3b7","ffb82d","7c99b7","eee5cd","ec5893","afcc40","f35138","55c9f3","8dff6a","f2b632","ec5893"]
+const INK := ["1687d4","cf2422","19bca0","f38b2c","a574e8","e0e6eb","efb83e","6de3b7","ffb82d","7c99b7","eee5cd","ec5893","afcc40","f35138","55c9f3","8dff6a","f2b632","2fb6e8"]
 # POWER, HAND SPEED, CHIN, STAMINA
 const PIPS := [[3,3,3,3],[4,3,4,2],[2,4,3,4],[5,2,5,2],[3,4,2,3],[2,4,3,4],[4,4,4,4],[2,5,3,5],[4,5,2,4],[5,2,4,3],[2,5,2,5],[3,4,3,5],[4,4,3,3],[5,2,5,2],[3,4,4,4],[4,2,5,4],[4,5,5,5],[4,4,3,4]]
 const POWER := [1.0,1.06,0.92,1.12,1.0,0.95,1.08,0.93,1.04,1.14,0.91,0.97,1.06,1.13,1,1.09,1.08,1.05]
@@ -51,7 +51,7 @@ const BIO := [
 	"Owns the middle of the ring and makes you walk around it. Smart, steady and hard to rattle.",
 	"Built from scrap at the back of a boxing gym to hold pads. Taught itself to hit back. Slow to start, very hard to switch off.",
 	"Nobody has figured him out. Shoulder up, chin gone, and the counter is there before your punch lands. He does not get tired. Ever.",
-	"Hits the stage before she hits the ring. Talks first, swings first, and has the hands to back up every word of it."]
+	"Walks in like the show already started. Talks first, swings first, and has the hands to back up every word of it."]
 # One line for the winner.
 const WORDS := [
 	"That one was for Ward Nine.","I told you. No steps back.","You were always one second late.","Clocking out.",
@@ -72,6 +72,67 @@ static func card(index:int) -> Dictionary:
 	var plan_name:String=W.word(W.PLAN,look[W.PLAN]).capitalize().replace("All Rounder","All-rounder")
 	return {name=who.name,full="YOUR FIGHTER" if index<SEAT else "ONLINE FIGHTER",style=plan_name,home=W.word(W.HOME,look[W.HOME]),ink=ink.to_html(false),pips=plan[0],power=plan[1],speed=plan[2],
 		chin=plan[3],engine=plan[4],guard=look[W.GUARD],reflex=plan[5],pose=look[W.POSE],bio=PLAN_BIO[look[W.PLAN]],words="Remember the name.",house=look[W.HOME],look=look}
+# The tale of the tape: height and reach in inches, weight in pounds, then
+# wins, losses and knockouts. Height and reach are real in the ring.
+const TAPE := [
+	[71,72,167,18,2,9],[68,69,160,21,5,17],[73,77,154,19,3,6],[74,75,214,23,6,20],[72,75,168,26,4,11],[67,68,147,17,3,8],
+	[75,79,201,34,0,26],[70,74,160,28,1,9],[66,67,140,14,4,11],[69,70,186,22,7,18],[71,73,152,20,2,5],[72,74,165,25,5,7],
+	[68,71,156,16,3,10],[76,78,232,27,8,25],[73,76,175,30,3,13],[77,80,310,11,2,10],[71,75,165,32,0,21],[67,70,148,15,1,12]]
+# Two things worth knowing about each of them.
+const FACTS := [
+	["Still opens the gym at five every morning.","Has never once sat down between rounds."],
+	["Won his first four fights in under a round.","Keeps every pair of gloves he has broken."],
+	["Learned footwork dodging puddles on Pier 14.","Has not been knocked down since his debut."],
+	["Works the night shift the day before a fight.","Once dropped three men in one evening."],
+	["Studies film with the sound off.","Eleven opponents never saw the punch that did it."],
+	["Trains to a metronome set to double time.","Holds the North Hall record: 112 punches in a round."],
+	["Six title defences. Six knockouts.","Walks out last. Always has."],
+	["Has been hit clean fewer times than he has fought.","Smiles more the harder you swing."],
+	["Fastest knockout on the circuit: nine seconds.","Every fight he has lost was a war."],
+	["Moved freight for ten years before he moved people.","Has never taken a step back on purpose."],
+	["Photographers say he never shows up in the shot.","Trains in the dark, on purpose."],
+	["Runs home from every fight, win or lose.","Never been past his limit. Nobody has found it."],
+	["Lost on purpose at cards for a year to learn a tell.","Nine of ten knockouts came off the left hook."],
+	["Broke two heavy bags in one training camp.","Has never been counted out."],
+	["Thirty wins, and he remembers every combination.","Coaches the kids' class on Sundays."],
+	["Weighed on a truck scale.","Learned the uppercut from a broken jukebox arm."],
+	["Undefeated. Nobody has even won a round clean.","Never been seen breathing through his mouth."],
+	["Picks her own walkout music, every single time.","Twelve knockouts, and she called nine of them."]]
+# Results on this device, by fighter name: wins, losses, draws, knockouts.
+static var career := {}
+
+static func feet(inches:int) -> String:
+	return "%d'%d\""%[inches/12,inches%12]
+
+# Height, reach, weight and record of anybody, with what they have done here.
+static func tale(index:int) -> Dictionary:
+	var row:Array
+	var facts:Array
+	if index<CUSTOM:
+		row=TAPE[index]
+		facts=FACTS[index]
+	else:
+		var look:Array=custom(index).look
+		var high:int=W.INCHES[look[W.HEIGHT]]
+		var weight:int=roundi(high*high*[0.0300,0.0325,0.0362,0.0412][look[W.BUILD]]*(0.93 if look[W.FRAME]==1 else 1.0))
+		row=[high,high+[-2,2,5][look[W.REACH]],weight,0,0,0]
+		facts=["Built from scratch in the locker room.","Every fight on the record is one you had."]
+	var mine:Array=career.get(card_name(index),[0,0,0,0]) if index<SEAT else [0,0,0,0]
+	var won:int=row[3]+mine[0]
+	var lost:int=row[4]+mine[1]
+	var kos:int=row[5]+mine[3]
+	return {height=row[0],reach=row[1],weight=row[2],won=won,lost=lost,drawn=mine[2],kos=kos,facts=facts,mine=mine,
+		record="%d-%d"%[won,lost]+("-%d"%mine[2] if mine[2] else ""),tape=[["RECORD","%d-%d"%[won,lost]],["KO",str(kos)],["HEIGHT",feet(row[0])],["REACH","%d\""%row[1]],["WEIGHT","%d lb"%row[2]]]}
+
+static func card_name(index:int) -> String:
+	return NAMES[index] if index<CUSTOM else custom(index).name
+
+# How big they stand and how far they reach, next to five ten and 72 inches.
+static func size_up(f,index:int):
+	var t:=tale(index)
+	f.tall=1.0+(t.height-70)/70.0*0.9
+	f.arm=1.0+(t.reach-72)/72.0*0.8
+
 const PLAN_BIO := [
 	"New to the ring and built from scratch. No weak side, and nobody has any film to study.",
 	"New to the ring. Works behind the jab, keeps the range and lets the rounds add up.",
@@ -84,7 +145,7 @@ const PLAN_BIO := [
 # The wardrobe look of whoever has one, or null for the original sixteen.
 static func wear(index:int):
 	if index==DARIUS: return W.DARIUS
-	if index==DUCHESS: return W.DUCHESS
+	if index==SHARKIESHA: return W.SHARKIESHA
 	return custom(index).look if index>=CUSTOM else null
 
 static func custom(index:int) -> Dictionary:
@@ -126,6 +187,7 @@ static func apply(f,index:int):
 	f.reflex=c.reflex
 	f.pose_id=c.pose
 	f.tireless=index==DARIUS
+	size_up(f,index)
 
 static func neutral(f):
 	f.style_id=0
@@ -137,6 +199,8 @@ static func neutral(f):
 	f.reflex=REFLEX[0]
 	f.pose_id=0
 	f.tireless=false
+	f.tall=1.0
+	f.arm=1.0
 
 static func step(index:int,delta:int,circuit) -> int:
 	if delta==0: return index

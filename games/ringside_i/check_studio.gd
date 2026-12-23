@@ -43,7 +43,7 @@ func tireless_suite():
 
 func made_suite():
 	# Every choice of every option has to build.
-	var looks:=[W.DARIUS,W.DUCHESS]+W.STARTERS
+	var looks:=[W.DARIUS,W.SHARKIESHA]+W.STARTERS
 	for look in looks: check(W.valid(look),"House looks are valid")
 	var most:=0
 	for i in W.OPTIONS.size(): most=maxi(most,W.choices(i))
@@ -54,7 +54,7 @@ func made_suite():
 		var kit:Dictionary=Forge.new().build_look(look,false)
 		check(kit.has("head") and kit.has("body") and kit.has("glove"),"Look %d builds"%n)
 	check(W.accept(null)==null and W.accept({name="X",look=[1,2]})==null and W.accept({name="X",look=W.DARIUS.map(func(v): return v+99)})==null,"Broken looks are turned away")
-	var odd=W.accept({name="  a<b>[x]\n verylongname",look=W.DUCHESS})
+	var odd=W.accept({name="  a<b>[x]\n verylongname",look=W.SHARKIESHA})
 	check(odd.name.length()<=W.NAME_MAX and not "<" in odd.name and not "\n" in odd.name,"Names are cleaned '%s'"%odd.name)
 	# Through the editor, with keys only.
 	ring.main_menu()
@@ -112,15 +112,15 @@ func story_suite():
 	ring.main_menu()
 	ring.menu.roster(ring.menu.STORY)
 	check(ring.menu.page=="roster","Story asks who fights")
-	ring.menu.tap_tile(R.DUCHESS)
+	ring.menu.tap_tile(R.SHARKIESHA)
 	ring.menu.roster_confirm()
-	check(ring.menu.page=="story" and ring.circuit.hero==R.DUCHESS,"Then the chapter")
+	check(ring.menu.page=="story" and ring.circuit.hero==R.SHARKIESHA,"Then the chapter")
 	ring.menu.back()
 	check(ring.menu.page=="roster","Back to the fighters")
 	ring.menu.roster_confirm()
 	ring.menu.advance_page()
-	check(not ring.menu.visible and ring.circuit.chapter==0 and ring.corner_name(0)=="DUCHESS" and ring.corner_name(1)=="FUSE","Story fight %s"%[ring.names])
-	check(is_equal_approx(ring.a.power_rating,R.POWER[R.DUCHESS]),"with their own stats")
+	check(not ring.menu.visible and ring.circuit.chapter==0 and ring.corner_name(0)=="SHARKIESHA" and ring.corner_name(1)=="FUSE","Story fight %s"%[ring.names])
+	check(is_equal_approx(ring.a.power_rating,R.POWER[R.SHARKIESHA]),"with their own stats")
 	ring.circuit.hero=0
 
 func venue_suite():

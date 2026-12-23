@@ -1,3 +1,10 @@
+Ring announcer (voice/*.ogg): generated for this game with the Kokoro-82M
+text to speech model by hexgrad, Apache License 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). A synthetic voice, not a recording
+of a person.
+
+Everything else in this folder:
+
 Creative Commons Legal Code
 
 CC0 1.0 Universal

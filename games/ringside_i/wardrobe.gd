@@ -1,14 +1,14 @@
 extends RefCounted
 # Everything a fighter can wear. A look is one number per row of OPTIONS, in
 # that order, so it saves as a list and travels to an online opponent as one.
-# DARIUS and DUCHESS are ordinary looks: whatever they wear, a custom fighter
+# DARIUS and SHARKIESHA are ordinary looks: whatever they wear, a custom fighter
 # can wear too.
 const SKINS := ["ffd9bf","f2bf9c","e3a67d","d69061","c98a5e","b97a50","a5663f","8d5231","774328","643620","502a19","3d2015","2c1710","c4b7a8"]
 const HAIRS := ["100e13","221815","3a231a","553223","7a4a2b","a1692f","c9994c","ead08c","8c2f1c","c4502a","8f8f98","e9e7e4","2b5fd0","18a89a","8b3fc4","e0448f","d42f2f","3fae4a"]
 const EYES := ["2a1710","4a2c18","6b4a22","4d6b3a","3f78a8","7b8794"]
-const COLORS := ["f4f1ea","15161c","3c424e","8c95a3","1f5fe0","2ea8ff","19bca0","1f8f4e","8dd63a","f4d13a","ffb02e","f3762b","d3262b","7d1420","ec5893","f59ac4","8b45d9","4a2a8f","8a5a34","d9b26a"]
-const COLOR_NAMES := ["WHITE","BLACK","GRAPHITE","SILVER","ROYAL BLUE","SKY","TEAL","GREEN","LIME","YELLOW","GOLD","ORANGE","RED","OXBLOOD","PINK","ROSE","PURPLE","INDIGO","BROWN","SAND"]
-enum {FRAME,BUILD,SKIN,FRECKLES,MARK,TATTOO,JAW,EYE,BROW,HAIR,HAIR_COLOR,BEARD,HAT,HAT_COLOR,GLASSES,JEWELRY,TOP,TOP_COLOR,TRUNKS,TRUNKS_COLOR,TRIM,BELT,GLOVES,GLOVES_COLOR,WRAPS,BOOTS,BOOTS_COLOR,SOCKS,KNEES,GUARD,PLAN,POSE,HOME}
+const COLORS := ["f4f1ea","15161c","3c424e","8c95a3","1f5fe0","2ea8ff","19bca0","1f8f4e","8dd63a","f4d13a","ffb02e","f3762b","d3262b","7d1420","ec5893","f59ac4","8b45d9","4a2a8f","8a5a34","d9b26a","1593bd","62c4c8"]
+const COLOR_NAMES := ["WHITE","BLACK","GRAPHITE","SILVER","ROYAL BLUE","SKY","TEAL","GREEN","LIME","YELLOW","GOLD","ORANGE","RED","OXBLOOD","PINK","ROSE","PURPLE","INDIGO","BROWN","SAND","OCEAN","AQUA"]
+enum {FRAME,BUILD,SKIN,FRECKLES,MARK,TATTOO,JAW,EYE,BROW,HAIR,HAIR_COLOR,BEARD,HAT,HAT_COLOR,GLASSES,JEWELRY,TOP,TOP_COLOR,TRUNKS,TRUNKS_COLOR,TRIM,BELT,GLOVES,GLOVES_COLOR,WRAPS,BOOTS,BOOTS_COLOR,SOCKS,KNEES,GUARD,PLAN,POSE,HOME,HEIGHT,REACH}
 const GROUPS := ["BODY","FACE","HAIR","EXTRAS","KIT","GLOVES & BOOTS","FIGHT STYLE"]
 # [name, group, choices]. A string picks its list from the colours above.
 const OPTIONS := [
@@ -44,7 +44,13 @@ const OPTIONS := [
 	["GUARD",6,["TEXTBOOK","CROSS ARM","SHOULDER ROLL"]],
 	["FIGHT PLAN",6,["ALL-ROUNDER","BOXER","PUNCHER","SPEEDSTER","TANK","PRESSURE FIGHTER","COUNTERPUNCHER"]],
 	["SALUTE",6,["BOTH ARMS UP","ONE FIST UP","ARMS WIDE"]],
-	["HOME ARENA",6,"arena"]]
+	["HOME ARENA",6,"arena"],
+	["HEIGHT",0,["5'2\"","5'4\"","5'6\"","5'8\"","5'10\"","6'0\"","6'2\"","6'4\"","6'6\""]],
+	["REACH",0,["SHORT","AVERAGE","LONG"]]]
+# Heights in inches, one per choice above. Fighters saved before there were
+# heights get the last two of these.
+const INCHES := [62,64,66,68,70,72,74,76,78]
+const SINCE_THEN := [4,1]
 # What each fight plan is worth: pips for the card, then power, hand speed,
 # chin, stamina and reflexes. None of them is simply better than another.
 const PLANS := [
@@ -55,12 +61,12 @@ const PLANS := [
 	[[4,2,5,3],1.08,-1,1.15,0.98,2],
 	[[4,3,4,3],1.05,0,1.06,0.99,2],
 	[[3,4,2,3],1.02,1,0.93,1.0,5]]
-#            frame build skin freck mark tat jaw eye brow hair hc beard hat hc gls jwl top tc trk tc trim belt glv gc wrap boot bc sock knee guard plan pose home
-const DARIUS := [0,0,3,2,0,0,0,0,2,6,0,4,0,4,0,0,0,4,1,4,10,1,2,4,10,1,0,0,0,2,3,2,7]
-const DUCHESS := [1,1,8,0,0,2,1,1,0,12,0,0,1,14,0,2,3,14,3,16,10,1,1,14,9,1,14,2,0,0,5,2,6]
+#            frame build skin freck mark tat jaw eye brow hair hc beard hat hc gls jwl top tc trk tc trim belt glv gc wrap boot bc sock knee guard plan pose home height reach
+const DARIUS := [0,0,3,2,0,0,0,0,2,6,0,4,0,4,0,0,0,4,1,4,10,1,2,4,10,1,0,0,0,2,3,2,7,4,2]
+const SHARKIESHA := [1,1,8,0,0,0,1,1,0,12,0,0,3,21,0,2,2,20,0,1,20,0,1,20,1,1,1,1,0,0,5,2,6,3,2]
 const STARTERS := [
-	[0,1,6,0,0,0,1,1,1,2,0,3,0,4,0,0,0,4,1,12,0,0,0,12,0,0,1,0,0,0,0,0,0],
-	[1,1,4,0,0,0,1,2,1,15,2,0,1,6,0,1,3,6,1,6,0,0,0,6,0,1,0,0,0,0,1,1,1]]
+	[0,1,6,0,0,0,1,1,1,2,0,3,0,4,0,0,0,4,1,12,0,0,0,12,0,0,1,0,0,0,0,0,0,4,1],
+	[1,1,4,0,0,0,1,2,1,15,2,0,1,6,0,1,3,6,1,6,0,0,0,6,0,1,0,0,0,0,1,1,1,2,1]]
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -.'"
 const NAME_MAX := 10
 
@@ -106,9 +112,12 @@ static func fighter(name_text:String,look:Array) -> Dictionary:
 
 # A saved or received fighter, or null if anything about it is off.
 static func accept(data):
-	if not data is Dictionary or not valid(data.get("look")): return null
+	if not data is Dictionary or not data.get("look") is Array: return null
+	var look:Array=data.look.duplicate()
+	if look.size()==HEIGHT: look+=SINCE_THEN
+	if not valid(look): return null
 	var called:=clean_name(data.get("name"))
-	return fighter(called if called!="" else "ROOKIE",data.look)
+	return fighter(called if called!="" else "ROOKIE",look)
 
 static func starter(slot:int) -> Dictionary:
 	return fighter(["ROOKIE","CONTENDER"][slot%2],STARTERS[slot%2])

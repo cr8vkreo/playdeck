@@ -12,9 +12,9 @@ var buckled:=false
 # and the sticks push it back inside the circle. Every trip to the canvas in
 # the same bout makes the circle smaller, the wobble stronger and the climb
 # longer. All of it lives on the fighter so online matches can rewind it.
-const FALL_TICKS:=66
+const FALL_TICKS:=118
 const BEAT:=60
-const UP_TICKS:=54
+const UP_TICKS:=88
 const MAX_FALLS:=3
 const CIRCLE:=[0.44,0.36,0.29]
 const CLIMB:=[2.4,3.7,5.0]     # seconds of balance needed
@@ -30,6 +30,10 @@ var tip_speed:=Vector2.ZERO
 var luck:=0.0
 var out_cold:=false
 var cheer:=0.0
+# Build: 1.0 is five foot ten with a 72 inch reach. The model is drawn at
+# this size, and head, body and gloves are where they look.
+var tall:=1.0
+var arm:=1.0
 
 func difficulty() -> int:
 	return clampi(falls-1+int(grit),0,2)
@@ -232,6 +236,9 @@ func jabbing() -> bool:
 
 const START = [8, 11, 12, 13, 13, 14, 10, 12, 14, 15, 12, 14]
 const RECOVERY = [12, 15, 16, 17, 17, 18, 14, 16, 19, 20, 17, 18]
+func reach(k:int) -> float:
+	return REACH[k]*arm
+
 const REACH = [0.94, 1.0, 0.79, 0.82, 0.72, 0.75, 0.89, 0.94, 0.87, 0.91, 0.76, 0.79]
 # Share of COST a punch really takes. Tuned so a full burst leaves you
 # breathing hard, not empty: about 13 nonstop punches.
@@ -281,7 +288,7 @@ var grip_lock:=0
 var cover_body:=0
 const CHAIN_TIME = 42
 const FINISH_DAMAGE = 17
-const OPENING = 15
+const OPENING = 20
 const ROLL_TIME = 26
 var bare := false
 # Roster attributes. 1.0 / 0 is the neutral baseline.
@@ -337,7 +344,10 @@ var overextended := false
 var near_miss := false
 var strength := 100.0
 # Hit recovery interrupts a punch. A rocked boxer can still fight and defend.
-const ROCK_TIME := 264
+# The less health is left, the longer the legs stay gone.
+const ROCK_FRESH := 330
+const ROCK_SPENT := 690
+var rock_total := ROCK_FRESH
 var stun := 0
 var rocked := 0
 var shock := 0.0
@@ -469,7 +479,7 @@ func recovery() -> int:
 		elif not power: duration -= 7 if kind==1 else 5
 	return duration
 
-func start_attack(gap:Vector3,dir:Vector3):
+func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	var request:Vector3i=requests.pop_front()
 	linked=quick_jab() and spent and not overextended and request.x in TURN_SHOTS and clock-last_jab<=18+jab_delay and opening==0
 	jab_wind=jab_delay
@@ -514,14 +524,15 @@ func start_attack(gap:Vector3,dir:Vector3):
 	# drag the opponent or add artificial range to the contact sphere.
 	follow_distance=0.0
 	if linked and hop<0 and dir.dot(basis.x)>-0.12 and not mods&PLANTED_PUNCH:
-		follow_distance=clampf(aim.x-REACH[kind]-0.13,0,0.195)
+		follow_distance=clampf(aim.x-reach(kind)-0.13,0,0.195)
 		aim.x-=follow_distance*0.84
 	# Compact inside, wider at long range. Change the load and angle
 	# with stance, forward speed, arm use and breathing rhythm.
 	form=clampf((aim.x-0.92)*2.6+0.29*velocity.dot(basis.x)+0.36*sin(sequence*2.4+phase)-0.42*strain,-1,1)
 	if step_shot!=0:
 		aim.x-=step_shot*hop_distance*(1.0-smoothstep(0,STEP_TIME,hop))*0.72
-	target = Vector3(minf(REACH[kind], aim.x-(0.09 if body else 0.17)),1.13 if body else 1.64,0)
+	# Straight at the chin or the ribs of whoever is there, however tall.
+	target = Vector3(minf(reach(kind), aim.x-(0.09 if body else 0.17)),(1.13 if body else 1.64)*their_height,0)
 
 # Move the same head used by rendering and contact tests. A roll travels
 # down one shoulder and comes up on the other side of the centre line.
@@ -595,7 +606,8 @@ func parries(incoming:int) -> bool:
 func recover_pressure():
 	rocked = maxi(0,rocked-1)
 	shock = maxf(0,shock-(0.011 if bare else 0.021))
-	if rocked==0: follow_damage=0
+	# Backing off lets them find their feet again.
+	follow_damage=maxf(0,follow_damage-0.0022) if rocked>0 else 0.0
 	block_timer=maxi(0,block_timer-1)
 	if block_timer==0: block_run=0
 	for i in 2:
@@ -604,7 +616,7 @@ func recover_pressure():
 
 func stagger() -> Vector3:
 	if rocked<=0: return Vector3.ZERO
-	var age:=ROCK_TIME-rocked
+	var age:=rock_total-rocked
 	var amount:=smoothstep(0,13,age)*smoothstep(0,37,rocked)
 	return Vector3(0.045*sin(age*0.092),-0.08-0.035*cos(age*0.16),0.101*sin(age*0.105))*amount
 
@@ -687,7 +699,7 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 			if not catch_ticks and not requests.is_empty() and (roll_tick==0 or opening>0 or from_guard) and gas>=effort(requests[0].x,requests[0].y&POWER):
 				guard=false
 				low=false
-				start_attack(gap,dir)
+				start_attack(gap,dir,foe.tall)
 			elif roll_tick==0:
 				gas = minf(100,gas+(0.15 if guard else 0.31)*(0.55 if rocked else 1.0)*engine*(1.0-0.28*ribs))
 		var local := basis.inverse()*dir
@@ -742,6 +754,9 @@ func extension() -> float:
 		if shot() in [4,5]:
 			# Sit down on the back leg before exploding up through the chin.
 			return smoothstep(0.22 if power else 0.10,1,t*t)
+		if shot() in [2,3]:
+			# Coil on the hip first, then the whole side comes round.
+			return smoothstep(0.16 if power else 0.07,1,t*lerpf(0.36,1,t))
 		if not power: return smoothstep(0,1,t*lerpf(0.48,1,t))
 		return smoothstep(0.18,1,t*t)
 	if quick_jab(): return 1.0-smoothstep(0,4+fatigue,tick-w)
@@ -761,7 +776,7 @@ func follow_through() -> float:
 func load_up() -> float:
 	if tick<0 or tick>=wind(): return 0
 	var draw:=0.06 if double_jab else ((0.33 if jab_wind else 0.18) if jabbing() else (1.0 if power else 0.48))
-	if shot() in [4,5]: draw+=0.23 if power else 0.31
+	if shot() in [2,3,4,5]: draw+=0.23 if power else 0.31
 	return sin(PI*float(tick)/wind())*draw*(1.0+form*0.13)
 
 func rising() -> bool:
@@ -784,7 +799,7 @@ func foot_load() -> Vector3:
 
 func head() -> Vector3:
 	var reach := extension()
-	var shift := Vector3(0.09+0.082*reach-0.057*load_up(),1.619+0.015*sin(breath)+0.018*stride*sin(phase*2),0.024*sin(breath)+0.032*stride*sin(phase))
+	var shift := Vector3(0.09+0.082*reach-0.057*load_up(),1.619*tall+0.015*sin(breath)+0.018*stride*sin(phase*2),0.024*sin(breath)+0.032*stride*sin(phase))
 	shift.y+=0.061*drive_up()
 	shift.z+=(1 if kind%2 else -1)*(0.048+0.018*form)*load_up()
 	shift.y -= (0.24 if body else 0.02)*reach + load_up()*(0.13 if rising() else 0.052)
@@ -793,13 +808,19 @@ func head() -> Vector3:
 	return shift+foot_load()+stagger()+lean+lunge()+recoil*reaction()
 
 func torso() -> Vector3:
-	return Vector3(0,1.13,0)+foot_load()*0.75+hop_pose()*0.72+stagger()*0.65+lean*0.56+lunge()*0.6+recoil*reaction()*0.44
+	return Vector3(0,1.13*tall,0)+foot_load()*0.75+hop_pose()*0.72+stagger()*0.65+lean*0.56+lunge()*0.6+recoil*reaction()*0.44
 
 # How far a glove swings off the straight line, by punch.
 func arc(k:int,side:int,swing:float,approach:float) -> Vector3:
 	match k:
-		0,1: return Vector3(0,form*0.049+slip_launch.x*0.19,side*(0.032+form*0.036)+slip_launch.z*0.45)*swing
-		2,3: return Vector3(0,swing*(0.06+0.10*form),side*((0.305+form*0.073)*swing*approach+0.094*load_up()))
+		# Straight means straight. Only a punch thrown off a slip has an angle.
+		0,1: return Vector3(0,slip_launch.x*0.12,slip_launch.z*0.4)*swing
+		2,3:
+			var path:=Vector3(-0.055*swing*approach-0.05*load_up(),swing*(0.045+0.06*form)-0.10*load_up(),side*((0.40+form*0.075)*swing*approach+0.21*load_up()))
+			if tick>wind()+1 and not deflected:
+				# Through the target and round, not back the way it came.
+				path+=Vector3(-0.10,0.02,-side*0.30)*smoothstep(1,7,tick-wind())*extension()
+			return path
 		4,5:
 			var path:=Vector3(-0.093, -0.27-0.05*form,side*0.058)*swing*approach
 			path.y-=0.156*load_up()
@@ -816,7 +837,7 @@ func glove(i:int) -> Vector3:
 	# comes up along the launch path without adding a wind-up tick.
 	var relaxed:=Vector3(0.055 if i else 0.116,-0.592 if i else -0.549,side*0.231)
 	var working:=Vector3(0.20 if i else 0.29,-0.194 if i else -0.246,side*0.17)
-	var home:=head()+relaxed.lerp(working,ready_pose)
+	var home:=head()/tall+relaxed.lerp(working,ready_pose)
 	if tick>=0 and i!=kind%2:
 		home+=Vector3(-0.065,0.047,-side*0.012)*extension()
 	# The lead hand probes ahead of the cheek, rear knuckles tuck under
@@ -841,9 +862,9 @@ func glove(i:int) -> Vector3:
 	shell += Vector3(0,-0.081,side*0.042)*arm_load[i]
 	shell.y-=0.066*(1.0-strength/100.0)+0.028*wounds[i]
 	if rocked>0: home.y-=0.105*smoothstep(0,37,rocked)
-	home = home.lerp(head()+shell,arm_cover(i))
-	if tied: return Vector3(0.51,1.36,side*0.265)
-	if shove: return home.lerp(Vector3(0.70,1.33,side*0.135),gesture())
+	home = home.lerp(head()/tall+shell,arm_cover(i))*tall
+	if tied: return Vector3(0.51,1.36*tall,side*0.265)
+	if shove: return home.lerp(Vector3(0.70,1.33*tall,side*0.135),gesture())
 	if fake and i==1: return home+Vector3(0.18,0.086,-0.06)*gesture()
 	if i==0 and jab_end!=Vector3.ZERO and handoff()>0:
 		home=home.lerp(jab_end,handoff())
@@ -866,6 +887,10 @@ func glove(i:int) -> Vector3:
 		# the rising opponent, instead of retracing the outbound arc.
 		var carry := smoothstep(3,10,tick-wind())*t
 		offset += Vector3(-0.21,-0.068,-side*(0.54 if kind in [2,3] else 0.19))*carry
+	if shot() in [0,1]:
+		# Onto the line first: the fist leaves from beside the chin, level
+		# with the shoulder, and never bends off it again.
+		home=home.lerp(head()+Vector3(0.23,-0.115,side*0.125)*tall,smoothstep(0,0.28,t))
 	return home.lerp(target-Vector3.RIGHT*glove_compression,t)+offset
 
 func read_direction() -> int:
@@ -1020,7 +1045,8 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 	shock+=weight*exposure/chin
 	var limit:=1.28 if bare else lerpf(1.8,2.6,hp/100.0)
 	if shock>=limit and hp>0:
-		rocked=ROCK_TIME
+		rock_total=roundi(lerpf(ROCK_SPENT,ROCK_FRESH,clampf(hp/100.0,0,1)))
+		rocked=rock_total
 		shock=0
 		follow_damage=0
 		if not bare:
@@ -1161,8 +1187,8 @@ func take_hit(other):
 		tick = -1
 		guard = false
 		reaction_length = 11+roundi(impact*11)
-		twist = side*impact*(0.62 if hook else 0.13)
-		recoil = Vector3(-0.19,0.151 if upper else 0.026,side*(0.175 if hook else 0.03))*impact
+		twist = side*impact*(0.80 if hook else 0.13)
+		recoil = Vector3(-0.19,0.151 if upper else 0.026,side*(0.225 if hook else 0.03))*impact
 		if folded: recoil = Vector3(0.092,-0.238,side*0.034)*impact
 	# Hooks rotate the shoulders, straights carry through, body blows buckle the knees.
 	var lateral := push.cross(Vector3.UP)*(-side*0.41 if hook else 0.0)
@@ -1260,6 +1286,7 @@ func reset_state():
 	tick=-1
 	stun=0
 	rocked=0
+	rock_total=ROCK_FRESH
 	shock=0
 	follow_damage=0
 	arm_load.fill(0.0)

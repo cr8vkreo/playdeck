@@ -115,6 +115,11 @@ func restore():
 	for i in 2:
 		var who=Wardrobe.accept(cfg.get_value("locker","fighter%d"%i) if cfg.has_section_key("locker","fighter%d"%i) else null)
 		if who: Roster.made[i]=who
+	var past=cfg.get_value("career","fighters",{})
+	if past is Dictionary:
+		for called in past:
+			var row=past[called]
+			if called is String and row is Array and row.size()==4 and row.all(func(n): return n is int and n>=0): Roster.career[called]=row
 	cleared=mini(6,cleared)
 	if hero>=Roster.COUNT or Roster.locked(hero,self): hero=0
 	arena=mini(arena,7)
@@ -127,6 +132,7 @@ func store_record():
 	var cfg:=ConfigFile.new()
 	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena"]:
 		cfg.set_value("career",key,get(key))
+	cfg.set_value("career","fighters",Roster.career)
 	cfg.set_value("career","pace_v",2)
 	cfg.set_value("career","guard_v",1)
 	for i in 2:
@@ -185,6 +191,12 @@ func finalize(scene):
 			if medal: badges|=1<<chapter
 	elif result<0: losses+=1
 	else: draws+=1
+	# And on the record of whoever was in the ring.
+	var called:String=Roster.card_name(scene.who[0])
+	var row:Array=Roster.career.get(called,[0,0,0,0]).duplicate()
+	row[[2,0,1][result]]+=1
+	if result==1 and knockout: row[3]+=1
+	Roster.career[called]=row
 	store_record()
 
 static func clock(ticks:int) -> String:

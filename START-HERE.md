@@ -17,7 +17,7 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 For two players on the same device, choose Play → Versus. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need CR8V Games 0.6.0 or newer and Ringside 0.9.7 or newer, each on the same version. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Games 0.6.1 or newer and Ringside 0.9.8 or newer, each on the same version. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
 1. Open **Play together** and choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or an IP address.
 2. One player presses Create room and shares the 6-character code with one trusted person. Waiting rooms expire after five minutes. The other enters the code and presses Join room. With a controller, up and down change a letter and left and right move along.
