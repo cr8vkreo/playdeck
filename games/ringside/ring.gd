@@ -258,12 +258,10 @@ func set_reduced(value:bool):
 	for crowd in extras: crowd.multimesh.visible_instance_count=120 if reduced else -1
 	grade.visible=not reduced
 	for soft in venue.haze: soft.visible=not reduced
-	preload("sculpt.gd").fine=not reduced
+	var worn:=[]
 	for f in [a,b]:
-		if f==null: continue
-		for mesh in f.get_child(0).kit_meshes.values():
-			var mat=mesh.surface_get_material(0) if mesh.get_surface_count() else null
-			if mat is ShaderMaterial: mat.set_shader_parameter("detail",0.0 if reduced else 1.0)
+		if f!=null: worn.append(f.get_child(0).kit_meshes)
+	preload("flesh.gd").set_fine(not reduced,worn)
 	menu.queue_redraw()
 
 # Where the fight is held. Bare knuckle bouts are always in the alley.

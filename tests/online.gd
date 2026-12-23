@@ -54,9 +54,11 @@ func run():
 		await process_frame
 		expect(game.fx.has_clip("jab") and game.fx.has_clip("swing"),"recorded sounds load from the package")
 		expect(game.fx.music.stream!=null,"music loads from the package")
-		var glove:Mesh=game.a.get_child(0).kit_meshes.glove
+		var glove:Mesh=game.a.get_child(0).kit_meshes.glove0
 		var mat=glove.surface_get_material(0)
 		expect(mat is ShaderMaterial and mat.get_shader_parameter("grain")!=null,"fighter detail texture loads from the package")
+		var kit:Dictionary=game.a.get_child(0).kit_meshes
+		expect(kit.body.get_surface_count()==2 and kit.head.get_blend_shape_count()==5 and mat.get_shader_parameter("sheet")!=null,"fighter models and sheets load from the package")
 		game.free()
 	# The launcher fetches its own pack in the background, no button needed.
 	await wait(r)

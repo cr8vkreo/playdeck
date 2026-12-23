@@ -5,7 +5,8 @@ const F = preload("fighter.gd")
 const R = preload("roster.gd")
 const W = preload("wardrobe.gd")
 const V = preload("venue.gd")
-const Forge = preload("forge.gd")
+const Flesh = preload("flesh.gd")
+const Looks = preload("looks.gd")
 const REST = [Vector3.ZERO,-1,0]
 var ring
 var failures := 0
@@ -51,8 +52,8 @@ func made_suite():
 		var look:=[]
 		for i in W.OPTIONS.size(): look.append((n+i*3)%W.choices(i))
 		check(W.valid(look),"Mixed look")
-		var kit:Dictionary=Forge.new().build_look(look,false)
-		check(kit.has("head") and kit.has("body") and kit.has("glove"),"Look %d builds"%n)
+		var kit:Dictionary=Flesh.build(Looks.spec(0,look,false))
+		check(kit.has("head") and kit.has("body") and kit.has("glove0"),"Look %d builds"%n)
 	check(W.accept(null)==null and W.accept({name="X",look=[1,2]})==null and W.accept({name="X",look=W.DARIUS.map(func(v): return v+99)})==null,"Broken looks are turned away")
 	var odd=W.accept({name="  a<b>[x]\n verylongname",look=W.SHARKIESHA})
 	check(odd.name.length()<=W.NAME_MAX and not "<" in odd.name and not "\n" in odd.name,"Names are cleaned '%s'"%odd.name)

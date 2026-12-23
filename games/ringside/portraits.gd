@@ -60,19 +60,15 @@ func build():
 func pose(index:int):
 	for c in doll.get_children(): c.free()
 	var kit:Dictionary=Model.body_for(Roster.look(index),false,Roster.wear(index))
-	for part in [["head",Vector3(0,1.62,0),Vector3.ONE],["neck",Vector3(-0.055,1.31,0),Vector3(1.05,0.32,1.05)],["body",Vector3(-0.06,0.83,0),Vector3(1.065,0.49,1.07)]]:
-		var m:=MeshInstance3D.new()
-		m.mesh=kit[part[0]]
-		doll.add_child(m)
-		m.transform=Transform3D(Basis.from_scale(part[2]),part[1])
-	for s in [-1,1]:
-		var m:=MeshInstance3D.new()
-		m.mesh=kit.get("arm"+str(int(s>0)),kit.arm)
-		doll.add_child(m)
-		var up:Vector3=Vector3(0,0.26,-s*0.07)
-		var b:=Basis(Quaternion(Vector3.UP,up.normalized()))
-		b.y*=up.length()
-		m.transform=Transform3D(b*Basis.from_scale(Vector3(1.05,1,1.05)),Vector3(-0.06,1.07,s*0.295))
+	var skin=preload("flesh.gd").new()
+	doll.add_child(skin)
+	skin.wear(kit)
+	skin.show_rest()
+	skin.face_mesh.set_blend_shape_value(0,0.45)
+	var hair:=MeshInstance3D.new()
+	hair.mesh=kit.hair
+	doll.add_child(hair)
+	hair.position=skin.rest[2]
 
 func _ready():
 	set_process(false)

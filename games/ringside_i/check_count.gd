@@ -97,7 +97,7 @@ func robot_suite():
 	ring.circuit.picks=[R.ROBOT,R.ROBOT]
 	floor_red()
 	check(ring.names==["DYNAMO","DYNAMO"] and ring.a.get_child(0).robot and ring.b.get_child(0).robot,"Robot in both corners")
-	check(ring.a.get_child(0).kit_meshes.size()==11,"Robot has every part %d"%ring.a.get_child(0).kit_meshes.size())
+	check(ring.a.get_child(0).kit_meshes.get("robot",false) and ring.a.get_child(0).kit_meshes.body.get_faces().size()>9000,"Robot has every part")
 	ride(1.0)
 	ring.circuit.picks=[0,1]
 	ring.dress_roster()

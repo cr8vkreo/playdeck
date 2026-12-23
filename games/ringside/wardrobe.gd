@@ -28,13 +28,13 @@ const OPTIONS := [
 	["HEADWEAR COLOUR",3,"color"],
 	["EYEWEAR",3,["NONE","SHADES","ROUND GLASSES"]],
 	["JEWELRY",3,["NONE","STUDS","HOOPS","CHAIN","STUDS + CHAIN","HOOPS + CHAIN"]],
-	["TOP",4,["NONE","TANK","T-SHIRT","SPORTS TOP","HOODIE VEST","COMPRESSION"]],
+	["TOP",4,["NONE","TANK","T-SHIRT","SPORTS TOP","SLEEVELESS","COMPRESSION"]],
 	["TOP COLOUR",4,"color"],
-	["TRUNKS",4,["PLAIN","SIDE STRIPE","TWO TONE","FLAMES","STARS","CHECKED","SPLIT"]],
+	["TRUNKS",4,["PLAIN","SIDE STRIPE","TWO TONE","FLAMES","STARS","CHECKED","SPLIT","LIGHTNING"]],
 	["TRUNKS COLOUR",4,"color"],
 	["TRIM COLOUR",4,"color"],
-	["WAISTBAND",4,["CLASSIC","WIDE","CHAMPION BELT"]],
-	["GLOVES",5,["CLASSIC","TWO TONE","STRIPED","METALLIC"]],
+	["WAISTBAND",4,["CLASSIC","TRIM COLOUR","CHAMPION BELT"]],
+	["GLOVES",5,["CLASSIC","TWO TONE","STRIPED","METALLIC","SMILEY"]],
 	["GLOVE COLOUR",5,"color"],
 	["WRIST WRAPS",5,"color"],
 	["BOOTS",5,["CLASSIC","HIGH","TASSELS"]],
@@ -62,8 +62,8 @@ const PLANS := [
 	[[4,3,4,3],1.05,0,1.06,0.99,2],
 	[[3,4,2,3],1.02,1,0.93,1.0,5]]
 #            frame build skin freck mark tat jaw eye brow hair hc beard hat hc gls jwl top tc trk tc trim belt glv gc wrap boot bc sock knee guard plan pose home height reach
-const DARIUS := [0,0,3,2,0,0,0,0,2,6,0,4,0,4,0,0,0,4,1,4,10,1,2,4,10,1,0,0,0,2,3,2,7,4,2]
-const SHARKIESHA := [1,1,8,0,0,0,1,1,0,12,0,0,3,21,0,2,2,20,0,1,20,0,1,20,1,1,1,1,0,0,5,2,6,3,2]
+const DARIUS := [0,1,3,2,0,0,1,0,2,5,1,3,0,4,0,1,0,4,7,1,9,0,4,12,0,0,12,0,0,2,3,2,7,4,2]
+const SHARKIESHA := [1,1,8,0,0,0,1,1,0,12,0,0,3,21,0,2,2,20,0,1,20,0,1,20,1,1,1,0,0,0,5,2,6,3,2]
 const STARTERS := [
 	[0,1,6,0,0,0,1,1,1,2,0,3,0,4,0,0,0,4,1,12,0,0,0,12,0,0,1,0,0,0,0,0,0,4,1],
 	[1,1,4,0,0,0,1,2,1,15,2,0,1,6,0,1,3,6,1,6,0,0,0,6,0,1,0,0,0,0,1,1,1,2,1]]

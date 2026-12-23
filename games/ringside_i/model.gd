@@ -64,22 +64,18 @@ func prepare(is_blue:bool):
 	add_child(smear)
 	blue=is_blue
 	outfit=-2 if blue else 0
-	kit_meshes=preload("sculpt.gd").new().build(blue)
 	joints.resize(15)
 	face_pivot=Node3D.new()
 	add_child(face_pivot)
-	for key in ["head","body","hip","neck"]:
-		add_mesh(key,key,face_pivot if key=="head" else self)
+	# The pieces are joints only: flesh.gd hangs the body on them. The gloves and
+	# whatever is on the head are rigid, so they are drawn right here.
+	for key in ["head","body","hip","neck"]: add_piece(key,face_pivot if key=="head" else self)
 	for i in 2:
-		for key in ["arm","fore","leg","shin","boot","glove"]:
-			add_mesh(key+str(i),key,self)
-		var side:=1 if i else -1
-		for mark in ["bruise","cut"]:
-			var cut:bool=mark=="cut"
-			var m=piece(mark+str(i),Vector3(0.106,0.036 if cut else -0.026,side*0.065),Vector3.ONE,Color("aa1719") if cut else Color("66333b"))
-			m.reparent(face_pivot,false)
-			m.rotation.y=-side*0.72
-	piece("blood",Vector3(0.14,-0.068,0),Vector3(0.012,0.042,0.016),Color("aa1719")).reparent(face_pivot,false)
+		for key in ["arm","fore","leg","shin","boot","glove"]: add_piece(key+str(i),self)
+	flesh=preload("flesh.gd").new()
+	flesh.model=self
+	add_child(flesh)
+	put_on(body_for(-1 if blue else 0,false))
 	for i in 5:
 		var shadow:=MeshInstance3D.new()
 		shadow.mesh=PlaneMesh.new()
@@ -97,8 +93,8 @@ static var shelf:={}
 static func body_for(look:int,alt:bool,data=null) -> Dictionary:
 	var tag=str(look)+str(alt)+(str(data) if data!=null else "")
 	if not shelf.has(tag):
-		if shelf.size()>=44: shelf.erase(shelf.keys()[0])
-		shelf[tag]=preload("forge.gd").new().build_look(data,alt) if data!=null else preload("sculpt.gd").new().build(look<0,maxi(look,0),alt)
+		if shelf.size()>=30: shelf.erase(shelf.keys()[0])
+		shelf[tag]=preload("flesh.gd").build(preload("looks.gd").spec(look,data,alt))
 	return shelf[tag]
 
 static func forget(look:int,data):
@@ -111,31 +107,21 @@ func dress(look:int,alt:=false,data=null):
 	if str(outfit)==wanted: return
 	outfit=wanted
 	blue=look<0 or data!=null
-	kit_meshes=body_for(look,alt,data)
-	robot=look==14 and data==null
-	# Damage on a machine is scorched paint and live wiring.
-	for i in 2:
-		tint("bruise"+str(i),Color("191b20") if robot else Color("66333b"),false)
-		tint("cut"+str(i),Color("ffae3b") if robot else Color("aa1719"),robot)
-	tint("blood",Color("0d0e12") if robot else Color("aa1719"),false)
-	for key in ["head","body","hip","neck"]: rig[key].mesh=kit_meshes[key]
-	for i in 2:
-		for key in ["arm","fore","leg","shin","boot","glove"]:
-			rig[key+str(i)].mesh=kit_meshes.get(key+str(i),kit_meshes[key])
+	put_on(body_for(look,alt,data))
+
+func put_on(kit:Dictionary):
+	kit_meshes=kit
+	robot=kit.robot
+	flesh.wear(kit)
+	rig.head.mesh=kit.hair
+	for i in 2: rig["glove"+str(i)].mesh=kit["glove"+str(i)]
+	shown_wear=Vector2(-1,-1)
 
 var robot:=false
-func tint(key:String,color:Color,glow:bool):
-	var mat:=StandardMaterial3D.new()
-	mat.albedo_color=color
-	mat.roughness=0.55
-	if glow:
-		mat.emission_enabled=true
-		mat.emission=color
-	parts[key].material_override=mat
+var flesh
 
-func add_mesh(id,key,parent):
+func add_piece(id:String,parent:Node3D):
 	var node:=MeshInstance3D.new()
-	node.mesh=kit_meshes[key]
 	parent.add_child(node)
 	rig[id]=node
 
@@ -442,7 +428,6 @@ func pose(f):
 	var head:=joints[2]
 	bone("body",hip,chest,shoulders)
 	bone("neck",chest,head,shoulders)
-	rig.body.scale*=Vector3(1.065,1,1.07)
 	rig.hip.transform=Transform3D(lower,hip)
 	var tilt:float=-0.14+f.lean.y*0.42+f.reaction()*(-0.46 if f.folded else 0.49)*f.impact
 	tilt-=0.55*f.knee+0.14*f.guard_pose*(1.0-walk)
@@ -450,8 +435,8 @@ func pose(f):
 	var look:=Basis.from_euler(Vector3(0,-f.twist*f.reaction()+f.lean.z*0.58,tilt))
 	if fall: look=(upper*Basis(Vector3.BACK,0.11)).orthonormalized().slerp(look,up)
 	face_pivot.transform=Transform3D(look,head)
-	parts.blood.visible=f.bleeding
 	show_wear(f)
+	show_mood(f)
 	for i in 2:
 		var k:=str(i)
 		var idx:=3+i*6
@@ -461,25 +446,16 @@ func pose(f):
 		var thigh:=joints[idx+3]
 		var knee:=joints[idx+4]
 		var foot:=joints[idx+5]
-		var amount:float=f.bruises[i]
-		parts["bruise"+k].visible=amount>0
-		parts["bruise"+k].scale=Vector3(0.019,0.028,0.055)*(0.61+amount)
-		parts["cut"+k].visible=amount>0.65
-		parts["cut"+k].scale=Vector3(0.028,0.01,0.042)
 		bone("arm"+k,elbow,shoulder,shoulders)
 		bone("fore"+k,g,elbow,shoulders)
 		bone("leg"+k,knee,thigh,pelvis)
 		bone("shin"+k,foot,knee,pelvis)
-		for limb in ["arm","fore","leg"]:
-			rig[limb+k].scale*=Vector3(1.05,1,1.05)
 		var boot:=Basis(Vector3.UP,lerp_angle(foot_yaw[i]-f.rotation.y,-0.1 if i else 0.1,walk)+heel[i]*(0.9 if i else -1.0)*(1.0-walk))*Basis(Vector3.BACK,-heel[i])
 		if fall: boot=(frame(knee-foot,pelvis)*Basis(Vector3.UP,(-0.53 if i else 0.53))).orthonormalized().slerp(boot.orthonormalized(),up)
 		rig["boot"+k].transform=Transform3D(boot,foot)
 		var glove=rig["glove"+k]
-		glove.mesh=kit_meshes["fist" if f.bare else "glove"]
-		var knuckles:=frame(g-elbow,shoulders)
-		if i==1: knuckles*=Basis(Vector3.UP,PI)
-		glove.transform=Transform3D(knuckles,g)
+		glove.mesh=kit_meshes[("fist" if f.bare else "glove")+k]
+		glove.transform=Transform3D(wrist(f,i,g-elbow,shoulder-g,upper),g)
 		if f.tick>=0 and f.kind%2==i and not fall: update_smear(f,g)
 		last_glove[i]=g
 	if f.tick<0 or fall:
@@ -492,8 +468,26 @@ func pose(f):
 		shadow.visible=i<3 or fall!=null
 		shadow.scale=Vector3(size,1,size*0.76)
 
+# Which way a fist is turned: thumbs toward the face in a guard, palm down at
+# the end of a straight, palm up under the chin on an uppercut. y runs out of
+# the knuckles, x out of the palm.
+func wrist(f,i:int,out:Vector3,back:Vector3,upper:Basis) -> Basis:
+	var y:=out.normalized()
+	var s:=1.0 if i else -1.0
+	var thumb:=back.slide(y).limit_length(0.12)*4.0+upper*Vector3(-0.10,0.12,0)
+	if f.kind%2==i and not fall:
+		var t:float=f.extension()
+		if f.shot()<2: thumb=thumb.lerp(upper*Vector3(0,0.1,-s),smoothstep(0.15,0.8,t))
+		var rise:float=clampf(f.drive_up(),0,1)
+		if rise>0: thumb=thumb.lerp(upper*Vector3(0.15,0,s),smoothstep(0.1,0.7,rise))
+	thumb=thumb.slide(y)
+	if thumb.length()<0.001: thumb=upper.y.slide(y)
+	var z:=thumb.normalized()*(1.0 if i==0 else -1.0)
+	return Basis(y.cross(z),y,z)
+
 # Sweat builds up as the health and the breath go; blood once cut up.
 var shown_wear:=Vector2(-1,-1)
+var shown_marks:=Vector4.ZERO
 func show_wear(f):
 	var used:float=1.0-f.hp/100.0
 	var worst:float=maxf(f.bruises[0],f.bruises[1])
@@ -501,13 +495,23 @@ func show_wear(f):
 	var red:=clampf((0.30 if f.bleeding else 0.0)+0.85*used*used*smoothstep(0.25,0.8,used)+0.25*worst*float(f.bleeding)+(0.30 if fall and (f.hp<=0 or f.out_cold) else 0.0),0,1)
 	if robot: red=0.0
 	var now:=Vector2(snappedf(wet,0.02),snappedf(red,0.02))
-	if now==shown_wear: return
+	var hurt:=Vector4(snappedf(f.bruises[0],0.02),snappedf(f.bruises[1],0.02),0,float(f.bleeding and not robot))
+	if now==shown_wear and hurt==shown_marks: return
 	shown_wear=now
-	for key in rig:
-		rig[key].set_instance_shader_parameter("sweat_on",now.x)
-	rig.head.set_instance_shader_parameter("piece_of",1.0)
-	rig.body.set_instance_shader_parameter("piece_of",0.5)
-	for key in ["head","body"]: rig[key].set_instance_shader_parameter("gore",now.y)
+	shown_marks=hurt
+	for node in [flesh.body,flesh.face_mesh,rig.head,rig.glove0,rig.glove1]:
+		node.set_instance_shader_parameter("sweat_on",now.x)
+		node.set_instance_shader_parameter("gore",now.y)
+	for node in [flesh.face_mesh,rig.head]: node.set_instance_shader_parameter("marks",hurt)
+	rig.head.set_instance_shader_parameter("piece_of",1.0 if robot else 0.0)
+
+# What the face says: angry, shouting, hurt, happy. Read by nothing.
+func show_mood(f):
+	var pain:=clampf(f.reaction()*(0.55+0.6*f.impact)+(0.55 if f.rocked>0 else 0.0)+(0.9 if fall else 0.0)*(1.0-0.6*raised),0,1)
+	var joy:=clampf(f.cheer*1.0,0,1)*(1.0-pain)
+	var push:float=clampf((f.extension()+0.5*f.load_up())*(1.0 if f.power else 0.55),0,1) if f.tick>=0 else 0.0
+	if carry>0: joy=0.75
+	flesh.goal=[(0.62 if walk<0.5 else 0.25)*(1.0-pain)*(1.0-joy),push*(1.0-pain)*(1.0-joy)*0.8,pain,joy]
 
 func update_smear(f,g:Vector3):
 	var hand:int=f.kind%2

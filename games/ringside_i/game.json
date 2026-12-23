@@ -1,10 +1,10 @@
 {
   "id": "ringside_i",
-  "version": "0.9.8",
-  "build": 9,
+  "version": "0.9.9",
+  "build": 10,
   "title": "Ringside I",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
-  "notes": "Fighters walk out with a ring announcer, a round card and a touch of gloves. Every fighter has a height, reach, record and story. Knockouts zoom in and fall in slow motion, a stun drains the whole picture, hooks hit bigger, and straights go for the head whatever its height.",
+  "notes": "Every boxer is rebuilt as a new 3D character: big shoulders, big gloves, their own head, hair and outfit, and a face that gets angry, shouts, hurts and smiles. The fighting itself is unchanged.",
   "controls": "Sweep from low through the side for an uppercut. Hold R1 and aim the right stick left or right for hooks, up for uppercuts or down for the body. L1 leans. R2 adds power. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks and N/M uppercuts."
 }

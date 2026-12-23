@@ -1,5 +1,16 @@
 # Ringside release notes
 
+## 0.9.9 (build 10)
+
+- Every boxer is a new 3D character with one continuous body that bends at the shoulders, elbows, hips and knees. Four builds for men and four for women, from lean to heavy, and seventeen different heads.
+- Faces move: angry going in, shouting on a punch, hurt when hit, smiling after a win. Eyes blink and close when a fighter is out.
+- New hair in thick clumps and curls, rounded gloves with a thumb and wrapped cuffs, satin trunks with folds and a RINGSIDE plate, and laced high-top boots.
+- DARIUS wears black trunks with lightning, smiley gloves and red boots. FUSE, OX, ACE and SHARKIESHA have new outfits too, and there are second outfits for a mirror match.
+- DYNAMO is rebuilt from the same green armour.
+- The fighter editor has lightning trunks and smiley gloves. The hoodie vest is now a sleeveless zip top. Saved fighters keep everything else.
+- Bruises, cuts, sweat and blood are drawn on the skin.
+- Controls, punches, timing, damage and online play are the same as in 0.9.8. Both players need the same version.
+
 ## 0.9.8 (build 9)
 
 - Entrances: each fighter walks out under their name while the ring announcer reads them in, then shows off in the ring next to their tale of the tape. A round card opens every round, and both fighters touch gloves before the first bell. Any button skips. Online, both players have to press it.
