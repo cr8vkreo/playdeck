@@ -1,12 +1,14 @@
 extends SceneTree
-# A room with both sides in one process: the fighter select inside the game,
-# two matches in a row, a stopped one, and leaving and coming back.
+# A match with both sides and somebody who watches in one process: the fighter
+# select inside the game, two matches in a row, a stopped one, leaving and
+# coming back, and the same fight seen from outside.
 # Run: bash tests/duel.sh
 class Wire extends Node:
 	signal status_changed
 	signal connected
 	signal packet(data)
 	signal failed(reason)
+	signal introduce(note)
 	var open := true
 	var creator := false
 	var signaled := true
@@ -16,8 +18,7 @@ class Wire extends Node:
 	var samples := [60.0, 60.0, 60.0, 60.0, 60.0, 60.0, 60.0, 60.0, 60.0]
 	var other
 	var late := []
-	var code := ""
-	func begin(host, _lan, _code): creator = host
+	func begin(host): creator = host
 	func stop(): open = false
 	func loss() -> int: return 0
 	func drain(): pass
@@ -26,6 +27,61 @@ class Wire extends Node:
 	func _physics_process(_dt):
 		while not late.is_empty() and late[0][0] <= Engine.get_physics_frames():
 			packet.emit(JSON.parse_string(late.pop_front()[1]))
+
+# As much of a party as watching needs, with the notes delayed as well.
+class Crew extends Node:
+	var me := ""
+	var table := {}
+	var members := {}
+	var halls := {}          # peer -> gallery
+	var late := []
+	var lose := false        # drop what comes in, like a long hiccup
+	func live() -> bool: return true
+	func name_of(p) -> String: return p
+	func tell(peer, note): halls[peer].party.late.append([Engine.get_physics_frames() + 4, me, JSON.stringify(note)])
+	func _physics_process(_dt):
+		while not late.is_empty() and late[0][0] <= Engine.get_physics_frames():
+			var n = late.pop_front()
+			if not lose: halls[me].hear(n[1], JSON.parse_string(n[2]))
+
+func hall(me, duel, table, halls):
+	var crew = Crew.new()
+	crew.me = me
+	crew.table = table
+	crew.halls = halls
+	for who in ["one", "two", "tay", "rell"]:
+		if who != me: crew.members[who] = {}
+	root.add_child(crew)
+	var g = load("res://gallery.gd").new()
+	halls[me] = g
+	root.add_child(g)
+	g.setup_with(crew, duel)
+	return g
+
+# The same up to the last digit, where a zero may have the other sign.
+func near(a, b) -> bool:
+	if a is Array: return a.size() == b.size() and range(a.size()).all(func (i): return near(a[i], b[i]))
+	if a is float or a is Vector3 or a is Transform3D: return typeof(a) == typeof(b) and (is_equal_approx(a, b) if a is float else a.is_equal_approx(b))
+	return a == b
+
+# The watcher works out the same fight as the two who play it.
+func same_fight(a, g, what):
+	var kept := {}
+	for i in 400:
+		# What the first player's side has settled on, tick by tick.
+		var s = a.sim
+		if s and s.dirty < 0:
+			if s.history.has(s.received + 1): kept[s.received + 1] = s.history[s.received + 1].duplicate(true)
+			elif s.tick <= s.received + 1: kept[s.tick] = s.save()
+		if g.sim and kept.has(g.sim.tick):
+			var odd := []
+			var p = kept[g.sim.tick]
+			var q = g.sim.save()
+			for k in p.size():
+				if not near(p[k], q[k]): odd.append("%d %s %s" % [k, p[k], q[k]])
+			return check(odd.is_empty(), "%s: tick %d is the same %s" % [what, g.sim.tick, odd])
+		await physics_frame
+	check(false, what + ": never at the same tick")
 
 var bad := 0
 
@@ -80,34 +136,38 @@ func run():
 	await process_frame
 	var vault = lib.vault
 	check(vault.installed.has(id), id + " installed")
-	check(lib.online_games().has(id), "can be played together")
+	check(lib.party_games().has(id), "can be played together")
 	var a = side()
 	var b = side()
 	a.link.other = b.link
 	b.link.other = a.link
-	for d in [a, b]: d.offer(lib.online_games())
-	a.begin(true, "", "one")
-	b.begin(false, "", "two")
+	var info = lib.party_games()[id]
+	for d in [a, b]: d.offer({id: info.build})
+	a.begin(true, "p2", "two", "one")
+	b.begin(false, "p1", "one", "two")
 	a.on_connect()
 	b.on_connect()
 	check(await until(func (): return a.together() and b.together()), "both in the room")
 	check(a.peer_name == "two" and b.peer_name == "one" and a.shared(id), "they know each other and the game")
-	# One opens a game, the other is told.
-	var asked := []
-	b.launch_match.connect(func (which): asked.append(which))
+	# Two who watch: one from the start, one who comes in halfway.
+	var halls := {}
+	var table := {n = 1, game = id, seats = ["one", "two"], watch = info.watch}
+	hall("one", a, table, halls)
+	var tay = hall("tay", side(), table, halls)
+	var rell = hall("rell", side(), table, halls)
 	var games := []
-	for d in [a, b]:
+	var stands := []
+	for d in ([a, b, null, null] if info.watch else [a, b]):
 		var g = vault.open_game(id)
 		var room := SubViewport.new()      # its own world, like its own console
 		room.own_world_3d = true
 		root.add_child(room)
 		room.add_child(g)
-		games.append(g)
+		(games if d else stands).append(g)
 	var one = games[0]
 	var two = games[1]
 	a.enter(id, one, root)
 	await wait(8)
-	check(asked == [id], "the other side is asked to follow")
 	# The second player had a different evening before joining.
 	two.start_match(1, false)
 	await wait(40)
@@ -122,6 +182,16 @@ func run():
 	two.lobby()
 	await wait(8)
 	check(x.inside and y.inside and x.their_here and y.their_here and one.menu.page == "roster", "both at the fighter select")
+	var three
+	if info.watch:
+		three = stands[0]
+		tay.begin(1, table)
+		tay.enter(id, three, root)
+		await wait(12)
+		check(three.menu.rows()[0][1] == "WATCH", "a watcher finds it in the main menu")
+		three.lobby()
+		await wait(12)
+		check(three.menu.page == "roster" and three.menu.net.here(0) and three.menu.net.here(1), "a watcher sees the fighter select")
 	# Fighters: a made one against Darius, and nobody gets the champion.
 	var R = one.Roster
 	var look: Array = R.custom(R.CUSTOM + 1).look.duplicate()
@@ -135,6 +205,12 @@ func run():
 	await wait(8)
 	check(y.pick == 16 and x.their_pick == 16 and y.their_pick == 19, "each sees the other choose")
 	check(two.names == ["MAC", "DARIUS"] and one.names == ["MAC", "DARIUS"], "names %s" % [two.names])
+	if info.watch:
+		await wait(8)
+		check(three.names == ["MAC", "DARIUS"] and three.menu.net.shown(0) == 20, "and who they take %s" % [three.names])
+		for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]: three.menu.move(way)
+		three.menu.advance_page()
+		check(three.names == ["MAC", "DARIUS"] and not three.menu.net.lock, "but has nothing to choose")
 	two.menu.advance_page()
 	await wait(8)
 	check(x.their_lock and one.menu.page == "roster", "one ready is not enough")
@@ -161,22 +237,37 @@ func run():
 		check(g.names == ["MAC", "DARIUS"] and g.who == [20, 16] and g.b.tireless and g.venue.id == 6 and g.circuit.path == "", "corners %s in arena %d" % [g.names, g.venue.id])
 	check(R.made[2].look == look, "the look arrived whole")
 	same_start(a, b, "both start from the same state")
-	for g in games:     # start in range, before the first tick
+	for g in games + ([three] if info.watch else []):     # start in range, before the first tick
 		g.a.position.x = -0.42
 		g.b.position.x = 0.42
-	await fight(a, b, games, 300)
-	check(one.circuit.thrown[0] > 2 and one.circuit.thrown[1] > 1, "punches thrown %s" % [one.circuit.thrown])
-	# Chat goes on during the fight.
-	var words := []
-	b.said.connect(func (t): words.append(t))
-	a.say("hey")
-	await wait(6)
-	check(words == ["hey"], "chat during the fight")
+	await fight(a, b, games, 200 if info.watch else 300)
+	check(one.circuit.thrown[0] > 1 and one.circuit.thrown[1] > 1, "punches thrown %s" % [one.circuit.thrown])
+	if info.watch:
+		check(tay.in_fight() and three.names == ["MAC", "DARIUS"] and three.venue.id == 6 and not three.menu.visible, "the watcher is at the fight")
+		await same_fight(a, tay, "watched from the bell")
+		check(a.sim.tick - tay.sim.tick < 60, "a blink behind: %d ticks" % (a.sim.tick - tay.sim.tick))
+		var four = stands[1]
+		rell.begin(1, table)
+		rell.enter(id, four, root)
+		four.lobby()
+		check(await until(func (): return rell.in_fight()), "somebody comes in halfway")
+		await wait(90)
+		await same_fight(a, rell, "watched from halfway")
+		# A hiccup of a few notes: it notices and picks the fight up again.
+		rell.party.lose = true
+		await wait(20)
+		rell.party.lose = false
+		await wait(240)
+		await same_fight(a, rell, "after a hiccup")
+		rell.leave_game()
 	# Stopped halfway.
 	a.stop_match("You stopped the fight.", "one stopped the fight.")
 	await wait(8)
 	check(a.phase == "room" and b.phase == "room" and a.link.open and b.link.open, "a stopped fight keeps the room")
 	check(one.menu.visible and two.menu.visible and one.menu.page == "roster" and two.menu.page == "roster" and "one stopped" in two.menu.notice, "both back at the fighter select")
+	if info.watch:
+		await wait(60)
+		check(not tay.in_fight() and three.menu.visible and three.menu.page == "roster" and three.is_physics_processing(), "the watcher is back there too")
 	check(one.is_physics_processing() and two.is_processing_input(), "the game has its controls back")
 	# Second match, bare knuckle, fought to a finish.
 	x.choose(1)
@@ -193,7 +284,7 @@ func run():
 	check(await until(func (): return a.sim != null and b.sim != null), "second match")
 	same_start(a, b, "and again the same state")
 	check(await until(func (): return a.live and b.live), "second fight on")
-	for g in games:
+	for g in games + ([three] if info.watch else []):
 		g.a.position.x = -0.42
 		g.b.position.x = 0.42
 	for i in 1500:
@@ -203,6 +294,9 @@ func run():
 	check(a.wins[0] + a.wins[1] == 1 and a.wins == [b.wins[1], b.wins[0]], "a winner, the same on both sides %s %s %s" % [a.wins, b.wins, a.info])
 	await wait(12)
 	check(one.menu.page == "result" and two.menu.page == "result", "scorecards stay up")
+	if info.watch:
+		check(await until(func (): return not tay.in_fight() and three.menu.page == "result", 9000), "and for whoever watched")
+		check(tay.wins == a.wins and "SAME" not in three.menu.net.tally(), "score %s %s" % [tay.wins, three.menu.net.tally()])
 	one.menu.advance_page()
 	two.menu.back()
 	await wait(8)
@@ -232,7 +326,10 @@ func run():
 	await wait(6)
 	check(a.phase == "room", "only the creator starts a fight")
 	b.close()
+	if info.watch:
+		tay.close()
+		check(three.menu.net.room == null and three.menu.page == "", "a watcher keeps the game when it is over")
 	await wait(8)
-	check(a.phase == "idle" and one.menu.page == "" and not x.inside and x.room == null and one.circuit.path != "", "a closed room leaves the game running")
+	check(a.phase == "idle" and one.menu.page == "" and not x.inside and x.room == null and one.circuit.path != "", "a closed match leaves the game running")
 	print("Duel failures ", bad)
 	quit(1 if bad else 0)

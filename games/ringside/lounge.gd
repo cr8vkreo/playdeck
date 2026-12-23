@@ -5,6 +5,9 @@ extends RefCounted
 #
 # Both sides always send their whole state, so nothing can be missed or arrive
 # in the wrong order. The room's creator decides rules, arena and the start.
+#
+# Somebody who only watches has a room as well (app/gallery.gd). It tells what
+# each corner says, and the pages show it without anything to choose.
 const R=preload("roster.gd")
 const V=preload("venue.gd")
 const CHAMPION:=6            # cannot be checked for the other side, so nobody
@@ -22,6 +25,10 @@ var their_lock:=false
 var their_here:=false
 var kept:={}                 # our own settings while online ones are in place
 var fresh:=true
+var sees:=[{},{}]            # both corners, for whoever watches
+
+func watching() -> bool:
+	return room!=null and room.get("watching")==true
 
 func side() -> int:
 	return room.side
@@ -30,9 +37,21 @@ func creator() -> bool:
 	return room!=null and room.side==0
 
 func friend() -> String:
+	if watching(): return "%s VS %s"%[who(0),who(1)]
 	return room.peer_name.to_upper() if room else ""
 
+# The two corners, whoever is asking.
+func who(corner:int) -> String:
+	return room.names[corner].to_upper() if watching() else friend()
+
+func here(corner:int) -> bool:
+	return sees[corner].get("here",false) if watching() else corner==side() or their_here
+
+func locked(corner:int) -> bool:
+	return sees[corner].get("lock",false) if watching() else (lock if corner==side() else their_lock)
+
 func tally() -> String:
+	if watching(): return "%s %d – %d %s"%[who(0),room.wins[0],room.wins[1],who(1)]
 	return "YOU %d – %d %s"%[room.wins[0],room.wins[1],friend()]
 
 # ---- The room --------------------------------------------------------------
@@ -42,17 +61,22 @@ func join(which):
 		if room: send()
 		return
 	if room:
-		room.heard.disconnect(hear)
-		room.arrived.disconnect(send)
+		if watching(): room.seen.disconnect(see)
+		else:
+			room.heard.disconnect(hear)
+			room.arrived.disconnect(send)
 	var was:bool=inside or not kept.is_empty()
 	room=which
 	their_here=false
 	their_lock=false
 	lock=false
 	stage=0
+	sees=[{},{}]
 	if room:
-		room.heard.connect(hear)
-		room.arrived.connect(send)
+		if watching(): room.seen.connect(see)
+		else:
+			room.heard.connect(hear)
+			room.arrived.connect(send)
 		if fresh:
 			fresh=false
 			pick=scene.circuit.picks[0]
@@ -61,11 +85,12 @@ func join(which):
 		send()
 	elif was:
 		scene.main_menu()
-		menu.notice="THE ROOM CLOSED"
+		menu.notice="THE MATCH IS OVER"
 	menu.queue_redraw()
 
 func send():
 	if not room: return
+	if watching(): return room.tell({here=not kept.is_empty()})
 	var made=null
 	if pick>=R.CUSTOM: made={name=R.custom(pick).name,look=R.custom(pick).look}
 	room.tell({here=inside,lock=lock,pick=pick,made=made,stage=stage,rules=rules,arena=arena})
@@ -91,6 +116,19 @@ func hear(d:Dictionary):
 			stage=int(d.stage)
 		if came and not inside and kept.is_empty() and not room.in_fight() and scene.launcher: scene.launcher.note.call("is ready to fight. Pick ONLINE in the main menu.")
 	settle()
+
+# What one of the two said, for whoever watches.
+func see(corner:int,d:Dictionary):
+	if d.is_empty(): sees[corner]={}
+	else:
+		if not whole(d.get("pick"),R.COUNT) or int(d.pick)==CHAMPION or not d.get("here") is bool or not d.get("lock") is bool: return
+		if int(d.pick)>=R.CUSTOM and not R.seat(corner,d.get("made")): return
+		sees[corner]={pick=int(d.pick),here=d.here,lock=d.lock and d.here}
+		if corner==0 and whole(d.get("rules"),3) and whole(d.get("arena"),V.NAMES.size()) and whole(d.get("stage"),2):
+			rules=int(d.rules)
+			arena=int(d.arena)
+			stage=int(d.stage)
+	show_page()
 
 # The creator moves both sides on to the arena and back again.
 func settle():
@@ -136,13 +174,16 @@ func leave():
 	send()
 
 func shown(corner:int) -> int:
+	if watching():
+		var it:int=sees[corner].get("pick",corner)
+		return R.SEAT+corner if it>=R.CUSTOM else it
 	if corner==side(): return pick
 	return R.SEAT+corner if their_pick>=R.CUSTOM else their_pick
 
 func show_page(now:=false):
 	if not inside or room.in_fight(): return
-	var page:="arena" if stage==1 and lock else "roster"
-	menu.roster_side=side()
+	var page:="arena" if stage==1 and (lock or watching()) else "roster"
+	menu.roster_side=maxi(0,side())
 	menu.cursor=[shown(0),shown(1)]
 	scene.circuit.arena=arena
 	if menu.rules!=rules or menu.bare!=(rules!=0): menu.change_rules(rules-menu.rules)
@@ -157,6 +198,7 @@ func show_page(now:=false):
 	menu.queue_redraw()
 
 func move(way:Vector2i):
+	if watching(): return
 	if menu.page=="roster":
 		if lock: return
 		var next:=posmod(pick+way.x+10*way.y,R.COUNT)
@@ -171,7 +213,7 @@ func move(way:Vector2i):
 		send()
 
 func choose(next:int):
-	if lock or next==CHAMPION: return
+	if lock or next==CHAMPION or watching(): return
 	pick=next
 	menu.age=maxf(menu.age,0.2)
 	menu.pulse=1.0
@@ -181,6 +223,7 @@ func choose(next:int):
 
 func confirm():
 	menu.notice=""
+	if watching(): return
 	if menu.page=="roster":
 		if lock: return
 		lock=true
@@ -238,11 +281,13 @@ func play(setup:Dictionary) -> bool:
 	scene.show_ticks=0
 	if setup.get("show")==true: scene.open_show()
 	scene.online_side=side()
+	scene.watched=watching()
 	return true
 
 # Fought to the end, or stopped for a reason.
 func over(why:String):
 	scene.online_side=-1
+	scene.watched=false
 	if why=="":
 		menu.scorecard()
 		send()

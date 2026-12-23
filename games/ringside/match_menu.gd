@@ -137,7 +137,7 @@ func rows() -> Array:
 	if scene.paused:
 		return [["resume","RESUME",null,"Back to the fight."],["restart","RESTART",null,"Start this bout again."],speed_row(),["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
 			["settings","SETTINGS",null,"Speed, punch control, triggers, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
-	var friend:=[["online","ONLINE",net.friend(),"Fight %s. Pick fighters, rules and arena together."%net.friend()]] if net.room else []
+	var friend:=[["online","WATCH" if net.watching() else "ONLINE",net.friend(),("Watch %s." if net.watching() else "Fight %s. Pick fighters, rules and arena together.")%net.friend()]] if net.room else []
 	return friend+[
 		["story","LAST BELL","%d / 6"%c.cleared,"Story. Six fights to save the gym that raised you. Take any fighter you like."],
 		["cpu","FIGHT",null,"You against the computer. Pick both fighters and the arena."],
@@ -297,7 +297,7 @@ func dress_up():
 			var f=[scene.a,scene.b][i]
 			f.position=Vector3([-0.52,0.52][i],0,0)
 			f.rotation.y=[-0.62,PI+0.62][i]
-			f.visible=i==net.side() or net.their_here
+			f.visible=net.here(i)
 			f.get_child(0).plant(f)
 		scene.faces.want(cursor)
 		queue_redraw()
@@ -467,7 +467,7 @@ func lots() -> Array:
 
 func can_roll() -> bool:
 	if page=="arena": return not online() or net.creator()
-	return page=="roster" and not (online() and net.lock)
+	return page=="roster" and not (online() and (net.lock or net.watching()))
 
 func random_pick():
 	if spin>0.0 or not can_roll(): return
@@ -756,11 +756,11 @@ func draw_grid(solo:=false):
 			U.text(self,r.position.x,r.position.y+60,"?",56,Color(1,1,1,0.95),U.display(),HORIZONTAL_ALIGNMENT_CENTER,TILE.x)
 		if not here: draw_rect(r,Color(0,0,0,0.22))
 		for side in (1 if solo else 2):
-			if cursor[side]!=i or (far and side!=net.side() and not net.their_here) or (not far and side>roster_side): continue
+			if cursor[side]!=i or (far and not net.here(side)) or (not far and side>roster_side): continue
 			var corner:=U.BLUE if side==0 else U.RED
 			draw_rect(r.grow(2+3*side+3*pulse*float(side==roster_side)),corner,false,3.5)
 			var word:="P1" if side==0 else ("P2" if roster_mode==2 else "CPU")
-			if far: word="YOU" if side==net.side() else net.friend().left(6)
+			if far: word="YOU" if side==net.side() else net.who(side).left(6)
 			var wide:=maxf(36,U.width(word,13,U.bold())+12)
 			var tag:=Rect2(r.position+Vector2(0 if side==0 else TILE.x-wide,-3),Vector2(wide,18))
 			draw_rect(tag,corner)
@@ -773,31 +773,32 @@ func say_notice():
 
 # Both players choose at the same time, each on their own screen.
 func draw_online(k:float):
-	U.text(self,56,50,"ONLINE",19,GOLD,U.wide())
+	U.text(self,56,50,"WATCHING" if net.watching() else "ONLINE",19,GOLD,U.wide())
 	var ask:="CHOOSE YOUR FIGHTER"
-	if net.lock: ask=("%s IS CHOOSING" if net.their_here else "WAITING FOR %s")%net.friend()
+	if net.watching(): ask="THEY ARE PICKING FIGHTERS"
+	elif net.lock: ask=("%s IS CHOOSING" if net.their_here else "WAITING FOR %s")%net.friend()
 	U.text(self,0,52,ask,26,Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
 	U.text(self,820,50,net.tally(),19,PALE,U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,404)
 	for side in 2:
-		if side==net.side() or net.their_here: fighter_side(side,k)
+		if net.here(side): fighter_side(side,k)
 		else: empty_side(side,k)
 	draw_grid()
 	random_button(462,"RANDOM FIGHTER")
 	say_notice()
-	online_footer([["back","Change fighter"]] if net.lock else [["move","Choose"],["ok","Ready"],["back","Main menu"]])
+	online_footer([["back","Main menu"]] if net.watching() else [["back","Change fighter"]] if net.lock else [["move","Choose"],["ok","Ready"],["back","Main menu"]])
 
 func empty_side(side:int,k:float):
 	var x:=56.0 if side==0 else 824.0
 	var edge:=HORIZONTAL_ALIGNMENT_LEFT if side==0 else HORIZONTAL_ALIGNMENT_RIGHT
 	U.text(self,x,122,"BLUE CORNER" if side==0 else "RED CORNER",17,Color(U.BLUE if side==0 else U.RED,k),U.wide(),edge,400)
-	U.title(self,x,196,net.friend(),64,Color(1,1,1,0.6*k),400,edge)
+	U.title(self,x,196,net.who(side),64,Color(1,1,1,0.6*k),400,edge)
 	U.text(self,x,228,"Not at the ring yet",20,Color(PALE,k),U.medium(),edge,400)
 
 # The usual prompts, and one that opens the room's chat.
 func online_footer(prompts:Array):
 	var x:=U.footer(self,prompts)
 	if not scene.launcher: return
-	var end:=U.prompt(self,x,775,"share" if U.on_pad() else "tab","Chat")
+	var end:=U.prompt(self,x,775,"share" if U.on_pad() else "tab","Party")
 	spot(Rect2(x-10,745,end-x,50),scene.launcher.messages)
 
 func fighter_side(side:int,k:float):
@@ -807,8 +808,8 @@ func fighter_side(side:int,k:float):
 	var on:=1.0 if far or side<=roster_side else 0.55
 	var tag:="     READY" if not far and side<roster_side else ""
 	if far:
-		tag="     "+("YOU" if side==net.side() else net.friend())
-		if net.lock if side==net.side() else net.their_lock: tag+="  /  READY"
+		tag="     "+("YOU" if side==net.side() else net.who(side))
+		if net.locked(side): tag+="  /  READY"
 	var w:=400.0
 	var x:=56.0-(1.0-k)*80 if side==0 else 1224.0-w+(1.0-k)*80
 	var edge:=HORIZONTAL_ALIGNMENT_LEFT if side==0 else HORIZONTAL_ALIGNMENT_RIGHT
@@ -855,7 +856,7 @@ func draw_arena():
 	draw_rect(Rect2(0,580,1280,220),Color(NIGHT,0.9))
 	var far:=online()
 	var mine:bool=not far or net.creator()
-	U.text(self,56,50,"CHOOSE THE ARENA" if mine else net.friend()+" CHOOSES THE ARENA",19,GOLD,U.wide())
+	U.text(self,56,50,"CHOOSE THE ARENA" if mine else net.who(0)+" CHOOSES THE ARENA",19,GOLD,U.wide())
 	if far:
 		U.text(self,56,84,cursor_names(),24,Color.WHITE,U.display())
 		U.text(self,820,50,"RULES",16,PALE,U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,404)
@@ -881,7 +882,7 @@ func draw_arena():
 			U.text(self,r.position.x,r.position.y+66,"?",56,Color(1,1,1,0.95),U.display(),HORIZONTAL_ALIGNMENT_CENTER,139)
 		spot(r,tap_arena.bind(i))
 	random_button(530,"RANDOM ARENA",1218)
-	if far: online_footer(([["move","Arena and rules"],["ok","Ring the bell"]] if mine else [])+[["back","Change fighter"]])
+	if far: online_footer(([["move","Arena and rules"],["ok","Ring the bell"]] if mine else [])+[["back","Main menu" if net.watching() else "Change fighter"]])
 	else: footer([["move","Choose"],["ok","Ring the bell"],["alt","Random"],["back","Back"]])
 
 func cursor_names() -> String:
@@ -960,7 +961,8 @@ func draw_result():
 	if story_win and id==5: title="CITY CHAMPION   /   THE END"
 	U.text(self,760,478,title,18,GOLD,U.wide())
 	var blurb:String=C.AFTER[id] if story_win else C.TIP[id]
-	if net.kept: blurb="%s. Same fighters or new ones, the next round of picks is one button away."%net.tally()
+	if net.kept and net.watching(): blurb="%s. Stay where you are for the next one."%net.tally()
+	elif net.kept: blurb="%s. Same fighters or new ones, the next round of picks is one button away."%net.tally()
 	elif scene.mode==2: blurb="Swap corners for a rematch, or go back to the menu to change fighters."
 	elif win and c.chapter<0: blurb="Your win is on the record. Run it back or pick somebody new."
 	U.paragraph(self,760,512,464,blurb,22)

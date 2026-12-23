@@ -426,7 +426,7 @@ func bars(k:int):
 	var h:=54.0*smoothstep(0,20,k)
 	draw_rect(Rect2(0,0,1280,h),Color.BLACK)
 	draw_rect(Rect2(0,800-h,1280,h),Color.BLACK)
-	if k<=18: return
+	if k<=18 or scene.watched: return
 	var words:="Press any button to skip"
 	if scene.online_side>=0:
 		var mine:bool=scene.keen[scene.online_side]

@@ -92,7 +92,7 @@ func run():
 	belt.close_menu()
 	for i in belt.BAR.size()-1: belt.move(-1)
 	belt.activate()
-	check(lib.tab==4,"netplay opens from the menu bar")
+	check(lib.tab==6,"the party opens from the menu bar")
 	lib.change(0)
 	belt.row=0
 	var all_tiles=belt.tiles.duplicate()
@@ -221,7 +221,7 @@ func parties():
 	var pt=lib.party
 	var id="%032x"%77
 	lib.friends.peers[id]={name="Marcus",peer="cr8v-%032x"%78,key="%064x"%1}
-	lib.friends.seen[id]={time=Time.get_ticks_msec(),game=""}
+	lib.friends.seen[id]={time=Time.get_ticks_msec(),game="",party=0}
 	lib.change(0)
 	for i in lib.home.BAR.size():
 		if lib.home.BAR[i][1]=="party": lib.home_activate("party","page")
@@ -229,16 +229,17 @@ func parties():
 	pt.create()
 	await process_frame
 	await process_frame
-	check(pt.live() and pt.size()==1,"a party can be started alone")
+	check(pt.live() and pt.host() and pt.size()==1,"a party can be started alone")
 	pt.leave()
 	var ask=func(n):
 		pt.receive_note(id,{type="party_ask",ticket="%016x"%n,count=2.0})
 	ask.call(1)
-	check(lib.invite.visible and lib.invite.kind=="party" and lib.invite.game.contains("microphone"),"an invite says the microphone turns on")
+	check(lib.invite.visible and lib.invite.kind=="party" and lib.invite.line.contains("microphone"),"an invite says the microphone turns on")
 	lib.invite_picked(false)
 	check(pt.pending.is_empty() and pt.taken.is_empty() and not lib.invite.visible,"declining joins nothing")
 	ask.call(2)
 	lib.invite_picked(true)
+	check(lib.tab==6,"accepting goes to the party page")
 	check(pt.taken.get("id")==id and not pt.live(),"accepting asks for the key first")
 	pt.receive_note(id,{type="party_key",ticket="%016x"%9,id="%032x"%5,key="%064x"%5,members=[]})
 	check(not pt.live(),"a key nobody asked for is ignored")
@@ -258,23 +259,50 @@ func parties():
 	pt.create()
 	lib.game.set("frame",500)
 	await tap(JOY_BUTTON_BACK)
-	check(lib.chat.showing and lib.game.get("frame")>=500,"Share in a bout opens the party and keeps the bout")
+	check(lib.strip.showing and not lib.chat.showing and lib.game.get("frame")>=500,"Share in a bout opens the quick bar and keeps the bout")
+	was=pt.voice.muted
+	await tap(JOY_BUTTON_A)
+	check(pt.voice.muted!=was and lib.strip.showing,"Cross on it switches the microphone")
+	pt.set_muted(was)
+	await tap(JOY_BUTTON_DPAD_LEFT)
+	await tap(JOY_BUTTON_A)
+	check(lib.guide.showing and not lib.strip.showing and lib.guide.rows[0].head.begins_with("PARTY"),"its last button opens friends and party")
+	await tap(JOY_BUTTON_B)
+	check(not lib.guide.showing and lib.playing,"Circle closes only that")
 	await tap(JOY_BUTTON_BACK)
-	check(not lib.chat.showing and lib.game.get("frame")>=500,"closing it keeps the bout too")
+	await tap(JOY_BUTTON_BACK)
+	check(not lib.strip.showing and lib.game.get("frame")>=500,"closing the bar keeps the bout too")
 	pt.leave()
 	ask.call(3)
 	check(not lib.invite.visible and not lib.chat.toasts.is_empty(),"in a game an invite is only a notice")
 	await tap(JOY_BUTTON_BACK)
-	check(lib.chat.showing and lib.chat.current()=="invite" and lib.chat.extra.visible,"Share opens it")
-	lib.chat.extra.get_child(0).pressed.emit()
-	check(not lib.chat.showing and not pt.taken.is_empty(),"and one press joins")
+	check(lib.strip.showing and lib.strip.items[0].wide=="Join Marcus","Share offers it")
+	await tap(JOY_BUTTON_A)
+	check(not pt.taken.is_empty(),"and one press joins")
 	pt.receive_note(id,{type="party_key",ticket="%016x"%3,id="%032x"%6,key="%064x"%5,members=[["cr8v-%032x"%78,"Marcus"]]})
-	await tap(JOY_BUTTON_BACK)
-	check(lib.chat.current()=="party" and lib.chat.extra.get_child_count()==2,"then Share opens the party")
+	await process_frame
+	check(lib.strip.items.any(func(it): return it.get("peer","")=="cr8v-%032x"%78),"everybody in the party has a face on the bar")
+	lib.strip.close()
+	lib.open_messages()
+	check(lib.chat.showing and lib.chat.current()=="party","writing opens the party chat")
 	lib.chat.send("hello")
 	check(pt.lines.size()==1 and pt.lines[0].text=="hello","writing to the party")
 	await tap(JOY_BUTTON_BACK)
 	check(not lib.chat.showing,"Share closes it")
+	# The host picks, and somebody who has nothing of the kind is told why.
+	pt.boss=lib.friends.me
+	var them="cr8v-%032x"%78
+	check(lib.table.start("ringside",[lib.friends.me,them])!="","nobody is seated before they said what they have")
+	pt.members[them].merge({heard=true,speaks=2,games={ringside="0"}},true)
+	check("same version" in lib.table.refusal("ringside",[lib.friends.me,them]),"another version is refused with a reason")
+	pt.members[them].games=pt.games.call()
+	check(lib.table.start("ringside",[lib.friends.me])!="" and lib.table.start("ringside",[lib.friends.me,them])=="","two are needed for a match")
+	check(lib.table.on() and lib.table.part=="play" and lib.table.other()==them,"and then it is on")
+	lib.guide.page=""
+	var rows=lib.guide_rows("")
+	check(rows.any(func(x): return str(x.get("title",""))=="Stop "+pt.table.title),"the host can stop it from the menu")
+	lib.table.end()
+	check(not lib.table.on() and lib.table.part=="","stopped")
 	lib.leave()
 	for f in 5: await process_frame
 	check(pt.live() and not lib.playing,"the party stays open after the game")
@@ -289,6 +317,7 @@ func saves():
 		var c=ConfigFile.new()
 		c.set_value("a","n",n)
 		check(K.save(c,path),"saved %d"%n)
+	if OS.get_name()=="Linux": check(FileAccess.get_unix_permissions(path)==384,"a save is for its owner only")
 	var f=FileAccess.open(path,FileAccess.WRITE)
 	f.store_string("[a\nn=\"torn")
 	f.close()
@@ -327,15 +356,29 @@ func pad_presses():
 	check(not belt.menu.is_empty(),"Triangle opens options")
 	await tap(JOY_BUTTON_B)
 	check(belt.menu.is_empty(),"Circle closes options")
-	for page in [1,2,3,4,5,6]:
+	# The menu on the profile picture, all with a pad.
+	await tap(JOY_BUTTON_BACK)
+	check(lib.guide.showing and lib.guide.rows.size()>4,"Share opens the profile menu")
+	var row=lib.guide.at
+	await tap(JOY_BUTTON_DPAD_DOWN)
+	check(lib.guide.at>row and lib.tab==0,"it takes the pad")
+	for i in lib.guide.rows.size():
+		if lib.guide.rows[i].get("title")=="Name, picture and theme": lib.guide.at=i
+	await tap(JOY_BUTTON_A)
+	check(lib.tab==5 and not lib.guide.showing,"and leads to the profile")
+	lib.change(0)
+	belt.tap(belt.hits.filter(func(h): return "profile" in h).front()[0].get_center()) if belt.get("hits") is Array and belt.hits.any(func(h): return "profile" in h) else lib.home_activate("profile","page")
+	check(lib.guide.showing,"pressing the picture opens it")
+	lib.guide.close()
+	for page in [1,2,3,5,6,7]:
 		lib.change(page)
 		await process_frame
 		await tap(JOY_BUTTON_B)
 		check(lib.tab==0,"Circle leaves page %d"%page)
-	lib.change(4)
+	lib.change(6)
 	for i in 3: await process_frame
 	var held=root.gui_get_focus_owner()
-	check(held!=null,"netplay page is ready for a pad")
+	check(held!=null,"party page is ready for a pad")
 	if held is Button:
 		var hits=[0]
 		held.pressed.connect(func(): hits[0]+=1)
@@ -358,12 +401,8 @@ func act(name):
 	e.pressed=true
 	return e
 
-# Short codes, and two friends lists talking without a network.
+# Two friends lists talking without a network.
 func invites():
-	var Link=load("res://duel_link.gd")
-	var code=Link.generate()
-	check(code.length()==6 and Link.valid(code) and Link.valid(Link.generate(12)) and not Link.valid("ABCDE"),"six character codes")
-	check(Link.stretch(code)==Link.stretch(code) and Link.stretch(code)!=Link.stretch("AAAAAA"),"code stretching")
 	var F=load("res://friends.gd")
 	var a=F.new()
 	var b=F.new()
@@ -402,20 +441,7 @@ func invites():
 	check(b.latest[id]==before,"altered note ignored")
 	send.call(b,a,id,key,{type="got",mid=a.chats[id][0].mid})
 	check(a.chats[id][0].ok,"delivery confirmed")
-	var got=[]
-	b.fight_asked.connect(func(v): got.append(["asked",v]))
-	a.fight_agreed.connect(func(v,c): got.append(["agreed",c]))
-	var msg={type="fight",ticket="00000000000000aa",game="ringside",build="a".repeat(64),code="ABCDEFGHJKLM"}
-	for i in 2: send.call(a,b,id,key,msg.duplicate())
-	check(got.size()==1 and got[0][0]=="asked","invite asked once")
-	b.answer_fight(false)
-	send.call(a,b,id,key,msg.merged({ticket="00000000000000bb",code="short"},true))
-	check(b.invited.is_empty(),"broken invite ignored")
-	a.fight={id=id,name="Marcus",ticket="00000000000000cc",until=9000,next=0}
-	send.call(b,a,id,key,{type="fight_yes",ticket="00000000000000dd"})
-	check(not a.fight.is_empty(),"old reply ignored")
-	send.call(b,a,id,key,{type="fight_yes",ticket="00000000000000cc"})
-	check(got[-1]==["agreed",true] and a.fight.is_empty(),"invite accepted")
+	check(F.clean("Mar\u202Ecus\n\u200Bx")=="Marcus x" and F.clean(5)=="" and F.clean("a".repeat(90)).length()==18,"names cannot carry hidden characters")
 	b.remove(id)
 	send.call(b,a,id,key,{type="remove"})
 	check(a.peers.is_empty() and not a.chats.has(id),"removing works both ways")

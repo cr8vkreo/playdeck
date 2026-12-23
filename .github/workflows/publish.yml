@@ -21,11 +21,15 @@ permissions:
   contents: write
 env:
   GODOT_VERSION: 4.7.2
+  WEBRTC_VERSION: 1.2.2-stable
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # Everything from outside is pinned, so that nobody can swap it under us.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Check secrets
         env:
@@ -47,7 +51,10 @@ jobs:
           fi
 
       - name: Sign the games built into the launcher
-        run: tools/sign_bundled.sh "$RUNNER_TEMP/catalog.pem"
+        run: |
+          tools/sign_bundled.sh "$RUNNER_TEMP/catalog.pem"
+          # Gone while the programs we download run. The feed step gets it back.
+          rm -f "$RUNNER_TEMP/catalog.pem"
 
       - name: Get the updates branch
         env:
@@ -61,6 +68,7 @@ jobs:
             git checkout --orphan updates
             git rm -rfq . 2>/dev/null || true
           fi
+          git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git config user.name "Playdeck publisher"
           git config user.email "actions@users.noreply.github.com"
 
@@ -87,6 +95,10 @@ jobs:
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          sha512sum -c - <<EOF
+          9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  godot.zip
+          ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  templates.tpz
+          EOF
           unzip -q godot.zip && sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
           mkdir -p "$HOME/.local/share/godot/export_templates"
           unzip -q templates.tpz
@@ -115,7 +127,8 @@ jobs:
           set -eu
           tmp="$RUNNER_TEMP/webrtc"
           mkdir -p "$tmp/x"
-          gh release download --repo godotengine/webrtc-native --pattern '*.zip' --dir "$tmp"
+          gh release download "$WEBRTC_VERSION" --repo godotengine/webrtc-native --pattern '*.zip' --dir "$tmp"
+          sha256sum "$tmp"/*.zip
           # The release also carries a Godot 3 build with the same file names,
           # so unpack each archive on its own and take the Godot 4 one.
           i=0
@@ -128,6 +141,8 @@ jobs:
           so=$(find app/addons/webrtc_native -name 'libwebrtc_native.linux.template_release.x86_64.so')
           if ! nm -D --defined-only "$so" | grep -q ' webrtc_extension_init$'; then
             echo "::error::$so is not the Godot 4 add-on. Online matches would not connect."; exit 1; fi
+          echo "88c927c551592f526fdb13fab28536629fae026f8d738d7d83ce2cf2493db9e3  $so" | sha256sum -c - \
+            || { echo "::error::The add-on is not the one this was tested with."; exit 1; }
           # Carried inside the Linux launcher, which repairs its folder with it.
           cp "$so" app/addons/webrtc_native/linux.bin
           ls app/addons/webrtc_native
@@ -198,19 +213,26 @@ jobs:
           gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Build the feed
+        env:
+          PLAYDECK_KEY: ${{ secrets.PLAYDECK_KEY }}
         run: |
+          umask 077
+          printf '%s\n' "$PLAYDECK_KEY" > "$RUNNER_TEMP/catalog.pem"
           args=()
           if [ "${{ steps.launcher.outputs.build }}" = yes ]; then args=(--launcher "$RUNNER_TEMP/launcher"); fi
           python3 tools/publish.py updates "${args[@]}" --key "$RUNNER_TEMP/catalog.pem"
+          rm -f "$RUNNER_TEMP/catalog.pem"
 
       - name: Push the feed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd updates
           [ -f README.md ] || printf '# Playdeck updates\n\nPublished automatically from main. Signed game packages for Playdeck, which checks this branch on its own and verifies every file before using it.\n' > README.md
           git add -A
           if git diff --cached --quiet; then echo "Nothing new to publish."; exit 0; fi
           git commit -qm "Publish ${GITHUB_SHA::7}"
-          git push origin updates
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" updates
 
       - name: Remove secrets from the runner
         if: always()

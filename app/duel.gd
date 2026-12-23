@@ -1,6 +1,6 @@
 extends Node
-# A room for two. It connects the players once and stays open until somebody
-# leaves it: games open and close inside it, and so do matches.
+# The room of two players the party's host picked (table.gd). It connects them
+# once and stays open: games open and close inside it, and so do matches.
 #
 # A game that can be played online has two calls of its own:
 #   online(room)        the room is open (or null: it closed). The game shows
@@ -14,28 +14,30 @@ extends Node
 #                       the end.
 # The fight itself runs in lockstep with corrections, see rollback.gd.
 signal changed
-signal launch_match(id)      # the other side opened a game: open it here too
 signal closed(reason)
-signal said(text)
-signal friend_note(note)
 signal heard(data)           # for the game, from the game on the other side
 signal arrived               # the other side opened the game we are in
+# For whoever watches, see gallery.gd.
+signal shown(corner, data)   # what a side told the other before the fight
+signal begun(m, setup)
+signal stepped               # the fight moved on
+signal agreed(n, value)      # both sides worked out the same
+signal stopped(why)
 const Link = preload("duel_link.gd")
 const Simulation = preload("rollback.gd")
-const VERSION = 7
+const VERSION = 8
 var link = Link.new()
-var lan = false
 var nickname = ""
 var peer_name = ""
 var phase = "idle"           # idle, pairing, testing, room, loading, fight, result
-var info = "Create a private room or join with a friend’s code."
+var info = ""
+var peer = ""                # the other player, as the party knows them
 var side = 0                 # the creator takes the blue corner
 var host = false             # keeps the start clock
 var games = {}               # games we can play online: id -> build hash
 var peer_games = {}
 var here = ""                # the game open on this side, and on the other
 var there = ""
-var wanted = ""              # open this one as soon as the room is ready
 var wins = [0, 0]            # ours, theirs, for as long as the room is open
 var met = false
 var score = -1
@@ -62,8 +64,6 @@ var final_sent = false
 var last_progress = 0
 var over_at = 0
 var live = false
-var card = ""                # our id at the friends service, sent in hello
-var peer_card = ""
 var talking = false          # chat is open: our fighter stands still
 var outbox = {}              # inputs the opponent has not confirmed
 var confirmed_to = -1
@@ -80,12 +80,12 @@ func _ready():
 	link.failed.connect(close)
 	link.status_changed.connect(func (): info = link.status; changed.emit())
 
-func begin(creator, code, alias):
+func begin(creator, other, who, alias):
 	phase = "pairing"
 	side = 0 if creator else 1
 	nickname = alias
-	peer_name = ""
-	peer_card = ""
+	peer = other
+	peer_name = who
 	peer_games = {}
 	there = ""
 	wins = [0, 0]
@@ -97,10 +97,10 @@ func begin(creator, code, alias):
 	last_frame = 0
 	stalls = 0
 	number = 0
-	wanted = ""
 	talking = false
 	clear_match()
-	link.begin(creator, lan, code)
+	link.begin(creator)
+	changed.emit()
 
 func clear_match():
 	sim = null
@@ -133,14 +133,14 @@ func together() -> bool:
 func in_fight() -> bool:
 	return phase in ["loading", "fight", "result"]
 
-func close(reason = "Left the room."):
+func close(reason = ""):
 	if phase == "idle": return
 	if link.open: link.send({t = "exit"})
 	link.stop()
 	if in_fight(): end_match(reason)
 	phase = "idle"
 	info = reason
-	wanted = ""
+	peer = ""
 	if is_instance_valid(game): game.online(null)
 	closed.emit(reason)
 	changed.emit()
@@ -148,7 +148,7 @@ func close(reason = "Left the room."):
 func on_connect():
 	phase = "testing"
 	info = "Testing the connection…"
-	link.send({t = "hello", v = VERSION, card = card, alias = nickname, games = games, at = here})
+	link.send({t = "hello", v = VERSION, alias = nickname, games = games, at = here})
 	changed.emit()
 
 # ---- Games -----------------------------------------------------------------
@@ -193,7 +193,9 @@ func same_game() -> bool:
 
 # For the game: a word to its other half.
 func tell(data: Dictionary):
-	if together(): link.send({t = "game", id = here, d = data})
+	if not together(): return
+	link.send({t = "game", id = here, d = data})
+	shown.emit(side, data)
 
 # ---- Matches ---------------------------------------------------------------
 
@@ -215,6 +217,7 @@ func start(setup) -> bool:
 	sim.setup(game, side)
 	last_progress = Time.get_ticks_msec()
 	dress_stage()
+	begun.emit(number, setup)
 	link.send({t = "loaded", m = number})
 	begin_clock()
 	changed.emit()
@@ -260,6 +263,7 @@ func end_match(why = ""):
 	info = "You’re connected."
 	if was: was.release()
 	if is_instance_valid(game): game.online_over(why)
+	stopped.emit(why)
 	changed.emit()
 
 func on_packet(m):
@@ -267,7 +271,7 @@ func on_packet(m):
 	# Late news from a match that is over.
 	if m.has("m") and m.get("t") != "go" and (not m.m is float or int(m.m) != number or not in_fight()): return
 	match m.get("t"):
-		"exit": close((peer_name if peer_name != "" else "Your opponent") + " left the room.")
+		"exit": close((peer_name if peer_name != "" else "Your opponent") + " left.")
 		"keep": pass
 		"hello":
 			if phase != "testing" or met: return
@@ -275,15 +279,9 @@ func on_packet(m):
 			if not m.get("alias") is String or m.alias.length() > 200: return close("Invalid room settings.")
 			met = true
 			peer_games = read_games(m.get("games"))
-			peer_name = m.alias.strip_edges().replace("\n", " ").replace("\r", " ").left(18)
-			if peer_name == "": peer_name = "Player"
 			if m.get("at") is String: there = m.at.left(40)
-			if m.get("card") is String and m.card.length() == 37: peer_card = m.card
 			elect()
 			changed.emit()
-		"say":
-			if m.get("text") is String: said.emit(m.text)
-		"friend": friend_note.emit(m)
 		"score":
 			if phase != "testing" or not m.get("value") is float: return
 			peer_score = clampi(int(m.value), 0, 9999)
@@ -296,11 +294,12 @@ func on_packet(m):
 			there = m.id.left(40)
 			if in_fight() and there != here: end_match(peer_name + " left the game.")
 			if same_game(): arrived.emit()
-			elif there != "" and together(): launch_match.emit(there)
 			if there != here and is_instance_valid(game): heard.emit({})
 			changed.emit()
 		"game":
-			if together() and is_instance_valid(game) and m.get("id") == here and m.get("d") is Dictionary: heard.emit(m.d)
+			if together() and is_instance_valid(game) and m.get("id") == here and m.get("d") is Dictionary:
+				shown.emit(1 - side, m.d)
+				heard.emit(m.d)
 		"go":
 			if phase != "room" or side != 1 or not m.get("m") is float or m.m <= number: return
 			number = int(m.m)
@@ -355,19 +354,14 @@ func too_far_ahead() -> bool:
 	ease_at = sim.tick + (8 if gap > 3.0 else 20)
 	return true
 
-func say(text):
-	link.send({t = "say", text = text})
-
 func elect():
 	if score < 0 or peer_score < 0 or not met or phase != "testing": return
 	host = score < peer_score or (score == peer_score and link.creator)
 	phase = "room"
 	info = "You’re connected."
-	changed.emit()
+	# The game knows about it before anybody opens its online pages.
 	if here != "": meet()
-	elif there != "": launch_match.emit(there)
-	elif wanted != "" and side == 0 and shared(wanted): launch_match.emit(wanted)
-	wanted = ""
+	changed.emit()
 
 func _process(_dt):
 	if not link.open: return
@@ -440,6 +434,7 @@ func _physics_process(_dt):
 				sim.run_tick()
 			elif not waiting_since: waiting_since = now
 	send_inputs()
+	stepped.emit()
 	for n in sim.hashes.keys():
 		if n > sim.received or n >= sim.tick: continue
 		if sim.tick - n > 180: return stop_match("The two fights fell out of step. No result.")
@@ -448,6 +443,7 @@ func _physics_process(_dt):
 			link.send({t = "check", m = number, n = n, value = sim.hashes[n], end = n == sim.final_tick})
 		if checks.has(n):
 			if checks[n] != sim.hashes[n]: return stop_match("The two fights fell out of step. No result.")
+			agreed.emit(n, sim.hashes[n])
 			sim.hashes.erase(n)
 			checks.erase(n)
 			checked.erase(n)

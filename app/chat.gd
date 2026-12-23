@@ -1,11 +1,10 @@
 extends Control
-# Messages with friends, and with the opponent during a match. A panel on the
-# right with everything typed or picked from quick lines, plus small notices
-# at the top left when something arrives while it is closed.
+# Messages with friends and the party. A panel on the right with everything
+# typed or picked from quick lines, plus small notices at the top left when
+# something arrives while it is closed.
 signal sent(source, text)
 signal opened
 signal closed
-signal friend_pressed
 
 const Look = preload("look.gd")
 const QUICK := ["Good fight!", "Rematch?", "Ready when you are", "One sec", "Nice shot", "GG"]
@@ -13,8 +12,6 @@ const WIDTH := 430.0
 var sources := []            # [{key, name, note}] to page through
 var at := 0
 var lines: Callable          # key -> [{me, text, ok}]
-var friend_label: Callable   # key -> text for the friend button, or ""
-var actions: Callable        # key -> [[label, what it does]]: a row of its own under the title
 var showing := false
 var toasts := []             # [{who, text, until}]
 var panel := PanelContainer.new()
@@ -23,8 +20,7 @@ var note := Label.new()
 var scroll := ScrollContainer.new()
 var list := VBoxContainer.new()
 var entry := LineEdit.new()
-var friend_button: Button
-var extra := HBoxContainer.new()
+var quick := GridContainer.new()
 var send_button: Button
 var bold := FontVariation.new()
 
@@ -55,17 +51,12 @@ func _ready():
 	note.add_theme_font_size_override("font_size", 15)
 	note.add_theme_color_override("font_color", Look.muted)
 	column.add_child(note)
-	friend_button = make("Add friend", friend_pressed.emit, 0)
-	column.add_child(friend_button)
-	extra.add_theme_constant_override("separation", 8)
-	column.add_child(extra)
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 7)
 	scroll.add_child(list)
-	var quick := GridContainer.new()
 	quick.columns = 2
 	column.add_child(quick)
 	for line in QUICK:
@@ -122,8 +113,7 @@ func show_panel(from: Array, key: String):
 	panel.show()
 	update()
 	if Input.get_connected_joypads().is_empty() and not DisplayServer.is_touchscreen_available() and not sources.is_empty(): entry.edit()
-	elif extra.visible: extra.get_child(0).grab_focus()
-	else: friend_button.find_next_valid_focus().grab_focus()
+	else: quick.get_child(0).grab_focus()
 	opened.emit()
 
 func hide_panel():
@@ -144,26 +134,9 @@ func update():
 	if not showing: return
 	var none := sources.is_empty()
 	title.text = "MESSAGES" if none else sources[at].name.to_upper()
-	note.text = "Add a friend, join a party or a match, to chat." if none else sources[at].note
+	note.text = "Add a friend or join a party to chat." if none else sources[at].note
 	entry.editable = not none
 	send_button.disabled = none
-	var word: String = friend_label.call(current()) if not none else ""
-	friend_button.text = word
-	friend_button.visible = word != ""
-	var row: Array = actions.call(current()) if not none and actions.is_valid() else []
-	# Keep the cursor on the button it was on.
-	var spot := -1
-	for i in extra.get_child_count():
-		if extra.get_child(i).has_focus(): spot = i
-	for c in extra.get_children():
-		extra.remove_child(c)
-		c.queue_free()
-	for a in row:
-		var b := make(a[0], a[1], 0)
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		extra.add_child(b)
-	extra.visible = not row.is_empty()
-	if spot >= 0 and spot < extra.get_child_count(): extra.get_child(spot).grab_focus()
 	for c in list.get_children(): c.queue_free()
 	if none: return
 	for m in lines.call(current()):

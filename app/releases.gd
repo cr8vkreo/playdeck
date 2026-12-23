@@ -85,7 +85,7 @@ func set_auto(value: bool):
 	changed.emit()
 
 func _process(_dt):
-	if not online or busy or get_parent().duel.phase != "idle" or get_parent().playing or (restart_ready and offers.is_empty()): return
+	if not online or busy or get_parent().table.on() or get_parent().playing or (restart_ready and offers.is_empty()): return
 	if Time.get_ticks_msec() >= next_check: check()
 
 func check():
@@ -187,7 +187,7 @@ func base_level() -> int:
 	return int(ProjectSettings.get_setting("application/config/base", 1))
 
 func install_next():
-	if busy or not auto or get_parent().duel.phase != "idle" or get_parent().playing or get_parent().wifi.peer != null: return
+	if busy or not auto or get_parent().table.on() or get_parent().playing or get_parent().wifi.peer != null: return
 	for id in offers:
 		get_game(id)
 		return

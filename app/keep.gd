@@ -6,6 +6,8 @@ const FILE := "user://wifi.cfg"
 
 static func save(cfg: ConfigFile, path := FILE) -> bool:
 	if cfg.save(path + ".new") != OK: return false
+	# Friend keys and messages: for this user of the computer only.
+	if OS.get_name() in ["Linux", "macOS"]: FileAccess.set_unix_permissions(path + ".new", 384)
 	if FileAccess.file_exists(path): DirAccess.rename_absolute(path, path + ".bak")
 	return DirAccess.rename_absolute(path + ".new", path) == OK
 

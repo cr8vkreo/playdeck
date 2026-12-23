@@ -1355,6 +1355,7 @@ func alarm():
 var alert:=0.0
 # Which corner this screen plays in an online match, -1 when offline.
 var online_side:=-1
+var watched:=false           # somebody else fights and we only look
 func my_corner() -> int:
 	return maxi(0,online_side)
 

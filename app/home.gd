@@ -4,7 +4,7 @@ extends Control
 # towards the centre in 3D as they pass, titles fly by at a different speed,
 # and nothing ever sits completely still. Swipe, wheel, stick, D-pad and
 # arrow keys all scroll; down reaches the buttons, up the system bar with
-# Play together, Friends, Updates, Wi-Fi and Settings; confirm opens;
+# the party, clips, friends, updates, Wi-Fi and settings; confirm opens;
 # Triangle / Y (or Tab) shows options. Fills any screen shape.
 # The library fills `tiles` and answers the signals.
 const Look = preload("look.gd")
@@ -16,7 +16,7 @@ const WHITE := Color(1, 1, 1)
 const CARD := Vector2(288, 400)
 const REACH := 5
 # System bar: [icon, key, label]
-const BAR := [["play", "netplay", "Play together"], ["party", "party", "Party"], ["clips", "clips", "Clips"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
+const BAR := [["party", "party", "Party"], ["clips", "clips", "Clips"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
 
 # Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
 # badge, buttons: [[key, label]], news}
@@ -29,7 +29,7 @@ var vel := 0.0
 var row := 0                 # -1 system bar, 0 cases, 1 buttons
 var button_index := 0
 var bar_index := 0
-var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var hover := -1
 var badges := {}             # system bar key -> count
 var settings_for: Callable
@@ -342,7 +342,7 @@ func tap(p: Vector2):
 				activate()
 			"menu": choose(h[2])
 			"bar": press_bar(h[2])
-			"profile": activated.emit("look", "page")
+			"profile": activated.emit("profile", "page")
 			"exit": ask_exit()
 		return
 	if not menu.is_empty(): close_menu()
@@ -540,7 +540,7 @@ func draw_buttons():
 		if calm > 0.5: hits.append([r, "button", buttons.size()])
 
 func hint() -> String:
-	return "✕ Select     △ Options     ▲ Menu bar     ○ Exit"
+	return "✕ Select     △ Options     ▲ Menu bar     Share  Friends     ○ Exit"
 
 # A news line that keeps rolling along the bottom.
 func draw_ticker():

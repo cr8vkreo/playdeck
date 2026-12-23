@@ -15,27 +15,32 @@ Use touch or a mouse, keyboard or controller. Swipe, or use the stick or D-pad, 
 
 On Android, touch buttons appear during fights when no controller is connected. Use a controller for full analog controls. Low graphics is the default on mobile. It reduces 3D resolution, spectators and effects in Ringside. Use Graphics on the library screen to change it.
 
-## Private matches in Ringside I and II
+## Playing together
 
-For two players on the same device, choose Play → Versus. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
+There are no room codes. You play with your party.
 
-For two devices, both players need CR8V Station 0.7.0 or newer and Ringside 0.9.10 or newer, each on the same version. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+1. Add your friends once with their friend code (see Friends below).
+2. Press **Play with friends** on a game, or open **Party**, and invite whoever is online. They get a pop-up; when they accept you can talk.
+3. Whoever started the party is the **host** (the crown). The host picks the game on the Party page, picks who plays if the game only takes two, and presses **Take everybody in**. The others get ten seconds to say **Stay here**, then the game opens for all of them. Somebody in the middle of another game only gets a notice.
+4. In Ringside the two players choose their fighters at the same time and press Ready. Fighters you made are at the end of the list. The player in the blue corner then picks the arena (left and right) and the rules (up and down) and rings the bell.
+5. **Everybody else watches live**, from the fighter select to the scorecard, and can come in halfway. Ringside II can be watched; Ringside I cannot yet.
+6. After the scorecard you are back at the fighter select. To let others fight, the host opens the menu in the game and presses **Change who plays**. Nobody has to leave the game.
 
-1. Open **Play together** and choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or an IP address.
-2. One player presses Create room and shares the 6-character code with one trusted person. Waiting rooms expire after five minutes. The other enters the code and presses Join room. With a controller, up and down change a letter and left and right move along.
-3. You are now connected, and stay connected until one of you presses Leave room, closes CR8V Station or loses the connection. Pick a game: it opens on both devices.
-4. Inside the game both players choose a fighter at the same time and press Ready. Fighters you made in the game are at the end of the list. The player who created the room then picks the arena (left and right) and the rules (up and down) and rings the bell. The creator fights from the blue corner.
-5. After the scorecard you are back at the fighter select. No new code is needed. ONLINE in the main menu takes you back in after a story bout. Tab, or Share on a controller, opens the chat anywhere in the room.
+The host can hand the crown to somebody else, remove somebody, or stop the game for everybody. When the host leaves, somebody else becomes the host and the fight that is on goes on. Everybody needs CR8V Station 0.10.0 or newer and the same version of the game; the Party page says who needs an update.
 
-Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10, holding Start or the small Leave button stops the fight and brings both players back to the fighter select.
+To join a friend who is already playing, press their name and **Ask to join them**. When they let you in, you are in their party and can watch or play. Playing alone against the computer cannot be watched.
 
-Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. It cannot read Wi-Fi signal strength. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement stops the fight without a result; the room stays open. Online exhibitions do not change the solo record.
+Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10, holding Start or the small Leave button stops the fight and brings everybody back to the fighter select.
 
-During a match, the bar at the bottom shows the real network ping. It also says when the signal is dropping packets, or when either device runs below 50 frames a second, since both can feel like lag. For the best connection use a cable or 5 GHz Wi-Fi, stop downloads and turn off any VPN.
+For two players on the same device, choose Play → Versus: two controllers, a controller and keyboard, or the main keyboard and number pad. That works offline.
 
-Internet mode uses the public PeerJS service for introductions plus Google and Cloudflare STUN for discovering possible routes. The service sees connection metadata. The players exchange encrypted WebRTC data directly. Your opponent may see your IP address. Display names are self-selected. Keep codes private and play with people you trust. Same Wi-Fi mode uses local broadcast discovery on UDP 46943 and can run offline.
+Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement stops the fight without a result; you stay connected. Whoever watches receives what the two players press and works out the same fight a blink later, so watching takes very little bandwidth. Online exhibitions do not change the solo record.
 
-There is no TURN relay in this build. Some carrier networks, strict routers, firewalls and guest Wi-Fi networks block direct connections. Try a different network or Same Wi-Fi. Do not open inbound internet ports or disable your firewall. A VPN is optional and may interfere with discovery. The separate Friends list remains a LAN feature.
+Connections go directly between you, encrypted. Everybody in a party may see your IP address, so play with people you trust. The introduction needs the internet, also on the same Wi-Fi (see Friends). Some routers and mobile networks block direct connections.
+
+### Games for more than two
+
+A game says in game.json how many it takes: `"seats": {"least": 2, "most": 10, "watch": false}`. If the whole party fits, everybody plays. Its root script gets the room through `online(room)` and opens its online pages in `lobby()`. app/crowd.gd describes the room for games of more than two, app/duel.gd the one for two.
 
 ## Clips
 
@@ -51,26 +56,28 @@ Clips are made by a small build of FFmpeg (LGPL 2.1) with OpenH264 (BSD), withou
 
 ## Party chat
 
-Open **Party** on the home screen and press Invite next to a friend who is online, or start a party and invite people later. Up to eight people can talk and write. Everybody needs CR8V Station 0.8.0 or newer. The party belongs to CR8V Station, not to a game: it stays open while you play, change games or fight each other, and closes for you when you leave it or exit.
+Open **Party** and press Invite next to a friend who is online. Up to ten people can talk and write. Anybody in the party can invite. The party belongs to CR8V Station, not to a game: it stays open while you play, change games or do different things, and shows what each of you is playing.
 
-- The microphone is only on while you are in a party. F9 turns it off and on, and so does the button on the Party page. The choice is remembered.
-- In a game, Tab or Share / Back opens the party: write, mute or leave. An invite that arrives during a game shows as a notice, and the same button answers it. Names in the top left corner show who is talking.
-- Silence turns one person off for you only. Friends’ volume and the microphone are chosen on the Party page.
-- Use headphones. With speakers your friends may hear themselves.
+- The microphone is only on while you are in a party. F9 turns it off and on, and so does the microphone button on a PS5 controller. The choice is remembered.
+- In a game, Tab or Share / Back opens the **quick bar**, one thin line at the top: your microphone, a face for each friend (press it to silence them, only for you), writing, and friends and party. The game goes on behind it and it goes away by itself.
+- Small faces on the left edge show who is talking.
+- An invite or a friend who wants to join during a game shows as a notice, and the quick bar answers it.
+- Friends’ volume and the microphone are chosen on the Party page.
+- Somebody the host removes cannot listen in: the party gets a new key.
 
 Voice and text go directly between the members and are encrypted with a key only they have; there is no server in between. Friends of your friends can be in the same party, and everybody in it may see your IP address.
 
 ## Friends on private Wi-Fi
 
-Open **Friends**. Your friend code (8 letters and numbers) is at the top. Send it to someone, or enter theirs and press **Send request**. It works from anywhere, not just the same Wi-Fi. If they aren't online yet, the request keeps trying, and arrives within about a minute of you both having CR8V Station open with Friends online. They get a pop-up with Accept and Decline. You can also press **Add friend** on the match screen or in the match chat to add your opponent.
+Open **Friends**. Your friend code (8 letters and numbers) is at the top. Send it to someone, or enter theirs and press **Send request**. It works from anywhere, not just the same Wi-Fi. If they aren't online yet, the request keeps trying, and arrives within about a minute of you both having CR8V Station open with Friends online. They get a pop-up with Accept and Decline. You can also press somebody’s name in a party and choose **Add friend**.
 
-To fight a friend, press **Fight** next to their name in Friends or Play together. A pop-up appears on their screen for 30 seconds. When they accept, both devices connect and go straight to the fighter select inside the game with no code to type. Both need the same CR8V Station and Ringside versions and must be in the launcher, not in a game.
+Your picture at the top right, or Share / Back on a controller, opens your menu anywhere in CR8V Station: your party, which friends are online and what they play, invites, messages, your profile and settings.
 
 **Messages:** press **Chat** next to a friend, or Tab during a game (the Share/Back button on a controller during an online match, or Messages in Ringside's pause menu). Messages to someone offline are sent once you're both online. During an online match you can chat with your opponent; your fighter stands still while the chat is open.
 
 Friends from before 0.5.6 were tied to Wi-Fi addresses, so add them again with their code.
 
-Friends uses the public PeerJS service that room codes use. The service only introduces the two devices, so it sees your IP address and which friend IDs connect. Names, messages and invites then go straight between you, encrypted. That also means anyone you give your friend code to can see your IP address while you are online. It is a free service without guarantees. Opening Friends turns it on; **Go offline** turns it off. Messages are kept unencrypted on your own device. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. Local traffic is unencrypted. Never forward that port to the internet.
+Friends uses the public PeerJS service. It only introduces the two devices, so it sees your IP address and which friend IDs connect. Names, messages and invites then go straight between you, encrypted. That also means anyone you give your friend code to can see your IP address while you are online. It is a free service without guarantees. Opening Friends turns it on; **Go offline** turns it off. Messages are kept unencrypted on your own device. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. Local traffic is unencrypted. Never forward that port to the internet.
 
 ## Online updates
 

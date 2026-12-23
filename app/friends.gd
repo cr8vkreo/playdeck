@@ -1,27 +1,23 @@
 extends Node
-# Friends anywhere: requests, who is online, fight invites and messages.
+# Friends anywhere: requests, who is online, what they play and messages.
 #
-# Each launcher sits at the public introduction service (PeerJS) that room
-# codes use, under an id made from its friend code, so nobody needs an address
-# or the same Wi-Fi. The service introduces two launchers and nothing more;
+# Each launcher sits at a public introduction service (PeerJS) under an id made
+# from its friend code, so nobody needs an address or the same Wi-Fi. The service introduces two launchers and nothing more;
 # requests, messages and invites go over a direct connection (wires.gd).
 # Friends share a random key that seals every note and proves who sent it.
 const Keep = preload("keep.gd")
 signal changed
-signal fight_asked(invite)
-signal fight_agreed(invite, creator)
-signal fight_ended(reason)
-signal fight_missed(who)
 signal message_in(id, text)
 signal party_note(id, note)   # an invite to a party, or the answer to one
 const Picture = preload("picture.gd")
 const Link = preload("duel_link.gd")
 const Wires = preload("wires.gd")
+const BROKER := "wss://0.peerjs.com/peerjs?key=peerjs"
 const CODE_LENGTH := 8
 const STUN = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]
 const KEEP := 60              # messages kept per friend
 const STALE := 55000          # ms without a word before a friend shows offline
-var broker: String = Link.BROKER
+var broker: String = BROKER
 var socket: WebSocketPeer
 var wires := Wires.new()
 var settings: ConfigFile
@@ -34,7 +30,7 @@ var token := ""
 var wanted := false           # stay online
 var online := false
 var peers := {}               # id -> {name, peer, key}
-var seen := {}                # id -> {time, game}
+var seen := {}                # id -> {time, game, party: how many they are with}
 var incoming := {}            # id -> {name, peer, key}
 var outgoing := {}            # id -> {peer, secret, key, code}
 var refused := {}
@@ -49,10 +45,7 @@ var beat := 0
 var silent := 0
 var tick := 0
 var retry := 0
-var fight := {}               # invite we sent
-var invited := {}             # invite we received
-var agreed := {}              # last one we accepted, in case the reply is lost
-var can_fight := func (_game, _build): return ""
+var party_size := func (): return 0
 var store := "user://messages.cfg"
 var circles := {}             # party id -> who reads notes sealed with its key
 var circle_peers := func (): return []   # people we only know from a party
@@ -63,6 +56,7 @@ func _ready():
 	wires.signaler = func (kind, to, payload):
 		if socket and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
 			socket.send_text(JSON.stringify({type = kind, dst = to, payload = payload}))
+	wires.known = func (peer): return knows(peer) or peer in circle_peers.call()
 	wires.arrived.connect(func (src, note): receive(src, note, Time.get_ticks_msec()))
 	wires.dropped.connect(func (peer):
 		# Probably a hiccup: look for them again at once.
@@ -112,11 +106,16 @@ func message(s: String):
 	status = s
 	changed.emit()
 
+# Names and messages from others: no line breaks, and none of the invisible
+# characters that turn text round or make two names look the same.
 static func clean(value, limit := 18) -> String:
 	if not value is String: return ""
 	var s := ""
 	for c in value.left(limit * 2):
-		s += " " if c.unicode_at(0) < 32 else c
+		var u: int = c.unicode_at(0)
+		if u < 32 or u in [0x2028, 0x2029]: s += " "
+		elif (u >= 0x7F and u < 0xA0) or u in [0xAD, 0x61C, 0x115F, 0x1160, 0x180E, 0x3164, 0xFEFF] or (u >= 0x200B and u <= 0x200F and u != 0x200D) or (u >= 0x202A and u <= 0x202E) or (u >= 0x2060 and u <= 0x206F): continue
+		else: s += c
 	return s.strip_edges().left(limit)
 
 static func address(from: String) -> String:
@@ -150,8 +149,6 @@ func enable():
 
 func disable():
 	for id in seen.keys(): tell(id, {type = "away"})
-	cancel_fight()
-	invited = {}
 	wanted = false
 	save()
 	if socket:
@@ -204,7 +201,7 @@ static func seal(key: String, src: String, dst: String, k: String, note: Diction
 static func unseal(key: String, src: String, dst: String, p: Dictionary) -> Dictionary:
 	for name in ["k", "iv", "d", "t"]:
 		if not p.get(name) is String: return {}
-	if p.d.length() > 4096 or p.iv.length() != 32 or not p.iv.is_valid_hex_number(): return {}
+	if p.d.length() > 24576 or p.iv.length() != 32 or not p.iv.is_valid_hex_number(): return {}
 	if tag(key, src, dst, p.k, p.iv, p.d) != p.t: return {}
 	var data := Marshalls.base64_to_raw(p.d)
 	if data.is_empty() or data.size() % 16: return {}
@@ -234,7 +231,7 @@ func playing_now() -> String:
 	return ""
 
 func ping(id: String, hello := false):
-	tell(id, {type = "ping", game = playing_now(), hello = hello})
+	tell(id, {type = "ping", game = playing_now(), party = party_size.call(), hello = hello})
 
 # ---- Adding people ---------------------------------------------------------
 
@@ -398,15 +395,18 @@ func heard(id: String, p: Dictionary, now: int):
 		peers[id].name = who
 		save()
 		redraw = true
-	if fresh: seen[id] = {time = now, game = ""}
+	if fresh: seen[id] = {time = now, game = "", party = 0}
 	seen[id].time = now
-	if kind.begins_with("fight"): receive_fight(id, kind, p, now)
 	if kind.begins_with("party"): party_note.emit(id, p)
 	match kind:
 		"ping":
 			var game := clean(p.get("game"), 24)
 			if seen.has(id) and seen[id].game != game:
 				seen[id].game = game
+				redraw = true
+			var with := clampi(int(p.party), 0, 99) if p.get("party") is float else 0
+			if seen.has(id) and seen[id].party != with:
+				seen[id].party = with
 				redraw = true
 			if p.get("hello") == true:
 				ping(id)
@@ -437,86 +437,6 @@ func heard(id: String, p: Dictionary, now: int):
 		resend(id)
 		tell(id, {type = "pic", pic = pic})
 	if redraw: changed.emit()
-
-# ---- Fight invites ---------------------------------------------------------
-# The invite is repeated until it is answered, since notes can go missing. It
-# carries the room code, so nobody has to type anything.
-
-func challenge(id: String, game: String, build: String) -> bool:
-	if not online or not seen.has(id) or not fight.is_empty() or not invited.is_empty(): return false
-	fight = {id = id, name = peers[id].name, game = game, build = build, ticket = random(8), code = Link.generate(12), until = Time.get_ticks_msec() + 30000, next = 0}
-	return true
-
-func reply(id: String, ticket: String, kind: String, why := ""):
-	tell(id, {type = kind, ticket = ticket, why = why})
-
-func cancel_fight():
-	if fight.is_empty(): return
-	reply(fight.id, fight.ticket, "fight_off")
-	fight = {}
-
-func answer_fight(yes: bool):
-	if invited.is_empty(): return
-	var v = invited
-	invited = {}
-	if not peers.has(v.id): return
-	reply(v.id, v.ticket, "fight_yes" if yes else "fight_no", "" if yes else "declined")
-	if yes:
-		agreed = v
-		fight_agreed.emit(v, false)
-
-func receive_fight(id: String, kind: String, p: Dictionary, now: int):
-	var ticket = p.get("ticket")
-	if not ticket is String or ticket.length() != 16 or not ticket.is_valid_hex_number(): return
-	var who = peers[id].name
-	match kind:
-		"fight":
-			if agreed.get("ticket") == ticket: return reply(id, ticket, "fight_yes")
-			if invited.get("ticket") == ticket: return
-			var game = p.get("game")
-			var build = p.get("build")
-			var room = p.get("code")
-			if not game is String or game.length() > 24 or not build is String or build.length() != 64: return
-			if not room is String or room.length() != 12 or not Link.valid(room): return
-			var v = {id = id, name = who, game = game, build = build, ticket = ticket, code = room, until = now + 30000}
-			if fight.get("id") == id:
-				# Both pressed Fight at once: the lower ticket is the match.
-				if fight.ticket < ticket: return
-				fight = {}
-				invited = v
-				return answer_fight(true)
-			var why = "busy" if not fight.is_empty() or not invited.is_empty() else str(can_fight.call(game, build))
-			if why != "":
-				if why == "busy": fight_missed.emit(who)
-				return reply(id, ticket, "fight_no", why)
-			invited = v
-			fight_asked.emit(v)
-		"fight_yes":
-			if fight.get("ticket") != ticket: return
-			var v = fight
-			fight = {}
-			fight_agreed.emit(v, true)
-		"fight_no":
-			if fight.get("ticket") != ticket: return
-			fight = {}
-			fight_ended.emit({"busy": who + " is busy right now.", "version": who + " has a different version of this game. Update it on both devices."}.get(p.get("why"), who + " declined the fight."))
-		"fight_off":
-			if invited.get("ticket") != ticket: return
-			invited = {}
-			fight_ended.emit(who + " cancelled the fight.")
-
-func tick_fight(now: int):
-	if not fight.is_empty():
-		if now > fight.until or not peers.has(fight.id):
-			var who = fight.name
-			cancel_fight()
-			fight_ended.emit(who + " didn’t answer.")
-		elif now >= fight.next:
-			fight.next = now + 2000
-			tell(fight.id, {type = "fight", ticket = fight.ticket, game = fight.game, build = fight.build, code = fight.code})
-	if not invited.is_empty() and now > invited.until:
-		invited = {}
-		fight_ended.emit("The invite expired.")
 
 # ---- Connection ------------------------------------------------------------
 
@@ -588,7 +508,6 @@ func _process(_dt):
 			if silent == 0: silent = now + 3000
 			elif now > silent: opened(now)
 		return
-	tick_fight(now)
 	if now >= beat:
 		beat = now + 20000
 		socket.send_text("{\"type\":\"HEARTBEAT\"}")

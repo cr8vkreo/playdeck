@@ -13,7 +13,7 @@ var actions=[]
 var held:=0.0
 var mobile:=false
 var with_touch:=false
-var duel                     # the room, see duel.gd
+var duel                     # who sits where, see table.gd
 var online:=false            # a fight against the other side is on
 var quiet:=false             # chat has the input
 var enabled:=true
@@ -123,7 +123,7 @@ func button(r:Rect2,word:String):
 
 func _draw():
 	if chip(): button(HOME,"LEAVE" if online else "HOME")
-	if online: button(TALK,"CHAT")
+	if online: button(TALK,"PARTY")
 	if not show_keys: return
 	draw_circle(Vector2(165,540),95,Color("06121d90"))
 	draw_circle(Vector2(165,540),95,Color("ffffff80"),false,2,true)

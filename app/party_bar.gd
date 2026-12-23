@@ -1,10 +1,11 @@
 extends Control
-# Who is talking, in the top left corner, over the home screen and every game.
+# Who is talking: with names in the top left corner of the launcher, and as
+# small faces on the outermost left edge over a game, where nothing else is.
 const Look = preload("look.gd")
 const Picture = preload("picture.gd")
 var party
 var covered := false           # the messages panel or a notice has the corner
-var top := 18.0
+var small := false
 var shown := {}               # name -> {pic, level, a, me}
 var bold := FontVariation.new()
 
@@ -29,7 +30,15 @@ func _process(delta: float):
 
 func _draw():
 	if covered: return
-	var y := top
+	if small:
+		var at := size.y / 2.0 - (shown.size() - 1) * 15.0
+		for who in shown:
+			var a: float = shown[who].a * 0.9
+			Picture.paint(self, Vector2(15, at), 10, shown[who].pic, who, a)
+			draw_arc(Vector2(15, at), 11.0 + 2.0 * shown[who].level, 0, TAU, 28, Color(Color("3dffa0"), a), 2.5, true)
+			at += 30.0
+		return
+	var y := 92.0
 	for who in shown:
 		var s = shown[who]
 		var a: float = s.a

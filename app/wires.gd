@@ -9,8 +9,10 @@ signal voice(src, data)       # a party's sound, on a channel of its own
 signal dropped(peer)
 const LIMIT := 32             # connections in total
 const STRANGERS := 6          # of those, callers who have not proved who they are
+const NOTE := 32768           # bytes in a note
 var signaler: Callable        # sends one message to the service
 var me := ""
+var known := func (_peer): return false   # friends and party members, whom strangers cannot crowd out
 var stun = []
 var wires := {}               # peer -> connection
 var rest := {}                # peer -> {until, wait}, so empty seats are not nagged
@@ -98,7 +100,8 @@ func offer(src: String, payload: Dictionary):
 		queue = w.queue
 		shut(src)
 	else:
-		if wires.size() >= LIMIT or wires.values().filter(func (w): return not w.trusted).size() >= STRANGERS: return
+		if wires.size() >= LIMIT: return
+		if not known.call(src) and wires.keys().filter(func (w): return not wires[w].trusted and not known.call(w)).size() >= STRANGERS: return
 	if not make(src, conn, false): return
 	wires[src].queue = queue
 	wires[src].answered = true
@@ -165,7 +168,7 @@ func _process(_dt):
 			w.queue = []
 		for i in mini(w.channel.get_available_packet_count(), 24) if w.open else 0:
 			var data: PackedByteArray = w.channel.get_packet()
-			if data.size() > 8192: continue
+			if data.size() > NOTE: continue
 			var note = JSON.parse_string(data.get_string_from_utf8())
 			if note is Dictionary: arrived.emit(peer, note)
 			if wires.get(peer) != w: break

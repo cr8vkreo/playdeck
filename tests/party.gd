@@ -1,6 +1,14 @@
 extends SceneTree
 # Three launchers in one party over real direct connections. The first and the
 # last are not friends with each other, only with the one in the middle.
+# A stand-in for a game of more than two.
+class Many extends Node:
+	var room
+	var got := []
+	func online(r):
+		room = r
+		if r: r.heard.connect(func (from, d): got.append([from, d.say]))
+
 var failures := 0
 var all := []
 
@@ -93,9 +101,78 @@ func run():
 	await till("a broken connection comes back by itself", func (): return a.friends.wires.ready_for(b.friends.me) and b.friends.wires.ready_for(a.friends.me))
 	b.say("still here")
 	await till("and carries on", func (): return a.lines.any(func (l): return l.text == "still here") and a.size() == 3)
+	# The host decides; the others hear about it and cannot.
+	var me_a: String = a.friends.me
+	var me_b: String = b.friends.me
+	var me_c: String = c.friends.me
+	expect([a, b, c].all(func (p): return p.boss == me_a), "everybody knows the host")
+	var game := {game = "g", build = "x", title = "Game", seats = [me_a, me_c], least = 2, most = 2, watch = true}
+	b.set_table(game.duplicate())
+	expect(b.table.is_empty(), "only the host picks the game")
+	a.set_table(game.duplicate())
+	await till("the choice reaches everybody", func (): return [b, c].all(func (p): return p.table.get("seats") == [me_a, me_c]))
+	a.hand_over(me_b)
+	await till("the host hands over", func (): return [a, b, c].all(func (p): return p.boss == me_b))
+	expect(not a.host() and b.host(), "one host at a time")
+	# Two who met in the party become friends.
+	c.befriend(me_a)
+	await till("a friend request inside the party", func (): return a.bond(me_c) == "Accept friend request")
+	a.befriend(me_c)
+	await till("both are friends now", func (): return a.friends.knows(me_c) and c.friends.knows(me_a))
+	# Out means out: the rest go on with a key the removed one never sees.
+	var old_id: String = b.id
+	var old_key: String = b.key
+	b.remove_member(me_c)
+	await till("somebody is removed", func (): return not c.live() and a.size() == 2 and b.size() == 2)
+	await till("the others have a new key", func (): return a.key == b.key and a.key != old_key and a.id != old_id)
+	before = a.lines.size()
+	c.friends.post(me_a, old_id, old_key, {type = "say", text = "still here?", n = 9e15, name = "Tay"}, true)
+	await pause(1.0)
+	expect(a.lines.size() == before and not a.members.has(me_c), "the old key opens nothing")
+	b.say("just us")
+	await till("and they still hear each other", func (): return a.lines.any(func (l): return l.text == "just us"))
+	# Asking to be let in again.
+	var ac: String = a.friend_of(me_c)
+	expect(ac != "", "the new friend is in the list")
+	c.knock(bc)
+	await till("somebody knocks", func (): return b.knocks.has(bc))
+	b.let_in(bc, true)
+	await till("and is let in", func (): return not c.pending.is_empty() or c.live())
+	if not c.live(): c.answer(true)
+	await till("three again", func (): return [a, b, c].all(func (p): return p.size() == 3 and p.members.values().all(func (m): return m.heard)))
+	b.hand_over(me_a)
+	await till("back to the first host", func (): return [a, b, c].all(func (p): return p.boss == me_a))
+	# A game for up to ten: everybody is in, over the same connections.
+	var tables := []
+	var games := []
+	for p in [a, b, c]:
+		var t = load("res://table.gd").new()
+		var d = load("res://duel.gd").new()
+		var g = load("res://gallery.gd").new()
+		var w = load("res://crowd.gd").new()
+		for x in [d, g, w, t]: root.add_child(x)
+		g.setup_with(p, d)
+		w.party = p
+		t.catalog = func (): return {race = {build = "one", title = "Race", least = 2, most = 10, watch = false}}
+		t.setup(p, d, g, w)
+		p.hello_all()
+		tables.append(t)
+		games.append(Many.new())
+		root.add_child(games[-1])
+	await till("everybody knows who has the game", func (): return tables[0].able("race").size() == 3)
+	expect(tables[1].start("race", [me_a, me_b]) != "" and tables[0].start("race", tables[0].able("race")) == "", "the host takes all three in")
+	await till("all of them have a seat", func (): return tables.all(func (t): return t.part == "play" and t.many() and t.crowd.players.size() == 3))
+	for i in 3: tables[i].enter("race", games[i], root)
+	expect(games.all(func (g): return g.room != null and g.room.players[0].id == me_a), "and see the same list")
+	games[1].room.tell({say = "go"})
+	games[2].room.tell({say = "psst"}, me_a)
+	await till("words reach everybody, or just one", func (): return games[0].got.size() == 2 and games[2].got == [[me_b, "go"]] and games[1].got.is_empty())
+	tables[0].end()
+	await till("and the host ends it", func (): return tables.all(func (t): return not t.on()) and games.all(func (g): return g.room == null))
 	# The one who started it leaves, and the party goes on.
 	a.leave()
 	await till("the party goes on without the one who started it", func (): return b.size() == 2 and c.size() == 2)
+	await till("somebody else is the host now", func (): return b.boss == c.boss and b.boss in [me_b, me_c])
 	await pause(5.0)
 	expect(not a.live() and b.size() == 2 and c.size() == 2 and not b.members.has(a.friends.me), "who left stays gone")
 	# Two people ask each other in the same moment.
