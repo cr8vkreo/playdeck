@@ -62,6 +62,12 @@ func go():
 	expect(not r.busy and not s.getting("racer"), "stopped while it was coming")
 	s.install(s.entry("racer"))
 	expect(await rest(func (): return s.is_here("racer")), "and it can be asked for again")
+	s.install(s.entry("clash__next"))
+	s.play(s.entry("puzzle"))
+	expect(not lib.playing and lib.chat.toasts.any(func (t): return t.who == "One moment"), "play during a download waits and says so")
+	await rest(func (): return s.is_here("clash__next"))
+	s.remove(s.entry("clash__next")); s.remove(s.entry("clash__next"))
+	lib.studio.turn(false)
 	# Removing: one that was downloaded, one that came with the launcher.
 	s.remove(s.entry("puzzle")); expect(s.is_here("puzzle"), "removing asks first")
 	s.remove(s.entry("puzzle")); expect(not s.is_here("puzzle") and not FileAccess.file_exists("user://modules/puzzle-1.deck"), "removed")

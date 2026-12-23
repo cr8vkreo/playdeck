@@ -175,6 +175,7 @@ func install(e: Dictionary):
 func play(e: Dictionary):
 	lib.select(e.id)
 	lib.launch()
+	if not lib.playing: lib.chat.toast("One moment", "Play works after this download." if lib.releases.stage != "" else lib.note)
 
 func remove(e: Dictionary):
 	if lib.confirm_id != e.id: lib.confirm_id = e.id
