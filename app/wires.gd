@@ -9,11 +9,13 @@ signal voice(src, data)       # a party's sound, on a channel of its own
 signal dropped(peer)
 const LIMIT := 32             # connections in total
 const STRANGERS := 6          # of those, callers who have not proved who they are
+const Relay = preload("relay.gd")
 const NOTE := 32768           # bytes in a note
 var signaler: Callable        # sends one message to the service
 var me := ""
 var known := func (_peer): return false   # friends and party members, whom strangers cannot crowd out
 var stun = []
+var relay                     # relay.gd: hides our address, or null
 var wires := {}               # peer -> connection
 var rest := {}                # peer -> {until, wait}, so empty seats are not nagged
 var closing := []
@@ -46,9 +48,11 @@ func trust(peer: String):
 	if wires.has(peer): wires[peer].trusted = true
 
 func make(peer: String, conn: String, caller: bool) -> bool:
+	if relay and relay.hold(): return false
 	var rtc := WebRTCPeerConnection.new()
 	var opts := {}
-	if not stun.is_empty():
+	if relay: opts = relay.options(stun)
+	elif not stun.is_empty():
 		opts.iceServers = []
 		for url in stun: opts.iceServers.append({"urls": [url]})
 	if rtc.initialize(opts) != OK: return false
@@ -56,7 +60,7 @@ func make(peer: String, conn: String, caller: bool) -> bool:
 	if not channel: return false
 	# Sound that comes late is worthless, so this one never sends twice.
 	var air = rtc.create_data_channel("voice", {"negotiated": true, "id": 2, "ordered": false, "maxRetransmits": 0})
-	var w := {rtc = rtc, channel = channel, air = air, conn = conn, caller = caller, queue = [], ice = [], sdp = "", kind = "", at = 0, open = false, trusted = caller, answered = false, attempt = 1, since = Time.get_ticks_msec()}
+	var w := {rtc = rtc, channel = channel, air = air, conn = conn, caller = caller, queue = [], ice = [], sdp = "", kind = "", at = 0, open = false, trusted = caller, answered = false, attempt = 1, since = Time.get_ticks_msec(), hidden = relay != null and relay.hides()}
 	wires[peer] = w
 	# Bound to names, not to the connection: a callback that held it would keep
 	# it alive for good, and the add-on then never lets the launcher close.
@@ -74,6 +78,7 @@ func described(kind: String, sdp: String, peer: String, conn: String):
 
 func route_found(_mid: String, _index: int, line: String, peer: String, conn: String):
 	if line == "" or not wires.has(peer) or wires[peer].conn != conn: return
+	if wires[peer].hidden and not Relay.through(line): return
 	wires[peer].ice.append((line if line.begins_with("a=") else "a=" + line).strip_edges())
 
 func _exit_tree():
@@ -105,7 +110,7 @@ func offer(src: String, payload: Dictionary):
 	if not make(src, conn, false): return
 	wires[src].queue = queue
 	wires[src].answered = true
-	if wires[src].rtc.set_remote_description("offer", sdp.sdp) != OK: shut(src)
+	if wires[src].rtc.set_remote_description("offer", Relay.clean(sdp.sdp) if wires[src].hidden else sdp.sdp) != OK: shut(src)
 
 func answer(src: String, payload: Dictionary):
 	var sdp = payload.get("sdp")
@@ -114,7 +119,7 @@ func answer(src: String, payload: Dictionary):
 	if not w.caller or w.answered or payload.get("connectionId") != w.conn: return
 	w.answered = true
 	w.since = Time.get_ticks_msec()
-	if w.rtc.set_remote_description("answer", sdp.sdp) != OK: drop(src)
+	if w.rtc.set_remote_description("answer", Relay.clean(sdp.sdp) if w.hidden else sdp.sdp) != OK: drop(src)
 
 # The service says nobody is there under this id.
 func absent(peer: String):
@@ -158,6 +163,13 @@ func _process(_dt):
 			var sdp: String = w.sdp.strip_edges(false, true) + "\r\n"
 			for line in w.ice:
 				if not line in sdp: sdp += line + "\r\n"
+			if w.hidden:
+				sdp = Relay.clean(sdp)
+				# The relay has not answered yet. Without its address there is nothing to send.
+				if Relay.routes(sdp) == 0:
+					w.at = now + 250
+					if now - w.since > 8000: drop(peer)
+					continue
 			w.sdp = ""
 			signaler.call(w.kind.to_upper(), peer, {type = "data", connectionId = w.conn, sdp = {type = w.kind, sdp = sdp}, label = "friends", serialization = "raw", reliable = true})
 		if not w.open and w.channel.get_ready_state() == WebRTCDataChannel.STATE_OPEN:

@@ -13,12 +13,17 @@
 # Repository secrets (Settings > Secrets and variables > Actions):
 #   PLAYDECK_KEY               contents of DeckPrivate/catalog.pem
 #   DEVELOPERS                 who sees beta builds, see tools/betas.py
+#   TURN_KEY_ID, TURN_KEY_API_TOKEN  the relay that hides players' IP
+#                              addresses, see tools/relay.py
 #   ANDROID_KEYSTORE_BASE64    DeckPrivate/playdeck.p12, base64 encoded
 #   ANDROID_KEYSTORE_PASSWORD  contents of DeckPrivate/password
 name: Publish updates
 on:
   push:
     branches: [main, 'beta/**']
+  # Renews the relay's password, and picks up what other developers pushed.
+  schedule:
+    - cron: '23 4,16 * * *'
   workflow_dispatch:
 concurrency: publish-updates
 permissions:
@@ -225,6 +230,8 @@ jobs:
         env:
           PLAYDECK_KEY: ${{ secrets.PLAYDECK_KEY }}
           DEVELOPERS: ${{ secrets.DEVELOPERS }}
+          TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
+          TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
         run: |
           umask 077
           printf '%s\n' "$PLAYDECK_KEY" > "$RUNNER_TEMP/catalog.pem"
@@ -232,6 +239,7 @@ jobs:
           if [ "${{ steps.launcher.outputs.build }}" = yes ]; then args=(--launcher "$RUNNER_TEMP/launcher"); fi
           python3 tools/publish.py updates "${args[@]}" --key "$RUNNER_TEMP/catalog.pem"
           python3 tools/betas.py updates --key "$RUNNER_TEMP/catalog.pem"
+          python3 tools/relay.py updates --key "$RUNNER_TEMP/catalog.pem"
           rm -f "$RUNNER_TEMP/catalog.pem"
 
       - name: Push the feed

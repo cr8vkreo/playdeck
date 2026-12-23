@@ -36,7 +36,17 @@ For two players on the same device, choose Play → Versus: two controllers, a c
 
 Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement stops the fight without a result; you stay connected. Whoever watches receives what the two players press and works out the same fight a blink later, so watching takes very little bandwidth. Online exhibitions do not change the solo record.
 
-Connections go directly between you, encrypted. Everybody in a party may see your IP address, so play with people you trust. The introduction needs the internet, also on the same Wi-Fi (see Friends). Some routers and mobile networks block direct connections.
+Connections are encrypted. Without a relay they go directly between you, and everybody in a party may see your IP address (see Hiding IP addresses). The introduction needs the internet, also on the same Wi-Fi (see Friends). Some routers and mobile networks block direct connections.
+
+### Hiding IP addresses
+
+A VPN hides somebody from the whole internet and has to be installed by every player. What a game needs is smaller: a **relay** between the players, so each one only ever sees the relay. CR8V Station has that built in and uses it as soon as there is one:
+
+1. Make a free Cloudflare account and open **Realtime > TURN Server** in its dashboard. Create a TURN key. It shows a key ID and a secret, the secret only once.
+2. On GitHub: **Settings > Secrets and variables > Actions > New repository secret**. Add `TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. Never put them into a file or a message.
+3. The next publish, or the timer twice a day, puts a password that lasts two days into the signed update feed (`tools/relay.py`). Every launcher from 0.17 on picks it up by itself.
+
+From then on friends, parties, voice and matches all go through it, and a launcher refuses a direct connection instead of falling back to one. **Settings > Hide my IP address** turns it off for one player. Cloudflare counts what it sends to players: 1,000 GB a month are free, then $0.05 per GB. It sees addresses, but not what is said, since that stays encrypted between the players. So do the introduction service and GitHub, as before. The two-day password can be read by anybody who looks at the feed, so keep an eye on the usage page. Remove the two secrets to go back to direct connections. Somebody with a launcher from before 0.17 cannot connect until it has updated. `tests/relay.sh` tries all of it with a relay on your own machine.
 
 ### Games for more than two
 
@@ -64,7 +74,7 @@ In Ringside II everything is under **ONLINE** in the main menu, without leaving 
 - **Invite a friend** brings whoever says yes straight into the game.
 - **Add a friend** opens a window for their friend code. The same window opens over every game, from the quick bar (Tab, or Share / Back) or the menu on your picture.
 
-A stranger sees your name and may see your IP address, because the two devices connect directly. Your microphone starts off, and nobody gets added to your friends unless you both want it. There are six lobby spots per game version. For more than that a real server would be needed.
+Leaving the game ends the search; the launcher itself offers none of this. A stranger sees your name, and without a relay may see your IP address, because the two devices connect directly. Your microphone starts off, and nobody gets added to your friends unless you both want it. There are six lobby spots per game version. For more than that a real server would be needed.
 
 ### How the connection is used
 
@@ -101,7 +111,7 @@ Open **Party** and press Invite next to a friend who is online. Up to ten people
 - Friends’ volume and the microphone are chosen on the Party page.
 - Somebody the host removes cannot listen in: the party gets a new key.
 
-Voice and text go directly between the members and are encrypted with a key only they have; there is no server in between. Friends of your friends can be in the same party, and everybody in it may see your IP address.
+Voice and text go directly between the members and are encrypted with a key only they have; at most a relay that cannot read it is in between. Friends of your friends can be in the same party, and without a relay everybody in it may see your IP address.
 
 ## Friends on private Wi-Fi
 
@@ -113,7 +123,7 @@ Your picture at the top right, or Share / Back on a controller, opens your menu 
 
 Friends from before 0.5.6 were tied to Wi-Fi addresses, so add them again with their code.
 
-Friends uses the public PeerJS service. It only introduces the two devices, so it sees your IP address and which friend IDs connect. Names, messages and invites then go straight between you, encrypted. That also means anyone you give your friend code to can see your IP address while you are online. It is a free service without guarantees. Opening Friends turns it on; **Go offline** turns it off. Messages are kept unencrypted on your own device. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. Local traffic is unencrypted. Never forward that port to the internet.
+Friends uses the public PeerJS service. It only introduces the two devices, so it sees your IP address and which friend IDs connect. Names, messages and invites then go straight between you, encrypted. Without a relay that also means anyone you give your friend code to can see your IP address while you are online. It is a free service without guarantees. Opening Friends turns it on; **Go offline** turns it off. Messages are kept unencrypted on your own device. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. Local traffic is unencrypted. Never forward that port to the internet.
 
 ## Online updates
 
@@ -175,7 +185,7 @@ Do **not** make developers collaborators of this repository: whoever can push he
 {"developers": [{"name": "Mike", "repository": "mike/his-game", "branch": "main", "game": "ringside"}]}
 ```
 
-Whatever is in there is published as the beta "MIKE" of that one game. They cannot reach other games, the launcher, the key, or what players have: that changes only when you merge it into `games/`. Publishing runs when something is pushed here or when you press Run workflow; to pick up their pushes by itself, add `schedule: [{cron: '23 */2 * * *'}]` under `on:` in `.github/workflows/publish.yml`. Take the line out of the list to end it. Their game runs on the computers of everybody who installs that beta, so list only people you trust.
+Whatever is in there is published as the beta "MIKE" of that one game. They cannot reach other games, the launcher, the key, or what players have: that changes only when you merge it into `games/`. Publishing runs when something is pushed here, twice a day by itself, or when you press Run workflow. Take the line out of the list to end it. Their game runs on the computers of everybody who installs that beta, so list only people you trust.
 
 ## Try an individual update
 

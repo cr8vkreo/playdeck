@@ -145,6 +145,7 @@ func run():
 	check(v.installed.sample.build==1,"rollback")
 	await prizes()
 	await avatar()
+	await strangers()
 	await parties()
 	await clip_checks()
 	saves()
@@ -241,6 +242,23 @@ func prizes():
 	lib.friends.peers.erase(id)
 	lib.refresh()
 	check(lib.trophy_who=="","a friend who is gone leaves our own page")
+	lib.change(0)
+
+# Looking for strangers is for inside a game, and a relay hides who is where.
+func strangers():
+	var words = func ():
+		return lib.ui.get_children().filter(func (n): return "text" in n).map(func (n): return n.text)
+	lib.change(6)
+	await process_frame
+	check(not words.call().any(func (w): return "uick play" in w),"the party page has no quick play")
+	check(not lib.guide_rows("").any(func (r): return "uick play" in r.get("title","")),"nor has the menu on the picture")
+	check(not lib.home_options("games","ringside").any(func (r): return r[0]=="quick"),"nor a case on the home screen")
+	check(not lib.settings_buttons().any(func (r): return r[0]=="hide") and not lib.net_state().known,"with no relay the game warns about addresses")
+	for one in [lib.friends.wires,lib.quick.wires,lib.duel.link]: check(one.relay==lib.relay,"a connection knows the relay")
+	lib.relay.servers=[{urls=["turn:x"],username="u",credential="p"}]
+	lib.relay.until=int(Time.get_unix_time_from_system())+900
+	check(lib.net_state().known and lib.settings_buttons().any(func (r): return r[0]=="hide"),"with one there is nothing to warn about")
+	lib.relay.accept("")
 	lib.change(0)
 
 # The avatar: one short word, checked, and only sent when something was changed.

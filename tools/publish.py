@@ -87,7 +87,7 @@ if args.launcher:
     print(f"launcher {version} {', '.join(files)}")
 
 # Betas and developer access are the business of betas.py.
-kept = {k: old[k] for k in ('beta', 'access') if k in old}
+kept = {k: old[k] for k in ('beta', 'access', 'relay') if k in old}
 feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher, **kept}, indent=1) + '\n')
 print(feed_path)
 

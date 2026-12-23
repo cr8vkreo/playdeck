@@ -38,6 +38,7 @@ var next_check := 0
 var client := HTTPRequest.new()
 var vault
 var studio
+var relay                    # relay.gd
 var settings: ConfigFile
 var platform := OS.get_name()
 var online := DisplayServer.get_name() != "headless"
@@ -145,6 +146,7 @@ func read_feed(text: String) -> bool:
 		info = "The launcher signature could not be verified. Try checking again."
 		return false
 	studio.accept(str(feed.get("access", "")))
+	if relay: relay.accept(str(feed.get("relay", "")))
 	studio.read_betas(feed.get("beta"))
 	found.merge(studio.updates())
 	offers = found

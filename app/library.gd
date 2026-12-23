@@ -40,6 +40,7 @@ var gallery = preload("gallery.gd").new()
 var crowd = preload("crowd.gd").new()
 var guide = preload("guide.gd").new()
 var quick = preload("quick.gd").new()
+var relay = preload("relay.gd").new()   # hides players' addresses from each other
 var quick_game := ""         # asked about, see quick_play
 var lock = preload("lock.gd").new()
 const Lock = preload("lock.gd")
@@ -224,6 +225,8 @@ func _ready():
 	table.ready_now.connect(seats_ready)
 	table.troubled.connect(func (why): chat.toast("Party", why))
 	party.knocked.connect(knocked)
+	relay.setup(wifi.config, vault)
+	for one in [friends.wires, quick.wires, duel.link]: one.relay = relay
 	add_child(quick)
 	quick.setup(friends, party)
 	for peer in wifi.config.get_value("quick", "avoid", []): quick.avoid[peer] = true
@@ -245,6 +248,7 @@ func _ready():
 	studio.setup(wifi.config, vault)
 	studio.changed.connect(func (): if not playing and tab in [0, 9]: refresh())
 	releases.studio = studio
+	releases.relay = relay
 	add_child(releases)
 	releases.setup(wifi.config, vault)
 	releases.changed.connect(on_change)
@@ -836,6 +840,7 @@ func library():
 
 func settings_buttons():
 	var list = [["look", "Personalize"], ["safe", "Backup and PIN"], ["developer", "Developer"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
+	if relay.exists(): list.append(["hide", "Hide my IP address: " + ("On" if relay.wanted() else "Off")])
 	if desktop():
 		list.append(["screen", "Screen: " + ("Full" if wifi.config.get_value("display", "fullscreen", true) else "Window")])
 		list.append(["exit", "Exit"])
@@ -846,7 +851,6 @@ func home_options(cat_key, item_key):
 	var favorites = wifi.config.get_value("display", "favorites", [])
 	var list = [["play", "Play"]]
 	if party_games().has(item_key): list.append(["together", "Play with party" if party.live() else "Play with friends"])
-	if party_games().has(item_key) and (quick.on or quick.obstacle() == ""): list.append(["quick", "Stop looking" if quick.on else "Quick play (beta)"])
 	list.append(["controls", "Controls"])
 	list.append(["favorite", "Remove from favorites" if item_key in favorites else "Add to favorites"])
 	list.append(["updates", "Updates and version"])
@@ -871,7 +875,6 @@ func home_option(cat_key, item_key, option):
 	match option:
 		"play": launch()
 		"together": bring_party(item_key)
-		"quick": quick_play(item_key)
 		"controls": show_info()
 		"favorite": favorite()
 		"updates": change(1)
@@ -882,6 +885,10 @@ func home_option(cat_key, item_key, option):
 			back_to_settings(option)
 		"screen":
 			toggle_fullscreen()
+			back_to_settings(option)
+		"hide":
+			wifi.config.set_value("relay", "hide", not relay.wanted())
+			Keep.save(wifi.config)
 			back_to_settings(option)
 		"look": change(5)
 		"safe": change(8)
@@ -1228,10 +1235,6 @@ func invite_picked(yes):
 			if not friends.incoming.is_empty(): friends.answer(friends.incoming.keys()[0], yes)
 		"knock":
 			if not party.knocks.is_empty(): party.let_in(party.knocks.keys()[0], yes)
-		"quick":
-			if yes:
-				know_strangers()
-				quick_play(quick_game)
 		"table":
 			if yes: go_in()
 			else:
@@ -1295,9 +1298,6 @@ func guide_rows(page_now) -> Array:
 	if table.on() and not (playing and table.same_game()):
 		out.append({head = "NOW PLAYING"})
 		out.append({title = "Go to " + party.table.title, sub = seat_word(), icon = "play", act = go_in})
-	if quick.on or not party.live() or party.size() < 2:
-		var id = quick.game if quick.on else selected
-		if party_games().has(id): out.append({title = "Stop looking" if quick.on else "Quick play: " + party_games()[id].title, sub = quick.word if quick.on else "Beta   ·   play somebody new", icon = "wifi", act = quick_play.bind(id)})
 	if party.live():
 		out.append({head = "PARTY    /    %d OF %d" % [party.size(), party.MOST]})
 		out.append({title = "Microphone", sub = party.voice.trouble if party.voice.trouble != "" else "F9 switches it too", icon = "mic_off" if party.voice.muted else "mic", tip = "Off" if party.voice.muted or party.voice.trouble != "" else "On", act = mute_mic})
@@ -1730,7 +1730,6 @@ func party_page():
 		label(927, 326, 296, 26, seats_word(info), 15, MUTED)
 		var line = ""
 		if table.on(): line = table.versus() if party.table.most == 2 else "%d players" % party.table.seats.size()
-		elif quick.on: line = quick.word
 		elif plan == lobby_game and party.members.is_empty(): line = "Starts when somebody joins."
 		elif inside and boss and not party.members.is_empty(): line = table.refusal(lobby_game, lineup)
 		if line == "" and info.most == 2 and lineup.size() == 2: line = " vs ".join(lineup.map(party.name_of))
@@ -1743,7 +1742,6 @@ func party_page():
 		elif inside and not boss: button(922, 408, 301, 54, "Ask to play this", ask_host.bind(lobby_game), true)
 		else:
 			var start = button(922, 408, 301, 54, "Take everybody in" if not party.members.is_empty() else "Waiting for friends" if plan == lobby_game else "Play when somebody joins", begin_table.bind(lobby_game) if not party.members.is_empty() else plan_game, true)
-			if party.members.is_empty(): button(922, 470, 301, 46, "Looking…   Stop" if quick.on else "Quick play (beta)", quick_play.bind(lobby_game))
 			if not party.members.is_empty():
 				start.disabled = table.refusal(lobby_game, lineup) != ""
 				focus_target = start
@@ -1765,6 +1763,7 @@ func party_page():
 
 # ---- Quick play ------------------------------------------------------------
 
+# Only from inside a game: nothing in the launcher itself offers it.
 # `how`: "quick" for the first player there is, "host" for an open lobby with
 # `words` on it, "look" to search the lobbies.
 func quick_play(id, how = "quick", words = ""):
@@ -1776,16 +1775,13 @@ func quick_play(id, how = "quick", words = ""):
 	var why = quick.obstacle()
 	if why != "": return chat.toast("Quick play", why)
 	if not party_games().has(id): return
-	if not wifi.config.get_value("quick", "known", false):
-		if playing:
-			# A game with a page for this says it there and asks itself.
-			if quick_game != id:
-				quick_game = id
-				return chat.toast("Quick play", "You play a stranger over a direct connection, so they can see your IP address. Press again to go ahead.")
-			know_strangers()
-			return quick_play(id, how, words)
-		quick_game = id
-		return ask("quick", party_games()[id].title, "You play a stranger over a direct connection, so they can see your IP address.", 0.0, ["Find a match", "Not now"])
+	if not wifi.config.get_value("quick", "known", false) and not relay.hides():
+		# A game with a page for this says it there and asks itself.
+		if quick_game != id:
+			quick_game = id
+			return chat.toast("Quick play", "You play a stranger over a direct connection, so they can see your IP address. Press again to go ahead.")
+		know_strangers()
+		return quick_play(id, how, words)
 	plan = ""
 	lobby_game = id
 	quick.begin(id, party_games()[id].build, party_games()[id].title, how, words)
@@ -1815,7 +1811,7 @@ func add_by_code(code) -> String:
 
 # Everything a game's own online page needs, in plain values.
 func net_state() -> Dictionary:
-	var out = {me = friends.nickname, code = friends.shown_code() if friends.code != "" else "", online = friends.online, known = wifi.config.get_value("quick", "known", false), can = party_games().has(selected),
+	var out = {me = friends.nickname, code = friends.shown_code() if friends.code != "" else "", online = friends.online, known = wifi.config.get_value("quick", "known", false) or relay.hides(), can = party_games().has(selected),
 		how = quick.how if quick.on and quick.game == selected else "", word = quick.word, blocked = quick.obstacle(), lobbies = [], friends = [], asks = [], party = []}
 	if quick.on and quick.game == selected:
 		for n in quick.lobbies: out.lobbies.append({n = n, name = quick.lobbies[n].name, line = quick.lobbies[n].line})
@@ -2154,7 +2150,7 @@ func friends_page():
 	alias_edit.text_submitted.connect(save_name)
 	button(350, 458, 136, 60, "Save", save_name)
 	label(74, 520, 412, 40, "Your tag   " + friends.tag_of(friends.me) + "   ·   tells you apart", 17, MINT, true)
-	label(74, 560, 412, 190, "Give your code to people you know. It works from anywhere, and you both need to accept. Friends see when you’re online and what you’re playing. You connect directly, so people with your code can see your IP address.", 17, MUTED, false, true)
+	label(74, 560, 412, 190, "Give your code to people you know. It works from anywhere, and you both need to accept. Friends see when you’re online and what you’re playing. " + ("A relay sits between you, so nobody sees your IP address." if relay.hides() else "You connect directly, so people with your code can see your IP address."), 17, MUTED, false, true)
 	label(563, 226, 300, 51, "Add a friend", 25, TEXT, true)
 	code_edit = edit(563, 280, 400, "Their code, like ABCD 2345", code_draft, 10)
 	code_edit.text_submitted.connect(send_request)
@@ -2871,6 +2867,7 @@ func leave():
 		return
 	pad.enabled = false
 	straight = false
+	quick.stop()          # looking for strangers belongs to the game
 	table.leave_game()
 	pad.release_all()
 	call_deferred("finish_game")

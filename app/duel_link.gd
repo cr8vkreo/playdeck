@@ -6,6 +6,7 @@ signal status_changed
 signal connected
 signal packet(data)
 signal failed(reason)
+const Relay = preload("relay.gd")
 signal introduce(note)       # to be carried to the other side by the party
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 var stun = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]
@@ -38,6 +39,8 @@ var open = false
 var has_sdp = false
 var pending_sdp = ""
 var ice_lines = []
+var relay                     # relay.gd, or null
+var hidden := false          # this try goes through it
 var release_at = 0
 var active = false
 var setup_ms = 0
@@ -98,9 +101,12 @@ func _exit_tree(): stop()
 func start_rtc():
 	attempt += 1
 	retry_at = Time.get_ticks_msec() + (3500 if stun.is_empty() else 9000)
+	if relay and relay.hold(): return abort_room("Waiting for the relay that hides your IP address. Try again in a moment.")
+	hidden = relay != null and relay.hides()
 	rtc = WebRTCPeerConnection.new()
 	var opts = {}
-	if not stun.is_empty():
+	if relay: opts = relay.options(stun)
+	elif not stun.is_empty():
 		opts.iceServers = []
 		for url in stun: opts.iceServers.append({"urls": [url]})
 	if rtc.initialize(opts) != OK: return abort_room("WebRTC is unavailable. Re-extract the full CR8V Station folder.")
@@ -129,7 +135,7 @@ func description(kind, sdp):
 	release_at = Time.get_ticks_msec() + (150 if stun.is_empty() else 2300)
 
 func candidate(_mid, _index, line):
-	if active and line != "":
+	if active and line != "" and not (hidden and not Relay.through(line)):
 		if not line.begins_with("a="): line = "a=" + line
 		ice_lines.append(line.strip_edges())
 
@@ -147,7 +153,7 @@ func introduced(note: Dictionary):
 		else: start_rtc()
 	elif has_sdp or int(n) != attempt: return
 	if not rtc: return
-	if rtc.set_remote_description("offer" if creator else "answer", body) != OK: return abort_room("Failed to verify the match connection.")
+	if rtc.set_remote_description("offer" if creator else "answer", Relay.clean(body) if hidden else body) != OK: return abort_room("Failed to verify the match connection.")
 	retry_at = maxi(retry_at, Time.get_ticks_msec() + 3500) if creator else Time.get_ticks_msec() + 3500
 	has_sdp = true
 
@@ -240,7 +246,7 @@ func drain():
 func _process(_dt):
 	if not active: return
 	var now = Time.get_ticks_msec()
-	if not open and now > deadline: return abort_room("Couldn’t connect directly. Some routers and mobile networks block it.")
+	if not open and now > deadline: return abort_room("Couldn’t connect. Some routers and mobile networks block it.")
 	if not rtc: return
 	rtc.poll()
 	if not active: return
@@ -254,6 +260,11 @@ func _process(_dt):
 		var sdp = pending_sdp.strip_edges() + "\r\n"
 		for line in ice_lines:
 			if not line in sdp: sdp += line + "\r\n"
+		if hidden:
+			sdp = Relay.clean(sdp)
+			if Relay.routes(sdp) == 0:
+				release_at = now + 250
+				return
 		introduce.emit({a = attempt, s = sdp})
 		pending_sdp = ""
 	if channel.get_ready_state() == WebRTCDataChannel.STATE_OPEN:
