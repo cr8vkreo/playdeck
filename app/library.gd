@@ -40,6 +40,8 @@ var gallery = preload("gallery.gd").new()
 var crowd = preload("crowd.gd").new()
 var guide = preload("guide.gd").new()
 var quick = preload("quick.gd").new()
+var account = preload("account.gd").new()   # an email and password, for who wants one
+var typer = preload("typer.gd").new()       # letters for a controller
 var relay = preload("relay.gd").new()   # hides players' addresses from each other
 var quick_game := ""         # asked about, see quick_play
 var lock = preload("lock.gd").new()
@@ -226,6 +228,13 @@ func _ready():
 	table.troubled.connect(func (why): chat.toast("Party", why))
 	party.knocked.connect(knocked)
 	relay.setup(wifi.config, vault)
+	add_child(account)
+	account.setup(wifi.config, vault)
+	account.busy_now = func (): return playing or party.live() or table.on() or lock.visible or tab in [5, 11]
+	account.changed.connect(account_change)
+	account.arrived.connect(account_arrived)
+	account.named.connect(friends.rename_player)
+	front.add_child(typer)
 	for one in [friends.wires, quick.wires, duel.link]: one.relay = relay
 	add_child(quick)
 	quick.setup(friends, party)
@@ -249,6 +258,7 @@ func _ready():
 	studio.changed.connect(func (): if not playing and tab in [0, 9]: refresh())
 	releases.studio = studio
 	releases.relay = relay
+	releases.account = account
 	add_child(releases)
 	releases.setup(wifi.config, vault)
 	releases.changed.connect(on_change)
@@ -493,7 +503,7 @@ func use_update():
 		releases.restart()
 
 func resting(now: int) -> bool:
-	return releases.restart_ready and not releases.busy and not playing and tab == 0 and not details and not party.live() and not table.on() and not quick.on and wifi.peer == null and not lock.visible and not chat.showing and not guide.showing and not adder.visible and not invite.visible and now - touched_at > REST
+	return releases.restart_ready and not releases.busy and not playing and tab == 0 and not details and not party.live() and not table.on() and not quick.on and wifi.peer == null and not lock.visible and not chat.showing and not guide.showing and not adder.visible and not invite.visible and not account.syncing and now - touched_at > REST
 
 func watch_update():
 	var now := Time.get_ticks_msec()
@@ -533,13 +543,24 @@ func shut_down():
 	fade.parallel().tween_property(bye, "modulate:a", 1.0, 0.35)
 	fade.tween_interval(0.7)
 	fade.tween_property(bye, "modulate:a", 0.0, 0.25)
-	fade.tween_callback(get_tree().quit)
+	account.last_call()
+	fade.tween_callback(func ():
+		# The last changes may still be on their way to the account.
+		var until := Time.get_ticks_msec() + 2500
+		while account.syncing and Time.get_ticks_msec() < until: await get_tree().process_frame
+		get_tree().quit())
 
 # The launcher's own buttons, before the game gets them.
 func launcher_button(e) -> bool:
 	if lock.visible: return lock.handle(e)
 	if player.visible: return player.handle(e)
 	if adder.visible: return adder.handle(e)
+	if typer.visible: return typer.handle(e)
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A and typing():
+		var field = get_viewport().gui_get_focus_owner()
+		if field.is_visible_in_tree() and field.editable:
+			typer.open(field)
+			return true
 	if guide.showing:
 		if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag: return false
 		if e is InputEventKey and e.keycode in [KEY_F8, KEY_F9]: pass
@@ -610,6 +631,10 @@ func _input(e):
 		if e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept"):
 			show_info()
 			get_viewport().set_input_as_handled()
+		return
+	if tab == 12 and e.is_action_pressed("ui_cancel") and not account.stage in ["start", "in", "pick"]:
+		account.back()
+		get_viewport().set_input_as_handled()
 		return
 	if tab == 0:
 		if home.handle(e): get_viewport().set_input_as_handled()
@@ -776,6 +801,7 @@ func refresh():
 		9: studio_page()
 		10: trophies_page()
 		11: persona_editor()
+		12: account_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -784,6 +810,7 @@ func refresh():
 
 func change(id):
 	if tab == 11 and id != 11: persona_done()
+	if tab == 12 and id != 12: account.left()
 	tab = id
 	note = ""
 	details = false
@@ -873,7 +900,9 @@ func library():
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
-	var list = [["look", "Personalize"], ["safe", "Backup and PIN"], ["developer", "Developer"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
+	var list = [["look", "Personalize"]]
+	if account.exists(): list.append(["account", "Account" + (": " + account.name_ if account.inside() and account.name_ != "" else "")])
+	list += [["safe", "Backup and PIN"], ["developer", "Developer"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
 	if relay.exists(): list.append(["hide", "Hide my IP address: " + ("On" if relay.wanted() else "Off")])
 	if desktop():
 		list.append(["screen", "Screen: " + ("Full" if wifi.config.get_value("display", "fullscreen", true) else "Window")])
@@ -927,6 +956,7 @@ func home_option(cat_key, item_key, option):
 			back_to_settings(option)
 		"look": change(5)
 		"safe": change(8)
+		"account": change(12)
 		"developer": change(9)
 		"version": change(1)
 		"exit": home.ask_exit.call_deferred()
@@ -948,7 +978,7 @@ func columns() -> Array:
 			continue
 		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
 	var settings = []
-	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
+	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", account = account.line(), safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
 	settings[0].pic = friends.pic
 	settings.push_front({title = "Trophies", sub = "Yours and your friends’", act = open_trophies})
@@ -1364,6 +1394,7 @@ func guide_rows(page_now) -> Array:
 		out.append({title = "Name, picture and theme", icon = "star", act = to_page.bind(5)})
 		out.append({title = "Avatar", sub = "Your own character" if own_avatar() != "" else "Make a character that is you", icon = "star", act = to_page.bind(11)})
 		out.append({title = "Trophies", sub = trophy_line(""), icon = "trophy", act = open_trophies})
+		if account.exists(): out.append({title = "Account", sub = account.line(), icon = "friends", act = to_page.bind(12)})
 		out.append({title = "Backup and PIN", icon = "settings", act = to_page.bind(8)})
 		if studio.allowed(): out.append({title = "Developer", icon = "download", act = to_page.bind(9)})
 		if Lock.there(): out.append({title = "Lock now", icon = "power", act = lock_now})
@@ -2037,6 +2068,162 @@ func pick_place(what):
 	picker.dir_selected.connect(chosen)
 	picker.canceled.connect(picker.queue_free)
 	picker.popup_centered_ratio(0.8)
+
+# ---- Account ---------------------------------------------------------------
+
+var account_drawn = []
+
+func account_change():
+	if tab == 12 and not playing:
+		# A save in the background does not wipe what somebody types.
+		var now = [account.stage, account.word, account.busy]
+		if now == account_drawn and typing(): return
+		get_viewport().gui_release_focus()
+		refresh()
+	elif account.stage == "pick" and not playing: chat.toast("Your account", "Another device saved something else. Open Account to choose.")
+
+# Saves from another device are in place. The same person just reads them
+# again; somebody else's things need a fresh start, like a backup.
+func account_arrived(same):
+	if same:
+		friends.setup(wifi.config)
+		nick_draft = friends.nickname
+		trophies.won = {}
+		trophies.setup(vault)
+		Look.setup(wifi.config)
+		apply_look()
+		chat.toast("Your account", "Your progress from another device is here.")
+		return on_change()
+	party.leave()
+	Keep.shut = true
+	if DisplayServer.get_name() == "headless": return
+	if OS.has_feature("mobile"): return account.say("Your things are here. Close CR8V Station and open it again.")
+	chat.toast("Your account", "Your things are here. CR8V Station opens again now.")
+	await get_tree().create_timer(2.0).timeout
+	OS.set_restart_on_exit(true, OS.get_cmdline_args())
+	get_tree().quit()
+
+func field(y, name_of, hint, value, secret = false, limit = 200):
+	label(74, y, 640, 26, name_of, 16, MINT, true)
+	var e = edit(74, y + 28, 640, hint, value, limit)
+	e.size.y = 54
+	e.name = name_of
+	e.secret = secret
+	e.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	e.add_theme_font_size_override("font_size", 21)
+	for look in ["normal", "focus"]:
+		var s = e.get_theme_stylebox(look).duplicate()
+		s.content_margin_left = 18
+		e.add_theme_stylebox_override(look, s)
+	e.editable = not account.busy
+	return e
+
+# Enter goes to the next field, and sends from the last one.
+func in_a_row(fields, send_it):
+	for i in fields.size(): fields[i].text_submitted.connect(func (_t): fields[i + 1].grab_focus() if i + 1 < fields.size() else send_it.call())
+	focus_target = null
+	for f in fields:
+		if f.text == "" and not account.busy:
+			f.grab_focus.call_deferred()
+			break
+
+func account_page():
+	var a = account
+	account_drawn = [a.stage, a.word, a.busy]
+	heading(45, 94, 900, 65, "ACCOUNT", 42)
+	var hello = "Nobody has to have one. Everything works without it." if not a.inside() else ""
+	label(46, 158, 1190, 42, a.word if a.word != "" else hello, 18, MUTED if a.word == "" else MINT if a.good else Color("ff9aa2"))
+	panel(45, 216, 700, 542, PANEL, 14)
+	panel(765, 216, 470, 542, PANEL, 14)
+	badge(794, 238, "WHAT IT IS GOOD FOR" if not a.inside() else "WHAT IS IN IT")
+	label(794, 268, 412, 176, "Your name, picture, avatar, friends, trophies and game saves follow you to any computer you sign in on, and come back if this one breaks. Your name is yours: nobody else can take it. Forgot the password? You get a code by email.", 17, TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	badge(794, 462, "GOOD TO KNOW")
+	label(794, 492, 412, 256, "Your messages, clips and PIN never leave this device. Your email is used for codes only and never shown to other players. The saves are kept by a service called Supabase in a project of the maker of these games, who could look at them if they had to, but never at your password. Under 13? Ask a parent first.", 16, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var go_on = func (x, y, w, said, act, main = true):
+		var b = button(x, y, w, 56, said, act, main)
+		b.disabled = a.busy
+		return b
+	match a.stage:
+		"start":
+			badge(74, 238, "SIGN IN")
+			var mail = field(268, "Email", "you@example.com", a.typed.email)
+			var pass_field = field(362, "Password", "", "", true)
+			var act = func (): a.sign_in(mail.text, pass_field.text)
+			go_on.call(74, 470, 310, "Sign in", act)
+			go_on.call(404, 470, 310, "Forgot the password", func ():
+				a.typed.email = mail.text
+				a.turn("forgot"), false)
+			label(74, 556, 640, 40, "New here?", 19, TEXT, true)
+			go_on.call(74, 602, 310, "Make an account", func ():
+				a.typed.email = mail.text
+				if a.typed.name == "": a.typed.name = friends.nickname if friends.nickname != "Player" else ""
+				a.turn("new"), false)
+			in_a_row([mail, pass_field], act)
+		"new":
+			badge(74, 238, "A NEW ACCOUNT")
+			var who = field(264, "Name, for everybody to see", "2 to 18 letters and numbers", a.typed.name, false, 18)
+			var mail = field(354, "Email", "you@example.com", a.typed.email)
+			var pass_field = field(444, "Password, 8 characters or more", "", "", true)
+			var act = func (): a.sign_up(who.text, mail.text, pass_field.text)
+			go_on.call(74, 556, 310, "Send me a code", act)
+			go_on.call(404, 556, 310, "Back", a.back, false)
+			label(74, 630, 640, 60, "Use a password you use nowhere else.", 16, MUTED, false, true)
+			in_a_row([who, mail, pass_field], act)
+		"code":
+			badge(74, 238, "THE CODE FROM THE EMAIL")
+			var code_field = field(268, "Code", "123456", "", false, 14)
+			code_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+			var act = func (): a.give_code(code_field.text)
+			go_on.call(74, 378, 310, "Go on", act)
+			go_on.call(404, 378, 310, "Send a new one", a.again, false)
+			go_on.call(74, 446, 310, "Back", a.back, false)
+			label(74, 526, 640, 120, "It can take a minute. Look in the spam folder too. Nothing there? " + ("That email may have an account already: go back and sign in, or ask for a new password." if a.purpose == "signup" else "That email may have no account."), 17, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+			in_a_row([code_field], act)
+		"forgot":
+			badge(74, 238, "A NEW PASSWORD")
+			var mail = field(268, "The email of your account", "you@example.com", a.typed.email)
+			var act = func (): a.forgot(mail.text)
+			focus_target = go_on.call(74, 378, 310, "Send me a code", act)
+			go_on.call(404, 378, 310, "Back", a.back, false)
+			mail.text_submitted.connect(func (_t): act.call())
+		"pass":
+			badge(74, 238, "A NEW PASSWORD")
+			var one = field(268, "New password, 8 characters or more", "", "", true)
+			var two = field(362, "The same again", "", "", true)
+			var act = func (): a.new_password(one.text, two.text)
+			go_on.call(74, 470, 310, "Use it", act)
+			in_a_row([one, two], act)
+		"pick":
+			badge(74, 238, "WHICH ONE SHOULD GO ON?")
+			label(74, 268, 640, 100, "Your account has other saves than this device: from a %s, %s (UTC). They cannot be mixed." % [a.choice.get("device", "device"), a.choice.get("at", "")], 19, TEXT, false, true)
+			focus_target = go_on.call(74, 384, 640, "Use what is in my account", a.pick.bind(true))
+			label(74, 446, 640, 58, "Friends, name and saves here are replaced. A copy of them stays in the folder before_account.", 16, MUTED, false, true)
+			go_on.call(74, 526, 640, "Keep what is on this device", a.pick.bind(false), false)
+			label(74, 588, 640, 58, "What is in the account is replaced for good.", 16, MUTED, false, true)
+		"drop":
+			badge(74, 238, "DELETE THE ACCOUNT", Color("ff9aa2"))
+			label(74, 262, 640, 60, "Your login, name and online saves are erased for good. What is on this device stays.", 18, TEXT, false, true)
+			var pass_field = field(332, "Password", "", "", true)
+			pass_field.text_submitted.connect(func (_t): a.delete(pass_field.text))
+			go_on.call(74, 442, 310, "Delete for good", func (): a.delete(pass_field.text), false)
+			focus_target = go_on.call(404, 442, 310, "Keep it", a.back)
+		_:
+			badge(74, 238, "SIGNED IN")
+			face_at(118, 306, 40, friends.pic, a.name_ if a.name_ != "" else friends.nickname)
+			label(180, 272, 530, 38, a.name_ if a.name_ != "" else "No name yet", 28, TEXT, true)
+			label(180, 310, 530, 28, a.email + "   ·   " + a.when(), 16, MUTED)
+			var who = field(364, "Name", "2 to 18 letters and numbers", a.name_ if a.name_ != "" else friends.nickname, false, 18)
+			who.size.x = 420
+			var act = func (): a.rename(who.text)
+			who.text_submitted.connect(func (_t): act.call())
+			go_on.call(514, 391, 200, "Change", act, false)
+			focus_target = go_on.call(74, 482, 310, "Save now", func ():
+				a.say("")
+				a.sync())
+			go_on.call(404, 482, 310, "Change the password", a.forgot.bind(a.email), false)
+			go_on.call(74, 554, 310, "Sign out", a.sign_out, false)
+			go_on.call(404, 554, 310, "Delete the account", a.turn.bind("drop"), false)
+			label(74, 636, 640, 100, "It saves by itself: after every game, when something changes and when you close CR8V Station.", 16, MUTED, false, true)
 
 # ---- Backup and PIN --------------------------------------------------------
 
@@ -2923,6 +3110,7 @@ func finish_game():
 	playing = false
 	touched_at = Time.get_ticks_msec()
 	releases.next_check = mini(releases.next_check, touched_at + 4000)
+	account.soon()
 	releases.install_next()
 	get_tree().paused = false
 	get_viewport().scaling_3d_scale = 1

@@ -39,6 +39,7 @@ var client := HTTPRequest.new()
 var vault
 var studio
 var relay                    # relay.gd
+var account                  # account.gd
 var settings: ConfigFile
 var platform := OS.get_name()
 var online := DisplayServer.get_name() != "headless"
@@ -147,6 +148,7 @@ func read_feed(text: String) -> bool:
 		return false
 	studio.accept(str(feed.get("access", "")))
 	if relay: relay.accept(str(feed.get("relay", "")))
+	if account: account.accept(str(feed.get("accounts", "")))
 	studio.read_betas(feed.get("beta"))
 	found.merge(studio.updates())
 	offers = found

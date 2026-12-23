@@ -77,6 +77,12 @@ func setup(cfg: ConfigFile):
 	token = settings.get_value("friends", "token", "")
 	outgoing = settings.get_value("friends", "asked", {})
 	var saved = settings.get_value("friends", "contacts", {})
+	# Read again while we are online: friends removed elsewhere go.
+	peers = {}
+	for id in seen.keys() + unread.keys():
+		if not saved.has(id):
+			seen.erase(id)
+			unread.erase(id)
 	# Contacts from before 0.5.6 were Wi-Fi addresses and cannot be reached.
 	for id in saved:
 		if saved[id].has("peer"): peers[id] = saved[id]
