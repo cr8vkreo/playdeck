@@ -23,7 +23,6 @@ var code_edit: LineEdit
 var nick_draft := ""
 var code_draft := ""
 var friend_page = 0
-var friend_index = 0
 var progress_label: Label
 const TABS = [0, 4, 1, 3, 2]
 const DEFAULT_LAN = "Play offline or connect to a host on the same Wi-Fi."
@@ -61,6 +60,10 @@ var splash: Control
 var backdrop = preload("backdrop.gd").new()
 var home = preload("home.gd").new()
 var invite = preload("invite.gd").new()
+var chat = preload("chat.gd").new()
+var match_lines = []         # chat with the current opponent
+var bond = {}                # friend offers exchanged during a match
+var parked = -1              # game process mode while messages are open
 var slide: Tween
 var travel := 0.0        # pushes the background along on page changes
 var drift := 0.0
@@ -95,7 +98,21 @@ func _ready():
 	duel.changed.connect(on_change)
 	duel.launch_match.connect(launch)
 	duel.closed.connect(exit_match)
+	duel.said.connect(match_said)
+	duel.friend_note.connect(friend_note)
+	var top = CanvasLayer.new()
+	top.layer = 120
+	add_child(top)
+	top.add_child(chat)
+	chat.lines = chat_lines
+	chat.friend_label = bond_label
+	chat.sent.connect(chat_sent)
+	chat.opened.connect(chat_opened)
+	chat.closed.connect(chat_closed)
+	chat.friend_pressed.connect(offer_friend)
 	add_child(friends)
+	friends.message_in.connect(message_in)
+	friends.fight_missed.connect(func (who): chat.toast(who, "wants to fight. They got told you’re busy."))
 	friends.can_fight = can_fight
 	friends.fight_asked.connect(fight_asked)
 	friends.fight_agreed.connect(fight_agreed)
@@ -209,8 +226,11 @@ func wifi_change():
 
 func friend_change():
 	if playing: return
-	if tab == 3 and not friends.incoming.is_empty():
+	if not friends.incoming.is_empty() and not invite.visible and not chat.showing and not duel.phase in ["pairing", "testing", "lobby", "loading"]:
 		get_viewport().gui_release_focus()
+		invite.open(true, friends.incoming.values()[0].name, "", true)
+		sound(go)
+		get_window().request_attention()
 	on_change()
 
 func typing() -> bool:
@@ -219,7 +239,7 @@ func typing() -> bool:
 
 func on_change():
 	if playing: return
-	if typing(): return
+	if typing() or chat.showing: return
 	call_deferred("refresh")
 
 func _notification(what):
@@ -229,6 +249,16 @@ func _notification(what):
 		else: get_tree().quit()
 
 func _input(e):
+	if chat.showing:
+		if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK) or (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB):
+			chat.hide_panel()
+			get_viewport().set_input_as_handled()
+		return
+	var talk = playing and ((e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB) or (tab == 4 and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK))
+	if (talk or chat.tapped(e)) and not invite.visible:
+		open_chat()
+		get_viewport().set_input_as_handled()
+		return
 	if playing or not e.is_pressed() or (e is InputEventKey and e.echo): return
 	if invite.visible:
 		invite.handle(e)
@@ -466,11 +496,11 @@ func library():
 		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
 		var buttons = [["play", "Play"]]
 		if id in ["ringside", "ringside_i"]: buttons.append(["netplay", "Netplay"])
-		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(id, ICON), badge = "update" if pending else "",
+		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(id, ICON), badge = "update" if pending or id in wifi.config.get_value("display", "fresh", []) else "",
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
 		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
-	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), friends = friends.seen.size()}
+	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
 	var first_time = home.tiles.is_empty()
 	home.set_tiles(list)
 	if first_time and selected in ids: home.select_key("games", selected)
@@ -486,7 +516,7 @@ func library():
 		panel(223, 146, 834, 510, Color(0.0, 0.16, 0.48, 0.98), 24)
 		label(266, 176, 734, 64, d.title + "   /   Controls", 31, TEXT, true)
 		label(266, 244, 740, 192, d.controls, 21, TEXT, false, true)
-		label(266, 439, 734, 89, "Press F10, hold Options / Start or tap Library to return. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
+		label(266, 439, 734, 89, "To come back here, pause and choose Back to CR8V Games, or press F10. On a controller, holding Options / Start works too. Tab opens messages. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
@@ -571,9 +601,10 @@ func updates():
 	focus_target.disabled = releases.busy or releases.restart_ready
 	panel(45, 177, 1190, 148, PANEL, 9)
 	image_at(preload("logo_white.png"), 62, 206, 66, 41)
-	label(142, 193, 670, 42, "CR8V Games   ·   " + system_name() + "   ·   v" + releases.installed, 23, TEXT, true)
-	label(143, 231, 760, 34, "GitHub   /   " + releases.REPO + "   /   Signed updates", 16, MUTED)
-	progress_label = label(73, 268, 1127, 42, releases.info, 17, MINT)
+	label(142, 187, 770, 36, "Launcher   ·   v" + releases.installed + ("   →   v" + releases.latest if releases.latest != "" and not releases.restart_ready else ""), 23, TEXT, true)
+	var about = str(releases.launcher.get("notes", "")) if releases.latest != "" else "Up to date   /   " + system_name() + "   /   " + releases.REPO
+	label(143, 221, 770, 56, about, 16, MUTED, false, true)
+	progress_label = label(73, 280, 1127, 38, releases.info, 17, MINT)
 	if releases.restart_ready:
 		focus_target = button(930, 201, 279, 58, "Restart CR8V Games", releases.restart, true)
 	elif releases.latest != "":
@@ -583,11 +614,14 @@ func updates():
 		label(924, 204, 281, 51, "Last checked   " + releases.checked, 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	else:
 		label(930, 204, 276, 51, "Checks every 30 minutes", 17, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label(45, 335, 508, 58, "Game downloads", 24, TEXT, true)
+	label(45, 335, 508, 58, "Games", 24, TEXT, true)
 	button(887, 338, 348, 50, "Automatic updates   ·   " + ("On" if releases.auto else "Off"), func (): releases.set_auto(not releases.auto))
+	var recent = wifi.config.get_value("display", "fresh", [])
 	var ids = releases.offers.keys()
 	for id in wifi.pending:
 		if not ids.has(id): ids.append(id)
+	for id in recent:
+		if not ids.has(id) and vault.installed.has(id): ids.append(id)
 	for id in vault.installed:
 		if not ids.has(id): ids.append(id)
 	var pages = maxi(1, ceili(ids.size() / 3.0))
@@ -604,6 +638,7 @@ func updates():
 		panel(45, y, 1190, 80, PANEL, 6)
 		image_at(ART.get(id, ICON), 57, y + 9, 105, 62)
 		label(183, y + 5, 400, 38, d.title, 20, TEXT, true)
+		if id in recent: badge(330, y + 14, "UPDATED", MINT)
 		var version = "Installed   v" + cur.version + "   ·   Build " + str(cur.build) if cur else "New game"
 		label(184, y + 40, 408, 29, version, 15, MUTED)
 		if online or lan:
@@ -611,11 +646,11 @@ func updates():
 			var fn = releases.get_game.bind(id) if online else wifi.check.bind(id)
 			button(976, y + 14, 232, 52, "Update" if cur else "Install", fn, true).disabled = releases.busy or wifi.peer != null
 		else:
-			label(593, y + 14, 330, 52, "Available offline", 17, MUTED)
+			label(593, y + 14, 330, 52, "Up to date", 17, MUTED)
 			if cur.path.begins_with("user://"):
 				button(976, y + 14, 232, 52, ("Confirm removal" if confirm_id == id else ("Undo update" if id in ART else "Remove build")), undo.bind(id))
 			else: label(1038, y + 13, 159, 51, "Bundled", 17, MUTED)
-	label(47, 665, 1188, 44, wifi.status if wifi.status != DEFAULT_LAN else "Game updates install in the library. Launcher updates require your approval.", 16, MUTED)
+	label(47, 665, 1188, 44, wifi.status if wifi.status != DEFAULT_LAN else "The launcher and each game update separately. Games install by themselves; the launcher asks first.", 16, MUTED)
 	if not OS.has_feature("mobile"):
 		button(45, 721, 203, 53, "Import .deck", browse)
 		button(263, 721, 207, 53, "Stop watching" if inbox != "" else "Watch folder", watch_folder)
@@ -666,7 +701,7 @@ func room_page():
 		button(1003, 480, 200, 62, "Join room", open_room.bind(false))
 		var rivals = friends.seen.keys().filter(func (id): return friends.peers.has(id) and friends.seen[id].game == "")
 		if not rivals.is_empty():
-			badge(650, 577, "OR FIGHT A FRIEND   /   SAME WI-FI", MUTED)
+			badge(650, 577, "OR FIGHT A FRIEND", MUTED)
 			for i in mini(rivals.size(), 2):
 				button(650 + i * 283, 612, 270, 58, "Fight  " + friends.peers[rivals[i]].name.left(12), fight_friend.bind(rivals[i]))
 		else: label(651, 577, 539, 109, "Both devices need the same game and Wi-Fi network. No internet or account is needed." if duel.lan else "PeerJS introduces the players. WebRTC encrypts the fight. Play with trusted people, as direct connections reveal your network address.", 17, MUTED, false, true)
@@ -678,7 +713,11 @@ func room_page():
 		label(653, 464, 530, 43, "Ping   " + str(duel.latency) + " ms      /      Host   " + ("You" if duel.host else duel.peer_name), 18, MUTED)
 		focus_target = button(653, 534, 547, 59, "Ready" if not duel.confirmed else "Waiting for opponent…", duel.confirm, true)
 		focus_target.disabled = duel.confirmed
-		button(653, 609, 547, 53, "Leave room", cancel_room)
+		button(653, 609, 176, 53, "Leave room", cancel_room)
+		button(839, 609, 176, 53, "Chat", open_chat)
+		var word = bond_label("match")
+		if word == "": label(1025, 609, 176, 53, "Friends", 18, MINT, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		else: button(1025, 609, 176, 53, word.get_slice("  ", 0), offer_friend)
 	else:
 		if duel.link.creator and duel.link.signaled:
 			badge(654, 264, "YOUR ROOM CODE")
@@ -724,74 +763,189 @@ func open_room(creator):
 		duel.info = "This netplay build supports Ringside 0.9. Check your installed version."
 		refresh()
 		return
-	duel.begin(creator, code, selected, d.sha256, friends.nickname)
+	start_room(creator, code, selected, d.sha256)
+
+func start_room(creator, code, id, build):
+	friends.identity()
+	match_lines = []
+	bond = {}
+	duel.card = friends.me
+	duel.begin(creator, code, id, build, friends.nickname)
 
 func exit_match(reason):
+	if chat.showing and chat.current() == "match": chat.hide_panel()
 	note = reason
 	if playing: leave()
 	else: refresh()
 
 
 func friends_page():
+	friends.enable()
 	heading(45, 94, 640, 65, "FRIENDS", 42)
 	label(46, 158, 1190, 42, friends.status, 18, MUTED)
-	panel(45, 216, 555, 542, PANEL, 10)
-	panel(619, 216, 616, 542, PANEL, 10)
-	badge(74, 238, "DISPLAY NAME")
-	alias_edit = edit(74, 276, 303, "Player", nick_draft, 18)
+	panel(45, 216, 470, 542, PANEL, 10)
+	panel(533, 216, 702, 542, PANEL, 10)
+	badge(74, 238, "YOUR FRIEND CODE")
+	heading(72, 264, 420, 70, friends.shown_code(), 50)
+	button(74, 344, 196, 52, "Copy code", copy_friend_code)
+	if friends.wanted: button(286, 344, 200, 52, "Go offline", friends.disable)
+	badge(74, 424, "DISPLAY NAME")
+	alias_edit = edit(74, 456, 262, "Player", nick_draft, 18)
 	alias_edit.text_submitted.connect(save_name)
-	button(395, 277, 172, 62, "Save name", save_name)
-	var interfaces = wifi.addresses()
-	var addr = friends.address if friends.active() else (interfaces[friend_index % interfaces.size()] if interfaces.size() else "")
-	badge(74, 368, "YOUR FRIEND CODE" if friends.active() else "LOCAL ADDRESS")
-	label(74, 398, 495, 58, (addr + "-" + friends.pin if friends.active() else (addr if addr != "" else "No private Wi-Fi address")), 26, TEXT, true)
-	if friends.active():
-		button(74, 472, 210, 54, "Go offline", friends.disable)
-		button(302, 472, 266, 54, "New code", new_code)
-	else:
-		focus_target = button(74, 472, 210, 54, "Go online", friends.enable.bind(addr), true)
-		focus_target.disabled = addr == ""
-		if interfaces.size() > 1: button(302, 472, 266, 54, "Switch address", switch_friend_ip)
-	label(74, 545, 489, 164, "Use this on trusted private Wi-Fi. Friends can see when you’re online and which game you’re playing. Press Fight next to a friend to challenge them. When they accept, you both go straight to the fighter screen.", 18, MUTED, false, true)
-	label(649, 232, 535, 51, "Add a friend", 25, TEXT, true)
-	if not friends.incoming.is_empty():
-		var req = friends.incoming
-		label(650, 282, 550, 47, req.name + "   ·   " + req.ip, 18, MINT, true)
-		focus_target = button(650, 335, 236, 54, "Accept", friends.answer.bind(true), true)
-		button(899, 335, 211, 54, "Decline", friends.answer.bind(false))
-	elif not friends.outgoing.is_empty():
-		label(650, 280, 523, 55, "Waiting for " + friends.outgoing.ip + "…", 18, MUTED)
-		focus_target = button(650, 341, 233, 51, "Cancel request", friends.cancel)
-	else:
-		label(650, 281, 545, 37, "Enter the code from your friend’s CR8V Games.", 17, MUTED)
-		code_edit = edit(650, 327, 316, "192.168.1.8-123456", code_draft, 22)
-		code_edit.text_submitted.connect(send_request)
-		var send = button(982, 328, 223, 62, "Send request", send_request, true)
-		send.disabled = not friends.active()
-		if friends.active(): focus_target = send
-	badge(650, 420, "YOUR FRIENDS    /    " + str(friends.seen.size()) + " ONLINE")
+	button(350, 458, 136, 60, "Save", save_name)
+	label(74, 540, 412, 200, "Give your code to people you know. It works from anywhere, and you both need to accept. Friends see when you’re online and what you’re playing. You connect directly, so people with your code can see your IP address.", 17, MUTED, false, true)
+	label(563, 226, 300, 51, "Add a friend", 25, TEXT, true)
+	code_edit = edit(563, 280, 400, "Their code, like ABCD 2345", code_draft, 10)
+	code_edit.text_submitted.connect(send_request)
+	var send = button(980, 283, 225, 60, "Send request", send_request, true)
+	focus_target = send
+	badge(563, 366, "YOUR FRIENDS    /    " + str(friends.seen.size()) + " ONLINE")
 	var ids = friends.peers.keys()
-	ids.sort_custom(func (a, b): return (friends.seen.has(a) and not friends.seen.has(b)) or (friends.seen.has(a) == friends.seen.has(b) and friends.peers[a].name < friends.peers[b].name))
-	var pages = maxi(1, ceili(ids.size() / 3.0))
+	ids.sort_custom(func (a, b): return (friends.seen.has(a) and not friends.seen.has(b)) or (friends.seen.has(a) == friends.seen.has(b) and friends.peers[a].name.naturalnocasecmp_to(friends.peers[b].name) < 0))
+	var rows = friends.incoming.keys() + ids + friends.outgoing.keys()
+	const PER = 4
+	var pages = maxi(1, ceili(rows.size() / float(PER)))
 	friend_page = clampi(friend_page, 0, pages - 1)
-	if ids.is_empty():
-		label(651, 460, 504, 109, "No friends yet. Go online on both devices, then send a request. Accepted friends stay on this device.", 18, MUTED, false, true)
+	if rows.is_empty():
+		label(563, 406, 620, 109, "No friends yet. Send someone your code or enter theirs. You can also add an opponent from the match screen.", 18, MUTED, false, true)
 	var chosen = false
-	for i in mini(ids.size() - friend_page * 3, 3):
-		var id = ids[i + friend_page * 3]
+	for i in mini(rows.size() - friend_page * PER, PER):
+		var id = rows[i + friend_page * PER]
+		var y = 398 + i * 74
+		if friends.incoming.has(id):
+			panel(563, y + 26, 11, 11, Color("2fd98a"), 6)
+			label(590, y, 250, 34, friends.incoming[id].name, 18, TEXT, true)
+			label(591, y + 33, 250, 29, "Wants to be friends", 16, MINT)
+			focus_target = button(866, y + 7, 160, 49, "Accept", friends.answer.bind(id, true), true)
+			button(1036, y + 7, 169, 49, "Decline", friends.answer.bind(id, false))
+			chosen = true
+			continue
+		if friends.outgoing.has(id):
+			var code = friends.outgoing[id].code
+			label(590, y, 400, 34, code.left(4) + " " + code.substr(4), 18, TEXT, true)
+			label(591, y + 33, 430, 29, "Request sent. Waiting for them to answer.", 16, MUTED)
+			button(1036, y + 7, 169, 49, "Cancel", friends.cancel.bind(id))
+			continue
 		var online = friends.seen.has(id)
-		var y = 455 + i * 75
-		panel(649, y + 26, 11, 11, MINT if online else MUTED, 6)
-		label(677, y, 215, 34, friends.peers[id].name, 18, TEXT, true)
 		var title = friends.seen[id].game if online else ""
-		label(678, y + 33, 215, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
-		var challenge = button(902, y + 7, 142, 49, "Fight", fight_friend.bind(id), true)
+		panel(563, y + 26, 11, 11, MINT if online else MUTED, 6)
+		label(590, y, 250, 34, friends.peers[id].name, 18, TEXT, true)
+		label(591, y + 33, 250, 29, ("Playing " + title if title != "" else "Online") if online else "Offline", 16, MINT if online else MUTED)
+		var challenge = button(846, y + 7, 104, 49, "Fight", fight_friend.bind(id), true)
 		challenge.disabled = not online or title != ""
-		if online and title == "" and friends.incoming.is_empty() and not chosen:
+		if online and title == "" and not chosen:
 			focus_target = challenge
 			chosen = true
-		button(1056, y + 7, 148, 49, "Confirm" if confirm_id == id else "Remove", remove_friend.bind(id))
-	if pages > 1: button(650, 692, 262, 46, "Next   %d / %d" % [friend_page + 1, pages], next_friends.bind(pages))
+		var news = friends.unread.get(id, 0)
+		button(958, y + 7, 112, 49, "Chat" + ("  " + str(news) if news else ""), open_chat.bind(id))
+		button(1078, y + 7, 127, 49, "Confirm" if confirm_id == id else "Remove", remove_friend.bind(id))
+	if pages > 1: button(563, 700, 262, 46, "Next   %d / %d" % [friend_page + 1, pages], next_friends.bind(pages))
+
+func copy_friend_code():
+	DisplayServer.clipboard_set(friends.shown_code())
+	friends.message("Code copied. Send it to a friend.")
+
+# ---- Messages ---------------------------------------------------------------
+
+func in_match() -> bool:
+	return duel.phase in ["lobby", "loading", "fight", "result"]
+
+func open_chat(id = ""):
+	if invite.visible: return
+	var from = []
+	if in_match(): from.append({key = "match", name = duel.peer_name, note = "This match"})
+	var ids = friends.peers.keys()
+	ids.sort_custom(func (a, b): return friends.unread.get(a, 0) * 10 + int(friends.seen.has(a)) > friends.unread.get(b, 0) * 10 + int(friends.seen.has(b)))
+	for f in ids: from.append({key = f, name = friends.peers[f].name, note = "Online" if friends.seen.has(f) else "Offline. They get it when you’re both online."})
+	if id == "" and not in_match() and not ids.is_empty(): id = ids[0]
+	chat.show_panel(from, id if id != "" else "match")
+
+func chat_opened():
+	friends.unread.erase(chat.current())
+	if not playing or not is_instance_valid(game): return
+	pad.quiet = true
+	pad.release_all()
+	duel.talking = true
+	# A fight against the computer waits; an online one goes on.
+	if duel.phase == "idle" and parked < 0:
+		parked = game.process_mode
+		game.process_mode = Node.PROCESS_MODE_DISABLED
+
+func chat_closed():
+	duel.talking = false
+	if playing and is_instance_valid(game):
+		pad.quiet = false
+		if parked >= 0: game.process_mode = parked
+	parked = -1
+	if not playing: refresh()
+
+func chat_lines(key):
+	return match_lines if key == "match" else friends.chats.get(key, [])
+
+func chat_sent(key, text):
+	if key == "match":
+		if not in_match(): return
+		match_lines.append({me = true, text = text.left(200), ok = true})
+		duel.say(text.left(200))
+	else: friends.say(key, text)
+
+func match_said(text):
+	var line = friends.clean(text, 200)
+	if line == "": return
+	match_lines.append({me = false, text = line, ok = true})
+	if match_lines.size() > 60: match_lines.pop_front()
+	arrived("match", duel.peer_name, line)
+
+func message_in(id, text):
+	arrived(id, friends.peers[id].name, text)
+
+func arrived(key, who, text):
+	if chat.showing and chat.current() == key:
+		friends.unread.erase(key)
+		chat.update()
+	else:
+		chat.toast(who, text)
+		sound(tap)
+
+# Adding the person we are fighting, over the match connection itself.
+func bond_label(key) -> String:
+	if key != "match" or not in_match() or friends.knows(duel.peer_card): return ""
+	if bond.has("theirs"): return "Accept friend  request"
+	if bond.has("mine"): return "Request sent"
+	return "Add friend"
+
+func offer_friend():
+	if not in_match() or friends.knows(duel.peer_card): return
+	if bond.has("theirs"):
+		var t = bond.theirs
+		duel.link.send({t = "friend", yes = true, id = t.id, peer = friends.me})
+		friends.befriend(t.id, t.peer, t.key, duel.peer_name)
+	elif not bond.has("mine"):
+		bond.mine = {id = friends.random(16), key = friends.random(32)}
+		duel.link.send({t = "friend", id = bond.mine.id, key = bond.mine.key, peer = friends.me})
+	chat.update()
+	if not playing: refresh()
+
+func friend_note(m):
+	var peer = m.get("peer")
+	var id = m.get("id")
+	if not peer is String or peer != duel.peer_card or not id is String or id.length() != 32 or not id.is_valid_hex_number(): return
+	if friends.knows(peer): return
+	var made = {}
+	if m.get("yes") == true:
+		if bond.has("mine") and bond.mine.id == id: made = bond.mine
+	else:
+		var key = m.get("key")
+		if not key is String or key.length() != 64 or not key.is_valid_hex_number(): return
+		bond.theirs = {id = id, key = key, peer = peer}
+		# Both offered at once: the lower id wins on both sides.
+		if bond.has("mine"): made = bond.mine if bond.mine.id < id else bond.theirs
+	if made.is_empty(): chat.toast(duel.peer_name, "wants to be friends. Open Chat to accept.")
+	else:
+		friends.befriend(made.id, peer, made.key, duel.peer_name)
+		chat.toast(duel.peer_name, "You’re friends now.")
+	chat.update()
+	if not playing: refresh()
 
 # ---- Friend fights ---------------------------------------------------------
 
@@ -815,6 +969,7 @@ func fight_friend(id):
 	if not str(d.version).begins_with("0.9.") or releases.stage in ["game", "launcher"] or wifi.peer:
 		friends.message("Finish updating Ringside first.")
 		return
+	friends.enable()
 	if friends.challenge(id, game_id, d.sha256): show_invite(false, friends.peers[id].name, d.title)
 
 func show_invite(ask, who, title):
@@ -828,7 +983,9 @@ func fight_asked(v):
 
 func invite_picked(yes):
 	invite.hide()
-	if invite.asking: friends.answer_fight(yes)
+	if invite.friending:
+		if not friends.incoming.is_empty(): friends.answer(friends.incoming.keys()[0], yes)
+	elif invite.asking: friends.answer_fight(yes)
 	else: friends.cancel_fight()
 	if duel.phase == "idle": refresh()
 
@@ -847,9 +1004,9 @@ func fight_agreed(v, creator):
 		fight_ended("Could not start the fight. Finish what is open and try again.")
 		return
 	pick(v.game)
-	duel.lan = true
+	duel.lan = false
 	if tab != 4: change(4)
-	duel.begin(creator, v.code, v.game, v.build, friends.nickname, v.ip)
+	start_room(creator, v.code, v.game, v.build)
 	refresh()
 
 func next_friends(pages):
@@ -874,14 +1031,6 @@ func send_request(_value = ""):
 	code_edit.clear()
 	code_edit.release_focus()
 	friends.request(code)
-
-func new_code():
-	friends.rotate_pin()
-	refresh()
-
-func switch_friend_ip():
-	friend_index += 1
-	refresh()
 
 func undo(id):
 	if wifi.peer or releases.busy: return
@@ -1090,6 +1239,14 @@ func start_game():
 	pad.ring = selected in ["ringside", "ringside_i"]
 	pad.with_touch = selected in ART
 	pad.leave.connect(leave)
+	pad.online = tab == 4
+	pad.talk.connect(open_chat)
+	if "launcher" in game: game.launcher = {messages = open_chat, home = leave}
+	var fresh = wifi.config.get_value("display", "fresh", [])
+	if selected in fresh:
+		fresh.erase(selected)
+		wifi.config.set_value("display", "fresh", fresh)
+		wifi.config.save("user://wifi.cfg")
 	overlay.add_child(pad)
 	started_at = Time.get_ticks_msec()
 	if tab == 4:
@@ -1110,6 +1267,7 @@ func finish_game():
 	st.last = int(Time.get_unix_time_from_system())
 	wifi.config.set_value("stats", selected, st)
 	wifi.config.save("user://wifi.cfg")
+	if chat.showing: chat.hide_panel()
 	overlay.free()
 	game.free()
 	game = null

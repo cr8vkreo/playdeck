@@ -70,7 +70,7 @@ func run():
 	expect("did not match" in r.info,"altered launcher download discarded")
 	r.check()
 	await wait(r)
-	expect(r.offers.is_empty() and "CR8V Games "+current in r.info,"up to date after install")
+	expect(r.offers.is_empty() and "Launcher "+current in r.info,"up to date after install")
 	var ok=r.read_feed(JSON.stringify({"format":1,"games":["eyJ4IjoxfQ==.AAAA"],"launcher":""}))
 	expect(not ok,"forged game entry rejected")
 	print("Online failures ",failures)

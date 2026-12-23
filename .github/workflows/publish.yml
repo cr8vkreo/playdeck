@@ -47,7 +47,11 @@ jobs:
           fi
 
       - name: Sign the games built into the launcher
-        run: tools/sign_bundled.sh "$RUNNER_TEMP/catalog.pem"
+        run: |
+          tools/sign_bundled.sh "$RUNNER_TEMP/catalog.pem"
+          # Ship the newest Corner, so a fresh launcher does not start with an
+          # update for a game that did not change.
+          python3 tools/pack.py games/corner_plus app/corner.deck --key "$RUNNER_TEMP/catalog.pem"
 
       - name: Get the updates branch
         env:
@@ -191,7 +195,7 @@ jobs:
           if [ ${#files[@]} -eq 0 ]; then echo "::error::No launcher builds were produced."; exit 1; fi
           echo "Uploading: ${files[*]##*/}"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Playdeck $tag" --notes "Playdeck launcher $tag" --latest
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Playdeck $tag" --notes-file app/WHATS-NEW.txt --latest
           gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Build the feed

@@ -1,5 +1,9 @@
 extends Control
+# Touch controls during a game, and the way out for games without their own.
+# Ringside leaves from its pause menu; in an online match, which cannot pause,
+# two small buttons sit in the status bar under the ring.
 signal leave
+signal talk
 var game
 var ring:=false
 var touches:={}
@@ -9,20 +13,27 @@ var actions=[]
 var held:=0.0
 var mobile:=false
 var with_touch:=false
-var in_menu:=false
+var online:=false
+var quiet:=false             # chat has the input
 var enabled:=true
 var show_keys:=false
 const MINT=Color("71f9c3")
-var home=Rect2(14,101,119,50)
+const HOME:=Rect2(1172,766,100,31)
+const TALK:=Rect2(8,766,100,31)
 
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
+	z_index=1
 	mobile=OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
 	actions=[[Vector2(1030,573),"JAB",KEY_J],[Vector2(1130,573),"CROSS",KEY_K],[Vector2(919,573),"GUARD",KEY_SPACE]]
 	if ring:
 		actions.append_array([[Vector2(1030,475),"L HOOK",KEY_U],[Vector2(1130,475),"R HOOK",KEY_I],[Vector2(1030,377),"L UP",KEY_N],[Vector2(1130,377),"R UP",KEY_M],[Vector2(919,475),"POWER",KEY_CTRL],[Vector2(919,377),"BODY",KEY_SHIFT],[Vector2(1208,126),"PAUSE",KEY_ESCAPE]])
 	else:
 		actions.append_array([[Vector2(1030,470),"DRILL",KEY_T],[Vector2(1130,470),"RESET",KEY_R]])
+
+# Whether the exit button is on screen.
+func chip() -> bool:
+	return online or not ring or not "launcher" in game
 
 func send_key(k:int,down:bool):
 	var e=InputEventKey.new()
@@ -46,12 +57,7 @@ func release_all():
 	queue_redraw()
 
 func _process(dt):
-	if ring and game.menu.visible and not in_menu: queue_redraw()
-	if ring and in_menu!=(game.menu.visible and game.menu.page=="" and not game.menu.help and not game.menu.guide.visible):
-		in_menu=not in_menu
-		home.position=Vector2(1117,26) if in_menu else Vector2(14,101)
-		queue_redraw()
-	var active=with_touch and mobile and Input.get_connected_joypads().is_empty() and (not ring or not game.menu.visible)
+	var active=with_touch and mobile and Input.get_connected_joypads().is_empty() and (not ring or not game.menu.visible) and not quiet
 	if show_keys!=active:
 		show_keys=active
 		release_all()
@@ -63,8 +69,13 @@ func _process(dt):
 
 func _input(e):
 	if not enabled: return
-	if ring and game.menu.visible and not in_menu and not (e is InputEventKey): return
-	if (e is InputEventKey and e.keycode==KEY_F10 and e.pressed) or ((e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index==1)) and e.pressed and home.has_point(e.position)):
+	if quiet: return
+	var press:bool=(e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index==1)) and e.pressed
+	if online and press and TALK.has_point(e.position):
+		get_viewport().set_input_as_handled()
+		talk.emit()
+		return
+	if (e is InputEventKey and e.keycode==KEY_F10 and e.pressed) or (chip() and press and HOME.has_point(e.position)):
 		get_viewport().set_input_as_handled()
 		leave.emit()
 		return
@@ -94,10 +105,13 @@ func _input(e):
 		get_viewport().set_input_as_handled()
 	if e is InputEventMouse and e.device==InputEvent.DEVICE_ID_EMULATION: get_viewport().set_input_as_handled()
 
+func button(r:Rect2,word:String):
+	draw_rect(r,Color("16243dd8"))
+	draw_string(ThemeDB.fallback_font,r.position+Vector2(0,21),word,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,15,MINT)
+
 func _draw():
-	if ring and game.menu.visible and not in_menu: return
-	draw_rect(home,Color("0b1321d8"))
-	draw_string(ThemeDB.fallback_font,home.position+Vector2(0,32),"LIBRARY",HORIZONTAL_ALIGNMENT_CENTER,home.size.x,17,MINT)
+	if chip(): button(HOME,"LEAVE" if online else "HOME")
+	if online: button(TALK,"CHAT")
 	if not show_keys: return
 	draw_circle(Vector2(165,540),95,Color("06121d90"))
 	draw_circle(Vector2(165,540),95,Color("ffffff80"),false,2,true)

@@ -47,6 +47,7 @@ for spec in sorted(ROOT.glob('games/*/game.json')):
 decks = args.out / 'decks'
 decks.mkdir(parents=True, exist_ok=True)
 lines = []
+changes = []
 for gid, (folder, d) in sorted(newest.items()):
     target = decks / f"{gid}-{d['build']}.deck"
     subprocess.run([sys.executable, str(ROOT / 'tools/pack.py'), str(folder), str(target), '--key', str(args.key)],
@@ -58,6 +59,7 @@ for gid, (folder, d) in sorted(newest.items()):
     if before and before['build'] == meta['build'] and before['sha256'] != meta['sha256']:
         sys.exit(f"{gid}: files changed but build is still {meta['build']}. Raise build in game.json.")
     lines.append(meta['line'])
+    changes.append((d['title'], before['version'] if before else None, meta['version'], d['notes']) if not before or before['build'] != meta['build'] else (d['title'], meta['version'], None, ''))
     print(f"{gid} {meta['version']} build {meta['build']}")
 
 launcher = old.get("launcher", "")
@@ -70,8 +72,23 @@ if args.launcher:
             files[platform] = {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(), "size": f.stat().st_size}
     assert files, "no launcher files found"
     meta = {"format": 2, "kind": "launcher", "version": version, "files": files}
+    notes = ROOT / 'app/WHATS-NEW.txt'
+    if notes.is_file():
+        meta["notes"] = ' '.join(notes.read_text().split())[:600]
+    changes.insert(0, ('Launcher', None, version, meta.get('notes', '')))
     launcher = sign(json.dumps(meta, separators=(',', ':'), sort_keys=True).encode())
     print(f"launcher {version} {', '.join(files)}")
 
 feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher}, indent=1) + '\n')
 print(feed_path)
+
+# What players will actually receive, for the workflow's summary page.
+table = ['| | Published | What changed |', '|---|---|---|']
+if not args.launcher:
+    table.append('| Launcher | unchanged | |')
+for title, old_version, new_version, notes in changes:
+    table.append(f"| {title} | **{new_version}** | {notes} |" if new_version else f"| {title} | unchanged ({old_version}) | |")
+print('\n'.join(table))
+if os.environ.get('GITHUB_STEP_SUMMARY'):
+    with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+        f.write('\n'.join(table) + '\n')

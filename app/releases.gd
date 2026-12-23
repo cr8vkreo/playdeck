@@ -139,8 +139,8 @@ func read_feed(text: String) -> bool:
 		launcher = entry
 		latest = entry.version
 	var parts = []
-	if offers.size(): parts.append(str(offers.size()) + (" game update" if offers.size() == 1 else " game updates"))
-	if latest != "": parts.append("CR8V Games " + latest)
+	for id in offers: parts.append(offers[id].title + " " + offers[id].version)
+	if latest != "": parts.append("Launcher " + latest)
 	info = "Everything is up to date." if parts.is_empty() else "Available:   " + "   •   ".join(parts)
 	return true
 
@@ -176,7 +176,13 @@ func get_game(id: String):
 func got_game(body: PackedByteArray):
 	var d = offers.get(current, {})
 	if d.is_empty(): return
+	var had = vault.installed.has(current)
 	if vault.install(body, d.header):
+		# Marks just this game as new on the home screen until it is played.
+		var fresh = settings.get_value("display", "fresh", [])
+		if had and not current in fresh: fresh.append(current)
+		settings.set_value("display", "fresh", fresh)
+		settings.save("user://wifi.cfg")
 		offers.erase(current)
 		get_parent().wifi.pending.erase(current)
 		info = d.title + " " + d.version + " is installed and ready to play."

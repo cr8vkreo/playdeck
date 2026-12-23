@@ -144,26 +144,58 @@ func invites():
 	check(Link.stretch(code)==Link.stretch(code) and Link.stretch(code)!=Link.stretch("AAAAAA"),"code stretching")
 	var F=load("res://friends.gd")
 	var a=F.new()
+	var b=F.new()
+	for f in [a,b]:
+		f.settings=ConfigFile.new()
+		f.store="user://test-messages.cfg"
+		f.identity()
+	a.nickname="Dre"
+	b.nickname="Marcus"
+	check(a.code.length()==8 and a.me!=b.me and F.address(F.secret_of(b.code))==b.me,"friend code leads to its owner")
 	var id="0123456789abcdef0123456789abcdef"
-	a.settings=ConfigFile.new()
-	a.peers={id:{ip="192.168.1.9",name="Marcus"}}
+	var key="ab".repeat(32)
+	var send=func(from,to,k,use,note):
+		from.stamp+=1
+		note.n=from.stamp
+		note.name=from.nickname
+		var sealed=F.seal(use,from.me,to.me,k,note)
+		to.receive(from.me,JSON.parse_string(JSON.stringify(sealed)),1000)
+		return sealed
+	send.call(a,b,"new",a.secret,{type="ask",id=id,key=key})
+	check(b.incoming.is_empty(),"request sealed for someone else ignored")
+	a.outgoing[id]={peer=b.me,secret=b.secret,key=key,code=b.code}
+	for i in 2: send.call(a,b,"new",b.secret,{type="ask",id=id,key=key})
+	check(b.incoming.size()==1 and b.incoming[id].name=="Dre","friend request arrives once")
+	b.answer(id,true)
+	send.call(b,a,id,key,{type="accept"})
+	check(b.peers.has(id) and a.peers.has(id) and a.outgoing.is_empty() and a.peers[id].name=="Marcus","both become friends")
+	a.say(id,"ready?")
+	var note=send.call(a,b,id,key,{type="msg",mid=a.chats[id][0].mid,text="ready?"})
+	send.call(a,b,id,key,{type="msg",mid=a.chats[id][0].mid,text="ready?"})
+	check(b.chats[id].size()==1 and b.unread[id]==1,"message shown once")
+	b.latest[id]=0.0
+	note.d=note.d.left(-6)+"AAAA=="
+	var before=b.latest[id]
+	b.receive(a.me,note,1000)
+	check(b.latest[id]==before,"altered note ignored")
+	send.call(b,a,id,key,{type="got",mid=a.chats[id][0].mid})
+	check(a.chats[id][0].ok,"delivery confirmed")
 	var got=[]
-	a.fight_asked.connect(func(v): got.append(["asked",v]))
+	b.fight_asked.connect(func(v): got.append(["asked",v]))
 	a.fight_agreed.connect(func(v,c): got.append(["agreed",c]))
-	a.fight_ended.connect(func(r): got.append(["ended",r]))
-	var msg={type="fight",id=id,name="Marcus",ticket="00000000000000aa",game="ringside",build="a".repeat(64),code="ABCDEFGHJKLM"}
-	a.receive("192.168.1.8",msg,1000)
-	check(got.is_empty(),"invite from a stranger address ignored")
-	a.receive("192.168.1.9",msg,1000)
-	a.receive("192.168.1.9",msg,2000)
+	var msg={type="fight",ticket="00000000000000aa",game="ringside",build="a".repeat(64),code="ABCDEFGHJKLM"}
+	for i in 2: send.call(a,b,id,key,msg.duplicate())
 	check(got.size()==1 and got[0][0]=="asked","invite asked once")
-	a.answer_fight(false)
-	check(a.invited.is_empty() and got.size()==1,"invite declined")
-	a.receive("192.168.1.9",msg.merged({ticket="00000000000000bb",code="short"},true),1000)
-	check(a.invited.is_empty(),"broken invite ignored")
-	a.fight={id=id,ip="192.168.1.9",name="Marcus",ticket="00000000000000cc",until=9000,next=0}
-	a.receive("192.168.1.9",{type="fight_yes",id=id,name="Marcus",ticket="00000000000000dd"},1000)
+	b.answer_fight(false)
+	send.call(a,b,id,key,msg.merged({ticket="00000000000000bb",code="short"},true))
+	check(b.invited.is_empty(),"broken invite ignored")
+	a.fight={id=id,name="Marcus",ticket="00000000000000cc",until=9000,next=0}
+	send.call(b,a,id,key,{type="fight_yes",ticket="00000000000000dd"})
 	check(not a.fight.is_empty(),"old reply ignored")
-	a.receive("192.168.1.9",{type="fight_yes",id=id,name="Marcus",ticket="00000000000000cc"},1000)
+	send.call(b,a,id,key,{type="fight_yes",ticket="00000000000000cc"})
 	check(got[-1]==["agreed",true] and a.fight.is_empty(),"invite accepted")
+	b.remove(id)
+	send.call(b,a,id,key,{type="remove"})
+	check(a.peers.is_empty() and not a.chats.has(id),"removing works both ways")
 	a.free()
+	b.free()

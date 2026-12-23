@@ -9,7 +9,7 @@ Playdeck 0.5.0 includes Ringside I City Gloves, Ringside II After Dark and Corne
 - **macOS** — Unzip and move Playdeck.app to Applications. The universal app targets Intel Macs on macOS 11+ and Apple silicon Macs on macOS 13+. It is ad hoc signed and has not been notarized.
 - **Ubuntu** — Extract the archive and run `./Playdeck.x86_64` from the Ubuntu folder. Keep the WebRTC .so file next to it: online matches need it.
 
-Use touch or a mouse, keyboard or controller. Swipe, or use the stick or D-pad, to scroll through the games and settings. Down reaches the buttons, Cross or A confirms, Triangle or Y shows options and Circle or B goes back. Hold Options / Start for 1.2 seconds, press F10 or tap Library to leave a game. Android Back returns to the library. Game progress is stored locally and separately from the standalone Ringside app. Exiting a bout loses that unfinished bout.
+Use touch or a mouse, keyboard or controller. Swipe, or use the stick or D-pad, to scroll through the games. Down reaches the buttons, Cross or A confirms, Triangle or Y shows options and Circle or B goes back. Hold Options / Start for 1.2 seconds, press F10, or pause Ringside and choose Back to CR8V Games. Corner has a small Home button in the bottom corner. Android Back returns to the library. Game progress is stored locally and separately from the standalone Ringside app. Exiting a bout loses that unfinished bout.
 
 On Android, touch buttons appear during fights when no controller is connected. Use a controller for full analog controls. Low graphics is the default on mobile. It reduces 3D resolution, spectators and effects in Ringside. Use Graphics on the library screen to change it. Corner is a 2D game.
 
@@ -17,14 +17,16 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 For two players on the same device, choose Play → Player vs Player. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need CR8V Games 0.5.5 or newer. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Games 0.5.6 or newer, on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
 1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or manual IP entry.
 2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 6-character code with one trusted opponent. Waiting rooms expire after five minutes.
 3. On the other device, enter the code and choose Join room. With a controller, up and down change a letter and left and right move along. Check the opponent, select a fighter and press Ready on both devices.
-4. Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10 or holding Start leaves a bout. Create another room for a rematch.
+4. Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10, holding Start or the small Leave button leaves a bout. Create another room for a rematch.
 
 Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. It cannot read Wi-Fi signal strength. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement cancels the fight. Online exhibitions do not change the solo record.
+
+During a match, the bar at the bottom shows the real network ping. It also says when the signal is dropping packets, or when either device runs below 50 frames a second, since both can feel like lag. For the best connection use a cable or 5 GHz Wi-Fi, stop downloads and turn off any VPN.
 
 Internet mode uses the public PeerJS service for introductions plus Google and Cloudflare STUN for discovering possible routes. The service sees connection metadata. The players exchange encrypted WebRTC data directly. Your opponent may see your IP address. Display names are self-selected. Keep codes private and play with people you trust. Same Wi-Fi mode uses local broadcast discovery on UDP 46943 and can run offline.
 
@@ -32,11 +34,15 @@ There is no TURN relay in this build. Some carrier networks, strict routers, fir
 
 ## Friends on private Wi-Fi
 
-On both devices open Friends, save a display name and select Go online. Choose the private address for your Wi-Fi if several are available. Enter the other player's full address-code in Send request. The other person must accept within one minute. You can see when a friend is online and which game they are playing. Go offline to stop presence. Remove a contact to stop sharing with that player. A friend who gets a new network address is picked up again by itself.
+Open **Friends**. Your friend code (8 letters and numbers) is at the top. Send it to someone, or enter theirs and press **Send request**. It works from anywhere, not just the same Wi-Fi. If they aren't online yet, the request keeps trying, and arrives within about a minute of you both having CR8V Games open with Friends online. They get a pop-up with Accept and Decline. You can also press **Add friend** on the match screen or in the match chat to add your opponent.
 
-To fight a friend, press **Fight** next to their name in Friends or Netplay. A pop-up appears on their screen with Accept and Decline for 30 seconds. When they accept, both devices go straight to the fighter screen with no code to type. Both need the same Ringside version and must be on the same Wi-Fi, in the launcher rather than in a game. For a friend somewhere else, use Internet and a room code.
+To fight a friend, press **Fight** next to their name in Friends or Netplay. A pop-up appears on their screen for 30 seconds. When they accept, both devices go straight to the fighter screen with no code to type. Both need the same CR8V Games and Ringside versions and must be in the launcher, not in a game.
 
-Use trusted private networks only. Friends uses UDP 46941. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. The two features are independent. Local traffic is unencrypted. Never forward these ports to the internet. Guest Wi-Fi isolation or a firewall can prevent connections. Friends has no central account service or internet matchmaking, so Fight invites reach only friends on the same Wi-Fi.
+**Messages:** press **Chat** next to a friend, or Tab during a game (the Share/Back button on a controller during an online match, or Messages in Ringside's pause menu). Messages to someone offline are sent once you're both online. During an online match you can chat with your opponent; your fighter stands still while the chat is open.
+
+Friends from before 0.5.6 were tied to Wi-Fi addresses, so add them again with their code.
+
+Friends uses the public PeerJS service that room codes use. The service only introduces the two devices, so it sees your IP address and which friend IDs connect. Names, messages and invites then go straight between you, encrypted. That also means anyone you give your friend code to can see your IP address while you are online. It is a free service without guarantees. Opening Friends turns it on; **Go offline** turns it off. Messages are kept unencrypted on your own device. The optional Wi-Fi game host uses TCP 46940 and a separate pairing code. Local traffic is unencrypted. Never forward that port to the internet.
 
 ## Online updates
 

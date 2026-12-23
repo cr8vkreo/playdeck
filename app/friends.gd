@@ -1,230 +1,421 @@
 extends Node
-# People on the same private Wi-Fi: who is online, what they are playing, and
-# fight invites between them.
+# Friends anywhere: requests, who is online, fight invites and messages.
+#
+# Each launcher sits at the public introduction service (PeerJS) that room
+# codes use, under an id made from its friend code, so nobody needs an address
+# or the same Wi-Fi. The service introduces two launchers and nothing more;
+# requests, messages and invites go over a direct connection (wires.gd).
+# Friends share a random key that seals every note and proves who sent it.
 signal changed
 signal fight_asked(invite)
 signal fight_agreed(invite, creator)
 signal fight_ended(reason)
+signal fight_missed(who)
+signal message_in(id, text)
 const Link = preload("duel_link.gd")
-const PORT = 46941
-const Net = preload("wifi.gd")
-var socket = PacketPeerUDP.new()
+const Wires = preload("wires.gd")
+const CODE_LENGTH := 8
+const STUN = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]
+const KEEP := 60              # messages kept per friend
+const STALE := 55000          # ms without a word before a friend shows offline
+var broker: String = Link.BROKER
+var socket: WebSocketPeer
+var wires := Wires.new()
 var settings: ConfigFile
-var nickname := ""
-var peers := {}
-var seen := {}
-var incoming := {}
-var outgoing := {}
-var pin := ""
-var address := ""
-var status := "Friends are available on the same private Wi-Fi."
+var nickname := "Player"
+var code := ""                # what people type to add us
+var secret := ""
+var me := ""                  # our id at the introduction service
+var token := ""
+var wanted := false           # stay online
+var online := false
+var peers := {}               # id -> {name, peer, key}
+var seen := {}                # id -> {time, game}
+var incoming := {}            # id -> {name, peer, key}
+var outgoing := {}            # id -> {peer, secret, key, code}
+var refused := {}
+var chats := {}               # id -> [{me, text, mid, ok}]
+var unread := {}
+var latest := {}              # id -> newest stamp heard, against replays
+var stamp := 0
+var status := "Share your friend code, or add a friend with theirs."
+var next_try := 0
+var wait := 2000
+var beat := 0
+var silent := 0
 var tick := 0
-var port := PORT
-var failures := 0
-var cooldown := 0
-var wanted := false          # stay online, also after the address changes
-var next_look := 0
-var fight := {}              # invite we sent
-var invited := {}            # invite we received
-var agreed := {}             # last one we accepted, in case the reply is lost
+var retry := 0
+var fight := {}               # invite we sent
+var invited := {}             # invite we received
+var agreed := {}              # last one we accepted, in case the reply is lost
 var can_fight := func (_game, _build): return ""
+var store := "user://messages.cfg"
+
+func _ready():
+	add_child(wires)
+	wires.stun = STUN.duplicate()
+	wires.signaler = func (kind, to, payload):
+		if socket and socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			socket.send_text(JSON.stringify({type = kind, dst = to, payload = payload}))
+	wires.arrived.connect(func (src, note): receive(src, note, Time.get_ticks_msec()))
+	wires.dropped.connect(func (peer):
+		# Probably a hiccup: look for them again at once.
+		for id in peers:
+			if peers[id].peer == peer and seen.has(id):
+				wires.wake(peer)
+				ping(id, true))
 
 func setup(cfg: ConfigFile):
 	settings = cfg
 	nickname = settings.get_value("friends", "name", "Player")
-	peers = settings.get_value("friends", "contacts", {})
-	wanted = settings.get_value("friends", "enabled", false)
-	address = settings.get_value("friends", "address", "")
-	if wanted: reconnect()
-
-# Routers hand out new addresses. Follow ours instead of dropping offline.
-func reconnect():
-	next_look = Time.get_ticks_msec() + 5000
-	var mine = IP.get_local_addresses()
-	if active() and address in mine: return
-	var ip = address
-	if not ip in mine:
-		ip = ""
-		for a in mine:
-			if ip == "" and Net.local(a) and a != "127.0.0.1": ip = a
-	if ip == "": return
-	if active(): socket.close()
-	enable(ip)
+	code = settings.get_value("friends", "code", "")
+	secret = settings.get_value("friends", "secret", "")
+	token = settings.get_value("friends", "token", "")
+	outgoing = settings.get_value("friends", "asked", {})
+	var saved = settings.get_value("friends", "contacts", {})
+	# Contacts from before 0.5.6 were Wi-Fi addresses and cannot be reached.
+	for id in saved:
+		if saved[id].has("peer"): peers[id] = saved[id]
+	if secret != "": me = address(secret)
+	var file = ConfigFile.new()
+	if file.load(store) == OK:
+		for id in peers: chats[id] = file.get_value("chats", id, [])
+	wanted = settings.get_value("friends", "online", false)
 
 func save():
 	settings.set_value("friends", "name", nickname)
 	settings.set_value("friends", "contacts", peers)
-	settings.set_value("friends", "enabled", wanted)
-	settings.set_value("friends", "address", address)
+	settings.set_value("friends", "asked", outgoing)
+	settings.set_value("friends", "online", wanted)
+	settings.set_value("friends", "code", code)
+	settings.set_value("friends", "secret", secret)
+	settings.set_value("friends", "token", token)
 	settings.save("user://wifi.cfg")
 
-func active(): return socket.is_bound()
+func save_chats():
+	var file = ConfigFile.new()
+	for id in chats: file.set_value("chats", id, chats[id])
+	file.save(store)
+
+func active() -> bool: return online
 
 func message(s: String):
 	status = s
 	changed.emit()
 
-func enable(ip: String):
-	if not Net.local(ip) or socket.bind(port, ip) != OK:
-		var trouble = "Could not open Friends. Check your Wi-Fi address or close other CR8V Games windows."
-		if status != trouble: message(trouble)
-		return
-	address = ip
-	wanted = true
-	rotate_pin()
-	save()
-	tick = 0
-	message("Share your friend code only with people you know.")
+static func clean(value, limit := 18) -> String:
+	if not value is String: return ""
+	var s := ""
+	for c in value.left(limit * 2):
+		s += " " if c.unicode_at(0) < 32 else c
+	return s.strip_edges().left(limit)
 
-func rotate_pin():
-	pin = "%06d" % (Crypto.new().generate_random_bytes(4).decode_u32(0) % 1000000)
+static func address(from: String) -> String:
+	return "cr8v-" + ("id:" + from).sha256_text().left(32)
+
+static func secret_of(value: String) -> String:
+	return Link.stretch("friend:" + value)
+
+static func random(bytes: int) -> String:
+	return Crypto.new().generate_random_bytes(bytes).hex_encode()
+
+func shown_code() -> String:
+	return code.left(4) + " " + code.substr(4)
+
+# Makes our code the first time it is needed.
+func identity():
+	if secret != "": return
+	code = Link.generate(CODE_LENGTH)
+	secret = secret_of(code)
+	token = random(16)
+	me = address(secret)
+	save()
+
+func enable():
+	identity()
+	if wanted: return
+	wanted = true
+	next_try = 0
+	save()
+	message("Connecting…")
 
 func disable():
-	for id in peers: send_contact(id, "away")
+	for id in seen.keys(): tell(id, {type = "away"})
 	cancel_fight()
 	invited = {}
-	socket.close()
 	wanted = false
-	outgoing.clear()
-	incoming.clear()
-	seen.clear()
-	address = ""
-	pin = ""
 	save()
-	message("Offline. Your friends are saved on this device.")
-
-func clean(value):
-	if not value is String: return ""
-	return value.replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges().left(18)
+	if socket:
+		socket.poll()
+		socket.close()
+	online = false
+	wires.stop()
+	seen.clear()
+	message("You’re offline. Friends can’t reach you until you go online.")
 
 func rename_player(value: String):
-	var name_text = clean(value)
+	var name_text := clean(value)
 	if name_text.is_empty(): return message("Enter a display name.")
 	nickname = name_text
 	save()
 	tick = 0
 	message("Display name saved.")
 
-func send(ip: String, packet: Dictionary):
-	if not active() or not Net.local(ip): return
-	if socket.set_dest_address(ip, port) != OK: return
-	socket.put_packet(JSON.stringify(packet).to_utf8_buffer())
+# ---- Sealed notes ----------------------------------------------------------
 
-func request(code: String):
-	var ip = code.strip_edges().get_slice("-", 0)
-	var digits = code.strip_edges().get_slice("-", 1)
-	if not active() or not Net.local(ip) or ip == address or digits.length() != 6 or not digits.is_valid_int():
-		return message("Enter the other player’s full code, including the dash.")
-	if not outgoing.is_empty(): return message("Wait for your pending request or cancel it.")
+static func tag(key: String, src: String, dst: String, k: String, iv: String, d: String) -> String:
+	return Crypto.new().hmac_digest(HashingContext.HASH_SHA256, ("mac:" + key).to_utf8_buffer(), "|".join([src, dst, k, iv, d]).to_utf8_buffer()).hex_encode()
+
+static func seal(key: String, src: String, dst: String, k: String, note: Dictionary) -> Dictionary:
+	var plain := JSON.stringify(note).to_utf8_buffer()
+	while plain.size() % 16: plain.append(32)
+	var iv := Crypto.new().generate_random_bytes(16)
+	var aes := AESContext.new()
+	aes.start(AESContext.MODE_CBC_ENCRYPT, ("enc:" + key).sha256_buffer(), iv)
+	var d := Marshalls.raw_to_base64(aes.update(plain))
+	aes.finish()
+	var i := iv.hex_encode()
+	return {k = k, iv = i, d = d, t = tag(key, src, dst, k, i, d)}
+
+static func unseal(key: String, src: String, dst: String, p: Dictionary) -> Dictionary:
+	for name in ["k", "iv", "d", "t"]:
+		if not p.get(name) is String: return {}
+	if p.d.length() > 4096 or p.iv.length() != 32 or not p.iv.is_valid_hex_number(): return {}
+	if tag(key, src, dst, p.k, p.iv, p.d) != p.t: return {}
+	var data := Marshalls.base64_to_raw(p.d)
+	if data.is_empty() or data.size() % 16: return {}
+	var aes := AESContext.new()
+	aes.start(AESContext.MODE_CBC_DECRYPT, ("enc:" + key).sha256_buffer(), p.iv.hex_decode())
+	var plain := aes.update(data)
+	aes.finish()
+	var note = JSON.parse_string(plain.get_string_from_utf8())
+	return note if note is Dictionary else {}
+
+func post(to: String, k: String, key: String, note: Dictionary):
+	if not online: return
+	wires.me = me
+	stamp = maxi(stamp + 1, int(Time.get_unix_time_from_system() * 1000))
+	note.n = stamp
+	note.name = nickname
+	wires.send(to, seal(key, me, to, k, note))
+
+func tell(id: String, note: Dictionary):
+	if peers.has(id): post(peers[id].peer, id, peers[id].key, note)
+
+func playing_now() -> String:
+	var host = get_parent()
+	if host and "playing" in host and host.playing and host.vault.installed.has(host.selected):
+		return host.vault.installed[host.selected].title
+	return ""
+
+func ping(id: String, hello := false):
+	tell(id, {type = "ping", game = playing_now(), hello = hello})
+
+# ---- Adding people ---------------------------------------------------------
+
+func request(value: String):
+	var typed: String = Link.clean(value)
+	if typed.length() != CODE_LENGTH or not Array(typed.split("")).all(func (c): return c in Link.ALPHABET):
+		return message("A friend code is 8 letters and numbers, like ABCD 2345.")
+	identity()
+	if typed == code: return message("That’s your own code. Enter your friend’s.")
+	var their := secret_of(typed)
+	var to := address(their)
 	for id in peers:
-		if peers[id].ip == ip: return message("Already added. Remove the old contact first to pair again.")
-	var id = Crypto.new().generate_random_bytes(16).hex_encode()
-	outgoing = {ip = ip, id = id, expires = Time.get_ticks_msec() + 60000}
-	send(ip, {type = "ask", id = id, pin = digits, name = nickname})
-	message("Request sent. Your friend has one minute to accept.")
+		if peers[id].peer == to: return message("You’re already friends with " + peers[id].name + ".")
+	for id in outgoing:
+		if outgoing[id].peer == to: return message("You already sent that request. It keeps trying until they answer.")
+	for id in incoming:
+		if incoming[id].peer == to: return answer(id, true)
+	outgoing[random(16)] = {peer = to, secret = their, key = random(32), code = typed}
+	wanted = true
+	wires.wake(to)
+	retry = 0
+	save()
+	message("Request sent. It keeps trying while you both have CR8V Games open.")
 
-func cancel():
-	if not outgoing.is_empty():
-		send(outgoing.ip, {type = "cancel", id = outgoing.id})
-		outgoing.clear()
-		message("Request cancelled.")
+func cancel(id: String):
+	outgoing.erase(id)
+	save()
+	message("Request cancelled.")
 
-func answer(yes: bool):
-	if incoming.is_empty(): return
-	var p = incoming
-	incoming = {}
-	if yes:
-		peers[p.id] = {ip = p.ip, name = p.name}
-		save()
-		rotate_pin()
-	send(p.ip, {type = "accept" if yes else "decline", id = p.id, name = nickname})
-	message("Added " + p.name + "." if yes else "Request declined.")
+func answer(id: String, yes: bool):
+	if not incoming.has(id): return
+	var p = incoming[id]
+	incoming.erase(id)
+	if yes: befriend(id, p.peer, p.key, p.name)
+	else: refused[id] = true
+	post(p.peer, id, p.key, {type = "accept" if yes else "decline"})
+	message("You and " + p.name + " are friends now." if yes else "Request declined.")
+
+func befriend(id: String, peer: String, key: String, who: String):
+	for other in peers.keys():
+		if peers[other].peer == peer: peers.erase(other)
+	for other in outgoing.keys():
+		if outgoing[other].peer == peer: outgoing.erase(other)
+	peers[id] = {name = who, peer = peer, key = key}
+	if not chats.has(id): chats[id] = []
+	wanted = true
+	save()
+	ping(id, true)
+
+func knows(peer: String) -> bool:
+	for id in peers:
+		if peers[id].peer == peer: return true
+	return false
 
 func remove(id: String):
 	if not peers.has(id): return
-	send_contact(id, "remove")
-	peers.erase(id)
-	seen.erase(id)
-	save()
+	tell(id, {type = "remove"})
+	forget(id)
 	message("Friend removed.")
 
-func send_contact(id: String, kind: String):
-	var game = ""
-	var host = get_parent()
-	if "playing" in host and host.playing and host.vault.installed.has(host.selected):
-		game = host.vault.installed[host.selected].title
-	send(peers[id].ip, {type = kind, id = id, name = nickname, game = game})
+func forget(id: String):
+	peers.erase(id)
+	seen.erase(id)
+	chats.erase(id)
+	unread.erase(id)
+	save()
+	save_chats()
 
-func receive(ip: String, p, now: int):
-	if not Net.local(ip) or not p is Dictionary: return
+# ---- Messages --------------------------------------------------------------
+
+func say(id: String, text: String):
+	var line := clean(text, 200)
+	if line == "" or not peers.has(id): return
+	var m := {me = true, text = line, mid = random(6), ok = false}
+	add_line(id, m)
+	tell(id, {type = "msg", mid = m.mid, text = line})
+
+func add_line(id: String, m: Dictionary):
+	if not chats.has(id): chats[id] = []
+	chats[id].append(m)
+	while chats[id].size() > KEEP: chats[id].pop_front()
+	save_chats()
+
+# Anything not confirmed yet goes out again, oldest first.
+func resend(id: String):
+	var left := 5
+	for m in chats.get(id, []):
+		if m.me and not m.ok and left > 0:
+			left -= 1
+			tell(id, {type = "msg", mid = m.mid, text = m.text})
+
+# ---- What arrives ----------------------------------------------------------
+
+func receive(src, payload, now: int):
+	if not src is String or not payload is Dictionary: return
+	var id = payload.get("k")
+	if not id is String: return
+	if id == "new":
+		var ask := unseal(secret, src, me, payload)
+		if ask.get("type") == "ask":
+			wires.trust(src)
+			receive_ask(src, ask)
+		return
+	if outgoing.has(id) and outgoing[id].peer == src:
+		var o = outgoing[id]
+		var reply_note := unseal(o.key, src, me, payload)
+		if reply_note.get("type") == "accept":
+			var who := clean(reply_note.get("name"))
+			outgoing.erase(id)
+			befriend(id, src, o.key, who if who != "" else "Player")
+			message(peers[id].name + " accepted. You’re friends now.")
+		elif reply_note.get("type") == "decline":
+			outgoing.erase(id)
+			save()
+			message("Your request was declined.")
+		return
+	if not peers.has(id) or peers[id].peer != src: return
+	var p := unseal(peers[id].key, src, me, payload)
+	if p.is_empty() or not p.get("n") is float or p.n <= latest.get(id, 0.0): return
+	latest[id] = p.n
+	wires.trust(src)
+	heard(id, p, now)
+
+func receive_ask(src: String, p: Dictionary):
 	var id = p.get("id")
-	if not id is String or id.length() != 32 or not id.is_valid_hex_number(): return
+	var key = p.get("key")
+	var who := clean(p.get("name"))
+	if not id is String or id.length() != 32 or not id.is_valid_hex_number() or not key is String or key.length() != 64 or who == "": return
+	if peers.has(id):
+		# They missed our answer.
+		if peers[id].peer == src: post(src, id, peers[id].key, {type = "accept"})
+		return
+	if refused.has(id): return post(src, id, key, {type = "decline"})
+	if incoming.has(id) or incoming.size() >= 5: return
+	for other in outgoing:
+		if outgoing[other].peer == src:
+			# We asked each other, so nobody needs to press Accept.
+			incoming[id] = {name = who, peer = src, key = key}
+			return answer(id, true)
+	for other in incoming:
+		if incoming[other].peer == src: return
+	incoming[id] = {name = who, peer = src, key = key}
+	message(who + " wants to be friends.")
+
+func heard(id: String, p: Dictionary, now: int):
 	var kind = p.get("type")
-	var alias = clean(p.get("name"))
-	if kind == "ask":
-		if now < cooldown or not incoming.is_empty() or alias == "" or peers.has(id): return
-		if p.get("pin") != pin:
-			failures += 1
-			if failures >= 5:
-				cooldown = now + 30000
-				failures = 0
-			return
-		for other in peers:
-			if peers[other].ip == ip: return
-		incoming = {ip = ip, id = id, name = alias, expires = now + 60000}
-		message(alias + " wants to add you.")
-		return
-	if kind == "cancel" and incoming.get("id") == id and incoming.ip == ip:
-		incoming.clear()
-		return message("Request cancelled.")
-	if kind in ["accept", "decline"] and outgoing.get("id") == id and outgoing.ip == ip:
-		outgoing.clear()
-		if kind == "decline" or alias == "": return message("Request declined.")
-		peers[id] = {ip = ip, name = alias}
-		save()
-		send_contact(id, "ping")
-		message("Added " + alias + ".")
-		return
-	if not peers.has(id): return
-	if peers[id].ip != ip:
-		# Only the friend knows this id, so a ping from elsewhere is them on a
-		# new address.
-		if kind != "ping": return
-		peers[id].ip = ip
-		save()
-	if kind is String and kind.begins_with("fight"): return receive_fight(id, kind, p, now)
+	if not kind is String: return
 	if kind == "remove":
-		peers.erase(id)
-		seen.erase(id)
-		save()
-		return message("A friend disconnected from your list.")
+		var gone: String = peers[id].name
+		forget(id)
+		return message(gone + " removed you from their friends.")
 	if kind == "away":
 		seen.erase(id)
 		changed.emit()
-	if kind != "ping" or alias == "": return
-	var game = clean(p.get("game"))
-	var refresh = not seen.has(id) or seen[id].game != game or peers[id].name != alias
-	if peers[id].name != alias:
-		peers[id].name = alias
+		return
+	var who := clean(p.get("name"))
+	var fresh := not seen.has(id)
+	var redraw := fresh
+	if who != "" and peers[id].name != who:
+		peers[id].name = who
 		save()
-	seen[id] = {time = now, game = game}
-	if refresh: changed.emit()
+		redraw = true
+	if fresh: seen[id] = {time = now, game = ""}
+	seen[id].time = now
+	if kind.begins_with("fight"): receive_fight(id, kind, p, now)
+	match kind:
+		"ping":
+			var game := clean(p.get("game"), 24)
+			if seen.has(id) and seen[id].game != game:
+				seen[id].game = game
+				redraw = true
+			if p.get("hello") == true: ping(id)
+		"msg":
+			var mid = p.get("mid")
+			var text := clean(p.get("text"), 200)
+			if mid is String and mid.length() == 12 and text != "":
+				tell(id, {type = "got", mid = mid})
+				if not chats.get(id, []).any(func (m): return m.mid == mid):
+					add_line(id, {me = false, text = text, mid = mid, ok = true})
+					unread[id] = unread.get(id, 0) + 1
+					message_in.emit(id, text)
+					redraw = true
+		"got":
+			for m in chats.get(id, []):
+				if m.me and m.mid == p.get("mid") and not m.ok:
+					m.ok = true
+					save_chats()
+					redraw = true
+	if fresh: resend(id)
+	if redraw: changed.emit()
 
 # ---- Fight invites ---------------------------------------------------------
-# The invite is repeated until it is answered, since packets can go missing.
-# It carries the room code, so nobody has to type anything.
+# The invite is repeated until it is answered, since notes can go missing. It
+# carries the room code, so nobody has to type anything.
 
 func challenge(id: String, game: String, build: String) -> bool:
-	if not active() or not seen.has(id) or not fight.is_empty() or not invited.is_empty(): return false
-	fight = {id = id, ip = peers[id].ip, name = peers[id].name, game = game, build = build, ticket = Crypto.new().generate_random_bytes(8).hex_encode(), code = Link.generate(12), until = Time.get_ticks_msec() + 30000, next = 0}
+	if not online or not seen.has(id) or not fight.is_empty() or not invited.is_empty(): return false
+	fight = {id = id, name = peers[id].name, game = game, build = build, ticket = random(8), code = Link.generate(12), until = Time.get_ticks_msec() + 30000, next = 0}
 	return true
 
 func reply(id: String, ticket: String, kind: String, why := ""):
-	send(peers[id].ip, {type = kind, id = id, name = nickname, ticket = ticket, why = why})
+	tell(id, {type = kind, ticket = ticket, why = why})
 
 func cancel_fight():
 	if fight.is_empty(): return
-	if peers.has(fight.id): reply(fight.id, fight.ticket, "fight_off")
+	reply(fight.id, fight.ticket, "fight_off")
 	fight = {}
 
 func answer_fight(yes: bool):
@@ -247,10 +438,10 @@ func receive_fight(id: String, kind: String, p: Dictionary, now: int):
 			if invited.get("ticket") == ticket: return
 			var game = p.get("game")
 			var build = p.get("build")
-			var code = p.get("code")
+			var room = p.get("code")
 			if not game is String or game.length() > 24 or not build is String or build.length() != 64: return
-			if not code is String or code.length() != 12 or not Link.valid(code): return
-			var v = {id = id, ip = peers[id].ip, name = who, game = game, build = build, ticket = ticket, code = code, until = now + 30000}
+			if not room is String or room.length() != 12 or not Link.valid(room): return
+			var v = {id = id, name = who, game = game, build = build, ticket = ticket, code = room, until = now + 30000}
 			if fight.get("id") == id:
 				# Both pressed Fight at once: the lower ticket is the match.
 				if fight.ticket < ticket: return
@@ -258,7 +449,9 @@ func receive_fight(id: String, kind: String, p: Dictionary, now: int):
 				invited = v
 				return answer_fight(true)
 			var why = "busy" if not fight.is_empty() or not invited.is_empty() else str(can_fight.call(game, build))
-			if why != "": return reply(id, ticket, "fight_no", why)
+			if why != "":
+				if why == "busy": fight_missed.emit(who)
+				return reply(id, ticket, "fight_no", why)
 			invited = v
 			fight_asked.emit(v)
 		"fight_yes":
@@ -282,29 +475,102 @@ func tick_fight(now: int):
 			cancel_fight()
 			fight_ended.emit(who + " didn’t answer.")
 		elif now >= fight.next:
-			fight.next = now + 1000
-			send(fight.ip, {type = "fight", id = fight.id, name = nickname, ticket = fight.ticket, game = fight.game, build = fight.build, code = fight.code})
+			fight.next = now + 2000
+			tell(fight.id, {type = "fight", ticket = fight.ticket, game = fight.game, build = fight.build, code = fight.code})
 	if not invited.is_empty() and now > invited.until:
 		invited = {}
 		fight_ended.emit("The invite expired.")
 
-func _process(_dt):
-	var now = Time.get_ticks_msec()
-	if wanted and now >= next_look: reconnect()
-	if not active(): return
-	tick_fight(now)
-	for i in mini(socket.get_available_packet_count(), 8):
-		var data = socket.get_packet()
-		if data.size() <= 512 and socket.get_packet_port() == port:
-			receive(socket.get_packet_ip(), JSON.parse_string(data.get_string_from_utf8()), now)
-	if now < tick: return
-	tick = now + 3000
+# ---- Connection ------------------------------------------------------------
+
+func opened(now: int):
+	online = true
+	silent = 0
+	wait = 2000
+	beat = now + 20000
+	tick = now + 20000
+	retry = now
 	for id in peers:
-		send_contact(id, "ping")
-		if seen.has(id) and now - seen[id].time > 11000:
+		wires.wake(peers[id].peer)
+		ping(id, true)
+	message("You’re online." if outgoing.is_empty() else "You’re online. Your request keeps trying until they answer.")
+
+func hub(m, now: int):
+	if not m is Dictionary: return
+	match m.get("type"):
+		"OPEN": opened(now)
+		"ID-TAKEN", "ERROR":
+			silent = now + 60000
+			wait = 30000
+			socket.close()
+		"EXPIRE", "LEAVE":
+			# Nobody is there under that id. A working connection outlives it.
+			if not m.get("src") is String or wires.ready_for(m.src): return
+			wires.absent(m.src)
+			for id in peers:
+				if peers[id].peer == m.src and seen.has(id):
+					seen.erase(id)
+					changed.emit()
+		"OFFER", "ANSWER":
+			if not m.get("src") is String or not m.get("payload") is Dictionary: return
+			wires.me = me
+			if m.type == "OFFER": wires.offer(m.src, m.payload)
+			else: wires.answer(m.src, m.payload)
+
+func _process(_dt):
+	if not wanted: return
+	var now := Time.get_ticks_msec()
+	if not socket:
+		if now < next_try: return
+		identity()
+		silent = 0
+		socket = WebSocketPeer.new()
+		if socket.connect_to_url(broker + "&id=" + me + "&token=" + token) != OK: socket = null
+		next_try = now + wait
+		return
+	socket.poll()
+	var state := socket.get_ready_state()
+	if state == WebSocketPeer.STATE_OPEN:
+		for i in mini(socket.get_available_packet_count(), 24):
+			var data := socket.get_packet()
+			if data.size() <= 24576: hub(JSON.parse_string(data.get_string_from_utf8()), now)
+			if not socket: return
+	elif state == WebSocketPeer.STATE_CLOSED:
+		socket = null
+		wait = mini(wait * 2, 60000)
+		next_try = now + wait
+		if online:
+			online = false
+			seen.clear()
+			message("Lost the connection. Trying again…")
+		elif status == "Connecting…": message("No connection. Trying again…")
+		return
+	if not online:
+		# Back before the service noticed we left, it lets us in without a word.
+		if state == WebSocketPeer.STATE_OPEN:
+			if silent == 0: silent = now + 3000
+			elif now > silent: opened(now)
+		return
+	tick_fight(now)
+	if now >= beat:
+		beat = now + 20000
+		socket.send_text("{\"type\":\"HEARTBEAT\"}")
+	if now >= tick:
+		tick = now + 20000
+		for id in peers: ping(id)
+		# Let go of people who are neither friends nor waiting for an answer.
+		var known := []
+		for list in [peers, outgoing, incoming]:
+			for id in list: known.append(list[id].peer)
+		for peer in wires.wires.keys():
+			if not peer in known and now - wires.wires[peer].since > 15000: wires.shut(peer)
+	for id in seen.keys():
+		if now - seen[id].time > STALE:
 			seen.erase(id)
 			changed.emit()
-	for item in [incoming, outgoing]:
-		if item.get("expires", now + 1) <= now:
-			item.clear()
-			message("Request expired. Check the code and try again.")
+	if now >= retry:
+		retry = now + 6000
+		for id in outgoing:
+			var o = outgoing[id]
+			post(o.peer, "new", o.secret, {type = "ask", id = id, key = o.key})
+		for id in seen: resend(id)
