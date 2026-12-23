@@ -52,8 +52,28 @@ func burst(at:Vector3,force:float,blocked:bool):
 	mat.set_shader_parameter("spin",rng.randf()*TAU)
 	b[0].visible=true
 
+# Everything here leaves through one bus: a big hit pushes the rest back for a
+# moment, as on television, and nothing ever distorts.
+const BUS:="Ringside"
+static func bus():
+	if AudioServer.get_bus_index(BUS)>=0: return
+	AudioServer.add_bus()
+	var n:=AudioServer.bus_count-1
+	AudioServer.set_bus_name(n,BUS)
+	var press:=AudioEffectCompressor.new()
+	press.threshold=-14.0
+	press.ratio=2.5
+	press.attack_us=3000.0
+	press.release_ms=140.0
+	press.gain=2.0
+	AudioServer.add_bus_effect(n,press)
+	var limit:=AudioEffectHardLimiter.new()
+	limit.ceiling_db=-0.8
+	AudioServer.add_bus_effect(n,limit)
+
 func _ready():
 	make_bursts()
+	bus()
 	rng.seed = 364
 	for sound in ["guard","body","snap","heavy","air","shoe","pulse"]:
 		clips[sound] = synth(sound)
@@ -70,11 +90,14 @@ func _ready():
 		beat.loop=true
 		music.stream=beat
 	music.volume_db=-15
+	music.bus=BUS
+	speaker.bus=BUS
 	add_child(music)
 	add_child(speaker)
 	set_music.call_deferred(true)
 	for i in 10:
 		var v := AudioStreamPlayer.new()
+		v.bus=BUS
 		add_child(v)
 		voices.append(v)
 	var mesh := BoxMesh.new()
@@ -163,29 +186,117 @@ func synth_extra(sound:String) -> AudioStreamWAV:
 # .ogg loads from inside a launcher package; an exported standalone build
 # only has the imported copy, so fall back to load(). Missing files keep
 # the synthesised sound under the same name.
-const RECORDED := {"jab":"jab","cross":"cross","heavy_rec":"heavy","body_rec":"body","guard_rec":"guard","light":"light","ko":"ko","drop":"drop","swing":"swing_fast","swing_hard":"swing_hard","swish":"swish","tap":"tap","pick_rec":"pick"}
+const RECORDED := {"swish":"swish","tap":"tap","pick_rec":"pick"}
+# These have several takes, and the same one never comes twice in a row. Each is
+# a finished sound: skin, bone, weight and room in one, see tools/sound/mix.py.
+const TAKES := {"jab":6,"cross":6,"heavy":6,"body":6,"guard":6,"light":4,"ko":3,"drop":4,"step":8,"squeak":4,"swing":5,"breath":6}
+const Voices = preload("voices.gd")
+var takes := {}            # key -> streams
+var last := {}             # key -> the take played last
+
+func recorded(file:String):
+	var path:="res://sfx/"+file+".ogg"
+	var stream=AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
+	if not stream and ResourceLoader.exists(path): stream=load(path)
+	return stream
 
 func load_recorded():
 	for key in RECORDED:
-		var path:String="res://sfx/"+RECORDED[key]+".ogg"
-		var stream=AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
-		if not stream and ResourceLoader.exists(path): stream=load(path)
+		var stream=recorded(RECORDED[key])
 		if stream: clips[key]=stream
+	for key in TAKES:
+		var all:=[]
+		for i in TAKES[key]:
+			var stream=recorded(key+str(i+1))
+			if stream: all.append(stream)
+		if not all.is_empty(): takes[key]=all
+	for i in 2:
+		var m:=AudioStreamPlayer.new()
+		m.bus=BUS
+		add_child(m)
+		mouths.append(m)
+
+# ---- What a fighter lets out -------------------------------------------------
+# One mouth each: words go over grunts, and nobody grunts through a sentence.
+var mouths:=[]
+var talking:=[0,0]         # ticks left of a sentence
+var hush:=[0,0]            # ticks before the next grunt
+var taunting:=[0,0]
+var later:=[]              # [ticks, corner, line]
+var spoken:={}             # file -> stream, loaded the first time
+
+func corner(f) -> int:
+	return 0 if f==get_parent().a else 1
+
+func utter(who:int,file:String,volume:float,pitch:float) -> bool:
+	if silenced or DisplayServer.get_name()=="headless": return false
+	if not spoken.has(file): spoken[file]=recorded("voice/"+file)
+	if not spoken[file]: return false
+	mouths[who].stream=spoken[file]
+	mouths[who].volume_db=volume
+	mouths[who].pitch_scale=pitch
+	mouths[who].play()
+	return true
+
+# sort: "e" effort, "h" hurt, "d" going down.
+func cry(f,sort:String,volume:float,pause:=34):
+	if silenced: return
+	var who:=corner(f)
+	if sort!="d" and (hush[who]>0 or talking[who]>0): return
+	var voice:Dictionary=Voices.of(get_parent().who[who])
+	var many:int=Voices.TAKES[sort]
+	var key:String=voice.cry+sort
+	var n:int=rng.randi()%many
+	if n==last.get(key,-1): n=(n+1)%many
+	last[key]=n
+	hush[who]=pause
+	talking[who]=0
+	utter(who,"%s_%s%d"%[voice.cry,sort,n+1],volume,voice.pitch*rng.randf_range(0.96,1.05))
+
+func speak(who:int,line:String,volume:=-3.0):
+	var voice:Dictionary=Voices.of(get_parent().who[who])
+	if utter(who,voice.words+"_"+line,volume,1.0): talking[who]=int(mouths[who].stream.get_length()*60)+10
+
+# An arm going out: cloth and air, a sharp breath, a grunt behind the big ones.
+func throw(f):
+	if silenced: return
+	var big:bool=f.power or f.kind>=2
+	play_clip("swing",-13 if f.power else (-17 if big else -21),0.86 if f.power else (1.0 if big else 1.2))
+	if get_parent().who[corner(f)]!=15: play_clip("breath",-14 if f.power else -19,0.9 if f.power else 1.0)
+	if f.power or big and rng.randf()<0.3: cry(f,"e",-8 if f.power else -12)
+
+func step(f,speed:float):
+	if silenced: return
+	var machine:bool=get_parent().who[corner(f)]==15
+	play_clip("step",clampf(-19+speed*3.2,-19,-11)+(4 if machine else 0),0.72 if machine else 1.0)
+	if not machine and speed>1.0 and rng.randf()<0.10: play_clip("squeak",-23,rng.randf_range(0.9,1.15))
+
+func voices_advance():
+	var scene=get_parent()
+	for i in 2:
+		hush[i]=maxi(0,hush[i]-1)
+		talking[i]=maxi(0,talking[i]-1)
+		var f=[scene.a,scene.b][i]
+		if f.taunt>0 and taunting[i]==0 and scene.active: speak(i,"t%d"%clampi(f.taunt_kind,0,2))
+		taunting[i]=f.taunt
+	for l in later.duplicate():
+		l[0]-=1
+		if l[0]>0: continue
+		later.erase(l)
+		if not scene.menu.visible: speak(l[1],l[2],-2.0)
 
 # The ring announcer. One line at a time; the music makes room for it.
 var speaker:=AudioStreamPlayer.new()
 func say(line:String):
 	if silenced or DisplayServer.get_name()=="headless": return
-	var path:="res://sfx/voice/"+line+".ogg"
-	var stream=AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
-	if not stream and ResourceLoader.exists(path): stream=load(path)
+	var stream=recorded("voice/"+line)
 	if not stream: return
 	speaker.stream=stream
 	speaker.volume_db=-2
 	speaker.play()
 
 func has_clip(key:String) -> bool:
-	return clips.has(key)
+	return clips.has(key) or takes.has(key)
 
 # A struck ring bell: inharmonic partials with separate decay rates.
 func synth_bell() -> AudioStreamWAV:
@@ -239,6 +350,11 @@ func shutdown():
 	music.stream=null
 	speaker.stop()
 	speaker.stream=null
+	for m in mouths:
+		m.stop()
+		m.stream=null
+	spoken={}
+	later=[]
 	for voice in voices:
 		voice.stop()
 		voice.stream=null
@@ -259,7 +375,12 @@ func play_clip(key,volume,pitch):
 	if DisplayServer.get_name()=="headless": return
 	var player = voices[channel]
 	channel = (channel+1)%voices.size()
-	player.stream = clips[key]
+	if takes.has(key):
+		var n:int=rng.randi()%takes[key].size()
+		if n==last.get(key,-1): n=(n+1)%takes[key].size()
+		last[key]=n
+		player.stream=takes[key][n]
+	else: player.stream = clips[key]
 	player.volume_db = volume
 	player.pitch_scale = pitch*rng.randf_range(0.94,1.055)
 	player.play()
@@ -268,6 +389,10 @@ var weight:=0.0            # how hard the camera leans in on a heavy hit
 
 func clear():
 	for v in voices: v.stop()
+	for m in mouths: m.stop()
+	talking=[0,0]
+	hush=[0,0]
+	later=[]
 	for b in bursts:
 		b[1]=0
 		b[0].visible=false
@@ -287,32 +412,28 @@ func clear():
 # A glove skimming past: mostly air, a little leather.
 func graze(attacker,victim):
 	burst(attacker.to_global(attacker.glove(attacker.kind%2)),0.2,true)
-	play_clip("swish" if clips.has("swish") else "air",-12,1.2)
-	play_clip("light" if clips.has("light") else "guard",-15,1.25)
+	play_clip("swing",-13,1.25)
+	play_clip("light",-13,1.1)
 
 func strike(attacker,victim,pads,slot):
 	var force:float = victim.impact
 	var push:Vector3 = attacker.position.direction_to(victim.position)
 	var blocked:bool = victim.defended()
 	burst(attacker.to_global(attacker.glove(attacker.kind%2)),minf(1.0,force),blocked)
-	var sound := "heavy" if force>0.69 else "snap"
+	# One full sound for each hit, chosen by the punch and how well it landed.
+	var sound:="jab" if attacker.kind==0 and force<0.6 else "cross"
+	if force>0.66 or force>0.52 and attacker.kind>=2: sound="heavy"
+	if victim.folded: sound="body"
 	if blocked: sound="guard"
-	elif victim.folded: sound="body"
-	# Recorded hit on top, the synthesised leather crack underneath for bite.
-	var recorded:="heavy_rec" if force>0.69 else ("jab" if attacker.kind<2 else "cross")
-	if blocked: recorded="guard_rec"
-	elif victim.folded: recorded="body_rec"
-	if clips.has(recorded):
-		play_clip(recorded,-4+minf(1,force)*5,1.06-force*0.14)
-		play_clip(sound,-17+minf(1,force)*5,1.09-force*0.22)
-	else: play_clip(sound,-9+minf(1,force)*6,1.09-force*0.22)
-	if attacker.bare and not blocked: play_clip("smack",-11+force*5,1.0-force*0.15)
-	if force>0.69 and not blocked and not victim.folded:
-		play_clip("body",-18+force*3,0.68)
+	play_clip(sound,(-9 if blocked else -6)+minf(1,force)*6,1.06-force*0.12)
+	# Without gloves there is more skin in it.
+	if attacker.bare and not blocked: play_clip("light",-8+force*5,0.9)
+	if not blocked:
+		if victim.hp<=0 or victim.buckled or attacker.finish!="": cry(victim,"d",-4,90)
+		elif force>0.45 and rng.randf()<force*0.65: cry(victim,"h",-12+force*6,70)
 	if victim.heavy():
-		# Low end, a second crack a hair lower, and room for the camera.
-		play_clip("thump",-7+force*4,0.92)
-		play_clip("heavy",-9+force*3,0.62)
+		# Low end, and room for the camera.
+		play_clip("thump",-9+force*4,0.92)
 		weight=clampf((force-0.6)*1.9,0.4,1.0)
 	if not blocked and force>0.69:
 		excitement=minf(1,excitement+0.14*force)
@@ -428,6 +549,7 @@ func advance():
 	var people:ShaderMaterial=preload("fans.gd").material()
 	people.set_shader_parameter("excite",excitement)
 	people.set_shader_parameter("flash",flash)
+	voices_advance()
 	jolt *= 0.69
 	kick *= 0.87
 	weight *= 0.86
@@ -455,8 +577,7 @@ func advance():
 
 func canvas_hit(speed:float):
 	var force:=clampf(speed/6.0,0.4,1.2)
-	play_clip("drop" if clips.has("drop") else "body",-6+force*4,0.9 if clips.has("drop") else 0.59)
-	play_clip("shoe",-13,0.57)
+	play_clip("drop",-5+force*4,0.95)
 	if enabled:
 		jolt=Vector3.DOWN*force*0.083
 		kick=force*0.86

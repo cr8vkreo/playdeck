@@ -101,6 +101,7 @@ var steps := {}              # menu sounds of each theme
 var held_spot := Vector2.INF # keeps the cursor on a button while it redraws
 var invite = preload("invite.gd").new()
 var chat = preload("chat.gd").new()
+var adder = preload("adder.gd").new()   # a friend's code, over anything
 var straight = false         # open the game's online pages as soon as they are ready
 var parked = -1              # game process mode while messages are open
 var slide: Tween
@@ -115,6 +116,10 @@ func _ready():
 	var matches = Matches.repair()
 	if "--check-matches" in OS.get_cmdline_user_args():
 		print("Matches ready" if matches else "Matches unavailable")
+		# Nothing is in the tree yet, so nothing would free it: closing with all
+		# of it left over crashes now and then, and takes the answer with it.
+		for p in get_property_list():
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and get(p.name) is Node and not get(p.name).is_inside_tree(): get(p.name).free()
 		get_tree().quit(0 if matches else 1)
 		return
 	pad_buttons()
@@ -156,6 +161,11 @@ func _ready():
 	guide.top_for = func (): return {name = friends.nickname, pic = friends.pic, line = my_line(), on = friends.online}
 	guide.level_for = loudness
 	guide.closed.connect(func ():
+		if playing: pad.quiet = chat.showing
+		else: refresh())
+	top.add_child(adder)
+	adder.send = add_by_code
+	adder.closed.connect(func ():
 		if playing: pad.quiet = chat.showing
 		else: refresh())
 	var front = CanvasLayer.new()
@@ -413,7 +423,7 @@ func typing() -> bool:
 func on_change():
 	if playing: return
 	if guide.showing: guide.update()
-	if typing() or chat.showing or guide.showing: return
+	if typing() or chat.showing or guide.showing or adder.visible: return
 	call_deferred("refresh")
 
 func _notification(what):
@@ -473,6 +483,7 @@ func shut_down():
 func launcher_button(e) -> bool:
 	if lock.visible: return lock.handle(e)
 	if player.visible: return player.handle(e)
+	if adder.visible: return adder.handle(e)
 	if guide.showing:
 		if e is InputEventMouse or e is InputEventScreenTouch or e is InputEventScreenDrag: return false
 		if e is InputEventKey and e.keycode in [KEY_F8, KEY_F9]: pass
@@ -521,7 +532,7 @@ func _input(e):
 			chat.hide_panel()
 			get_viewport().set_input_as_handled()
 		return
-	if guide.showing: return
+	if guide.showing or adder.visible: return
 	if chat.tapped(e) and not invite.visible:
 		open_chat()
 		get_viewport().set_input_as_handled()
@@ -1193,8 +1204,7 @@ func invite_picked(yes):
 			if not party.knocks.is_empty(): party.let_in(party.knocks.keys()[0], yes)
 		"quick":
 			if yes:
-				wifi.config.set_value("quick", "known", true)
-				Keep.save(wifi.config)
+				know_strangers()
 				quick_play(quick_game)
 		"table":
 			if yes: go_in()
@@ -1287,7 +1297,7 @@ func guide_rows(page_now) -> Array:
 	for f in on: out.append({title = friends.peers[f].name, sub = "Invited…" if party.invites.has(f) else friend_line(f), pic = friends.picture_of(f), dot = Color("3dffa0"), signs = ["chat"] if friends.unread.has(f) else [], into = "friend:" + f})
 	for f in off: out.append({title = friends.peers[f].name, sub = "Offline", pic = friends.picture_of(f), quiet = true, signs = ["chat"] if friends.unread.has(f) else [], into = "friend:" + f})
 	if friends.wanted and friends.peers.is_empty(): out.append({title = "Nobody here yet", sub = "Your code: " + friends.shown_code(), icon = "friends", act = to_page.bind(3)})
-	if not playing: out.append({title = "Add a friend", icon = "add", act = to_page.bind(3)})
+	out.append({title = "Add a friend", sub = "With their friend code", icon = "add", act = open_adder})
 	if not playing:
 		out.append({head = "YOU"})
 		out.append({title = "Name, picture and theme", icon = "star", act = to_page.bind(5)})
@@ -1388,6 +1398,7 @@ func strip_items() -> Array:
 	out.append({icon = "chat", name = "Write", word = "party chat" if party.live() else "messages", act = func ():
 		strip.close()
 		open_messages()})
+	out.append({icon = "add", name = "Add a friend", word = "with their friend code", act = open_adder})
 	out.append({icon = "friends", name = "Friends and party", word = "invite, join, host", act = open_guide})
 	return out
 
@@ -1495,20 +1506,94 @@ func party_page():
 
 # ---- Quick play ------------------------------------------------------------
 
-func quick_play(id):
+# `how`: "quick" for the first player there is, "host" for an open lobby with
+# `words` on it, "look" to search the lobbies.
+func quick_play(id, how = "quick", words = ""):
 	guide.close()
-	if quick.on: return quick.stop()
+	if quick.on:
+		var same = quick.how == how
+		quick.stop()
+		if same: return
 	var why = quick.obstacle()
 	if why != "": return chat.toast("Quick play", why)
 	if not party_games().has(id): return
 	if not wifi.config.get_value("quick", "known", false):
-		if playing: return chat.toast("Quick play", "Start it from the home screen the first time.")
+		if playing:
+			# A game with a page for this says it there and asks itself.
+			if quick_game != id:
+				quick_game = id
+				return chat.toast("Quick play", "You play a stranger over a direct connection, so they can see your IP address. Press again to go ahead.")
+			know_strangers()
+			return quick_play(id, how, words)
 		quick_game = id
 		return ask("quick", party_games()[id].title, "You play a stranger over a direct connection, so they can see your IP address.", 0.0, ["Find a match", "Not now"])
 	plan = ""
 	lobby_game = id
-	quick.begin(id, party_games()[id].build, party_games()[id].title)
-	chat.toast("Quick play", "Looking for somebody. You can play until then.")
+	quick.begin(id, party_games()[id].build, party_games()[id].title, how, words)
+	if how == "quick": chat.toast("Quick play", "Looking for somebody. You can play until then.")
+	elif how == "host": chat.toast("Lobby", "Open. Anybody searching for a game can join.")
+
+func know_strangers():
+	wifi.config.set_value("quick", "known", true)
+	Keep.save(wifi.config)
+
+# ---- What a game shows of all this on pages of its own ---------------------
+
+func open_adder():
+	guide.close()
+	strip.close()
+	friends.enable()
+	friends.identity()
+	if playing:
+		pad.quiet = true
+		pad.release_all()
+	adder.open(friends.shown_code())
+	sound(tap)
+
+func add_by_code(code) -> String:
+	friends.request(code)
+	return friends.status
+
+# Everything a game's own online page needs, in plain values.
+func net_state() -> Dictionary:
+	var out = {me = friends.nickname, code = friends.shown_code() if friends.code != "" else "", online = friends.online, known = wifi.config.get_value("quick", "known", false), can = party_games().has(selected),
+		how = quick.how if quick.on and quick.game == selected else "", word = quick.word, blocked = quick.obstacle(), lobbies = [], friends = [], asks = [], party = []}
+	if quick.on and quick.game == selected:
+		for n in quick.lobbies: out.lobbies.append({n = n, name = quick.lobbies[n].name, line = quick.lobbies[n].line})
+	for f in friends.peers: out.friends.append({id = f, name = friends.peers[f].name, line = friend_line(f), on = friends.seen.has(f), asked = party.invites.has(f), inside = party.has_friend(f)})
+	out.friends.sort_custom(func (a, b): return a.on and not b.on or a.on == b.on and a.name.naturalnocasecmp_to(b.name) < 0)
+	if not party.pending.is_empty(): out.asks.append({kind = "party", id = "", name = party.pending.name})
+	for f in party.knocks: out.asks.append({kind = "knock", id = f, name = party.knocks[f].name})
+	for f in friends.incoming: out.asks.append({kind = "friend", id = f, name = friends.incoming[f].name})
+	for peer in party.members: out.party.append({peer = peer, name = party.members[peer].name, bond = party.bond(peer), line = member_line(peer)})
+	return out
+
+func net_act(what, arg = null):
+	match what:
+		"open": friends.enable()
+		"known": know_strangers()
+		"quick", "look": quick_play(selected, what)
+		"host": quick_play(selected, "host", str(arg))
+		"again": if quick.on and quick.how == "look" and quick.phase == "look" and quick.open: quick.survey()
+		"stop": quick.stop()
+		"join": quick.join(int(arg))
+		"invite":
+			if not friends.peers.has(arg): return
+			if party.invites.has(arg): return party.cancel(arg)
+			# Whoever comes is taken straight into this game.
+			if not table.on() and (not party.live() or party.host()):
+				plan = selected
+				lobby_game = selected
+			party.invite(arg)
+		"add": open_adder()
+		"befriend": party.befriend(arg)
+		"leave": party.leave()
+		"yes", "no":
+			var yes = what == "yes"
+			match arg.kind:
+				"party": answer_party(yes)
+				"knock": party.let_in(arg.id, yes)
+				"friend": friends.answer(arg.id, yes)
 
 func quick_change():
 	if quick.word != "" and not quick.on and not party.live(): chat.toast("Quick play", quick.word)
@@ -2498,7 +2583,7 @@ func start_game():
 	pad.leave.connect(leave)
 	pad.duel = table
 	pad.talk.connect(strip.open)
-	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told, party = wait_info, stay = stay_out}
+	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told, party = wait_info, stay = stay_out, net = net_state, act = net_act}
 	var fresh = wifi.config.get_value("display", "fresh", [])
 	if selected in fresh:
 		fresh.erase(selected)

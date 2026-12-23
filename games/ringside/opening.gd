@@ -188,7 +188,7 @@ func maker():
 	draw_rect(Rect2(0,0,1280,800),Color.BLACK)
 	var k:=t/float(MAKER)
 	var a:=smoothstep(0.06,0.28,k)*(1.0-smoothstep(0.80,0.98,k))
-	centred(396,"CR8V STATION",60,Color(1,1,1,a),U.display())
+	centred(396,"CR8V GAMES",60,Color(1,1,1,a),U.display())
 	draw_rect(Rect2(640-150*a,418,300*a,2),Color(U.GOLD,a))
 	centred(456,"PRESENTS",22,Color(U.PALE,a),U.wide())
 
@@ -246,4 +246,4 @@ func title_page(k:int):
 	if k>34:
 		var beat:=0.55+0.45*sin(seconds*4.2)
 		U.text(self,84,596,"PRESS ANY BUTTON",30,Color(1,1,1,beat),U.wide())
-		U.text(self,84,752,"A CR8V STATION GAME",15,Color(U.PALE,0.7),U.wide())
+		U.text(self,84,752,"A CR8V GAME",15,Color(U.PALE,0.7),U.wide())

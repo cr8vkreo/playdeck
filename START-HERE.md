@@ -42,9 +42,17 @@ Connections go directly between you, encrypted. Everybody in a party may see you
 
 A game says in game.json how many it takes: `"seats": {"least": 2, "most": 10, "watch": false}`. If the whole party fits, everybody plays. Its root script gets the room through `online(room)` and opens its online pages in `lobby()`. app/crowd.gd describes the room for games of more than two, app/duel.gd the one for two.
 
-### Quick play (beta)
+### Quick play and lobbies (beta)
 
-**Options → Quick play** on a game looks for somebody else who is looking for the same game. You both have to be looking at that moment, so it works best when more people play. It ends when it finds somebody or when you stop it. The other person is a stranger: they see your name and may see your IP address. Nobody gets added to your friends.
+In Ringside II everything is under **ONLINE** in the main menu, without leaving the game:
+
+- **Quick play** takes the first player who is looking right now.
+- **Find a lobby** shows who has a lobby open. Pick one to join it.
+- **Open a lobby** lets anybody searching join you. Play against the computer until then.
+- **Invite a friend** brings whoever says yes straight into the game.
+- **Add a friend** opens a window for their friend code. The same window opens over every game, from the quick bar (Tab, or Share / Back) or the menu on your picture.
+
+A stranger sees your name and may see your IP address, because the two devices connect directly. Your microphone starts off, and nobody gets added to your friends unless you both want it. There are six lobby spots per game version. For more than that a real server would be needed.
 
 ### How the connection is used
 

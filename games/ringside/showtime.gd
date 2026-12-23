@@ -377,6 +377,7 @@ func celebrate():
 	show()
 	scene.fade(0.5)
 	scene.fx.say("winner")
+	scene.fx.later.append([170,winner,"w"])
 
 # Not for draws, drills or test runs without a screen.
 func wanted() -> bool:

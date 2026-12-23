@@ -1227,9 +1227,7 @@ func simulate(x,y):
 		b.position-=close
 	contain()
 	for f in [a,b]:
-		if f.tick==f.wind()-5:
-			if fx.has_clip("swing"): fx.play_clip("swing_hard" if f.power else ("swish" if f.kind<2 else "swing"),-15 if f.power else -19,1.0 if f.power else 1.12)
-			else: fx.play_clip("air",-17 if f.power else -22,0.91 if f.power else 1.19)
+		if f.tick==f.wind()-5: fx.throw(f)
 	var hit=a.contact(b)
 	var reply=b.contact(a)
 	var hurt=hurting()
@@ -1309,7 +1307,7 @@ func resolve(attacker,victim,slot):
 		close.knock(victim,attacker)
 		loose.pop(victim,attacker.position.direction_to(victim.position))
 		fx.burst_out(attacker,victim)
-		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-3 if fx.has_clip("ko") else -5,0.9 if fx.has_clip("ko") else 0.67)
+		fx.play_clip("ko",0,0.94)
 		fx.cheer(1.0)
 		fx.flash=1.0
 		replay.mark_finish()
@@ -1320,7 +1318,8 @@ func resolve(attacker,victim,slot):
 		close.knock(victim,attacker)
 		loose.pop(victim,attacker.position.direction_to(victim.position))
 		fx.burst_out(attacker,victim)
-		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-5,1.0)
+		fx.play_clip("ko",-2,1.04)
+		if not fx.silenced and fx.rng.randf()<0.75: fx.later.append([100,1-slot,"k"])
 		fx.cheer(0.8)
 		fx.flash=0.8
 		replay.mark_finish()
@@ -1384,7 +1383,7 @@ func present():
 		var model=f.get_child(0)
 		var before:int=model.swinging
 		model.feet(f)
-		if before>=0 and model.swinging<0: fx.play_clip("shoe",-33,0.75)
+		if before>=0 and model.swinging<0: fx.step(f,f.velocity.length())
 		model.pose(f)
 	overlay.update_bars()
 	alarm()

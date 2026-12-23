@@ -100,7 +100,7 @@ func recruit():
 	var index:=R.sign_up()
 	if index<0: return
 	load_slot(R.own().find(index))
-	scene.fx.play_clip("shoe",-14,1.0)
+	scene.fx.play_clip("step",-12,1.0)
 
 func drop():
 	if me()<R.MADE: return
@@ -166,7 +166,7 @@ func shuffle():
 	undo=look.duplicate()
 	look=W.shuffle(look)
 	dirty=true
-	scene.fx.play_clip("shoe",-16,1.1)
+	scene.fx.play_clip("step",-14,1.1)
 	queue_redraw()
 
 func to_tab(next:int):

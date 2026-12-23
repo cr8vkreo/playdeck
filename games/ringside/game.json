@@ -1,11 +1,11 @@
 {
   "id": "ringside",
-  "version": "0.9.14",
-  "build": 50,
+  "version": "0.9.15",
+  "build": 51,
   "title": "Ringside II",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
   "seats": {"least": 2, "most": 2, "watch": true},
-  "notes": "New look: every fighter has real shoulders, chest, back, arms and abs under the lights, skin with pores and sweat that builds through the fight, leather gloves, cloth that folds, and a dark, out of focus crowd like on television. The fighting is the same. Both players need this version online.",
+  "notes": "New sound: every punch is a full, heavy hit with several takes, real footsteps, breath and grunts, and every fighter has a voice and their own words. Quick play, a lobby search, invites and adding friends are inside the game under ONLINE. Both players need this version online.",
   "controls": "Right stick: flick up for a straight, half circle from the side to the top for a hook, half circle from the bottom round the side for an uppercut. The side you draw on is the hand. Hold half way to load, let go to feint. R1 covers head and body, L1 leans, R2 adds power, D-pad taunts. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks, N/M uppercuts and 1/2/3 taunt."
 }

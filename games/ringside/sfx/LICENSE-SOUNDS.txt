@@ -3,6 +3,21 @@ text to speech model by hexgrad, Apache License 2.0
 (https://www.apache.org/licenses/LICENSE-2.0). A synthetic voice, not a recording
 of a person.
 
+The fighters' words (voice/<number>_t0, _t1, _t2, _k and _w) come from the same
+model, each a blend of its voices at a pitch of its own (tools/sound/speak.py).
+
+Punches, falls, steps, swings, breath and grunts were mixed for this game
+(tools/sound/mix.py) from recordings their makers gave to the public domain
+(CC0) on opengameart.org:
+  "37 hits/punches", posted by supergamez2014
+  "40 wet towel club/pound/hit/attack sounds" and
+  "12 wet towel hitting/falling/punching floor sounds"
+  "50 RPG sound effects" by Kenney
+  "100 CC0 SFX #2"
+  "Male grunt/yelling sounds" by megaboots
+  "Grunts, male death and pain" by Pompei2
+  "Female hurt grunts/groans" by AuraVoice
+
 Everything else in this folder:
 
 Creative Commons Legal Code

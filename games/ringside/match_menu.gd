@@ -28,7 +28,8 @@ const ROWS = [
 	["Clinch","L2 + R2 together","H + Ctrl","Decimal point + plus"],
 	["Pause / rematch","Options / Share","Esc / R","Esc / R"]
 ]
-const LEAVE := "EXIT TO CR8V STATION"
+const LEAVE := "EXIT GAME"
+const LISTS := ["","settings","meet","lobbies","invite","stranger"]   # pages that are a list of rows
 const STORY := 3
 const ONLINE := 4
 # Pages: "" is the main or pause menu.
@@ -48,6 +49,7 @@ var scene
 var guide=preload("stick_guide.gd").new()
 var locker=preload("locker.gd").new()
 var net=preload("lounge.gd").new()
+var meet=preload("meet.gd").new()
 var spots:=[]
 var age:=0.0                 # seconds since this page opened
 var bar_y:=0.0               # the selection bar, sliding to its row
@@ -62,6 +64,8 @@ func _ready():
 	scene=get_parent().get_parent()
 	net.menu=self
 	net.scene=scene
+	meet.menu=self
+	meet.scene=scene
 	add_child(locker)
 	add_child(guide)
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -84,11 +88,12 @@ func _process(delta:float):
 	age+=delta
 	pulse=maxf(0,pulse-delta*4.0)
 	if spin>0.0: whirl(delta)
-	var goal:=float(row_y(choice)) if page in ["","settings"] else 0.0
+	meet.advance(delta)
+	var goal:=float(row_y(choice)) if page in LISTS else 0.0
 	var moving:=absf(bar_y-goal)>0.4
 	if bar_y<0: bar_y=goal
 	bar_y=lerpf(bar_y,goal,1.0-exp(-delta*26.0))
-	if age<0.7 or moving or pulse>0 or page=="wait": queue_redraw()
+	if age<0.7 or moving or pulse>0 or page=="wait" or page in meet.PAGES: queue_redraw()
 
 # 0 to 1 as the page arrives, a little later for each part.
 func arrive(late:=0.0) -> float:
@@ -123,6 +128,7 @@ func speed_row() -> Array:
 # Each row: what it is, what it says, the setting it shows (or null) and help.
 func rows() -> Array:
 	var c=scene.circuit
+	if page in meet.PAGES: return meet.rows(page)
 	if page=="settings":
 		var power:="L2" if scene.left_power else "R2"
 		var out:=[
@@ -141,6 +147,7 @@ func rows() -> Array:
 		return [["resume","RESUME",null,"Back to the fight."],["restart","RESTART",null,"Start this bout again."],speed_row(),["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
 			["settings","SETTINGS",null,"Speed, punch control, triggers, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
 	var friend:=[["online","WATCH" if net.watching() else "ONLINE",net.friend(),("Watch %s." if net.watching() else "Fight %s. Pick fighters, rules and arena together.")%net.friend()]] if net.room else []
+	if meet.there(): friend.append(["meet","PARTY AND FRIENDS" if net.room else "ONLINE",null,"Quick play, lobbies, and your friends. Add new people here too."])
 	return friend+[
 		["story","LAST BELL","%d / 6"%c.cleared,"Story. Six fights to save the gym that raised you. Take any fighter you like."],
 		["cpu","FIGHT",null,"You against the computer. Pick both fighters and the arena."],
@@ -195,6 +202,8 @@ func choose():
 		"settings":
 			choice=0
 			turn_to("settings")
+		_ when page in meet.PAGES and rows()[choice][0]!="online": meet.press(rows()[choice][0])
+		"meet": meet.open()
 		"back": leave_settings()
 		"main": scene.main_menu()
 		"messages": scene.launcher.messages.call()
@@ -264,7 +273,7 @@ func adjust(delta:int):
 			scene.set_look()
 		"feel": c.feel=posmod(c.feel+delta,3)
 	c.store_record()
-	scene.fx.play_clip("shoe",-18,1.2)
+	scene.fx.play_clip("step",-15,1.2)
 	queue_redraw()
 
 func toggle_up():
@@ -499,6 +508,7 @@ func back():
 		if scene.launcher.has("stay"): scene.launcher.stay.call()
 		return
 	if page=="result" and net.kept: return net.enter()
+	if page in meet.PAGES: return meet.back()
 	match page:
 		"settings": leave_settings()
 		"roster": roster_back()
@@ -646,10 +656,11 @@ func handle(e):
 		if page!="": back()
 		elif scene.paused: resume()
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or button==JOY_BUTTON_A:
-		if page in ["","settings"]: choose()
+		if page in LISTS: choose()
 		else: advance_page()
 	elif page in ["roster","arena"] and (key==KEY_X or button==JOY_BUTTON_X): random_pick()
 	elif page=="roster" and (key==KEY_Y or button==JOY_BUTTON_Y): make_one()
+	elif page=="meet" and (key==KEY_X or button==JOY_BUTTON_X): meet.answer(false)
 	elif page=="" and (key==KEY_Y or button==JOY_BUTTON_Y): go_home()
 	elif page=="result" and not net.kept and (key==KEY_R or button==JOY_BUTTON_BACK): scene.reset()
 	elif key in [KEY_LEFT,KEY_A] or button==JOY_BUTTON_DPAD_LEFT: move(Vector2i.LEFT)
@@ -661,7 +672,7 @@ func move(way:Vector2i):
 	if help or spin>0.0: return
 	if online() and page in ["roster","arena"]: return net.move(way)
 	if way.x!=0: adjust(way.x)
-	elif page in ["","settings"]: navigate(way.y)
+	elif page in LISTS: navigate(way.y)
 	elif page=="roster": roster_row(way.y)
 
 # ---- Drawing ---------------------------------------------------------------
@@ -696,6 +707,7 @@ func draw_list():
 	U.scrim(self,Rect2(400,0,420,800),Color(NIGHT,0.84*k),Color(NIGHT,0.0))
 	var all:=rows()
 	if page=="settings": heading(56+shift,164,"RINGSIDE","SETTINGS",78)
+	elif page in meet.PAGES: heading(56+shift,164,"RINGSIDE",meet.title(),78)
 	elif scene.paused: heading(56+shift,164,E.TITLE,"PAUSED",78)
 	else:
 		var numeral:="I" if E.FIRST else "II"
@@ -732,11 +744,13 @@ func draw_list():
 	var say:String=all[choice][3]
 	if say!="": U.paragraph(self,60,row_y(listed())+30,430,say,19,Color(PALE,k),2)
 	var prompts:=[["ok","Select"],["move","Move"]]
-	if page=="settings": prompts.append(["back","Back"])
+	if page=="meet" and all[choice][0].begins_with("ask"): prompts.insert(1,["alt","Decline"])
+	if page!="": prompts.append(["back","Back"])
 	elif scene.paused: prompts.append(["back","Resume"])
 	footer(prompts)
 	if listed()<all.size(): exit_button(all.size()-1,k)
-	if not scene.paused: name_plate(k)
+	if page in meet.PAGES: meet.draw(k)
+	elif not scene.paused: name_plate(k)
 	if notice!="":
 		U.slab(self,Rect2(560,34,660,50),Color("7d1420e8"))
 		U.text(self,560,67,notice,18,Color.WHITE,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,672)

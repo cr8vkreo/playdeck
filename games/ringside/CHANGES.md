@@ -1,5 +1,16 @@
 # Ringside release notes
 
+## 0.9.15 (build 51)
+
+- New sound for the whole fight. A punch is one full hit now, skin, bone and weight together, and not a few thin sounds on top of each other. Jabs, crosses, heavy shots, body shots and blocks have six takes each, and the same one never plays twice in a row.
+- Footsteps are shoes on canvas, with a squeak now and then. A knockdown lands with all the weight of the body.
+- You hear them work: a sharp breath with every punch, grunts behind the big ones, and it shows when it hurts.
+- Every fighter has a voice and words of their own, for taunts, knockdowns and wins.
+- ONLINE is in the main menu: quick play, a search for open lobbies, your own lobby, and inviting friends, all without leaving the game.
+- Add new people right there with their friend code, or whoever you just fought.
+- A big hit pushes the other sounds back for a moment, and nothing distorts.
+- Both players need the same version online.
+
 ## 0.9.14 (build 50)
 
 - Fighters have real anatomy under the lights: shoulders, chest, ribs, abs, back, arms, collar bones and veins on the leanest. How much shows depends on the build, and women have their own.

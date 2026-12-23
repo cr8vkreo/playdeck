@@ -8,6 +8,48 @@ var errors:=0
 func _initialize():
 	call_deferred("run")
 
+# The pages under ONLINE, with somebody playing the launcher.
+func online_pages(r):
+	var said:=[]
+	var now:={known=false,code="ABCD 2345",online=true,how="",word="",blocked="",lobbies=[],asks=[{kind="friend",id="x",name="Andre"}],party=[],
+		friends=[{id="f1",name="Marcus",line="Online",on=true,asked=false,inside=false}]}
+	r.launcher={net=func(): return now,act=func(what,arg=null): said.append([what,arg]),home=func(): pass}
+	var m=r.menu
+	m.open(false)
+	var ids:=func(): return m.rows().map(func(row): return row[0])
+	var go:=func(id:String):
+		m.choice=ids.call().find(id)
+		m.choose()
+	check("meet" in ids.call(),"ONLINE is in the menu")
+	go.call("meet")
+	check(m.page=="meet" and ids.call()[0]=="ask0","somebody who asks comes first")
+	m.meet.answer(false)
+	check(said[-1][0]=="no" and said[-1][1].name=="Andre","and can be told no")
+	go.call("quick")
+	check(m.page=="stranger","a word about strangers the first time")
+	now.known=true
+	go.call("go")
+	check(said[-1][0]=="quick" and m.page=="meet","then quick play starts")
+	go.call("lobbies")
+	now.how="look"
+	now.lobbies=[{n=2,name="Ray",line="BOXING"}]
+	m.meet.timer=0.0
+	m.meet.advance(1.0)
+	check(m.page=="lobbies" and m.rows()[m.choice][0]=="lob2","the cursor goes to the first lobby found")
+	m.choose()
+	check(said[-1]==["join",2],"and joins it")
+	m.back()
+	check(said[-1][0]=="stop" and m.page=="meet","leaving the list ends the search")
+	go.call("invite")
+	go.call("frif1")
+	check(said[-1]==["invite","f1"],"a friend is invited")
+	m.back()
+	go.call("host")
+	check(said[-1][0]=="host" and "BOXING" in said[-1][1],"a lobby says what is played")
+	m.back()
+	check(m.page=="" and m.rows()[m.choice][0]=="meet","back to the menu")
+	r.launcher={}
+
 func check(ok:bool,why:String):
 	if not ok:
 		errors+=1
@@ -32,7 +74,15 @@ func run():
 	r.circuit.path=""
 	root.add_child(r)
 	check(r.sticks[0].layout==1,"edition stick layout")
-	check(r.fx.has_clip("heavy_rec") and r.fx.music.stream!=null,"audio included")
+	check(r.fx.music.stream!=null,"music included")
+	for key in r.fx.TAKES: check(r.fx.takes.get(key,[]).size()==r.fx.TAKES[key],"all takes of "+key)
+	var Voices=load("res://voices.gd")
+	for i in load("res://roster.gd").line():
+		var v:Dictionary=Voices.of(i)
+		for line in ["t0","t1","t2","k","w"]: check(r.fx.recorded("voice/"+v.words+"_"+line)!=null,"%d says %s"%[i,line])
+		for sort in Voices.TAKES:
+			for n in Voices.TAKES[sort]: check(r.fx.recorded("voice/%s_%s%d"%[v.cry,sort,n+1])!=null,"%d sounds %s"%[i,sort])
+	online_pages(r)
 	check(r.a.get_child(0).kit_meshes.size()>8,"fighters loaded")
 	for i in r.Roster.line():
 		r.circuit.picks=[i,i]
