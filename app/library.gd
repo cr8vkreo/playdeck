@@ -30,6 +30,9 @@ var duel = preload("duel.gd").new()
 var room_edit: Control
 var room_draft = ""
 var friends = preload("friends.gd").new()
+var party = preload("party.gd").new()
+var ears = preload("ears.gd").new()
+var party_bar = preload("party_bar.gd").new()
 var alias_edit: LineEdit
 var code_edit: LineEdit
 var nick_draft := ""
@@ -81,6 +84,8 @@ var straight = false         # open the next game on its online page
 var bond = {}                # friend offers exchanged during a match
 var parked = -1              # game process mode while messages are open
 var slide: Tween
+var party_page_at := 0
+var voice_rings := []        # pictures on the party page that move with a voice
 var travel := 0.0        # pushes the background along on page changes
 var drift := 0.0
 var clock_label: Label
@@ -119,9 +124,12 @@ func _ready():
 	var top = CanvasLayer.new()
 	top.layer = 120
 	add_child(top)
+	party_bar.party = party
+	top.add_child(party_bar)
 	top.add_child(chat)
 	chat.lines = chat_lines
 	chat.friend_label = bond_label
+	chat.actions = chat_actions
 	chat.sent.connect(chat_sent)
 	chat.opened.connect(chat_opened)
 	chat.closed.connect(chat_closed)
@@ -136,6 +144,19 @@ func _ready():
 	friends.setup(wifi.config)
 	nick_draft = friends.nickname
 	friends.changed.connect(friend_change)
+	add_child(party)
+	ears.wants = party_button
+	add_child(ears)
+	party.setup(friends)
+	party.voice.volume = wifi.config.get_value("party", "volume", 1.0)
+	party.voice.muted = wifi.config.get_value("party", "muted", false)
+	party.busy = func (): return invite.visible and invite.asking
+	party.changed.connect(party_change)
+	party.asked.connect(party_asked)
+	party.said.connect(party_said)
+	party.news.connect(func (who, text): chat.toast(who, text))
+	party.ended.connect(func (reason):
+		if reason != "": chat.toast("Party", reason))
 	selected = wifi.config.get_value("display", "last", "ringside")
 	add_child(releases)
 	releases.setup(wifi.config, vault)
@@ -311,7 +332,9 @@ func _notification(what):
 		elif tab or details: change(0)
 		else: home.ask_exit()
 	# The window was closed, perhaps in the middle of a game.
-	elif what == NOTIFICATION_WM_CLOSE_REQUEST: save_all()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_all()
+		party.leave()
 
 # Settings, friends, messages, play time and the open game's own progress.
 func save_all():
@@ -325,6 +348,7 @@ func save_all():
 # Leaving on purpose: save, fade out, close.
 func shut_down():
 	save_all()
+	party.leave()
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
 		return
@@ -350,6 +374,19 @@ func shut_down():
 	fade.tween_interval(0.7)
 	fade.tween_property(bye, "modulate:a", 0.0, 0.25)
 	fade.tween_callback(get_tree().quit)
+
+# The party's own buttons, before the game gets them.
+func party_button(e) -> bool:
+	if not e.is_pressed() or e.is_echo(): return false
+	if e is InputEventKey and e.keycode == KEY_F9 and party.live():
+		mute_mic()
+		return true
+	if not playing or invite.visible or not (party.live() or not party.pending.is_empty()): return false
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_BACK:
+		if chat.showing: chat.hide_panel()
+		else: open_chat()
+		return true
+	return false
 
 func _input(e):
 	if chat.showing:
@@ -513,6 +550,7 @@ func refresh():
 	code_edit = null
 	alias_edit = null
 	progress_label = null
+	voice_rings.clear()
 	for n in ui.get_children():
 		ui.remove_child(n)
 		n.queue_free()
@@ -537,6 +575,7 @@ func refresh():
 		3: friends_page()
 		4: room_page()
 		5: personalize()
+		6: party_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -609,7 +648,7 @@ func library():
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
 		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
-	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
+	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), party = party.size() + int(not party.pending.is_empty()), friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
 	var first_time = home.tiles.is_empty()
 	home.set_tiles(list)
 	if first_time and selected in ids: home.select_key("games", selected)
@@ -626,7 +665,7 @@ func library():
 		panel(223, 146, 834, 510, Color(Look.deep.lightened(0.06), 0.98), 24)
 		label(266, 176, 734, 64, d.title + "   /   Controls", 31, TEXT, true)
 		label(266, 244, 740, 192, d.controls, 21, TEXT, false, true)
-		label(266, 439, 734, 89, "To come back here, pause and choose Back to CR8V Station, or press F10. On a controller, holding Options / Start works too. Tab opens messages. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
+		label(266, 439, 734, 89, "To come back here, pause and choose Back to CR8V Station, or press F10. On a controller, holding Options / Start works too. Tab opens messages and your party; F9 mutes your microphone. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
@@ -658,6 +697,7 @@ func home_activate(cat_key, item_key):
 			change(4)
 		"updates": change(1)
 		"friends": change(3)
+		"party": change(6)
 		"wifi": change(2)
 		"look": change(5)
 
@@ -704,7 +744,7 @@ func columns() -> Array:
 	settings[0].pic = friends.pic
 	var match_now = duel.together()
 	var together = [{title = "Your room" if match_now else "Open or join a room", sub = ("With " + duel.peer_name) if match_now else "Play a friend with a six letter code", act = home_activate.bind("netplay", "page")}]
-	var people = [{title = "Friend code and requests", sub = "Add someone, answer requests", act = change.bind(3)}]
+	var people = [{title = ("Party   ·   %d in" % party.size()) if party.live() else "Party", sub = "Talk together while you play", act = change.bind(6)}, {title = "Friend code and requests", sub = "Add someone, answer requests", act = change.bind(3)}]
 	var ids = friends.peers.keys()
 	ids.sort_custom(func (a, b): return int(friends.seen.has(a)) > int(friends.seen.has(b)))
 	for id in ids:
@@ -959,7 +999,7 @@ func friends_page():
 	badge(74, 238, "YOUR FRIEND CODE")
 	heading(72, 264, 420, 70, friends.shown_code(), 50)
 	button(74, 344, 196, 52, "Copy code", copy_friend_code)
-	if friends.wanted: button(286, 344, 200, 52, "Go offline", friends.disable)
+	if friends.wanted: button(286, 344, 200, 52, "Go offline", go_offline)
 	badge(74, 424, "DISPLAY NAME")
 	alias_edit = edit(74, 456, 262, "Player", nick_draft, 18)
 	alias_edit.text_submitted.connect(save_name)
@@ -1171,12 +1211,15 @@ func in_match() -> bool:
 func open_chat(id = ""):
 	if invite.visible: return
 	var from = []
+	if not party.pending.is_empty(): from.append({key = "invite", name = "Party invite", note = party.pending.name + " wants you in their party. Your microphone turns on when you join."})
+	if party.live(): from.append({key = "party", name = "Party", note = party_names()})
 	if in_match(): from.append({key = "match", name = duel.peer_name, note = "In your room"})
 	var ids = friends.peers.keys()
 	ids.sort_custom(func (a, b): return friends.unread.get(a, 0) * 10 + int(friends.seen.has(a)) > friends.unread.get(b, 0) * 10 + int(friends.seen.has(b)))
 	for f in ids: from.append({key = f, name = friends.peers[f].name, note = "Online" if friends.seen.has(f) else "Offline. They get it when you’re both online."})
-	if id == "" and not in_match() and not ids.is_empty(): id = ids[0]
-	chat.show_panel(from, id if id != "" else "match")
+	# Without a name: an invite first, then the party, the room, a friend.
+	if (id == "" or not party.pending.is_empty()) and not from.is_empty(): id = from[0].key
+	chat.show_panel(from, id)
 
 func chat_opened():
 	friends.unread.erase(chat.current())
@@ -1202,9 +1245,13 @@ func chat_closed():
 	if not playing: refresh()
 
 func chat_lines(key):
+	if key == "party": return party.lines
+	if key == "invite": return []
 	return match_lines if key == "match" else friends.chats.get(key, [])
 
 func chat_sent(key, text):
+	if key == "party": return party.say(text)
+	if key == "invite": return
 	if key == "match":
 		if not in_match(): return
 		match_lines.append({me = true, text = text.left(200), ok = true})
@@ -1269,6 +1316,157 @@ func friend_note(m):
 	chat.update()
 	if not playing: refresh()
 
+# ---- Party -----------------------------------------------------------------
+
+func go_offline():
+	party.leave()
+	friends.disable()
+
+func party_names() -> String:
+	var names = party.members.values().map(func (m): return m.name + ("" if m.heard else " (connecting)"))
+	return "Just you so far. Invite friends from the Party page." if names.is_empty() else "You, " + ", ".join(names)
+
+func party_change():
+	if chat.showing:
+		if (chat.current() == "party" and not party.live()) or (chat.current() == "invite" and party.pending.is_empty()):
+			if party.live(): open_chat("party")
+			else: chat.hide_panel()
+		elif chat.current() == "party":
+			chat.sources[chat.at].note = party_names()
+			chat.update()
+	if invite.visible and invite.kind == "party" and party.pending.is_empty():
+		invite.hide()
+		invite.kind = ""
+	if playing: return
+	# Keep the cursor where it is while people come and go.
+	var at = get_viewport().gui_get_focus_owner()
+	if tab == 6 and at is Button and at.get_parent() == ui and not at.disabled: held_spot = at.position
+	on_change()
+
+func party_asked(v):
+	# During a game nothing covers the picture: a notice, and Tab to answer.
+	if playing or chat.showing or invite.visible or duel.phase in ["pairing", "testing", "loading"]:
+		chat.toast(v.name, "invites you to a party. " + ("Open messages to answer." if Input.get_connected_joypads().is_empty() else "Press Share / Back to answer."))
+		sound(tap)
+		return
+	get_viewport().gui_release_focus()
+	invite.kind = "party"
+	invite.open(true, v.name, "%d in it   ·   your microphone turns on" % v.count, false)
+	sound(go)
+	get_window().request_attention()
+
+func answer_party(yes):
+	party.answer(yes)
+	if chat.showing: chat.hide_panel()
+	if yes: chat.toast("Party", "Joining…   F9 mutes your microphone.")
+
+func party_said(who, text):
+	if chat.showing and chat.current() == "party": chat.update()
+	else:
+		chat.toast(who + "  /  Party", text)
+		sound(tap)
+
+func mute_mic():
+	party.set_muted(not party.voice.muted)
+	wifi.config.set_value("party", "muted", party.voice.muted)
+	Keep.save(wifi.config)
+	chat.toast("Party", "Your microphone is off." if party.voice.muted else "Your microphone is on.")
+
+func chat_actions(key) -> Array:
+	if key == "invite": return [["Join party", answer_party.bind(true)], ["No thanks", answer_party.bind(false)]]
+	if key == "party": return [["Microphone: " + ("Off" if party.voice.muted else "On"), mute_mic], ["Leave party", party.leave.bind("You left the party.")]]
+	return []
+
+func set_volume(step):
+	party.voice.volume = clampf(party.voice.volume + step, 0.0, 1.75)
+	wifi.config.set_value("party", "volume", party.voice.volume)
+	Keep.save(wifi.config)
+	refresh()
+
+func next_mic():
+	var list = party.voice.devices()
+	if list.is_empty(): return
+	party.voice.choose(list[(list.find(AudioServer.input_device) + 1) % list.size()])
+	refresh()
+
+func party_page():
+	friends.enable()
+	heading(45, 94, 640, 65, "PARTY", 42)
+	var inside = party.live()
+	var words = "Talk with friends while you all play, even in different games. It stays open until you leave."
+	if inside: words = "Your party stays open while you play and switch games."
+	if party.voice.trouble != "" and inside: words = party.voice.trouble + " You can still hear the others and write."
+	label(46, 158, 1190, 42, words, 18, MUTED)
+	# Who is in.
+	panel(45, 216, 700, 542, PANEL, 10)
+	badge(74, 238, "IN THE PARTY    /    %d OF %d" % [party.size(), party.MOST] if inside else "NOT IN A PARTY")
+	if not inside:
+		label(74, 280, 620, 150, "Invite a friend on the right, or start a party and invite people later. Up to eight can talk.", 21, TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		label(74, 400, 620, 150, "Your microphone is only on while you are in a party. Headphones stop your friends from hearing themselves.", 18, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		focus_target = button(74, 660, 280, 62, "Start a party", party.create, true)
+	else:
+		party_row(0, friends.pic, friends.nickname + "  (you)", "Microphone off" if party.voice.muted else ("No microphone" if party.voice.trouble != "" else "Microphone on"), "")
+		var i = 1
+		for peer in party.members:
+			var m = party.members[peer]
+			party_row(i, m.pic, m.name, ("Silenced by you" if party.hushed(peer) else "Microphone off" if m.muted else ("Playing " + m.game if m.game != "" else "In the party")) if m.heard else "Connecting…", peer)
+			i += 1
+		focus_target = button(74, 700, 250, 46, "Microphone: " + ("Off" if party.voice.muted else "On"), hold_spot.bind(74, 700, mute_mic), not party.voice.muted)
+		button(334, 700, 180, 46, "Chat", open_chat.bind("party"))
+		button(524, 700, 190, 46, "Leave party", party.leave)
+	# Who could be.
+	panel(763, 216, 472, 340, PANEL, 10)
+	badge(790, 238, "INVITE FRIENDS")
+	var ids = friends.seen.keys().filter(func (f): return friends.peers.has(f) and not party.has_friend(f))
+	if ids.is_empty(): label(790, 270, 420, 120, "Everybody online is here already." if inside and party.members.size() > 0 else "No friends are online right now. Add friends with their code on the Friends page.", 18, MUTED, false, true)
+	var pages = maxi(1, ceili(ids.size() / 4.0))
+	party_page_at = clampi(party_page_at, 0, pages - 1)
+	for n in mini(4, ids.size() - party_page_at * 4):
+		var f = ids[party_page_at * 4 + n]
+		var y = 270 + n * 60
+		face_at(812, y + 27, 20, friends.picture_of(f), friends.peers[f].name)
+		label(844, y, 200, 30, friends.peers[f].name, 18, TEXT, true)
+		label(844, y + 27, 200, 26, "Playing " + friends.seen[f].game if friends.seen[f].game != "" else "Online", 15, MUTED)
+		var asked = party.invites.has(f)
+		button(1060, y + 4, 150, 46, "Cancel" if asked else "Invite", hold_spot.bind(1060, y + 4, (party.cancel if asked else party.invite).bind(f)), not asked)
+	if pages > 1: button(1060, 508, 150, 40, "More  %d / %d" % [party_page_at + 1, pages], func ():
+		party_page_at = (party_page_at + 1) % pages
+		refresh())
+	# Sound.
+	panel(763, 574, 472, 184, PANEL, 10)
+	badge(790, 590, "SOUND")
+	label(790, 618, 150, 48, "Friends’ volume", 18, TEXT, true)
+	button(960, 620, 56, 44, "–", hold_spot.bind(960, 620, set_volume.bind(-0.25)))
+	var loud = label(1020, 618, 90, 48, "%d%%" % roundi(party.voice.volume * 100), 20, TEXT, true)
+	loud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button(1114, 620, 56, 44, "+", hold_spot.bind(1114, 620, set_volume.bind(0.25)))
+	label(790, 676, 160, 48, "Microphone", 18, TEXT, true)
+	button(960, 678, 250, 44, AudioServer.input_device.left(22), hold_spot.bind(960, 678, next_mic)).add_theme_font_size_override("font_size", 16)
+	label(790, 726, 430, 26, "F9 mutes. In a game, Tab or Share / Back opens this.", 14, MUTED)
+
+func party_row(i, pic, who, word, peer):
+	var y = 266 + i * 54
+	var f = party.friend_of(peer) if peer != "" else ""
+	panel(66, y, 658, 49, Color(1, 1, 1, 0.05), 8)
+	var ring = face_at(98, y + 24, 18, pic, who)
+	# The ring round the picture moves with the voice.
+	ring.draw.connect(func ():
+		var v = party.voice.level * float(party.voice.talking) if peer == "" else party.level(peer)
+		if v > 0.03: ring.draw_arc(Vector2.ZERO, 20.0 + v * 2.0, 0, TAU, 32, Color("3dffa0"), 3.0, true))
+	voice_rings.append(ring)
+	label(130, y + 2, 250, 28, who, 18, TEXT, true)
+	label(130, y + 25, 250, 22, word, 14, MUTED)
+	if peer == "": return
+	if f != "" and friends.seen.has(f) and friends.seen[f].game == "" and duel.phase == "idle":
+		button(486, y + 5, 104, 39, "Fight", fight_friend.bind(f)).add_theme_font_size_override("font_size", 16)
+	button(598, y + 5, 118, 39, "Unsilence" if party.hushed(peer) else "Silence", hold_spot.bind(598, y + 5, party.hush.bind(peer))).add_theme_font_size_override("font_size", 16)
+
+# Runs something that redraws the page, and leaves the cursor where it was.
+func hold_spot(x, y, fn):
+	held_spot = Vector2(x, y)
+	fn.call()
+	if not playing: refresh()
+
 # ---- Friend fights ---------------------------------------------------------
 
 # The Ringside edition to fight in: the selected one, or whichever is here.
@@ -1305,7 +1503,11 @@ func fight_asked(v):
 
 func invite_picked(yes):
 	invite.hide()
-	if invite.friending:
+	if invite.kind == "party":
+		invite.kind = ""
+		answer_party(yes)
+		if yes and tab != 6: change(6)
+	elif invite.friending:
 		if not friends.incoming.is_empty(): friends.answer(friends.incoming.keys()[0], yes)
 	elif invite.asking: friends.answer_fight(yes)
 	else: friends.cancel_fight()
@@ -1455,6 +1657,9 @@ func _process(_dt):
 	if is_instance_valid(ping_label) and not playing: ping_label.text = "Ping   %d ms" % duel.latency
 	if is_instance_valid(clock_label): clock_label.text = home.clock_text()
 	sync_home()
+	party_bar.covered = chat.showing or not chat.toasts.is_empty() or invite.visible or (tab == 6 and not playing)
+	party_bar.top = 18.0 if playing else 92.0
+	for r in voice_rings: r.queue_redraw()
 	if not playing and releases.busy and is_instance_valid(progress_label):
 		var size = releases.client.get_body_size()
 		if size > 0 and releases.stage != "feed":
@@ -1560,6 +1765,7 @@ func start_game():
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	Engine.max_fps = 60
 	add_child(game)
+	move_child(ears, -1)
 	if selected in ["ringside", "ringside_i"] and low:
 		game.perf.level = 5
 		game.perf.ceiling = 5

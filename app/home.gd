@@ -16,7 +16,7 @@ const WHITE := Color(1, 1, 1)
 const CARD := Vector2(288, 400)
 const REACH := 5
 # System bar: [icon, key, label]
-const BAR := [["play", "netplay", "Play together"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
+const BAR := [["play", "netplay", "Play together"], ["party", "party", "Party"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
 
 # Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
 # badge, buttons: [[key, label]], news}
@@ -29,7 +29,7 @@ var vel := 0.0
 var row := 0                 # -1 system bar, 0 cases, 1 buttons
 var button_index := 0
 var bar_index := 0
-var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var hover := -1
 var badges := {}             # system bar key -> count
 var settings_for: Callable
@@ -612,7 +612,7 @@ func draw_top() -> int:
 			text(Vector2(ix + 44, 53), BAR[i][2], 18, Color(ink, a*clampf((o - 0.35)*2.0, 0, 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, bold, false)
 		var count := int(badges.get(BAR[i][1], 0))
 		if count > 0:
-			draw_circle(Vector2(ix + w - 6, 26), 10, Color(Color("2fd98a") if BAR[i][1] == "friends" else Color("ff5a5f"), a), true, -1.0, true)
+			draw_circle(Vector2(ix + w - 6, 26), 10, Color(Color("2fd98a") if BAR[i][1] in ["friends", "party"] else Color("ff5a5f"), a), true, -1.0, true)
 			text(Vector2(ix + w - 16, 31), str(count), 13, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 20, bold, false)
 		hits.append([r, "bar", i])
 		ix -= 10.0

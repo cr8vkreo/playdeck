@@ -24,6 +24,10 @@ func _draw():
 			draw_arc(Vector2(9, 21), 7.5, PI, TAU, 20, ink, 1.9, true)
 			draw_arc(Vector2(16, 7), 4, -1.5, 1.5, 16, ink, 1.9, true)
 			draw_arc(Vector2(15, 21), 7.5, -1.4, 0, 16, ink, 1.9, true)
+		"party":
+			draw_arc(Vector2(12, 12), 8.5, PI, TAU, 24, ink, 2.1, true)
+			line([Vector2(20.5, 12), Vector2(20.5, 18), Vector2(14, 21)])
+			for x in [1.5, 18.0]: draw_rect(Rect2(x, 12, 4.5, 7), ink)
 		"wifi":
 			for rad in [7, 12, 17]: draw_arc(Vector2(12, 21), rad, -2.32, -0.82, 20, ink, 2, true)
 			draw_circle(Vector2(12, 21), 1.8, ink)

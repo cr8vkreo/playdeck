@@ -13,6 +13,7 @@ signal fight_agreed(invite, creator)
 signal fight_ended(reason)
 signal fight_missed(who)
 signal message_in(id, text)
+signal party_note(id, note)   # an invite to a party, or the answer to one
 const Picture = preload("picture.gd")
 const Link = preload("duel_link.gd")
 const Wires = preload("wires.gd")
@@ -53,6 +54,8 @@ var invited := {}             # invite we received
 var agreed := {}              # last one we accepted, in case the reply is lost
 var can_fight := func (_game, _build): return ""
 var store := "user://messages.cfg"
+var circles := {}             # party id -> who reads notes sealed with its key
+var circle_peers := func (): return []   # people we only know from a party
 
 func _ready():
 	add_child(wires)
@@ -212,8 +215,9 @@ static func unseal(key: String, src: String, dst: String, p: Dictionary) -> Dict
 	var note = JSON.parse_string(plain.get_string_from_utf8())
 	return note if note is Dictionary else {}
 
-func post(to: String, k: String, key: String, note: Dictionary):
-	if not online: return
+# A party goes on while the introduction service is away for a moment.
+func post(to: String, k: String, key: String, note: Dictionary, always := false):
+	if not online and not always: return
 	wires.me = me
 	stamp = maxi(stamp + 1, int(Time.get_unix_time_from_system() * 1000))
 	note.n = stamp
@@ -334,6 +338,7 @@ func receive(src, payload, now: int):
 			wires.trust(src)
 			receive_ask(src, ask)
 		return
+	if circles.has(id): return circles[id].call(src, payload, now)
 	if outgoing.has(id) and outgoing[id].peer == src:
 		var o = outgoing[id]
 		var reply_note := unseal(o.key, src, me, payload)
@@ -396,6 +401,7 @@ func heard(id: String, p: Dictionary, now: int):
 	if fresh: seen[id] = {time = now, game = ""}
 	seen[id].time = now
 	if kind.begins_with("fight"): receive_fight(id, kind, p, now)
+	if kind.begins_with("party"): party_note.emit(id, p)
 	match kind:
 		"ping":
 			var game := clean(p.get("game"), 24)
@@ -590,7 +596,7 @@ func _process(_dt):
 		tick = now + 20000
 		for id in peers: ping(id)
 		# Let go of people who are neither friends nor waiting for an answer.
-		var known := []
+		var known: Array = circle_peers.call()
 		for list in [peers, outgoing, incoming]:
 			for id in list: known.append(list[id].peer)
 		for peer in wires.wires.keys():

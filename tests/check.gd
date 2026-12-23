@@ -82,7 +82,7 @@ func run():
 	belt.row=0
 	belt.handle(act("ui_up"))
 	check(belt.row==-1,"up reaches the menu bar")
-	for i in 4: belt.handle(act("ui_right"))
+	for i in belt.BAR.size()-2: belt.handle(act("ui_right"))
 	belt.handle(act("ui_accept"))
 	check(belt.menu.size()>=2 and belt.menu_cat=="settings","settings open from the menu bar")
 	belt.close_menu()
@@ -90,7 +90,7 @@ func run():
 	belt.activate()
 	check(belt.menu_cat=="exit" and belt.menu[0][0]=="quit","exit is one step further")
 	belt.close_menu()
-	for i in 5: belt.move(-1)
+	for i in belt.BAR.size()-1: belt.move(-1)
 	belt.activate()
 	check(lib.tab==4,"netplay opens from the menu bar")
 	lib.change(0)
@@ -137,9 +137,83 @@ func run():
 		g.free()
 	v.rollback("sample")
 	check(v.installed.sample.build==1,"rollback")
+	await parties()
 	saves()
 	print("FAILURES ",failures)
 	quit(failures)
+
+func keep_pressing(key):
+	var e=InputEventKey.new()
+	e.keycode=key
+	e.pressed=true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await process_frame
+
+# The party page, an invite on the home screen, and one in the middle of a game.
+func parties():
+	var pt=lib.party
+	var id="%032x"%77
+	lib.friends.peers[id]={name="Marcus",peer="cr8v-%032x"%78,key="%064x"%1}
+	lib.friends.seen[id]={time=Time.get_ticks_msec(),game=""}
+	lib.change(0)
+	for i in lib.home.BAR.size():
+		if lib.home.BAR[i][1]=="party": lib.home_activate("party","page")
+	check(lib.tab==6 and not pt.live(),"the home bar opens the party page")
+	pt.create()
+	await process_frame
+	await process_frame
+	check(pt.live() and pt.size()==1,"a party can be started alone")
+	pt.leave()
+	var ask=func(n):
+		pt.receive_note(id,{type="party_ask",ticket="%016x"%n,count=2.0})
+	ask.call(1)
+	check(lib.invite.visible and lib.invite.kind=="party" and lib.invite.game.contains("microphone"),"an invite says the microphone turns on")
+	lib.invite_picked(false)
+	check(pt.pending.is_empty() and pt.taken.is_empty() and not lib.invite.visible,"declining joins nothing")
+	ask.call(2)
+	lib.invite_picked(true)
+	check(pt.taken.get("id")==id and not pt.live(),"accepting asks for the key first")
+	pt.receive_note(id,{type="party_key",ticket="%016x"%9,id="%032x"%5,key="%064x"%5,members=[]})
+	check(not pt.live(),"a key nobody asked for is ignored")
+	pt.receive_note(id,{type="party_key",ticket="%016x"%2,id="%032x"%5,key="%064x"%5,members=[["cr8v-%032x"%78,"Marcus"],["not a peer","X"]]})
+	check(pt.live() and pt.size()==2,"the answer lets us in")
+	var was=pt.voice.muted
+	await keep_pressing(KEY_F9)
+	check(pt.voice.muted!=was and lib.wifi.config.get_value("party","muted")==pt.voice.muted,"F9 mutes and is remembered")
+	await keep_pressing(KEY_F9)
+	pt.leave()
+	lib.change(0)
+	lib.selected="ringside"
+	lib.launch()
+	for f in 240:
+		await process_frame
+		if lib.game: break
+	pt.create()
+	lib.game.set("frame",500)
+	await tap(JOY_BUTTON_BACK)
+	check(lib.chat.showing and lib.game.get("frame")>=500,"Share in a bout opens the party and keeps the bout")
+	await tap(JOY_BUTTON_BACK)
+	check(not lib.chat.showing and lib.game.get("frame")>=500,"closing it keeps the bout too")
+	pt.leave()
+	ask.call(3)
+	check(not lib.invite.visible and not lib.chat.toasts.is_empty(),"in a game an invite is only a notice")
+	await tap(JOY_BUTTON_BACK)
+	check(lib.chat.showing and lib.chat.current()=="invite" and lib.chat.extra.visible,"Share opens it")
+	lib.chat.extra.get_child(0).pressed.emit()
+	check(not lib.chat.showing and not pt.taken.is_empty(),"and one press joins")
+	pt.receive_note(id,{type="party_key",ticket="%016x"%3,id="%032x"%6,key="%064x"%5,members=[["cr8v-%032x"%78,"Marcus"]]})
+	await tap(JOY_BUTTON_BACK)
+	check(lib.chat.current()=="party" and lib.chat.extra.get_child_count()==2,"then Share opens the party")
+	lib.chat.send("hello")
+	check(pt.lines.size()==1 and pt.lines[0].text=="hello","writing to the party")
+	await tap(JOY_BUTTON_BACK)
+	check(not lib.chat.showing,"Share closes it")
+	lib.leave()
+	for f in 5: await process_frame
+	check(pt.live() and not lib.playing,"the party stays open after the game")
+	pt.leave()
+	lib.friends.forget(id)
 
 # Saves are swapped in whole, and a damaged one falls back to its spare.
 func saves():
@@ -187,7 +261,7 @@ func pad_presses():
 	check(not belt.menu.is_empty(),"Triangle opens options")
 	await tap(JOY_BUTTON_B)
 	check(belt.menu.is_empty(),"Circle closes options")
-	for page in [1,2,3,4]:
+	for page in [1,2,3,4,5,6]:
 		lib.change(page)
 		await process_frame
 		await tap(JOY_BUTTON_B)

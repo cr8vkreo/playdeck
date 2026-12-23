@@ -8,6 +8,7 @@ const Look = preload("look.gd")
 const WAIT := 30.0
 var asking := false
 var friending := false        # a friend request rather than a fight
+var kind := ""               # "party" for a party invite
 var friend := ""
 var game := ""
 var choice := 0
@@ -82,11 +83,11 @@ func _draw():
 	draw_style_box(box, card)
 	var x := card.position.x
 	var y := card.position.y
-	centre("FRIEND REQUEST" if friending else "FIGHT INVITE" if asking else "CHALLENGE SENT", x, y + 52, card.size.x, 17, Color(Look.accent, a), bold)
+	centre("PARTY INVITE" if kind == "party" else "FRIEND REQUEST" if friending else "FIGHT INVITE" if asking else "CHALLENGE SENT", x, y + 52, card.size.x, 17, Color(Look.accent, a), bold)
 	var px := 54
 	while px > 26 and display.get_string_size(friend.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > card.size.x - 80: px -= 2
 	centre(friend.to_upper(), x, y + 116, card.size.x, px, Color(1, 1, 1, a), display)
-	centre("wants to be friends" if friending else ("wants to fight you in " if asking else "Waiting for an answer   ·   ") + game, x, y + 156, card.size.x, 20, Color(0.86, 0.94, 1, a), ThemeDB.fallback_font)
+	centre("wants you in   ·   " + game if kind == "party" else "wants to be friends" if friending else ("wants to fight you in " if asking else "Waiting for an answer   ·   ") + game, x, y + 156, card.size.x, 20, Color(0.86, 0.94, 1, a), ThemeDB.fallback_font)
 	# Time left.
 	if not friending: draw_rect(Rect2(x + 60, y + 184, 540, 5), Color(1, 1, 1, 0.16*a))
 	if not friending: draw_rect(Rect2(x + 60, y + 184, 540*left/WAIT, 5), Color(Look.accent, a))

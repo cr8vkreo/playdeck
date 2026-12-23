@@ -5,6 +5,7 @@ extends Node
 # anything else. So it carries one ordinary offer and answer per friend, and
 # every note after that travels over the direct connection.
 signal arrived(src, note)
+signal voice(src, data)       # a party's sound, on a channel of its own
 signal dropped(peer)
 const LIMIT := 32             # connections in total
 const STRANGERS := 6          # of those, callers who have not proved who they are
@@ -29,6 +30,12 @@ func send(peer: String, note: Dictionary):
 		call_peer(peer, 1)
 	if wires.has(peer) and wires[peer].queue.size() < 24: wires[peer].queue.append(note)
 
+# Sound goes out now or not at all.
+func shout(peer: String, data: PackedByteArray):
+	if not ready_for(peer): return
+	var air = wires[peer].air
+	if air and air.get_ready_state() == WebRTCDataChannel.STATE_OPEN and air.get_buffered_amount() < 8192: air.put_packet(data)
+
 # The other side showed signs of life, or the player asked: try right away.
 func wake(peer: String):
 	rest.erase(peer)
@@ -45,7 +52,9 @@ func make(peer: String, conn: String, caller: bool) -> bool:
 	if rtc.initialize(opts) != OK: return false
 	var channel = rtc.create_data_channel("friends", {"negotiated": true, "id": 1, "ordered": true})
 	if not channel: return false
-	var w := {rtc = rtc, channel = channel, conn = conn, caller = caller, queue = [], ice = [], sdp = "", kind = "", at = 0, open = false, trusted = caller, answered = false, attempt = 1, since = Time.get_ticks_msec()}
+	# Sound that comes late is worthless, so this one never sends twice.
+	var air = rtc.create_data_channel("voice", {"negotiated": true, "id": 2, "ordered": false, "maxRetransmits": 0})
+	var w := {rtc = rtc, channel = channel, air = air, conn = conn, caller = caller, queue = [], ice = [], sdp = "", kind = "", at = 0, open = false, trusted = caller, answered = false, attempt = 1, since = Time.get_ticks_msec()}
 	wires[peer] = w
 	# Bound to names, not to the connection: a callback that held it would keep
 	# it alive for good, and the add-on then never lets the launcher close.
@@ -160,6 +169,11 @@ func _process(_dt):
 			var note = JSON.parse_string(data.get_string_from_utf8())
 			if note is Dictionary: arrived.emit(peer, note)
 			if wires.get(peer) != w: break
+		if wires.get(peer) != w: continue
+		if w.open and w.air and w.air.get_ready_state() == WebRTCDataChannel.STATE_OPEN:
+			for i in mini(w.air.get_available_packet_count(), 32):
+				var data: PackedByteArray = w.air.get_packet()
+				if data.size() <= 512: voice.emit(peer, data)
 		if wires.get(peer) != w: continue
 		var state: int = w.rtc.get_connection_state()
 		if state in [WebRTCPeerConnection.STATE_FAILED, WebRTCPeerConnection.STATE_CLOSED] or (w.open and state == WebRTCPeerConnection.STATE_DISCONNECTED):

@@ -37,6 +37,17 @@ Internet mode uses the public PeerJS service for introductions plus Google and C
 
 There is no TURN relay in this build. Some carrier networks, strict routers, firewalls and guest Wi-Fi networks block direct connections. Try a different network or Same Wi-Fi. Do not open inbound internet ports or disable your firewall. A VPN is optional and may interfere with discovery. The separate Friends list remains a LAN feature.
 
+## Party chat
+
+Open **Party** on the home screen and press Invite next to a friend who is online, or start a party and invite people later. Up to eight people can talk and write. Everybody needs CR8V Station 0.8.0 or newer. The party belongs to CR8V Station, not to a game: it stays open while you play, change games or fight each other, and closes for you when you leave it or exit.
+
+- The microphone is only on while you are in a party. F9 turns it off and on, and so does the button on the Party page. The choice is remembered.
+- In a game, Tab or Share / Back opens the party: write, mute or leave. An invite that arrives during a game shows as a notice, and the same button answers it. Names in the top left corner show who is talking.
+- Silence turns one person off for you only. Friends’ volume and the microphone are chosen on the Party page.
+- Use headphones. With speakers your friends may hear themselves.
+
+Voice and text go directly between the members and are encrypted with a key only they have; there is no server in between. Friends of your friends can be in the same party, and everybody in it may see your IP address.
+
 ## Friends on private Wi-Fi
 
 Open **Friends**. Your friend code (8 letters and numbers) is at the top. Send it to someone, or enter theirs and press **Send request**. It works from anywhere, not just the same Wi-Fi. If they aren't online yet, the request keeps trying, and arrives within about a minute of you both having CR8V Station open with Friends online. They get a pop-up with Accept and Decline. You can also press **Add friend** on the match screen or in the match chat to add your opponent.
