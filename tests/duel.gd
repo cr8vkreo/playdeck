@@ -133,6 +133,7 @@ func run():
 	var id := OS.get_environment("WHAT")
 	var lib = load("res://Library.tscn").instantiate()
 	root.add_child(lib)
+	lib.friends.wanted = false
 	await process_frame
 	var vault = lib.vault
 	check(vault.installed.has(id), id + " installed")
@@ -194,9 +195,11 @@ func run():
 		check(three.menu.page == "roster" and three.menu.net.here(0) and three.menu.net.here(1), "a watcher sees the fighter select")
 	# Fighters: a made one against Darius, and nobody gets the champion.
 	var R = one.Roster
+	# City Gloves indexes the custom slots from zero. After Dark uses fighter IDs.
+	var first_slot: int = 0 if id == "ringside_i" else R.CUSTOM
 	var look: Array = R.custom(R.CUSTOM + 1).look.duplicate()
 	look[2] = (look[2] + 1) % R.W.choices(2)
-	R.made[R.CUSTOM + 1] = R.W.fighter("MAC", look)
+	R.made[first_slot + 1] = R.W.fighter("MAC", look)
 	x.choose(6)
 	check(x.pick != 6, "not the champion")
 	x.choose(19)
@@ -235,7 +238,7 @@ func run():
 	check(await until(func (): return a.phase == "loading" and b.phase == "loading"), "loading")
 	for g in games:
 		check(g.names == ["MAC", "DARIUS"] and g.who == [20, 16] and g.b.tireless and g.venue.id == 6 and g.circuit.path == "", "corners %s in arena %d" % [g.names, g.venue.id])
-	check(R.made[R.CUSTOM + 2].look == look, "the look arrived whole")
+	check(R.made[first_slot + 2].look == look, "the look arrived whole")
 	same_start(a, b, "both start from the same state")
 	for g in games + ([three] if info.watch else []):     # start in range, before the first tick
 		g.a.position.x = -0.42

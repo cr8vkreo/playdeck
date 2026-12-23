@@ -2,6 +2,14 @@
 
 Read START-HERE.md for installation and local sharing. The Godot 4.7.2 Standard project is in app/. The Windows, Linux, macOS and Android presets share the same launcher and portable game modules. No browser or external runtime is used.
 
+## Downloads for 0.17.0
+
+[Android / ATOTO](https://github.com/cr8vkreo/playdeck/releases/download/v0.17.0/Playdeck-Android.apk) · [Ubuntu with both games](https://github.com/cr8vkreo/playdeck/releases/download/v0.17.0/CR8V-Station-0.17.0-Ubuntu-x86_64.tar.gz) · [Windows, macOS and all other files](https://github.com/cr8vkreo/playdeck/releases/tag/v0.17.0)
+
+Install the APK over your current Playdeck installation to keep your saves. If Android refuses the update, keep the old app installed and check the signing identity. The APK includes Ringside I 0.9.10 and Ringside II 0.9.17. Online matches on Android require a 64-bit ARM system. Party voice starts muted on Android until you choose to enable it.
+
+For offline play, use the individual Ubuntu builds or extract a Godot project and import its `project.godot` in a compatible Godot 4 editor. The projects have touch controls. They were tested on Linux. iOS editor compatibility is unverified.
+
 ## Release the launcher and games
 
 Releases are automatic. On every push to main, .github/workflows/publish.yml signs new game builds and, when the version in app/project.godot is newer than the published one, exports and signs the launcher. It publishes feed.json and decks/<id>-<build>.deck to the updates branch of this repository, and launcher release assets named Playdeck-Android.apk, Playdeck-Linux.x86_64, Playdeck-Ubuntu.tar.gz, Playdeck-Windows.zip and Playdeck-macOS.zip. START-HERE.md lists the repository secrets it needs. Keys live only in those secrets.

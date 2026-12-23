@@ -233,7 +233,7 @@ func _ready():
 	quick.changed.connect(quick_change)
 	quick.met.connect(quick_met)
 	party.voice.volume = wifi.config.get_value("party", "volume", 1.0)
-	party.voice.muted = wifi.config.get_value("party", "muted", false)
+	party.voice.muted = wifi.config.get_value("party", "muted", OS.get_name() == "Android")
 	party.busy = func (): return invite.visible
 	party.changed.connect(party_change)
 	party.asked.connect(party_asked)
@@ -241,7 +241,7 @@ func _ready():
 	party.news.connect(func (who, text): if tab != 6 or playing: chat.toast(who, text))
 	party.ended.connect(func (reason):
 		# Quick play switches it off for that party only.
-		party.voice.muted = wifi.config.get_value("party", "muted", false)
+		party.voice.muted = wifi.config.get_value("party", "muted", OS.get_name() == "Android")
 		if reason != "": chat.toast("Party", reason))
 	selected = wifi.config.get_value("display", "last", "ringside")
 	add_child(studio)

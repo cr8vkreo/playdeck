@@ -86,6 +86,18 @@ if args.launcher:
     launcher = sign(json.dumps(meta, separators=(',', ':'), sort_keys=True).encode())
     print(f"launcher {version} {', '.join(files)}")
 
+# The original v0.17.0 feed predates the separately signed Android export.
+# Only extend that exact, verified launcher entry. Leave future feeds alone.
+if not args.launcher and hashlib.sha256(launcher.encode()).hexdigest() == (
+        "85b50c829df259159256ee73dadfa2f46a9114c3653aebf0c9907aac292b652c"):
+    meta = json.loads(base64.b64decode(launcher.split('.')[0]))
+    meta["files"]["Android"] = {
+        "size": 83644240,
+        "sha256": "1a68ddb58f4ca50442baf18b69c5cea2bb1992309b758f09b9fb789e60324397",
+    }
+    launcher = sign(json.dumps(meta, separators=(',', ':'), sort_keys=True).encode())
+    changes.insert(0, ('Android', None, meta["version"], 'ATOTO installer added to the existing release.'))
+
 # Betas and developer access are the business of betas.py.
 kept = {k: old[k] for k in ('beta', 'access', 'relay') if k in old}
 feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher, **kept}, indent=1) + '\n')
@@ -93,7 +105,7 @@ print(feed_path)
 
 # What players will actually receive, for the workflow's summary page.
 table = ['| | Published | What changed |', '|---|---|---|']
-if not args.launcher:
+if not args.launcher and launcher == old.get("launcher", ""):
     table.append('| Launcher | unchanged | |')
 for title, old_version, new_version, notes in changes:
     table.append(f"| {title} | **{new_version}** | {notes} |" if new_version else f"| {title} | unchanged ({old_version}) | |")
