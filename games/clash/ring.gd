@@ -551,16 +551,16 @@ func camera():
 	for f in world.fighters:
 		if f.state == F.DEAD: continue
 		var p := Vector2(clampf(f.pos.x, b[0] * 0.72, b[1] * 0.72), clampf(f.pos.y + f.kit.h * 0.5, -46.0, b[3] * 0.66))
-		var r := Rect2(p - Vector2(24, 20), Vector2(48, 44))
+		var r := Rect2(p - Vector2(21, 17), Vector2(42, 38))
 		if f.state == F.REBIRTH: r = Rect2(-20, 20, 40, 40)
 		box = r if not some else box.merge(r)
 		some = true
 	if not some: box = Rect2(-60, -10, 120, 70)
-	box = box.merge(Rect2(-16, 2, 32, 22))
+	box = box.merge(Rect2(box.get_center().x * 0.6 - 12, 4, 24, 14))
 	var shape := hud.size.x / maxf(1.0, hud.size.y)
-	var tall := maxf(box.size.y * 1.02, box.size.x / shape * 0.98)
+	var tall := maxf(box.size.y * 1.14, box.size.x / shape * 0.98)
 	var far := clampf(tall / (2.0 * tan(deg_to_rad(cam.fov / 2.0))), 108.0, 560.0)
-	var mid := box.get_center() + Vector2(0, tall * 0.07 - 1.0)
+	var mid := box.get_center() + Vector2(0, -tall * 0.055)
 	if mode == "title":
 		far = 128.0 + 4.0 * sin(hud.t * 0.3)
 		mid = Vector2(1.5 * sin(hud.t * 0.23), 19.5)

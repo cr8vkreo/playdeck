@@ -1,10 +1,10 @@
 {
   "id": "clash",
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.2.0",
+  "build": 2,
   "title": "CR8V Clash",
   "genre": "PLATFORM FIGHTER",
   "players": "1 – 4 PLAYERS",
-  "notes": "First test build. Four original fighters, three stages, and the whole set of mechanics: wavedash, L-cancel, dash dance, DI and smash DI, crouch cancel, techs, power shield, edge hog, meteor cancel and more. Training shows frames, boxes and what every hit did.",
+  "notes": "Everything you see is new: sculpted fighters with real animation, two stages (The Apex, all floor, and Sky Terrace with three ledges), new hits, smoke and lightning, a title screen, picture cards for fighters and stages, walk-ons and a winner's scene. The camera sits closer, and older computers get a softer picture instead of a slower fight.",
   "controls": "Left stick moves, A attacks, B specials, X or Y jumps, L1 or the triggers shield, R1 grabs, the right stick smashes. On keyboard: WASD, J attack, K special, Space jump, L shield, U grab, arrows smash. Esc pauses."
 }
