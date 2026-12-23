@@ -389,6 +389,16 @@ var form:=0.0
 var sequence:=0
 var ready_pose:=0.0
 var arm_effort:=[0.0,0.0]
+# Punches thrown on top of each other. Every one in a burst takes longer than
+# the one before, out and back, and the same hand again tires quicker than
+# changing hands. A short pause brings the snap back.
+const RUSH_HAND := 5        # ticks a punch loses for each one before it
+const RUSH_SWITCH := 1.7    # the same when the other hand throws
+const RUSH_MOST := 13
+const RUSH_REST := 0.05     # how much of the burst is forgotten every tick between punches
+var rush:=0.0
+var last_hand:=-1
+var drag:=0
 var strain:=0.0
 var fatigue := 0
 var breath := 0.0
@@ -412,7 +422,8 @@ func begin_step(flags:int,attack:int):
 	if step_lock>0 or stun>0 or hop>=0 or roll_tick>0 or tied or shove: return
 	if tick>=0 and tick>=wind()-2: return
 	var weave:=bool(flags & WEAVE_STEP)
-	var cost:=8 if weave else 6
+	# A step in or out is part of standing there. Circling costs a little more.
+	var cost:=8 if weave else (1 if flags&(ADVANCE|RETREAT) else 2)
 	if gas<cost or (weave and (tick>=0 or roll_held)): return
 	if not weave:
 		if attack>=0 and gas<cost+effort(attack,flags&POWER): return
@@ -486,7 +497,7 @@ func recovery() -> int:
 
 func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	var request:Vector3i=requests.pop_front()
-	linked=quick_jab() and spent and not overextended and request.x in TURN_SHOTS and clock-last_jab<=18+jab_delay and opening==0
+	linked=quick_jab() and spent and not overextended and request.x in TURN_SHOTS and clock-last_jab<=18+jab_delay+drag and opening==0
 	jab_wind=jab_delay
 	wild=false
 	root=-1
@@ -506,7 +517,7 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	still = 0
 	fake=0
 	step_shot=roundi((basis.inverse()*hop_dir).x) if hop>=0 and hop<10 else 0
-	double_jab=quick_jab() and not step_shot and clock-last_jab<=18+jab_delay
+	double_jab=quick_jab() and not step_shot and clock-last_jab<=18+jab_delay+drag
 	last_jab=clock if quick_jab() else -100
 	opening = 0
 	overextended = false
@@ -519,6 +530,12 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	strain=clampf((arm_effort[hand]-0.8)*0.38,0,1)
 	arm_effort[hand]=minf(3.6,arm_effort[hand]+(1.4 if power else 1.0))
 	fatigue+=roundi(strain*3)
+	# A punch that answers an opening starts fresh.
+	if timed_counter: rush=0.0
+	drag=mini(RUSH_MOST,roundi(rush*(RUSH_HAND if hand==last_hand else RUSH_SWITCH)))
+	fatigue+=drag
+	rush=minf(5.0,rush+1.0)
+	last_hand=hand
 	gas -= effort(kind,power)
 	spent = false
 	tick = 0
@@ -672,12 +689,13 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 		clear_requests()
 	if flags&BLOCK: fake=0
 	for i in 2: arm_effort[i]=maxf(0,arm_effort[i]-0.036)
+	if tick<0: rush=maxf(0,rush-RUSH_REST)
 	while not requests.is_empty() and requests[0].z<clock:
 		requests.pop_front()
 	if flags & (ROLL_LEFT|ROLL_RIGHT) and not covering:
 		clear_requests()
 	elif attack>=0 and requests.size()<2 and stun==0:
-		var expiry:=clock+BUFFER_TICKS+(jab_wind if quick_jab() else 0)
+		var expiry:=clock+BUFFER_TICKS+(jab_wind if quick_jab() else 0)+(drag*2 if tick>=0 else 0)
 		if quick_jab() and attack in TURN_SHOTS and not requests.is_empty() and requests[0].x==0:
 			expiry+=6
 		requests.append(Vector3i(attack,flags & (POWER|LEAN|PLANTED_PUNCH|BLOCK),expiry))
@@ -1141,7 +1159,7 @@ func take_hit(other):
 		elif not bare:
 			# What comes through the gloves heals. More of it does on shaky legs.
 			hurt(minf(maxf(0.0,hp-1.0),(1.9 if rocked>0 else 0.35)*impact),0.0)
-		gas -= 2 if parried or fresh else 5
+		# Blocking costs no stamina. The arms still get heavy: see strength.
 		strength = maxf(0,strength-(4 if parried or fresh else 10+9*impact)*(1.6 if rocked>0 else 1.0))
 		if bare and other.power and not parried and not fresh:
 			var arm:int=1-other.kind%2
@@ -1315,6 +1333,9 @@ func reset_state():
 	ready_pose=0.0
 	arm_effort.fill(0.0)
 	strain=0
+	rush=0.0
+	last_hand=-1
+	drag=0
 	guard=false
 	lean=Vector3.ZERO
 	velocity=Vector3.ZERO

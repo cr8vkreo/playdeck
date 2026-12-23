@@ -8,10 +8,10 @@ THIGH = v(0, .839, .105); KNEE = v(.035, .455, .14); FOOT = v(0, .076, .16)
 
 # muscle, waist, shoulder width, chest depth, belly, neck, leg, definition
 BUILDS = {
-    'lean':     dict(m=.86, waist=.90, wide=-.012, chest=.92, belly=0., neck=.88, leg=.89, cutup=1.0),
+    'lean':     dict(m=.86, waist=.90, wide=-.012, chest=.92, belly=0., neck=.92, leg=.89, cutup=1.0),
     'athletic': dict(m=1.0, waist=.98, wide=0., chest=1.0, belly=0., neck=1.0, leg=1.0, cutup=1.0),
-    'powerful': dict(m=1.20, waist=1.08, wide=.020, chest=1.14, belly=0., neck=1.22, leg=1.10, cutup=.9),
-    'heavy':    dict(m=1.27, waist=1.27, wide=.030, chest=1.20, belly=1., neck=1.34, leg=1.19, cutup=.5),
+    'powerful': dict(m=1.20, waist=1.08, wide=.020, chest=1.14, belly=0., neck=1.12, leg=1.10, cutup=.9),
+    'heavy':    dict(m=1.27, waist=1.27, wide=.030, chest=1.20, belly=1., neck=1.20, leg=1.19, cutup=.5),
 }
 WOMEN = {
     'lean':     dict(m=.72, waist=.80, wide=-.026, chest=.84, belly=0., neck=.72, leg=.90, cutup=.5, woman=1.),
@@ -59,8 +59,13 @@ class Body:
             deep = np.exp(-(p[:, 2] / .010) ** 2)
             for y in (1.03, 1.105, 1.175): deep = np.maximum(deep, np.exp(-((p[:, 1] - y - .10 * q[:, 2] ** 1.5) / .010) ** 2) * smooth(.105, .070, q[:, 2]))
             d = d + .0055 * on * deep
-        # Traps into the neck.
-        d = join(d, cone(q, (-.034, 1.372, .165 + g * .6), (-.022, 1.485, .036), .046 * m, .050 * m), .06)
+        # Traps: a slope from the point of the shoulder that runs out low on the
+        # side of the neck, well under the jaw, and a sheet down to the back.
+        t = m ** .7
+        d = join(d, cone(q, (-.036, 1.374, .158 + g * .6), (-.036, 1.424, .044), .034 * t, .031 * t), .045)
+        d = join(d, cone(q, (-.040, 1.440, .022), (-.080 * c, 1.300, .050), .030, .034 * t), .045)
+        # Collar bones, from the pit of the throat out to the shoulder.
+        d = join(d, cone(q, (.050 * c, 1.370, .024), (.020, 1.383, .118 + g), .0085, .0045), .024)
         if girl:
             d = join(d, egg(q, (.066, 1.236, .070), (.070, .072, .074), turn(ry=-10)), .038)
             d = join(d, egg(p, (.058, 1.218, 0), (.057, .057, .080)), .03)
@@ -74,16 +79,19 @@ class Body:
 
     def neck_(s, p):
         n = s.neck; q = s.half(p)
-        d = cone(p, (-.024, 1.36, 0), (.012, 1.528, 0), .078 * n, .063 * n)
+        # A column that leans forward to carry the head, a little deeper than wide.
+        d = cone(p, (-.026, 1.36, 0), (.020, 1.530, 0), .071 * n, .060 * n)
         if s.hips: return d
-        return join(d, cone(q, (.066, 1.376, .018), (.004, 1.525, .052 * n), .012, .013), .035)   # the V at the throat
+        # The two muscles from behind the ear to the pit of the throat, and the windpipe between them.
+        d = join(d, cone(q, (.052, 1.384, .012), (.006, 1.525, .046 * n), .011, .012), .024)
+        return join(d, cone(p, (.040, 1.400, 0), (.066, 1.500, 0), .014, .016), .028)
 
     def arm(s, p):
         q = s.half(p); m = s.m; S, E, H = s.sh, s.el, s.ha; u = unit(E - S); L = float(np.linalg.norm(E - S))
         f = unit(H - E); fl = float(np.linalg.norm(H - E)); hinge = unit(np.cross(u, f))
         fro = unit(np.cross(hinge, u)); U = basis(u, fro)     # x to the biceps side
         d = cone(q, S, E, .062 * m, .050 * m)
-        d = join(d, egg(q, S + u * .012 + v(-.004, .0, .016), (.098 * m, .104 * m, .090 * m), basis(u, fro)), .03)
+        d = join(d, egg(q, S + u * .026 + v(-.004, .0, .010), (.090 * m, .106 * m ** .9, .080 * m), basis(u, fro)), .035)
         d = join(d, egg(q, S + u * .120 + v(0, .012, .024), (.058 * m, .100, .046 * m), U), .03)         # its point, down the arm
         d = join(d, egg(q, S + u * (L * .62) + fro * .032 * m, (.050 * m, .092, .056 * m), U), .016)       # biceps
         d = join(d, egg(q, S + u * (L * .55) - fro * .034 * m, (.050 * m, .116, .062 * m), U), .020)       # triceps

@@ -137,7 +137,7 @@ func computer_suite():
 func save_suite():
 	var c=C.new()
 	c.path="user://pace_test.cfg"
-	for old in [[90,1,100],[75,1,75],[75,0,100],[60,1,60],[90,2,90]]:
+	for old in [[90,1,100],[75,1,80],[75,0,100],[60,1,60],[90,2,90]]:
 		var cfg:=ConfigFile.new()
 		cfg.set_value("career","speed",old[0])
 		cfg.set_value("career","pace_v",old[1])

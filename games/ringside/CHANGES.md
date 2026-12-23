@@ -1,5 +1,16 @@
 # Ringside release notes
 
+## 0.9.11 (build 47)
+
+- Punches thrown on top of each other slow down, each one more than the last, going out and coming back. A triple jab can still land, but it takes nearly twice as long and leaves you open. The same hand again slows most, changing hands keeps a combination moving, and a short breath brings the snap back.
+- Blocking a punch costs no stamina. The guard itself still wears down if you hide behind it.
+- A quick step in or out costs almost no stamina, and a step to the side only a little.
+- Necks are rebuilt on every fighter. The bulge from the ears to the shoulders is gone: the neck is a column of its own, the shoulders slope into it, and collar bones and shoulders are closer to life.
+- GAME SPEED is in the pause menu as well as in Settings, from 50% to 100%. Online always runs at 100%.
+- EXIT TO CR8V STATION is a button in the top right corner of the pause screen and the main menu. In a bout it asks for a second press.
+- RANDOM on the fighter and arena pages picks for you: Square, X on an Xbox pad or keyboard, or a tap.
+- Both players need the same version online.
+
 ## 0.9.10 (build 46)
 
 - Fights are three rounds of one minute. Punches do more, and knockdowns come sooner, to suit the shorter clock.

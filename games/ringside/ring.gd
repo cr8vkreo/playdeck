@@ -492,7 +492,7 @@ func reset():
 		f.position = Vector3(-0.69 if f==a else 0.69,0,0)
 		f.basis=Basis(Vector3.UP,0.0 if f==a else PI)
 		f.reset_state()
-		f.jab_delay=5 if circuit.speed<=75 else (2 if circuit.speed<100 else 0)
+		f.jab_delay=5 if circuit.speed<=80 else (2 if circuit.speed<100 else 0)
 		f.bare=bare
 		f.grit=grit
 		f.get_child(0).plant(f)

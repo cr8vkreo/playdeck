@@ -6,7 +6,7 @@ const E=preload("edition.gd")
 const F=preload("fighter.gd")
 const Wardrobe=preload("wardrobe.gd")
 static var Roster=load("res://roster.gd")
-const SPEEDS=[60,75,90,100]
+const SPEEDS=[50,60,70,80,90,100]
 const NAMES=["FUSE","KITE","OX","VESPER","SWITCH","CROWN"]
 const FULL=["MACK DOYLE","ELI SOTO","DANTE HOLT","LEON VALE","REN ITO","AMOS REED"]
 const STYLE=["Pressure fighter","Outside boxer","Body puncher","Counterpuncher","Combination fighter","City champion"]
@@ -129,7 +129,7 @@ func restore():
 	arena=mini(arena,7)
 	selected=mini(5,selected)
 	high_up=mini(high_up,1)
-	if speed not in SPEEDS: speed=100
+	if speed not in SPEEDS: speed=clampi(roundi(speed/10.0+0.01)*10,50,100)
 
 func store_record():
 	if path=="" or not valid_save: return

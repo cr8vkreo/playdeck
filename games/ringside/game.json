@@ -1,10 +1,10 @@
 {
   "id": "ringside",
-  "version": "0.9.10",
-  "build": 46,
+  "version": "0.9.11",
+  "build": 47,
   "title": "Ringside II",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
-  "notes": "One-minute rounds, three to a fight, with damage to match. New faces, ring girls, arenas and a title sequence. Outfits, chains, hats and glasses fit every body, and a stunned fighter is really in trouble.",
+  "notes": "Punches thrown in a burst slow down one after the other. Blocking costs no stamina and a small step hardly any. Real necks and shoulders on every fighter, game speed in the pause menu, an exit button in the corner, and random picks for fighter and arena.",
   "controls": "Flick the right stick to punch. Hold R1 to cover head and body. Release and tap again just before impact for a fresh block. L1 leans. R2 adds power. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks and N/M uppercuts."
 }

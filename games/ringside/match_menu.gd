@@ -26,7 +26,7 @@ const ROWS = [
 	["Clinch","L2 + R2 together","H + Ctrl","Decimal point + plus"],
 	["Pause / rematch","Options / Share","Esc / R","Esc / R"]
 ]
-const LEAVE := "BACK TO CR8V STATION"
+const LEAVE := "EXIT TO CR8V STATION"
 const STORY := 3
 const ONLINE := 4
 # Pages: "" is the main or pause menu.
@@ -50,6 +50,10 @@ var spots:=[]
 var age:=0.0                 # seconds since this page opened
 var bar_y:=0.0               # the selection bar, sliding to its row
 var pulse:=0.0
+var sure:=false              # leaving a bout has to be pressed twice
+var spin:=0.0                # seconds left of a random pick going round
+var spin_at:=0
+var spin_step:=0.0
 static var views:Texture2D   # one picture per arena
 
 func _ready():
@@ -69,12 +73,15 @@ func turn_to(next:String):
 	age=0.0
 	pulse=0.0
 	bar_y=-1.0
+	sure=false
+	spin=0.0
 	queue_redraw()
 
 func _process(delta:float):
 	if not visible: return
 	age+=delta
 	pulse=maxf(0,pulse-delta*4.0)
+	if spin>0.0: whirl(delta)
 	var goal:=float(row_y(choice)) if page in ["","settings"] else 0.0
 	var moving:=absf(bar_y-goal)>0.4
 	if bar_y<0: bar_y=goal
@@ -108,13 +115,16 @@ func resume():
 	scene.overlay.show()
 	scene.overlay.queue_redraw()
 
+func speed_row() -> Array:
+	return ["pace","GAME SPEED","%d%%"%scene.circuit.speed,"100% is full speed. Lower it to slow the whole fight down for both fighters. Online always runs at 100%."]
+
 # Each row: what it is, what it says, the setting it shows (or null) and help.
 func rows() -> Array:
 	var c=scene.circuit
 	if page=="settings":
 		var power:="L2" if scene.left_power else "R2"
 		var out:=[
-			["pace","FIGHT PACE","%d%%"%c.speed,"100% is full speed and the most responsive. Lower it for practice or slower, cinematic fights."],
+			speed_row(),
 			["punch","PUNCH CONTROL",null,"Classic uses three wide lanes. Full Spectrum adds angled punches. Total Control traces arcs. Try them on the dial."],
 			["triggers","POWER TRIGGER",power,"Which trigger loads a power punch. The other one pushes."]]
 		if E.FIRST: out.append(["high","R1 + STICK UP","HIGH GUARD" if c.high_up else "STRAIGHT","Raise the high guard, or throw a straight punch from behind the guard."])
@@ -123,10 +133,10 @@ func rows() -> Array:
 			["picture","PICTURE",scene.perf.label(),"AUTO keeps the fight smooth. CINEMATIC looks best. PERFORMANCE is the lightest on your device."],
 			["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
 			["back","BACK",null,""]]
-	var leave:=[["leave",LEAVE,null,"Leave Ringside and go back to your games."]] if scene.launcher else []
+	var leave:=[["leave",LEAVE,null,"Close Ringside and go back to your games."]] if scene.launcher else []
 	if scene.paused:
-		return [["resume","RESUME",null,"Back to the fight."],["restart","RESTART",null,"Start this bout again."],["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
-			["settings","SETTINGS",null,"Pace, punch control, triggers, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
+		return [["resume","RESUME",null,"Back to the fight."],["restart","RESTART",null,"Start this bout again."],speed_row(),["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
+			["settings","SETTINGS",null,"Speed, punch control, triggers, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
 	var friend:=[["online","ONLINE",net.friend(),"Fight %s. Pick fighters, rules and arena together."%net.friend()]] if net.room else []
 	return friend+[
 		["story","LAST BELL","%d / 6"%c.cleared,"Story. Six fights to save the gym that raised you. Take any fighter you like."],
@@ -136,7 +146,7 @@ func rows() -> Array:
 		["spar","SPARRING",["OPEN","DEFENSE DRILL"][sparring],["Work on your combinations. Your sticks and buttons show on screen.","Hooks and uppercuts come at you one at a time. Learn to catch them."][sparring]],
 		["create","CREATE A FIGHTER",null,"Build your own: face, hair, kit, gloves and fight style. Then take them anywhere, online too."],
 		["record","FIGHT RECORD",null,"Your solo record, fastest knockout and Last Bell bonuses."],
-		["settings","SETTINGS",null,"Pace, punch control, triggers, music and picture."]]+leave
+		["settings","SETTINGS",null,"Speed, punch control, triggers, music and picture."]]+leave
 
 # Settings that step left and right.
 func steps(id:String) -> bool:
@@ -145,8 +155,13 @@ func steps(id:String) -> bool:
 func top() -> int:
 	return 226
 
+# Leaving the game is the button in the corner, not a line in the list.
+func listed() -> int:
+	var all:=rows()
+	return all.size()-int(all[-1][0]=="leave")
+
 func gap() -> int:
-	return [52,48,44][clampi(rows().size()-8,0,2)]
+	return [52,48,44][clampi(listed()-8,0,2)]
 
 func row_y(i:int) -> int:
 	return top()+i*gap()
@@ -179,7 +194,7 @@ func choose():
 		"back": leave_settings()
 		"main": scene.main_menu()
 		"messages": scene.launcher.messages.call()
-		"leave": scene.launcher.home.call()
+		"leave": go_home()
 		"online": net.enter()
 		"story": roster(STORY)
 		"cpu": roster(0)
@@ -190,6 +205,17 @@ func choose():
 		"punch": guide.open()
 		_: adjust(1)
 	queue_redraw()
+
+# Out of the game altogether. In the middle of a bout it asks first.
+func go_home():
+	if not scene.launcher: return
+	choice=rows().size()-1
+	if scene.paused and not sure:
+		sure=true
+		scene.fx.play_clip("guard",-14,0.9)
+		queue_redraw()
+		return
+	scene.launcher.home.call()
 
 func leave_settings():
 	turn_to("")
@@ -214,8 +240,8 @@ func adjust(delta:int):
 	if not steps(id): return
 	match id:
 		"pace":
-			c.speed=C.SPEEDS[posmod(C.SPEEDS.find(c.speed)+delta,4)]
-			for f in [scene.a,scene.b]: f.jab_delay=5 if c.speed<=75 else (2 if c.speed<100 else 0)
+			c.speed=C.SPEEDS[posmod(C.SPEEDS.find(c.speed)+delta,C.SPEEDS.size())]
+			for f in [scene.a,scene.b]: f.jab_delay=5 if c.speed<=80 else (2 if c.speed<100 else 0)
 		"triggers": swap_triggers()
 		"high":
 			toggle_up()
@@ -240,6 +266,7 @@ func toggle_up():
 
 func navigate(delta:int):
 	choice=posmod(choice+delta,rows().size())
+	sure=false
 	tick()
 	queue_redraw()
 
@@ -427,8 +454,66 @@ func tap_row(i:int,way:int):
 func point_at(i:int):
 	if choice==i: return
 	choice=i
+	sure=false
 	tick(-20)
 	queue_redraw()
+
+# ---- Random picks ----------------------------------------------------------
+
+# Who, or where, it may land on: anybody open, not the one already there.
+func lots() -> Array:
+	if page=="arena": return range(V.NAMES.size()).filter(func(i): return i!=scene.circuit.arena)
+	return range(R.COUNT).filter(func(i): return not R.locked(i,scene.circuit) and i not in cursor and not (online() and i==net.CHAMPION))
+
+func can_roll() -> bool:
+	if page=="arena": return not online() or net.creator()
+	return page=="roster" and not (online() and net.lock)
+
+func random_pick():
+	if spin>0.0 or not can_roll(): return
+	spin=0.85
+	spin_step=0.0
+	pulse=1.0
+	whirl(0.0)
+
+# Runs round the pictures, slower and slower, and settles on one.
+func whirl(delta:float):
+	var all:=lots()
+	if all.is_empty() or not can_roll():
+		spin=0.0
+		return
+	spin-=delta
+	spin_step-=delta
+	if spin_step<=0.0:
+		var was:=spin_at
+		while spin_at==was and all.size()>1: spin_at=all.pick_random()
+		if all.size()==1: spin_at=all[0]
+		spin_step=lerpf(0.17,0.05,clampf(spin/0.85,0,1))
+		tick(-16)
+	if spin<=0.0:
+		spin=0.0
+		pulse=1.0
+		scene.fx.play_clip("pick_rec" if scene.fx.has_clip("pick_rec") else "pick",-13,1.12)
+		if online():
+			if page=="arena": net.move(Vector2i(spin_at-net.arena,0))
+			else: net.choose(spin_at)
+		elif page=="arena": arena_move(spin_at-scene.circuit.arena)
+		else:
+			cursor[roster_side]=spin_at
+			roster_move(0)
+	queue_redraw()
+
+# The button itself, in the middle above the pictures.
+func random_button(y:float,words:String,right:=0.0):
+	if not can_roll(): return
+	var w:=U.width(words,21,U.display())+92
+	var r:=Rect2(right-w if right>0.0 else 640-w/2,y,w,40)
+	U.slab_fade(self,r,GOLD if spin>0.0 else Color(0.16,0.2,0.28,0.95),U.HOT if spin>0.0 else Color(0.1,0.13,0.19,0.95),0.3)
+	U.slab_line(self,r,Color(GOLD,0.9),2.0,0.3)
+	var ink:=NIGHT if spin>0.0 else Color.WHITE
+	U.prompt(self,r.position.x+22,y+27,"alt","",ink)
+	U.text(self,r.position.x+(62 if U.on_pad() else 58),y+28,words,21,ink,U.display())
+	spot(r,random_pick)
 
 func tap_tile(i:int):
 	if online():
@@ -493,6 +578,8 @@ func handle(e):
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or button==JOY_BUTTON_A:
 		if page in ["","settings"]: choose()
 		else: advance_page()
+	elif page in ["roster","arena"] and (key==KEY_X or button==JOY_BUTTON_X): random_pick()
+	elif page=="" and (key==KEY_Y or button==JOY_BUTTON_Y): go_home()
 	elif page=="result" and not net.kept and (key==KEY_R or button==JOY_BUTTON_BACK): scene.reset()
 	elif key in [KEY_LEFT,KEY_A] or button==JOY_BUTTON_DPAD_LEFT: move(Vector2i.LEFT)
 	elif key in [KEY_RIGHT,KEY_D] or button==JOY_BUTTON_DPAD_RIGHT: move(Vector2i.RIGHT)
@@ -500,7 +587,7 @@ func handle(e):
 	elif key in [KEY_DOWN,KEY_S] or button==JOY_BUTTON_DPAD_DOWN: move(Vector2i.DOWN)
 
 func move(way:Vector2i):
-	if help: return
+	if help or spin>0.0: return
 	if online() and page in ["roster","arena"]: return net.move(way)
 	if way.x!=0: adjust(way.x)
 	elif page in ["","settings"]: navigate(way.y)
@@ -546,7 +633,7 @@ func draw_list():
 		U.title(self,at,154,numeral,112,GOLD)
 		U.slab(self,Rect2(58+shift,174,96*k,5),GOLD,0.4)
 	var h:=gap()-8
-	for i in all.size():
+	for i in listed():
 		var y:=float(row_y(i))
 		var sel:=i==choice
 		var late:=arrive(0.03*i)
@@ -571,15 +658,33 @@ func draw_list():
 		spot(Rect2(38,y,480,gap()),tap_row.bind(i,0),point_at.bind(i))
 		if all[i][2]!=null and steps(all[i][0]): spot(Rect2(330,y,90,gap()),tap_row.bind(i,-1),point_at.bind(i))
 	var say:String=all[choice][3]
-	if say!="": U.paragraph(self,60,row_y(all.size())+30,430,say,19,Color(PALE,k),2)
+	if say!="": U.paragraph(self,60,row_y(listed())+30,430,say,19,Color(PALE,k),2)
 	var prompts:=[["ok","Select"],["move","Move"]]
 	if page=="settings": prompts.append(["back","Back"])
 	elif scene.paused: prompts.append(["back","Resume"])
 	footer(prompts)
+	if listed()<all.size(): exit_button(all.size()-1,k)
 	if not scene.paused: name_plate(k)
 	if notice!="":
 		U.slab(self,Rect2(560,34,660,50),Color("7d1420e8"))
 		U.text(self,560,67,notice,18,Color.WHITE,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,672)
+
+# Top right, always in the same place: the way out of the game.
+func exit_button(i:int,k:float):
+	var on:=choice==i
+	var words:="PRESS AGAIN TO EXIT" if sure else LEAVE
+	var w:=U.width(words,23,U.display())+128
+	var r:=Rect2(1240-w+(1.0-k)*60,28,w,50)
+	var red:=Color("e2323c")
+	U.slab_fade(self,r,red if on else Color(0.10,0.13,0.19,0.96*k),Color("a5121f") if on else Color(0.06,0.08,0.12,0.96*k),0.0)
+	draw_rect(r,Color(1,1,1,0.9*k) if on else Color(red,0.95*k),false,2.5)
+	var c:=r.position+Vector2(28,25)
+	draw_arc(c,10,-PI*0.5+0.62,PI*1.5-0.62,28,Color(1,1,1,k),3.0,true)
+	draw_line(c+Vector2(0,-13),c+Vector2(0,-2),Color(1,1,1,k),3.0,true)
+	U.text(self,r.position.x+50,r.position.y+34,words,23,Color(1,1,1,k),U.display())
+	U.prompt(self,r.end.x-48,r.position.y+32,"top","")
+	if sure: U.text(self,r.end.x-420,r.end.y+24,"This bout will not count.",17,Color(1,1,1,0.9),U.medium(),HORIZONTAL_ALIGNMENT_RIGHT,420)
+	spot(r,go_home,point_at.bind(i))
 
 # Who is standing there, and how things are going.
 func name_plate(k:float):
@@ -593,7 +698,7 @@ func name_plate(k:float):
 	U.text(self,right-460,720,V.NAMES[maxi(0,scene.venue.id)],16,Color(PALE,k),U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,458)
 	var line:="%d W     %d L     %d KO"%[c.wins,c.losses,c.kos]
 	if c.cleared==6: line="CITY CHAMPION          "+line
-	U.text(self,right-460,58,line,19,Color(1,1,1,0.8*k),U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,458)
+	U.text(self,right-460,110 if scene.launcher else 58,line,19,Color(1,1,1,0.8*k),U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,458)
 
 func portrait(index:int,r:Rect2,flip:=false,tint:=Color.WHITE):
 	var shot:=P.of(index)
@@ -625,7 +730,8 @@ func draw_roster():
 	if solo: bio_side(k)
 	else: fighter_side(1,k)
 	draw_grid(solo)
-	footer([["move","Choose"],["ok","Confirm"],["back","Back"]])
+	random_button(462,"RANDOM OPPONENT" if roster_side==1 and roster_mode==0 else "RANDOM FIGHTER")
+	footer([["move","Choose"],["ok","Confirm"],["alt","Random"],["back","Back"]])
 
 func draw_grid(solo:=false):
 	var far:=online()
@@ -645,6 +751,9 @@ func draw_grid(solo:=false):
 			U.text(self,r.position.x,r.end.y-7,card.name,U.fit(card.name,TILE.x-10,17,U.display()),Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,TILE.x)
 			if i>=R.CUSTOM: U.text(self,r.position.x+6,r.position.y+17,"MINE",12,GOLD,U.bold())
 			spot(r,tap_tile.bind(i))
+		if spin>0.0 and i==spin_at:
+			draw_rect(r.grow(3),GOLD,false,4.5)
+			U.text(self,r.position.x,r.position.y+60,"?",56,Color(1,1,1,0.95),U.display(),HORIZONTAL_ALIGNMENT_CENTER,TILE.x)
 		if not here: draw_rect(r,Color(0,0,0,0.22))
 		for side in (1 if solo else 2):
 			if cursor[side]!=i or (far and side!=net.side() and not net.their_here) or (not far and side>roster_side): continue
@@ -673,6 +782,7 @@ func draw_online(k:float):
 		if side==net.side() or net.their_here: fighter_side(side,k)
 		else: empty_side(side,k)
 	draw_grid()
+	random_button(462,"RANDOM FIGHTER")
 	say_notice()
 	online_footer([["back","Change fighter"]] if net.lock else [["move","Choose"],["ok","Ready"],["back","Main menu"]])
 
@@ -766,9 +876,13 @@ func draw_arena():
 		U.veil(self,Rect2(r.position+Vector2(0,60),Vector2(139,44)),Color(0,0,0,0),Color(0,0,0,0.9))
 		U.text(self,r.position.x,r.end.y-9,V.NAMES[i],U.fit(V.NAMES[i],129,17,U.display()),Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,139)
 		if here: draw_rect(r.grow(2+3*pulse),GOLD,false,4)
+		if spin>0.0 and i==spin_at:
+			draw_rect(r.grow(3),Color.WHITE,false,4.5)
+			U.text(self,r.position.x,r.position.y+66,"?",56,Color(1,1,1,0.95),U.display(),HORIZONTAL_ALIGNMENT_CENTER,139)
 		spot(r,tap_arena.bind(i))
+	random_button(530,"RANDOM ARENA",1218)
 	if far: online_footer(([["move","Arena and rules"],["ok","Ring the bell"]] if mine else [])+[["back","Change fighter"]])
-	else: footer([["move","Choose"],["ok","Ring the bell"],["back","Back"]])
+	else: footer([["move","Choose"],["ok","Ring the bell"],["alt","Random"],["back","Back"]])
 
 func cursor_names() -> String:
 	return R.card(cursor[0]).name+"  VS  "+R.card(cursor[1]).name
