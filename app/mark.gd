@@ -20,6 +20,10 @@ static func paint(on: CanvasItem, symbol: String, where: Rect2, ink: Color):
 		"games":
 			for x in [3, 9, 15]:
 				on.draw_rect(Rect2(x, 4 if x != 9 else 2, 3, 17), ink)
+		"store":
+			line(on, [Vector2(3.5, 7.5), Vector2(20.5, 7.5), Vector2(21.5, 21.5), Vector2(2.5, 21.5), Vector2(3.5, 7.5)], ink, 2.0)
+			on.draw_arc(Vector2(12, 8), 4.2, PI, TAU, 18, ink, 2.0, true)
+			on.draw_arc(Vector2(12, 11.5), 4.2, 0, PI, 18, ink, 2.0, true)
 		"download":
 			line(on, [Vector2(12, 2), Vector2(12, 16)], ink)
 			line(on, [Vector2(5, 10), Vector2(12, 17), Vector2(19, 10)], ink)

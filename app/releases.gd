@@ -9,6 +9,8 @@ const Keep = preload("keep.gd")
 
 
 signal changed
+signal read                  # a feed came in and was good
+signal arrived(d)            # a game that was asked for is here
 const REPO = "cr8vkreo/playdeck"
 const RAW = "https://raw.githubusercontent.com/" + REPO + "/updates/"
 const DOWNLOADS = "https://github.com/" + REPO + "/releases/download/"
@@ -26,7 +28,9 @@ var info := "Updates are checked automatically when this device is online."
 var checked := ""
 var latest := ""
 var launcher := {}
-var offers := {}
+var offers := {}              # newer versions of what is installed, and what was asked for
+var shelf := {}               # every game in the feed, for the store
+var wanted := {}              # asked for in the store, in this order
 var busy := false
 var stage := ""
 var current := ""
@@ -118,15 +122,20 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 		return
 	if result != HTTPRequest.RESULT_SUCCESS or status != 200:
 		info = "No connection. CR8V Station will try again later." if kind == "feed" else "Download interrupted. It will retry on the next check."
+		if kind == "game": give_up(current)
+		if not wanted.is_empty(): install_next()
 		changed.emit()
 		return
 	match kind:
 		"feed":
 			if read_feed(body.get_string_from_utf8()):
 				checked = preload("home.gd").clock_text()
+				read.emit()
 				install_next()
 		"game": got_game(body)
-		"launcher": got_launcher()
+		"launcher":
+			got_launcher()
+			if not wanted.is_empty(): install_next()
 	changed.emit()
 
 
@@ -136,12 +145,17 @@ func read_feed(text: String) -> bool:
 		info = "The update feed could not be read."
 		return false
 	var found = {}
+	var all = {}
+	var away = settings.get_value("display", "removed", [])
 	for line in feed.games:
 		var d = vault.metadata(line) if line is String else {}
 		if d.is_empty():
 			info = "The update feed has a different publisher. Nothing was installed."
 			return false
-		if vault.newer(d) and not d.has("beta"): found[d.id] = d
+		if d.has("beta") or d.id in vault.RETIRED: continue
+		all[d.id] = d
+		# New games wait in the store until somebody wants them.
+		if vault.newer(d) and vault.installed.has(d.id) and not d.id in away: found[d.id] = d
 	var entry = verify_launcher(str(feed.get("launcher", "")))
 	if feed.get("launcher", "") != "" and entry.is_empty():
 		info = "The launcher signature could not be verified. Try checking again."
@@ -151,7 +165,9 @@ func read_feed(text: String) -> bool:
 	if account: account.accept(str(feed.get("accounts", "")))
 	studio.read_betas(feed.get("beta"))
 	found.merge(studio.updates())
+	found.merge(wanted)
 	offers = found
+	shelf = all
 	latest = ""
 	launcher = {}
 	light = usable(entry)
@@ -195,11 +211,38 @@ func base_level() -> int:
 	return int(ProjectSettings.get_setting("application/config/base", 1))
 
 func install_next():
-	if busy or not auto or get_parent().table.on() or get_parent().playing or get_parent().wifi.peer != null: return
+	if busy or get_parent().table.on() or get_parent().playing or get_parent().wifi.peer != null: return
+	for id in wanted.keys():
+		if vault.newer(wanted[id]):
+			offers[id] = wanted[id]
+			get_game(id)
+			return
+		wanted.erase(id)
+	if not auto: return
 	for id in offers:
 		get_game(id)
 		return
 	if light and latest != "" and not restart_ready and FileAccess.get_file_as_string(PACKS + "dropped").strip_edges() != latest: download_launcher()
+
+# The store asks for a game; it comes as soon as nothing else is on its way.
+func want(d: Dictionary):
+	wanted[d.id] = d
+	offers[d.id] = d
+	install_next()
+	changed.emit()
+
+func unwant(id: String):
+	if stage == "game" and current == id:
+		client.cancel_request()
+		busy = false
+		stage = ""
+		info = "Download stopped."
+	give_up(id)
+	changed.emit()
+
+func give_up(id: String):
+	wanted.erase(id)
+	if not vault.installed.has(id): offers.erase(id)
 
 func get_game(id: String):
 	if busy or not offers.has(id) or get_parent().playing or get_parent().wifi.peer != null: return
@@ -220,10 +263,14 @@ func got_game(body: PackedByteArray):
 		settings.set_value("display", "fresh", fresh)
 		Keep.save(settings)
 		offers.erase(current)
+		if wanted.erase(current): arrived.emit(d)
 		get_parent().wifi.pending.erase(current)
 		info = d.title + " " + d.version + " is installed and ready to play."
 		install_next()
-	else: info = vault.error
+	else:
+		info = vault.error
+		give_up(current)
+		if not wanted.is_empty(): install_next()
 
 func download_launcher():
 	if busy or launcher.is_empty() or get_parent().playing or restart_ready: return

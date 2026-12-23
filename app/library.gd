@@ -20,9 +20,10 @@ var MUTED: Color:
 	get: return Look.muted
 var LINE: Color:
 	get: return Look.line
-const FILMS = {"ringside_i": preload("play_one.ogv"), "ringside": preload("play_two.ogv")}
-const ART = {"ringside_i": preload("cover_one.jpg"), "ringside": preload("cover_two.jpg")}
-const TINTS = {"ringside_i": Color("ff9d2e"), "ringside": Color("ff3fae")}   # the colour of each game
+const FILMS = {"ringside_i": preload("play_one.ogv"), "clash": preload("play_clash.ogv"), "ringside": preload("play_two.ogv")}
+const ART = {"ringside_i": preload("cover_one.jpg"), "clash": preload("cover_clash.jpg"), "ringside": preload("cover_two.jpg")}
+const TINTS = {"ringside_i": Color("ff9d2e"), "clash": Color("35c8ff"), "ringside": Color("ff3fae")}   # the colour of each game
+const SUBS = {"ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Four fighters, no mercy"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
@@ -30,6 +31,7 @@ var vault = preload("vault.gd").new()
 var wifi = preload("wifi.gd").new()
 var releases = preload("releases.gd").new()
 var studio = preload("studio.gd").new()
+var store = preload("store.gd").new(self)
 var door_edit: LineEdit
 var comebacks = 0
 var duel = preload("duel.gd").new()
@@ -262,6 +264,8 @@ func _ready():
 	add_child(releases)
 	releases.setup(wifi.config, vault)
 	releases.changed.connect(on_change)
+	releases.read.connect(store.news)
+	releases.arrived.connect(func (d): if not (tab == 13 and not playing): chat.toast(studio.title_of(d), "Installed and ready to play."))
 	last_ip = wifi.address
 	last_code = wifi.code
 	wifi.changed.connect(wifi_change)
@@ -636,6 +640,9 @@ func _input(e):
 		account.back()
 		get_viewport().set_input_as_handled()
 		return
+	if tab == 13 and store.handle(e):
+		get_viewport().set_input_as_handled()
+		return
 	if tab == 0:
 		if home.handle(e): get_viewport().set_input_as_handled()
 		return
@@ -802,6 +809,7 @@ func refresh():
 		10: trophies_page()
 		11: persona_editor()
 		12: account_page()
+		13: store.page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -811,6 +819,7 @@ func refresh():
 func change(id):
 	if tab == 11 and id != 11: persona_done()
 	if tab == 12 and id != 12: account.left()
+	if id == 13 and tab != 13: store.open = ""
 	tab = id
 	note = ""
 	details = false
@@ -866,8 +875,8 @@ func library():
 		var pending = wifi.pending.has(id) or releases.offers.has(id)
 		var base = base_of(id)
 		var beta = d.has("beta")
-		var sub = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(base, "")
-		if beta: sub = "Your changed copy" if d.has("local") else "Beta build   ·   " + str(d.get("branch", "")).to_upper()
+		var sub = SUBS.get(base, "")
+		if beta: sub = "Your changed copy" if d.has("local") else "Beta   ·   v" + str(d.version)
 		var st = stats(id)
 		var mins = int(st.seconds / 60)
 		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
@@ -876,9 +885,10 @@ func library():
 		if releases.restart_ready: buttons.append(["restart", restart_word()])
 		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, base = base, film = FILMS.get(base), cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else ("update" if pending or id in wifi.config.get_value("display", "fresh", []) else ""),
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
+	var fresh = store.unseen()
 	if list.is_empty():
-		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
-	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), party = party.size() + int(not party.pending.is_empty()), clips = clip_new, friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
+		list.append({cat = "store", key = "page", title = "CR8V Store", sub = "Pick your first game.", icon = "store", buttons = [["open", "Open the store"]]})
+	home.badges = {store = fresh, updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), party = party.size() + int(not party.pending.is_empty()), clips = clip_new, friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
 	var first_time = home.tiles.is_empty()
 	home.set_tiles(list)
 	if first_time and selected in ids: home.select_key("games", selected)
@@ -926,6 +936,7 @@ func home_activate(cat_key, item_key):
 			pick(item_key)
 			launch()
 		"profile": open_guide()
+		"store": change(13)
 		"updates": change(1)
 		"friends": change(3)
 		"party": change(6)
@@ -977,6 +988,7 @@ func columns() -> Array:
 			games.append({title = tile.title, sub = tile.sub, act = home_activate.bind(tile.cat, tile.key)})
 			continue
 		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
+	games.append({title = "CR8V Store", sub = "%d new" % store.unseen() if store.unseen() else "Every game, and the betas", act = change.bind(13)})
 	var settings = []
 	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", account = account.line(), safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
@@ -1057,7 +1069,7 @@ func updates():
 		if not ids.has(id) and vault.installed.has(id): ids.append(id)
 	for id in vault.installed:
 		if not ids.has(id): ids.append(id)
-	ids = ids.filter(func (id): return not vault.local.has(id) and (not vault.installed.has(id) or studio.shows(vault.installed[id])))
+	ids = ids.filter(func (id): return not vault.local.has(id) and not id in removed() and (not vault.installed.has(id) or studio.shows(vault.installed[id])))
 	var pages = maxi(1, ceili(ids.size() / 3.0))
 	update_page = clampi(update_page, 0, pages - 1)
 	if ids.is_empty(): label(45, 426, 1170, 79, "Check for updates to find games, or import a signed .deck file.", 20, MUTED)
@@ -1084,7 +1096,7 @@ func updates():
 			if cur.path.begins_with("user://"):
 				button(976, y + 14, 232, 52, ("Confirm removal" if confirm_id == id else ("Undo update" if id in ART else "Remove build")), undo.bind(id))
 			else: label(1038, y + 13, 159, 51, "Bundled", 17, MUTED)
-	label(47, 665, 1188, 44, wifi.status if wifi.status != DEFAULT_LAN else "The launcher and each game update separately. Games install by themselves; the launcher asks first.", 16, MUTED)
+	label(47, 665, 1188, 44, wifi.status if wifi.status != DEFAULT_LAN else "The launcher and each game update separately. Updates install by themselves, new games wait in the store, and the launcher asks first.", 16, MUTED)
 	if not OS.has_feature("mobile"):
 		button(45, 721, 203, 53, "Import .deck", browse)
 		button(263, 721, 207, 53, "Stop watching" if inbox != "" else "Watch folder", watch_folder)
@@ -1942,7 +1954,29 @@ func base_of(id) -> String:
 	return studio.base_of(vault.installed[id]) if vault.installed.has(id) else str(id).get_slice("__", 0)
 
 func shown_games() -> Array:
-	return vault.installed.keys().filter(func (id): return studio.shows(vault.installed[id]))
+	return vault.installed.keys().filter(func (id): return studio.shows(vault.installed[id]) and not id in removed())
+
+# Games that came with the launcher cannot be deleted from inside it, so these
+# are only put away. Saves always stay.
+func removed() -> Array: return wifi.config.get_value("display", "removed", [])
+
+func bring_back(id):
+	var list = removed().duplicate()
+	list.erase(id)
+	wifi.config.set_value("display", "removed", list)
+	Keep.save(wifi.config)
+
+func put_away(id):
+	releases.unwant(id)
+	while vault.installed.has(id) and vault.installed[id].path.begins_with(vault.ROOT):
+		var before = vault.installed[id].build
+		vault.rollback(id)
+		if vault.installed.has(id) and vault.installed[id].build == before: break
+	if vault.installed.has(id):
+		wifi.config.set_value("display", "removed", removed() + [id])
+		Keep.save(wifi.config)
+	releases.offers.erase(id)
+	if selected == id and not shown_games().is_empty(): selected = shown_games()[0]
 
 func studio_page():
 	heading(45, 94, 900, 65, "DEVELOPER", 42)
@@ -2938,6 +2972,7 @@ func set_inbox(path: String):
 
 func _process(_dt):
 	if is_instance_valid(clock_label): clock_label.text = home.clock_text()
+	if tab == 13 and not playing: store.tick(_dt)
 	sync_home()
 	watch_update()
 	party_bar.covered = chat.showing or invite.visible or not playing and (tab == 6 or guide.showing or not chat.toasts.is_empty())
@@ -3013,7 +3048,7 @@ func launch():
 		var face = home.faces.get(home.current().get("face", ""))
 		if face and home.current().key == selected: splash.case_face = ImageTexture.create_from_image(face.get_texture().get_image())
 		splash.title = vault.installed[selected].title
-		splash.line = {"ringside_i": "City Gloves", "ringside": "After Dark"}.get(base_of(selected), "")
+		splash.line = SUBS.get(base_of(selected), "")
 		add_child(splash)
 	call_deferred("start_game")
 
@@ -3136,7 +3171,7 @@ func sync_home():
 	if playing: return
 	# Full frame rate while things move, half when idle to keep devices cool.
 	var busy = tab == 0 and (home.lively > 0.0 or home.launching or home.waiting)
-	busy = busy or (slide and slide.is_running()) or absf(travel - drift) > 0.01
+	busy = busy or tab == 13 or (slide and slide.is_running()) or absf(travel - drift) > 0.01
 	Engine.max_fps = 60 if busy else 30
 	var step = minf(get_process_delta_time(), 0.05)
 	drift = lerpf(drift, travel, 1.0 - exp(-step * 5.0))

@@ -96,7 +96,12 @@ func run():
 	belt.activate()
 	check(belt.menu_cat=="exit" and belt.menu[0][0]=="quit","exit is one step further")
 	belt.close_menu()
-	for i in belt.BAR.size()-1: belt.move(-1)
+	for i in belt.BAR.size(): belt.move(-1)
+	belt.activate()
+	check(lib.tab==13,"the store is first in the menu bar")
+	lib.change(0)
+	belt.row=-1
+	belt.move(1)
 	belt.activate()
 	check(lib.tab==6,"the party opens from the menu bar")
 	lib.change(0)

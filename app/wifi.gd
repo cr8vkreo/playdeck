@@ -170,7 +170,7 @@ func received():
 		if d.is_empty():
 			notice("This library has a different publisher. Nothing was installed.")
 			return
-		if vault.newer(d): offers[d.id]=d
+		if vault.newer(d) and not d.id in config.get_value("display","removed",[]): offers[d.id]=d
 	pending=offers
 	config.set_value("feed","address",address)
 	config.set_value("feed","code",code)

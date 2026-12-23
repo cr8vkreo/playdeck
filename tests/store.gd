@@ -1,0 +1,107 @@
+extends SceneTree
+var bad := 0
+var lib
+func expect(ok: bool, story: String):
+	print("PASS " if ok else "FAIL ", story)
+	bad += int(not ok)
+func _initialize(): go.call_deferred()
+func rest(ok: Callable, most := 8000) -> bool:
+	var t := Time.get_ticks_msec()
+	while not ok.call() and Time.get_ticks_msec() - t < most: await process_frame
+	return ok.call()
+func ids(which) -> Array: return lib.store.entries(which).map(func (e): return e.id)
+func press(key: int):
+	var e := InputEventKey.new()
+	e.keycode = key
+	e.pressed = true
+	return lib.store.handle(e)
+func words() -> String:
+	var out := ""
+	for n in lib.find_children("*", "Label", true, false) + lib.find_children("*", "Button", true, false):
+		if not n.is_queued_for_deletion(): out += n.text + "\n"
+	return out
+func go():
+	var args := OS.get_cmdline_user_args()
+	lib = load("res://Library.tscn").instantiate()
+	root.add_child(lib)
+	await process_frame
+	var r = lib.releases
+	var s = lib.store
+	r.base = args[1]
+	r.set_auto(true)
+	expect(ids("mine").has("ringside") and ids("mine").has("ringside_i"), "what came with the launcher is in the library")
+	expect(r.read_feed(FileAccess.get_file_as_string(args[0] + "/first.json")), "feed is read")
+	r.read.emit()     # as check() does
+	r.install_next()
+	await process_frame
+	expect(not r.busy and not lib.vault.installed.has("puzzle"), "new games do not install by themselves")
+	expect(ids("games").has("puzzle") and ids("games").has("racer") and not ids("games").has("clash__next"), "the games shelf shows them")
+	expect(ids("beta") == ["clash__next"] and not lib.studio.allowed(), "everybody sees the beta shelf")
+	expect(s.unseen() == 3, "the icon counts what is new")
+	lib.change(13); await process_frame
+	expect(lib.focus_target != null and "Puzzle Box" in words() and s.unseen() == 0, "the page is drawn and the count is gone")
+	press(KEY_PAGEDOWN); await process_frame
+	expect(s.shelf == "beta" and "CR8V Clash" in words(), "R1 goes to the betas")
+	press(KEY_PAGEUP); await process_frame
+	s.look_at("puzzle"); await process_frame
+	for sheet in ["about", "new", "keys", "facts"]:
+		s.sheet = sheet; lib.refresh(); await process_frame
+		expect({about = "Notes of 1.0.0", new = "Version 1.0.0", keys = "J jabs", facts = "Signed"}[sheet] in words(), "page of a game nobody drew: " + sheet)
+	s.sheet = "about"
+	s.install(s.entry("puzzle")); s.install(s.entry("racer"))
+	expect(s.getting("puzzle") and s.waiting("racer"), "one downloads, one waits")
+	lib.refresh(); await process_frame
+	expect("Cancel" in words(), "it can be stopped")
+	r.unwant("racer")
+	expect(await rest(func (): return s.is_here("puzzle") and not r.busy), "installed")
+	expect(not lib.vault.installed.has("racer") and not r.offers.has("racer"), "what was stopped does not come")
+	expect(lib.shown_games().has("puzzle") and "Play" in words(), "ready to play")
+	# A download stopped halfway.
+	s.install(s.entry("racer")); r.unwant("racer")
+	await process_frame
+	expect(not r.busy and not s.getting("racer"), "stopped while it was coming")
+	s.install(s.entry("racer"))
+	expect(await rest(func (): return s.is_here("racer")), "and it can be asked for again")
+	# Removing: one that was downloaded, one that came with the launcher.
+	s.remove(s.entry("puzzle")); expect(s.is_here("puzzle"), "removing asks first")
+	s.remove(s.entry("puzzle")); expect(not s.is_here("puzzle") and not FileAccess.file_exists("user://modules/puzzle-1.deck"), "removed")
+	s.remove(s.entry("ringside_i")); s.remove(s.entry("ringside_i"))
+	expect(not lib.shown_games().has("ringside_i") and not lib.party_games().has("ringside_i") and not s.is_here("ringside_i"), "a game that came along is put away")
+	lib.change(1); await process_frame
+	expect(not "Ringside I\n" in words(), "and is not on the Updates page")
+	s.install(s.entry("ringside_i"))
+	expect(s.is_here("ringside_i") and lib.shown_games().has("ringside_i"), "and comes back at once")
+	# The beta, and the day it is finished.
+	lib.change(13); s.look_at("clash__next"); await process_frame
+	expect("Get the beta" in words(), "a beta can be had")
+	s.follow(s.entry("clash__next"))
+	s.install(s.entry("clash__next"))
+	expect(await rest(func (): return s.is_here("clash__next")), "the beta is installed and shown")
+	expect(lib.shown_games().has("clash__next"), "it is on the home screen")
+	r.read_feed(FileAccess.get_file_as_string(args[0] + "/second.json"))
+	r.read.emit()
+	expect(not "clash" in s.ledger("follow", []) and ids("games").has("clash"), "told when it left beta")
+	expect(s.history(s.entry("clash"))[0][0] == "1.0.0" and s.ledger("past", {}).racer[0][0] == "1.0.0", "notes are kept")
+	r.install_next(); await process_frame
+	expect(not s.getting("puzzle") and not s.getting("clash"), "removed and new games stay out of automatic updates")
+	s.install(s.entry("puzzle"))
+	expect(await rest(func (): return s.is_here("puzzle")) and lib.vault.installed.puzzle.build == 2, "installs the newest build")
+	expect(s.history(s.entry("puzzle")).map(func (p): return p[0]) == ["1.1.0", "1.0.0"], "both versions in the history")
+	# Many games: pages and search.
+	s.open = ""; s.show_shelf("games"); await process_frame
+	expect(s.shown().size() == 13 and "Page 1 of 3" in words(), "three pages")
+	s.words = "racer"; lib.refresh(); await process_frame
+	expect(s.shown().size() == 1 and is_instance_valid(s.find), "search")
+	s.words = "zzz"; lib.refresh(); await process_frame
+	expect("No game called" in words(), "nothing found")
+	s.words = ""
+	# A game that cannot be downloaded.
+	s.install(s.entry("game1"))
+	expect(await rest(func (): return not r.busy) and not s.waiting("game1") and not r.offers.has("game1"), "a failed download gives up")
+	for t in ["ribbon", "edge", "station"]:
+		lib.wifi.config.set_value("look", "theme", t); lib.change(0); await process_frame
+		lib.change(13); await process_frame
+		expect(lib.focus_target != null, "opens from the theme " + t)
+	lib.change(0); await process_frame
+	print("Store failures ", bad)
+	quit(bad)
