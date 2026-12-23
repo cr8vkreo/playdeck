@@ -6,7 +6,8 @@ const Moves = preload("moves.gd")
 const World = preload("world.gd")
 const SHEET := Vector2(1280, 800)
 const TYPES := ["PLAYER", "COMPUTER", "OFF"]
-const BACK := {kite = "e8501f", brick = "4a5a86", sable = "5b3fd0", juno = "d8489a"}
+const BACK := {kite = "e8501f", brick = "4a5a86", sable = "5b3fd0", juno = "d8489a", pepper = "c8302a", mako = "2f6f8e", wren = "2f8f5e", pip = "d8a01e"}
+const EYES := {kite = 161.0, brick = 166.0, sable = 160.0, juno = 109.0, pepper = 176.0, mako = 170.0, wren = 156.0, pip = 166.0}      # how far down their picture
 const SPEED := 760.0
 var training := false
 var phase := "fighters"      # fighters, stage, rules
@@ -410,10 +411,10 @@ func portrait(i: int):
 	round_box(r, c.darkened(0.45), 11)
 	draw_colored_polygon(PackedVector2Array([r.position + Vector2(r.size.x * 0.46, 1), Vector2(r.end.x - 9, r.position.y + 1), Vector2(r.end.x - 1, r.position.y + 9), Vector2(r.end.x - 1, r.end.y - 9), Vector2(r.end.x - 9, r.end.y - 1), r.position + Vector2(r.size.x * 0.20, r.size.y - 1)]), Color(c, 0.9))
 	# The head and shoulders, whatever the shape of the tile.
-	var w := 330.0
+	var w := 360.0
 	var h := w * r.size.y / r.size.x
 	if h > 420.0: h = 420.0; w = h * r.size.x / r.size.y
-	face_in(r.grow(-1), id, 0, Rect2(180 - w * 0.5, 8, w, h), Color.WHITE if hot or on.size() else Color(0.92, 0.92, 0.96))
+	face_in(r.grow(-1), id, 0, Rect2(180 - w * 0.5, maxf(0.0, EYES.get(id, 160.0) - h * 0.47), w, h), Color.WHITE if hot or on.size() else Color(0.92, 0.92, 0.96))
 	shade_(Rect2(r.position.x + 2, r.end.y - 52, r.size.x - 4, 44), Color(INK, 0.0), Color(INK, 0.85))
 	draw_rect(Rect2(r.position.x + 2, r.end.y - 10, r.size.x - 4, 4), Color(INK, 0.85))
 	text(Vector2(r.position.x + 12, r.end.y - 12), Moves.of(id).name, 30, PAPER, Kit.big(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20, 7)

@@ -68,6 +68,9 @@ func take(e: Dictionary, w):
 		"tech_hit": add("ring", e.at + Vector2(0, 2), {life = 14, size = 2.0, grow = 1.0, c = Color("9fffc0")})
 		"streak": add("ring", e.at + Vector2(0, 6), {life = 14, size = 2.0, grow = 1.3, c = Color("ffe27a")})
 		"burst": add("ring", e.at + Vector2(0, 6), {life = 9, size = 7.4, grow = 0.2, c = Color("4ad8ff")}); add("bolt", e.at + Vector2(0, 6), {life = 10, size = 12.0, c = Color("4ad8ff"), z = 10.0}); add("light", e.at + Vector2(0, 6), {life = 10, size = 16.0, c = Color("4ad8ff")})
+		"boom_small": add("burst", e.at, {life = 14, size = 11.0, c = Color("ff8a3a"), z = 9.0}); dust(e.at, 6, 0.0, 1.3)
+		"absorb": add("ring", e.at, {life = 14, size = 9.0, grow = -0.55, c = Color("7dfff0")}); add("light", e.at, {life = 12, size = 14.0, c = Color("7dfff0")})
+		"snap": add("ring", e.at, {life = 14, size = 2.0, grow = 1.1, c = Color("ffd24a")}); add("cut", e.at + Vector2(0, 3), {life = 12, size = 10.0, c = Color.WHITE, turn = 0.9}); add("cut", e.at + Vector2(0, 3), {life = 12, size = 10.0, c = Color.WHITE, turn = -0.9})
 		"charge": add("ring", e.at + Vector2(0, 7), {life = 14, size = 14.0, grow = -0.9, c = Color("ffcf5a")})
 		"vanish", "appear":
 			for i in 10: add("streak", e.at + Vector2(0, 7), {v = Vector2.RIGHT.rotated(TAU * i / 10.0) * 2.0, life = 14, size = 0.8, c = Color("ffb0e0")})
@@ -195,8 +198,43 @@ func aura(f):
 				if f.step_no == 0 and f.t > 4: stamp(f.pos + Vector2(9 * f.face, f.kit.h * 0.6), 6.0 + f.stored / 60.0 * 8.0, 0.0, 7.0, Color(1.0, 0.35, 0.75, 0.9), 4, 0.0, 1); stamp(f.pos + Vector2(9 * f.face, f.kit.h * 0.6), 4.0 + f.stored / 60.0 * 6.0, 0.0, 9.0, Color("ff9ae0"), 5, fmod(f.t * 0.05, 0.8), f.t / 5 % 50); disc(f.pos + Vector2(9 * f.face, f.kit.h * 0.6), 1.4 + f.stored / 60.0 * 3.0 + luck.randf() * 0.4, 8.0, Color(1, 1, 1, 0.95), Color(1.0, 0.4, 0.8, 0.3))
 			"answer":
 				if f.answering(): hoop(m, 10.0, 0.7, 7.0, Color(0.7, 0.95, 1.0, 0.8))
+			"sizzle":
+				if f.t >= 9 and f.t < 33:
+					stamp(m, 12.0 + sin(f.t * 0.8) * 1.2, f.t * 0.5, 6.0, Color(1.0, 0.55, 0.15, 0.75), 3, 0.35, 7)
+					if f.t % 2 == 0: add("puff", m + Vector2(luck.randf_range(-6, 6), luck.randf_range(-3, 3)), {v = Vector2(-f.face * 0.4, 0.3), life = 16, size = 2.6, grow = -0.05, c = Color(1.0, 0.55, 0.15)})
+			"geyser":
+				if f.t >= 6 and f.t < 28:
+					for i in 2: add("puff", f.pos + Vector2(luck.randf_range(-2.5, 2.5), luck.randf_range(-3, 2)), {v = Vector2(luck.randf_range(-0.3, 0.3), -luck.randf_range(0.6, 1.6)), life = 24, size = luck.randf_range(2.6, 4.2), grow = 0.06, c = Color(1, 1, 1, 0.75), z = -2.0})
+			"undertow":
+				if f.t >= 6 and f.t < 35:
+					for i in 2:
+						var r: float = 46.0 * (1.0 - fmod(f.t * 0.045 + i * 0.5, 1.0))
+						for side in [-1, 1]: line(f.pos + Vector2(side * r, 0.7), f.pos + Vector2(side * (r - 9.0), 1.6), 0.9, 6.0, Color(0.5, 0.85, 1.0, 0.0), Color(0.75, 0.95, 1.0, 0.8))
+					if f.t % 3 == 0: for side in [-1, 1]: add("streak", f.pos + Vector2(side * luck.randf_range(18, 42), luck.randf_range(1, 12)), {v = Vector2(-side * 2.4, 0), life = 12, size = 0.7, c = Color("9fe0ff")})
+			"breach":
+				if f.t >= 9 and f.t < 26 or f.step_no == 1: add("streak", m + Vector2(luck.randf_range(-4, 4), -4), {v = Vector2(luck.randf_range(-0.6, 0.6), -signf(f.v.y) * 1.8), life = 16, size = 0.9, c = Color("9fe0ff"), fall = 0.08})
+			"longshot":
+				if f.charging:
+					var at2: Vector2 = f.pos + Vector2(0, f.kit.h * 0.62) + Vector2(f.face * 7.0, 0)
+					stamp(at2, 3.0 + f.charge * 0.09, 0.0, 7.0, Color(0.62, 1.0, 0.75, 0.9), 4, 0.0, 1)
+			"swoop":
+				if f.t >= 9 and f.t < 29:
+					for i in [-1, 1]: line(m + Vector2(0, i * 3.5), m + Vector2(0, i * 3.5) - f.v * 3.5, 0.7, 5.0, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0))
+			"updraft":
+				if f.t in [9, 10, 27, 28]: for i in 4: add("streak", f.pos + Vector2(luck.randf_range(-8, 8), 2), {v = Vector2(0, -2.2), life = 14, size = 0.6, c = Color(1, 1, 1, 0.8)})
+			"spark":
+				if f.t < 12: stamp(f.pos + Vector2(2 * f.face, f.kit.h * 1.25), 3.0 + f.t * 0.4, f.t * 0.6, 7.0, Color("fff04a"), 5, fmod(f.t * 0.13, 0.8), int(f.t) / 2 % 50)
+			"booster":
+				if f.t >= 8 and f.t < 40:
+					var d2: Vector2 = f.v.normalized()
+					stamp(m - d2 * 6.0, 6.0 + luck.randf() * 2.0, 0.0, 5.0, Color(1.0, 0.65, 0.2, 0.9), 4, 0.0, 1)
+					add("puff", m - d2 * 6.0, {v = -d2 * 0.8, life = 18, size = 2.6, grow = 0.04, c = Color("ff9a3a") if f.t % 2 else Color(1, 1, 1, 0.8), z = -1.0})
+			"magnet":
+				if f.magnetic(): hoop(m, 8.6 + sin(f.t * 0.8) * 0.5, 0.6, 7.0, Color(0.45, 0.95, 1.0, 0.85)); stamp(m, 9.5, f.t * 0.4, 6.5, Color(0.6, 0.95, 1.0, 0.8), 5, fmod(f.t * 0.13, 0.8), int(f.t) / 2 % 50)
 			"blink":
 				if f.t >= 14 and f.t < 30: disc(m, 2.6, 6.0, Color(1, 1, 1, 0.9), Color(1, 0.5, 0.9, 0.1))
+	if f.hot > 0 and f.state != F.DEAD and (f.hot > 90 or f.hot % 10 < 5) and int(f.hot) % 3 == 0:
+		add("puff", f.pos + Vector2(luck.randf_range(-4, 4), luck.randf_range(1, f.kit.h * 0.9)), {v = Vector2(0, luck.randf_range(0.4, 0.9)), life = 16, size = 2.0, grow = -0.05, c = [Color("ff7a1a"), Color("ffc93a")][luck.randi() % 2], z = -2.0})
 	if f.state == F.DIZZY:
 		for i in 4:
 			var a: float = f.t * 0.10 + TAU * i / 4.0
@@ -206,12 +244,44 @@ func aura(f):
 		line(f.pos + Vector2(-8, -0.6), f.pos + Vector2(8, -0.6), 0.7, 3.0, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.9))
 
 func shot(s: Dictionary, frame: int):
-	var c: Color = {dart = Color("4ad8ff"), orb = Color("ff6ac0"), ring = Color("b07aff"), mine = Color("ffb03a")}.get(s.kind, Color("ffffff"))
+	var c: Color = {dart = Color("4ad8ff"), potato = Color("ff8a2a"), arrow = Color("9fffc0"), snare = Color("ffd24a"), spark = Color("fff04a"), fist = Color("ff7a2a"), orb = Color("ff6ac0"), ring = Color("b07aff"), mine = Color("ffb03a")}.get(s.kind, Color("ffffff"))
 	match s.kind:
 		"dart": stamp(s.at, 5.0, 0.0, 5.0, c, 4, 0.0, 1); line(s.at, s.at - s.v * 2.4, 0.8, 6.0, Color.WHITE, Color(c, 0.1))
 		"ring":
 			hoop(s.at, s.r + 1.0, 1.1, 6.0, c)
 			hoop(s.at, s.r + 0.6, 0.4, 6.5, Color.WHITE)
+		"potato":
+			stamp(s.at, 6.0, 0.0, 5.0, Color(c, 0.8), 4, 0.0, 1)
+			disc(s.at, s.r, 6.0, Color("ffcf7a"), Color("b8501e"), 12); hoop(s.at, s.r, 0.35, 6.5, Color("4a1a10"), 14)
+			for i in 3: disc(s.at + Vector2.RIGHT.rotated(-frame * 0.25 * signf(s.v.x) + i * 2.1) * s.r * 0.55, 0.32, 6.6, Color("7a3214"), Color("7a3214"), 6)
+			if frame % 3 == 0: add("puff", s.at + Vector2(0, 1), {v = Vector2(0, 0.3), life = 18, size = 1.7, grow = 0.05, c = Color(1, 1, 1, 0.5), z = 4.0})
+		"arrow":
+			var d: Vector2 = s.v.normalized()
+			var hot: float = clampf((s.d - 4.0) / 12.0, 0.0, 1.0)
+			line(s.at, s.at - s.v * (1.5 + 2.0 * hot), 0.5 + 0.8 * hot, 5.0, Color(c, 0.7), Color(c, 0.0))
+			line(s.at + d * 1.5, s.at - d * 4.5, 0.28, 6.0, Color("6a4326"), Color("6a4326"))
+			tri(v3(s.at + d * 3.4, 6.5), v3(s.at + d * 1.2 + d.orthogonal() * 0.9, 6.5), v3(s.at + d * 1.2 - d.orthogonal() * 0.9, 6.5), Color.WHITE, Color("cfe0ee"), Color("8fa6bd"))
+			for i in [-1, 1]: line(s.at - d * 3.2, s.at - d * 5.0 + d.orthogonal() * 1.1 * i, 0.35, 6.4, Color("2f8f6a"), Color("2f8f6a"))
+			if hot > 0.7: stamp(s.at + d * 2.0, 5.0, 0.0, 5.5, Color(c, 0.8), 4, 0.0, 1)
+		"snare":
+			var ready: bool = s.age >= 24
+			for i in 8:
+				var a := PI * (i + 0.5) / 8.0
+				var q: Vector2 = Vector2(cos(a), 0.0) * s.r
+				line(s.at + q, s.at + q + Vector2(cos(a) * 0.5, 1.3 if ready else 0.5), 0.32, 6.0, Color("8a93a5"), Color("f2f6ff"))
+			line(s.at + Vector2(-s.r - 0.4, 0.2), s.at + Vector2(s.r + 0.4, 0.2), 0.42, 6.5, Color("5b3d28"), Color("5b3d28"))
+			if ready and frame % 40 < 8: stamp(s.at + Vector2(0, 0.6), 4.0, 0.0, 5.0, Color(c, 0.7), 4, 0.0, 1)
+		"spark":
+			stamp(s.at, 6.5, 0.0, 5.0, Color(c, 0.8), 4, 0.0, 1); disc(s.at, s.r * 0.6, 6.0, Color.WHITE, c, 10)
+			stamp(s.at, s.r * 2.3, frame * 0.7, 7.0, c, 5, fmod(frame * 0.13, 0.8), frame / 2 % 50)
+		"fist":
+			var d: Vector2 = s.v.normalized()
+			var n: Vector2 = d.orthogonal()
+			line(s.at - d * 2.0, s.at - d * (5.0 + s.v.length()), 1.3, 5.0, Color("fff0a0"), Color(c, 0.0))
+			disc(s.at, s.r, 6.0, Color("ffa85a"), Color("e8601e"), 16); hoop(s.at, s.r + 0.2, 0.4, 6.4, Color("3a1a14"), 18)
+			for i in 3: disc(s.at + d * 1.5 + n * (i - 1) * 1.15, 0.85, 6.6, Color("ffc07a"), Color("f07a2a"), 9)
+			line(s.at - d * 1.7 - n * 1.5, s.at - d * 1.7 + n * 1.5, 0.7, 6.7, Color("2d3350"), Color("2d3350"))
+			if frame % 2 == 0: add("puff", s.at - d * 4.0, {life = 14, size = 1.8, grow = 0.04, c = Color(1, 1, 1, 0.6), z = 3.0})
 		"mine":
 			disc(s.at, s.r, 6.0, Color("5a3a8a"), Color("2b1a4a"))
 			hoop(s.at, s.r, 0.5, 6.5, Color("ffffff") if frame % 16 < 5 else c)

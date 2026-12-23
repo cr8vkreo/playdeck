@@ -1,7 +1,7 @@
 extends Node
 # What a fight sounds like. Recordings from sfx/, several takes of each.
 const TAKES := {light = 4, jab = 3, cross = 3, heavy = 4, body = 2, guard = 3, drop = 3, ko = 2, step = 4, squeak = 2, swing = 5}
-const VOICE := {kite = ["c", 1.12], brick = ["b", 0.86], sable = ["a", 1.02], juno = ["f", 1.10]}
+const VOICE := {kite = ["c", 1.12], brick = ["b", 0.86], sable = ["a", 1.02], juno = ["f", 1.10], pepper = ["f", 0.94], mako = ["b", 0.98], wren = ["c", 0.98], pip = ["f", 1.75]}
 var clips := {}
 var pool: Array = []
 var music := AudioStreamPlayer.new()
@@ -84,7 +84,7 @@ func take_event(e: Dictionary, w):
 			if e.power >= 1.3 and f and luck.randf() < 0.6: voice(f, "e", -7.0)
 		"jump", "hop": play("swish", -14.0, 1.2); play("step", -12.0)
 		"jump2": play("swish", -8.0, 1.5)
-		"land": play("step", -8.0, 0.8 if f and f.kit.id == "brick" else 1.0)
+		"land": play("step", -8.0, 0.8 if f and f.kit.id in ["brick", "mako"] else 1.0)
 		"step": play("step", -12.0)
 		"dash": play("squeak", -17.0, 1.2); play("step", -10.0)
 		"skid": play("squeak", -13.0)
@@ -97,6 +97,9 @@ func take_event(e: Dictionary, w):
 		"break": play("ko", 0.0, 1.5)
 		"launch":
 			if e.power > 130.0: play("swish", -2.0, 0.6)
+		"boom_small": play("heavy", -3.0, 1.0); play("swish", -3.0, 0.7)
+		"absorb": play("pick", -2.0, 1.9); play("swish", -8.0, 1.8)
+		"snap": play("guard", 1.0, 1.4); play("tap", 2.0, 0.9)
 		"charge": play("pick", -4.0, 1.5)
 		"streak", "burst": play("swish", -1.0, 1.8); play("light", -4.0, 1.7)
 		"fire": play("light" if e.shot == "dart" else "swish", -7.0, 1.9 if e.shot == "dart" else 1.2)

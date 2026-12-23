@@ -94,6 +94,11 @@ func think(w, f) -> Dictionary:
 			press |= Fighter.GUARD
 			stick = Vector2.ZERO
 			return out()
+	# A drawn bow, let go sooner or later.
+	if f.state == Fighter.ATTACK and f.move.get("script", "") == "longshot":
+		stick = Vector2(0, clampf(d.y / maxf(20.0, far), -1, 1))
+		if f.t <= f.move.chg and f.charge < 8 + level * 5 and far > 26: press |= Fighter.B
+		return out()
 	if not f.ground: return in_air(w, f, o, d, way, far)
 	if wait > 0:
 		wait -= 1
@@ -127,14 +132,14 @@ func think(w, f) -> Dictionary:
 		"rest": stick = Vector2.ZERO
 	return out()
 
-func reach(f) -> float: return {kite = 13.0, brick = 18.0, sable = 20.0, juno = 15.0}[f.kit.id] + 1.0
+func reach(f) -> float: return {kite = 13.0, brick = 18.0, sable = 20.0, juno = 15.0, pepper = 14.0, mako = 17.0, wren = 15.0, pip = 11.0}[f.kit.id] + 1.0
 
 func choose(f, _o, far: float, _d: Vector2):
 	left = 18 + luck.randi() % 40
 	var r := luck.randf()
 	plan = "near"
 	if level < 4 and r < 0.35: plan = "rest"
-	elif far > 60 and r < 0.35 and f.kit.id in ["kite", "juno"]: plan = "shoot"
+	elif far > 60 and r < {kite = 0.35, juno = 0.35, pepper = 0.30, wren = 0.60, pip = 0.40}.get(f.kit.id, 0.0): plan = "shoot"
 	elif far < 24 and r < 0.16: plan = "back"
 
 func act(f, what: String, way: float):

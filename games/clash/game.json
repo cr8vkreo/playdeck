@@ -1,10 +1,10 @@
 {
   "id": "clash",
-  "version": "0.3.0",
-  "build": 4,
+  "version": "0.4.0",
+  "build": 5,
   "title": "CR8V Clash",
   "genre": "PLATFORM FIGHTER",
   "players": "1 – 4 PLAYERS",
-  "notes": "A real roster screen. Carry your coin to a portrait with the hand, put the computer's coin where you like, pick colours and computer levels on the cards, then choose the stage from pictures. Another controller joins by pressing A. Works with a controller, the mouse, touch or the keyboard. Also: every aerial lands in the short time by itself.",
+  "notes": "Four new fighters, eight in all. Pepper throws a bouncing hot potato and eats a chilli to hit harder. Mako bites through shields and suplexes people out of the air. Wren draws an arrow you can aim and sets a snare. Pip has five extra jumps, a rocket fist you steer and a magnet that swallows shots. Everybody has their own moves, voice, colours and place on the roster.",
   "controls": "Left stick moves, A attacks, B specials, X or Y jumps, L1 or the triggers shield, R1 grabs, the right stick smashes. On keyboard: WASD, J attack, K special, Space jump, L shield, U grab, arrows smash. Esc pauses."
 }

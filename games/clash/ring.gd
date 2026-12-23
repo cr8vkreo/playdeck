@@ -222,12 +222,15 @@ func begin(training: bool):
 
 var playing: Array = []
 
-# The four of them in a row, before anything is pressed.
+# Four of them in a row, before anything is pressed. Each time another four.
+const CASTS := [["mako", "kite", "pip", "wren"], ["brick", "pepper", "juno", "sable"]]
+var cast_ := -1
 func to_title():
+	cast_ = (cast_ + 1) % CASTS.size()
 	mode = "title"
 	hud.t = 0.0
 	hud.banner = ""
-	build(["brick", "kite", "juno", "sable"].map(func (id): return {who = id, type = 1, seat = 0}), "apex", false, 99, 0)
+	build(CASTS[cast_].map(func (id): return {who = id, type = 1, seat = 0}), "apex", false, 99, 0)
 	for i in 4:
 		var f = world.fighters[i]
 		f.pos = Vector2([-31.0, -11.0, 11.0, 29.0][i], 0)

@@ -212,6 +212,7 @@ func strikes():
 				if a.struck.get(o.seat, -1) >= q.n or q.only == "ground" and not o.ground: continue
 				var how := touch(o, p[0], p[1], p[2])
 				if how == 0: continue
+				if how == 2 and q.has("through"): how = 1
 				a.struck[o.seat] = q.n
 				found.append([a, o, q, p[0], how])
 				break
@@ -256,8 +257,9 @@ func connect_hit(a, o, q: Dictionary, at: Vector2):
 		return
 	var way = 1 if o.pos.x > a.pos.x + 0.01 else -1 if o.pos.x < a.pos.x - 0.01 else a.face
 	o.take(d, q, way)
+	if q.has("drink"): a.percent = maxf(0.0, a.percent - q.drink)
 	if first and a.key != "": a.learn(a.key)
-	events.append({kind = "hit", at = at, power = d, seat = a.seat, on = o.seat, fx = q.fx, kb = o.kb, ang = q.ang, way = way, sweet = q.has("sweet")})
+	events.append({kind = "hit", at = at, power = d, seat = a.seat, on = o.seat, fx = "fire" if a.hot > 0 and q.fx == "hit" else q.fx, kb = o.kb, ang = q.ang, way = way, sweet = q.has("sweet")})
 
 func try_grab(a, reach: float):
 	var best = null
@@ -298,6 +300,8 @@ func fly_shots():
 		s.age += 1
 		s.old = s.at
 		if s.has("weight"): s.v.y = maxf(s.v.y - s.weight, -1.6)
+		if s.has("steer"):          # the one who sent it guides it, and it picks up speed
+			s.v = Vector2(move_toward(s.v.x, signf(s.v.x) * 4.6, 0.14), move_toward(s.v.y, fighters[s.owner].stick.y * 1.7, 0.18))
 		if s.has("home") and s.age > 26:
 			var back: Vector2 = fighters[s.owner].middle() - s.at
 			s.v = s.v.move_toward(back.normalized() * 3.4, 0.22)
@@ -306,9 +310,12 @@ func fly_shots():
 		s.at += s.v
 		for w in stage.solid:
 			if s.at.x > w[0] and s.at.x < w[1] and s.at.y < w[2] and s.at.y > w[3]:
-				if s.has("weight") and s.old.y >= w[2] - 0.5: s.at.y = w[2]; s.v.y = absf(s.v.y) * 0.45
+				if s.has("weight") and s.old.y >= w[2] - 0.5: s.at.y = w[2]; s.v.y = s.get("bounce", absf(s.v.y) * 0.45)
 				elif not s.has("home"): s.life = 0
 		s.life -= 1
+		if s.kind == "snare":
+			snare(s)
+			continue
 		if s.kind == "mine":
 			if s.life <= 0: burst(s); continue
 			for o in fighters:
@@ -316,6 +323,12 @@ func fly_shots():
 			continue
 		for o in fighters:
 			if s.life <= 0 or o.seat == s.owner or s.struck.has(o.seat) or o.state in [Fighter.DEAD, Fighter.REBIRTH]: continue
+			# Pip swallows it.
+			if o.magnetic() and s.at.distance_to(o.middle()) < 9.0 + s.r:
+				o.percent = maxf(0.0, o.percent - s.d * 1.5)
+				s.life = 0
+				events.append({kind = "absorb", at = s.at, power = s.d, seat = o.seat})
+				continue
 			# Kite's Burst and a perfect shield send it back.
 			if o.state == Fighter.ATTACK and o.key == "db" and o.kit.id == "kite" and o.t >= 4 and s.at.distance_to(o.middle()) < 9.0 + s.r:
 				turn(s, o, 1.2)
@@ -345,7 +358,22 @@ func fly_shots():
 					s.life = 0
 					events.append({kind = "clank", at = s.at, power = s.d, seat = o.seat})
 					break
+	for s in shots:
+		if s.at.y < stage.blast[2]: s.life = 0
+		if s.kind == "snare" and (s.life <= 0 or s.at.x <= stage.blast[0] or s.at.x >= stage.blast[1]): s.life = 0; fighters[s.from].traps = 0
 	shots = shots.filter(func (s): return s.life > 0 and s.at.x > stage.blast[0] and s.at.x < stage.blast[1])
+
+# Lies still until somebody steps in it.
+func snare(s: Dictionary):
+	if s.age < 24: return
+	for o in fighters:
+		if o.seat == s.owner or s.life <= 0 or not o.ground or touch(o, s.at, s.at, s.r) != 1: continue
+		s.life = 0
+		o.hit_by = s.owner
+		o.take(s.d, {base = s.base, grow = s.grow, ang = s.ang, fx = "zap"}, -o.face, 18)
+		o.stun += 14
+		events.append({kind = "snap", at = s.at, power = s.d, seat = s.owner})
+		events.append({kind = "hit", at = o.middle(), power = s.d, seat = s.owner, on = o.seat, fx = "slash", kb = o.kb, ang = s.ang, way = 1, sweet = false})
 
 func turn(s: Dictionary, o, more: float):
 	s.v.x = absf(s.v.x) * (1 if o.pos.x < s.at.x else -1) if s.v.x * o.face > 0 else -s.v.x
@@ -397,6 +425,7 @@ func ko(f):
 	f.hp = 60.0
 	f.stale = []
 	f.stored = 0
+	f.hot = 0
 	f.hit_by = -1
 	f.edge = -1
 	f.fast = false
@@ -412,7 +441,7 @@ func ko(f):
 # Everything that decides what happens next, as one number.
 func print_of() -> int:
 	var all := []
-	for f in fighters: all.append([f.pos, f.v, f.kv, f.state, f.t, f.percent, f.stocks, f.hitlag, f.stun, f.hp, f.face, f.jumps, f.stored])
+	for f in fighters: all.append([f.pos, f.v, f.kv, f.state, f.t, f.percent, f.stocks, f.hitlag, f.stun, f.hp, f.face, f.jumps, f.stored, f.hot, f.charge])
 	for s in shots: all.append([s.kind, s.at, s.v, s.life])
 	return hash(var_to_str(all))
 

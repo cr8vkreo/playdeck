@@ -64,7 +64,7 @@ def one(name):
 
 def main():
     want = sys.argv[1:] or list(figures.ALL); old = {}
-    if OUT.exists() and len(want) < 4:
+    if OUT.exists() and len(want) < len(figures.ALL):
         lines = OUT.read_text().split('\n'); m = json.loads(lines[0]); blob = zlib.decompress(base64.b64decode(lines[1])); old = {k: (m['who'][k], blob[m['who'][k]['from']:m['who'][k]['from'] + m['who'][k]['size']]) for k in m['who']}
     with ProcessPoolExecutor(2) as pool:
         for name, meta, blob, said in pool.map(one, want): old[name] = (meta, blob); print(said, flush=True)

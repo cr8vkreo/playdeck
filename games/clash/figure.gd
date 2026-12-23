@@ -65,7 +65,7 @@ static func lighter(a: Array) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	return m
 
-static func rest_hint(name: String) -> Vector3: return Vector3.UP if name.begins_with("toe") or name.begins_with("foot") else Vector3.BACK
+static func rest_hint(name: String) -> Vector3: return Vector3.UP if name.begins_with("toe") or name.begins_with("foot") or name.begins_with("rudder") else Vector3.BACK
 
 # Y runs along the bone, Z towards the hint.
 static func frame(y: Vector3, hint: Vector3) -> Basis:

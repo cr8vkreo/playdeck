@@ -56,7 +56,7 @@ static func mixed(a: Array, b: Array, k: float) -> Array:
 
 # ---- Which one now ---------------------------------------------------------
 func idle() -> Array:
-	var slow: float = {kite = 0.13, brick = 0.055, sable = 0.075, juno = 0.06}[id]
+	var slow: float = {kite = 0.13, brick = 0.055, sable = 0.075, juno = 0.06, pepper = 0.10, mako = 0.065, wren = 0.08, pip = 0.12}[id]
 	var w := sin(clock * slow)
 	var w2 := sin(clock * slow - 0.9)
 	match id:
@@ -67,6 +67,16 @@ func idle() -> Array:
 			return stand({HY: 0.365 + w * 0.007, LEAN: 0.22, BOW: 0.10 + 0.03 * w, TWIST: 0.05, AX: 0.27, AY: 0.42 + 0.016 * w2, BX: 0.06, BY: 0.40 + 0.016 * w2, CX: 0.17, DX: -0.17, AZ: 0.07, BZ: -0.05, EA: 0.55, EB: 0.55, FA: 0.55, FB: 0.55, HEAD: -0.12, CZ: 0.03, DZ: -0.03})
 		"sable":       # side on, blade forward, the other hand behind
 			return stand({HY: 0.452 + w * 0.006, LEAN: 0.02, TWIST: 0.55, HIPT: 0.45, AX: 0.25, AY: 0.60 + 0.012 * w2, BX: -0.13, BY: 0.50, BZ: -0.02, CX: 0.18, DX: -0.17, EA: 0.0, EB: 0.55, FB: 0.35, HEAD: -0.04, LOOK: 0.1})
+		"pepper":      # bouncing a little, mitts up, ready to serve
+			var beat := absf(sin(clock * 0.075))
+			return stand({HY: 0.408 + beat * 0.014, LEAN: 0.12, TWIST: 0.10 + 0.05 * w, AX: 0.23, AY: 0.60 + 0.014 * w2, BX: 0.10, BY: 0.62 - 0.012 * w2, CX: 0.15, DX: -0.14, AZ: 0.03, BZ: -0.02, EA: 0.35, EB: 0.35, FA: 0.35, FB: 0.35, TB: 0.2 + beat * 0.2, HEAD: 0.05 * w})
+		"mako":        # low and wide, hands open, looking for a grip
+			return stand({HX: 0.02 * sin(clock * 0.04), HY: 0.362 + w * 0.006, LEAN: 0.36, BOW: 0.06, TWIST: 0.10 * sin(clock * 0.04), AX: 0.30, AY: 0.50 + 0.022 * w2, BX: 0.20, BY: 0.54 - 0.022 * w2, AZ: 0.10, BZ: -0.10, CX: 0.18, DX: -0.17, EA: 0.75, EB: 0.75, FA: 0.35, FB: 0.35, PA: 0.3, PB: 0.3, HEAD: -0.30, CZ: 0.04, DZ: -0.04})
+		"wren":        # upright, one arm drawn back along the bow
+			return stand({HY: 0.438 + w * 0.006, LEAN: 0.03, TWIST: 0.45, HIPT: 0.3, AX: 0.25, AY: 0.57 + 0.012 * w2, BX: -0.02, BY: 0.60, CX: 0.15, DX: -0.13, EA: 0.25, EB: 0.85, FA: 0.7, FB: 0.8, TB: 0.25, HEAD: -0.03 + 0.04 * sin(clock * 0.03), LOOK: 0.1})
+		"pip":         # cannot stand still at all
+			var spring := absf(sin(clock * 0.10))
+			return stand({HY: 0.405 + spring * 0.030, LEAN: 0.05, TWIST: 0.12 * w, SIDE: 0.05 * sin(clock * 0.10), AX: 0.23, AY: 0.58 + 0.03 * spring, BX: -0.06, BY: 0.58 + 0.03 * (1.0 - spring), AZ: 0.08, BZ: -0.08, CX: 0.10, DX: -0.10, EA: 0.7, EB: 0.7, FA: 0.4, FB: 0.4, HEAD: 0.06 * w})
 	return stand({HY: 0.475 + w * 0.020, LEAN: 0.02, TWIST: -0.15, AX: 0.19, AY: 0.55 + 0.03 * w2, BX: -0.10, BY: 0.55 + 0.03 * w, AZ: 0.05, BZ: -0.10, CX: 0.03, CY: 0.055 + w * 0.014, DX: -0.09, DY: 0.10 + w2 * 0.014, EA: 0.35, EB: 0.35, FA: 0.25, FB: 0.25, PA: 0.4, PB: 0.4, SIDE: 0.03 * w2, HEAD: 0.04 * w})
 
 func want(clock_: int, walk_: float) -> Array:
@@ -74,7 +84,7 @@ func want(clock_: int, walk_: float) -> Array:
 	walk = walk_
 	cutting = false
 	if id == "sable": blade = steel()
-	if out_mode != "": return ending()
+	if out_mode != "": return ending() if id != "pip" else small(ending())
 	var p := idle()
 	var w := sin(clock * 0.09)
 	var k: float = clampf(f.t / float(maxi(1, f.lag)), 0.0, 1.0)
@@ -125,7 +135,18 @@ func want(clock_: int, walk_: float) -> Array:
 		F.CLASH, F.LETGO: p = stand({HX: -0.10, HY: 0.39, LEAN: -0.28, BOW: -0.1, AX: 0.02, AY: 0.82, BX: -0.24, BY: 0.70, CX: 0.18, DX: -0.24, FA: 0.3, FB: 0.3, EA: 0.7, EB: 0.7, HEAD: 0.2})
 		F.REBIRTH: p = taunt(0.5)
 		F.ATTACK: p = attack()
+	return p if id != "pip" else small(p)
+
+# Short legs, a big head: the same poses, lower down.
+func small(q: Array) -> Array:
+	var p := q.duplicate()
+	p[HY] = p[HY] * 0.80
+	for i in [AY, BY]: p[i] = p[i] * 0.80 if p[i] > 0.0 else p[i]
+	for i in [CX, DX]: p[i] *= 0.85
 	return p
+
+# The rocket fist is away.
+func handless() -> bool: return f.state == F.ATTACK and f.move.get("script", "") == "fist" and f.t > 14 and f.t < 42
 
 func airborne() -> Array:
 	var rise := clampf(f.v.y / 1.6, -1.0, 1.0)
@@ -140,6 +161,16 @@ func airborne() -> Array:
 		"juno":
 			up = stand({HY: 0.46, LEAN: 0.05, BOW: -0.12, AX: 0.16, AY: 0.90, BX: -0.22, BY: 0.50, CX: 0.02, CY: 0.05, DX: -0.10, DY: 0.13, EA: 0.4, EB: 0.7, FA: 0.1, FB: 0.1, TA: 0.4, TB: 0.6, HEAD: -0.3})
 			down = stand({HY: 0.46, LEAN: 0.05, AX: 0.27, AY: 0.74 + 0.03 * sin(clock * 0.12), BX: -0.27, BY: 0.74 - 0.03 * sin(clock * 0.12), CX: 0.04, CY: 0.05, DX: -0.09, DY: 0.15, EA: 0.8, EB: 0.8, AZ: 0.10, BZ: -0.10, FA: 0.1, FB: 0.1, TA: 0.4, TB: 0.6})
+			top = down
+		"mako":
+			up = stand({HY: 0.41, LEAN: 0.12, BOW: -0.10, AX: 0.24, AY: 0.92, BX: -0.20, BY: 0.88, CX: 0.14, CY: 0.16, DX: -0.12, DY: 0.05, EA: 0.7, EB: 0.7, FA: 0.2, FB: 0.2, HEAD: -0.25})
+			down = stand({HY: 0.41, LEAN: 0.30, AX: 0.36, AY: 0.72, BX: -0.26, BY: 0.74, CX: 0.15, CY: 0.09, DX: -0.16, DY: 0.12, EA: 0.9, EB: 0.9, AZ: 0.12, BZ: -0.12, FA: 0.2, FB: 0.2, HEAD: -0.15})
+		"wren":        # arms out: the cape does the rest
+			down = stand({HY: 0.45, LEAN: 0.22, BOW: -0.10, AX: 0.36, AY: 0.80 + 0.012 * sin(clock * 0.2), BX: -0.36, BY: 0.80 + 0.012 * sin(clock * 0.2), CX: 0.02, CY: 0.07, DX: -0.14, DY: 0.15, EA: 0.9, EB: 0.9, AZ: 0.12, BZ: -0.12, FA: 0.1, FB: 0.1, TA: 0.6, TB: 0.6, HEAD: -0.10})
+		"pip":
+			var kick := sin(clock * 0.45) * 0.05
+			up = stand({HY: 0.46, LEAN: 0.0, AX: 0.20, AY: 1.05, BX: -0.20, BY: 1.05, CX: 0.08, CY: 0.05 + kick, DX: -0.08, DY: 0.05 - kick, EA: 0.8, EB: 0.8, FA: 0.2, FB: 0.2, AZ: 0.08, BZ: -0.08, HEAD: -0.15})
+			down = stand({HY: 0.46, LEAN: 0.05, AX: 0.30, AY: 0.82 + kick, BX: -0.30, BY: 0.82 - kick, CX: 0.10, CY: 0.06 + kick, DX: -0.10, DY: 0.06 - kick, EA: 0.9, EB: 0.9, FA: 0.1, FB: 0.1, AZ: 0.08, BZ: -0.08})
 			top = down
 		"sable":
 			up[AY] = 0.70; up[AX] = 0.24; up[BY] = 0.52
@@ -201,6 +232,14 @@ func stride(p: Array, speed: float) -> Array:
 			q[HY] -= 0.045; q[LEAN] = 0.34 if run else 0.18
 			q[AY] -= 0.08; q[BY] -= 0.08; q[EA] = 0.6; q[EB] = 0.6; q[AZ] = 0.06; q[BZ] = -0.06
 			q[SIDE] = c * 0.10
+		"mako":              # head down, fin up
+			q[HY] -= 0.035; q[AY] -= 0.05; q[BY] -= 0.05; q[EA] = 0.7; q[EB] = 0.7; q[AZ] = 0.08; q[BZ] = -0.08; q[SIDE] = c * 0.07
+			if run: q[LEAN] = 0.62; q[HEAD] = -0.55; q[AX] = 0.22 - 0.12 * s; q[BX] = 0.16 + 0.12 * s; q[FA] = 0.2; q[FB] = 0.2
+		"wren":
+			if run: q[LEAN] = 0.48; q[HEAD] = -0.42; q[AX] = -0.20 - 0.05 * s; q[AY] = 0.64 + 0.03 * c; q[BX] = -0.26 + 0.05 * s; q[BY] = 0.62 - 0.03 * c; q[EA] = 0.8; q[EB] = 0.8; q[AZ] = 0.14; q[BZ] = -0.14; q[FA] = 0.1; q[FB] = 0.1
+		"pip":
+			q[SIDE] = c * 0.12; q[HY] += 0.02 * absf(c); q[EA] = 0.7; q[EB] = 0.7; q[AZ] = 0.08; q[BZ] = -0.08
+			if run: q[LEAN] = 0.30; q[AX] = -0.24; q[AY] = 0.72 + 0.03 * s; q[BX] = -0.26; q[BY] = 0.72 - 0.03 * s; q[FA] = 0.1; q[FB] = 0.1
 		"sable":
 			q[AZ] = 0.0
 			if run: q[AX] = -0.20 - 0.04 * s; q[AY] = 0.47 + 0.02 * c; q[EA] = 0.5; q[LEAN] = 0.42; q[HEAD] = -0.4; q[TWIST] = -0.35 - 0.25 * s
@@ -222,6 +261,17 @@ func taunt(k: float) -> Array:
 			p = stand({HY: 0.355, LEAN: 0.02, BOW: -0.10, TWIST: -0.6, AX: 0.22 - hit * 0.06, AY: 0.62, AZ: 0.10 - hit * 0.12, BX: 0.20 - hit * 0.02, BY: 0.62, BZ: -0.02 + hit * 0.06, EA: 0.9, EB: 0.9, CX: 0.18, DX: -0.18, HEAD: 0.0, FA: 1.0, FB: 1.0})
 		"sable":     # a salute
 			p = stand({HY: 0.46, LEAN: -0.05, BOW: -0.08, TWIST: 0.15, HIPT: 0.3, AX: 0.13, AY: 0.76, AZ: -0.02, BX: -0.11, BY: 0.50, BZ: 0.0, EA: 0.2, EB: 0.8, CX: 0.10, DX: -0.10, HEAD: 0.10})
+		"pepper":    # a kiss for the cook
+			var out := smoothstep(0.35, 0.60, k)
+			p = stand({HY: 0.415, LEAN: -0.02, BOW: -0.06, TWIST: 0.2 + 0.3 * out, AX: lerpf(0.10, 0.40, out), AY: lerpf(0.80, 0.86, out), AZ: -0.02, BX: -0.10, BY: 0.47, EA: 0.7, EB: 1.0, FA: 1.0 - out, FB: 0.6, PA: 0.6, CX: 0.10, DX: -0.12, HEAD: -0.10 * out})
+		"mako":      # jaws, with both arms
+			var snap := pow(absf(sin(clock * 0.16)), 4.0)
+			p = stand({HY: 0.36, LEAN: 0.18, TWIST: 0.0, AX: 0.42, AY: 0.92 - 0.24 * snap, AZ: -0.02, BX: 0.42, BY: 0.44 + 0.18 * snap, BZ: 0.04, EA: 0.5, EB: 0.5, FA: 0.35, FB: 0.35, CX: 0.18, DX: -0.18, HEAD: -0.15})
+		"wren":      # a bow, wings out
+			var low := sin(smoothstep(0.1, 0.9, k) * PI)
+			p = stand({HY: 0.425, LEAN: 0.55 * low, BOW: 0.15 * low, TWIST: 0.2, AX: 0.30, AY: 0.62 - 0.10 * low, AZ: 0.06, BX: -0.34, BY: 0.66 + 0.14 * low, BZ: -0.08, EA: 0.5, EB: 0.9, FA: 0.1, FB: 0.1, CX: 0.14, DX: -0.16, HEAD: 0.2 * low, TB: 0.3})
+		"pip":       # short circuits for joy
+			p = stand({HY: 0.44 + 0.05 * absf(w), LEAN: 0.0, AX: 0.22, AY: 1.02 + 0.05 * w, BX: -0.22, BY: 1.02 - 0.05 * w, EA: 0.9, EB: 0.9, FA: 0.0, FB: 0.0, AZ: 0.06, BZ: -0.06, CX: 0.08, CY: 0.05 * maxf(0.0, w), DX: -0.08, DY: 0.05 * maxf(0.0, -w), HEAD: 0.15 * w, YAW: TAU * smoothstep(0.1, 0.9, k) if f.state == F.TAUNT else 0.0})
 		_:           # a twirl in the air
 			p = stand({HY: 0.52 + 0.03 * w, LEAN: 0.0, BOW: -0.15, AX: 0.20, AY: 0.98, BX: -0.24, BY: 0.70, CX: 0.02, CY: 0.05, DX: -0.10, DY: 0.22, EA: 0.7, EB: 0.8, FA: 0.1, FB: 0.0, PA: 0.8, TA: 0.6, TB: 0.6, HEAD: -0.2, YAW: TAU * smoothstep(0.1, 0.6, k) if f.state == F.TAUNT else 0.0})
 	return mixed(idle(), p, in_) if in_ < 1.0 else p
@@ -236,6 +286,12 @@ func ending() -> Array:
 			return stand({HY: 0.43 + 0.07 * j, LEAN: 0.0, BOW: -0.14, TWIST: -0.3, AX: 0.13, AY: 1.06 + 0.05 * j, BX: 0.10, BY: 0.60, CX: 0.10, CY: 0.09 * j, DX: -0.10, DY: 0.05 * j, FA: 1.0, HEAD: -0.2, EA: 0.3, EB: 0.7, TA: 0.7, TB: 0.7})
 		"brick": return stand({HY: 0.36 + 0.006 * w, LEAN: -0.04, BOW: -0.14 + 0.03 * w, TWIST: -1.1, HIPT: -0.8, AX: 0.13, AY: 0.98 + 0.015 * w, AZ: 0.17, BX: 0.10, BY: 0.98 + 0.015 * w, BZ: -0.17, CX: 0.15, DX: -0.15, EA: 1.0, EB: 1.0, FA: 1.0, FB: 1.0, CZ: 0.06, DZ: -0.06, HEAD: -0.1})
 		"sable": return stand({HY: 0.455 + 0.005 * w, LEAN: -0.04, BOW: -0.06, TWIST: 0.2, HIPT: 0.3, AX: 0.33, AY: 0.60, BX: -0.10, BY: 0.51, BZ: 0.02, EB: 0.9, CX: 0.12, DX: -0.12, HEAD: 0.05 + 0.03 * w})
+		"pepper": return stand({HY: 0.415 + 0.012 * absf(w), LEAN: -0.04, BOW: -0.08, TWIST: -0.7, HIPT: -0.5, AX: 0.20, AY: 0.99 + 0.02 * w, AZ: 0.10, BX: -0.10, BY: 0.48, BZ: -0.06, EA: 0.7, EB: 1.0, FA: 0.6, FB: 0.6, CX: 0.10, DX: -0.12, HEAD: 0.06 * w})
+		"mako": return stand({HY: 0.355 + 0.006 * w, LEAN: 0.06, BOW: -0.10, TWIST: -0.9, HIPT: -0.7, AX: 0.20, AY: 0.58 + 0.01 * w, AZ: 0.20, BX: 0.16, BY: 0.58 + 0.01 * w, BZ: -0.20, EA: 1.0, EB: 1.0, FA: 1.0, FB: 1.0, CX: 0.15, DX: -0.15, CZ: 0.06, DZ: -0.06, HEAD: -0.12})
+		"wren": return stand({HY: 0.445 + 0.005 * w, LEAN: -0.05, BOW: -0.08, TWIST: -0.5, HIPT: -0.4, AX: 0.34, AY: 0.84 + 0.02 * w, AZ: 0.10, BX: -0.34, BY: 0.84 + 0.02 * w, BZ: -0.10, EA: 0.9, EB: 0.9, FA: 0.1, FB: 0.1, CX: 0.08, DX: -0.10, HEAD: -0.08})
+		"pip":
+			var hop := absf(sin(clock * 0.11))
+			return stand({HY: 0.43 + 0.09 * hop, LEAN: 0.0, TWIST: -0.6, AX: 0.20, AY: 1.04 + 0.05 * hop, BX: -0.20, BY: 1.04 + 0.05 * hop, AZ: 0.08, BZ: -0.08, CX: 0.10, CY: 0.10 * hop, DX: -0.10, DY: 0.07 * hop, EA: 0.9, EB: 0.9, FA: 0.0, FB: 0.0, HEAD: 0.08 * w})
 	return stand({HY: 0.53 + 0.03 * w, LEAN: 0.0, BOW: -0.12, SIDE: 0.12, TWIST: -0.8, AX: 0.14, AY: 0.86, AZ: 0.10, BX: -0.20, BY: 0.62, CX: 0.02, CY: 0.07, DX: -0.06, DY: 0.24, FA: 0.1, FB: 0.2, EA: 0.9, EB: 0.9, PA: -0.8, TA: 0.6, TB: 0.7, HEAD: 0.05 * w})
 
 func thrown() -> Array:
@@ -245,7 +301,7 @@ func thrown() -> Array:
 	var a := stand({LEAN: 0.15, TWIST: -0.5, HX: -0.04, AX: 0.34, AY: 0.62, BX: 0.32, BY: 0.60, CX: 0.18, DX: -0.20})
 	var b := stand({HX: 0.10, LEAN: 0.42, TWIST: 1.1, HIPT: 0.6, AX: 0.60, AY: 0.70, BX: 0.44, BY: 0.62, CX: 0.24, DX: -0.24, TB: 1.0, FA: 0.1, FB: 0.1})
 	match f.key:
-		"bthrow":
+		"bthrow", "suplex":
 			a = stand({LEAN: 0.10, BOW: -0.1, TWIST: 0.0, HY: 0.37, AX: 0.34, AY: 0.74, BX: 0.32, BY: 0.70, CX: 0.18, DX: -0.20})
 			b = stand({HX: -0.08, HY: 0.36, LEAN: -0.75, BOW: -0.35, AX: -0.46, AY: 0.80, BX: -0.46, BY: 0.76, CX: 0.22, DX: -0.20, HEAD: -0.6, FA: 0.1, FB: 0.1})
 		"uthrow":
@@ -341,7 +397,27 @@ const OWN := {
 		dair = [[8, {LEAN: -0.2, AX: 0.02, AY: 1.06, TWIST: -0.8}], [16, {HY: 0.48, ROLL: -0.35, FA: 0.0}], [24, {HY: 0.48, ROLL: -0.35, FA: 0.0}]],
 		fair = [[6, {FA: 0.0}], [15, {FA: 0.0}], [30, {FA: 0.0}]],
 		dsmash = [[5, {HY: 0.42, CY: 0.2, AY: 0.86, BY: 0.80}], [9, {YAW: 0.0, AX: -0.1, AY: 0.76, BX: 0.16, BY: 0.80, HY: 0.33, LEAN: -0.25}], [17, {AX: 0.2, AY: 0.80, BX: 0.1, BY: 0.76, HY: 0.33, LEAN: 0.25}]]},
-	sable = {}}
+	sable = {},
+	pepper = {
+		fsmash = [[8, {HX: -0.08, HY: 0.36, TWIST: -1.4, HIPT: -0.7, AX: -0.34, AY: 0.66, LEAN: -0.22}], [14, {HX: 0.13, HY: 0.37, LEAN: 0.42, TWIST: 1.4, FA: 0.1}], [22, {HX: 0.13, HY: 0.37, LEAN: 0.46, FA: 0.1}]],
+		usmash = [[5, {HY: 0.30, AX: 0.26, AY: 0.30, BX: 0.10, BY: 0.30, LEAN: 0.22}], [10, {HY: 0.47, AX: 0.16, AY: 1.16, BX: 0.02, BY: 1.16, BOW: -0.18, FA: 0.1, FB: 0.1, TA: 0.8, TB: 0.8}], [18, {HY: 0.45, AX: 0.08, AY: 1.14, BX: -0.04, BY: 1.14, FA: 0.1, FB: 0.1, TA: 0.5, TB: 0.5}]],
+		fair = [[8, {AX: -0.16, AY: 1.08, LEAN: -0.30, BOW: -0.22, TWIST: -0.8}], [14, {LEAN: 0.15}], [19, {LEAN: 0.62, AX: 0.46, AY: 0.22}], [26, {LEAN: 0.70, AX: 0.38, AY: 0.16}]],
+		dair = [[5, {HY: 0.50, CY: 0.22, DY: 0.22, AY: 0.80, BY: 0.80}], [9, {LEAN: 0.0, AX: 0.42, AY: 0.60, BX: -0.42, BY: 0.60, CX: 0.03, CY: 0.0, DX: -0.03, DY: 0.05, TA: 0.9, TB: 0.9}], [28, {LEAN: 0.0, AX: 0.42, AY: 0.60, BX: -0.42, BY: 0.60, CX: 0.03, CY: 0.0, DX: -0.03, DY: 0.05, TA: 0.9, TB: 0.9}]]},
+	mako = {
+		fsmash = [[10, {HX: -0.08, HY: 0.33, LEAN: -0.25, AX: 0.02, AY: 0.98, BX: 0.02, BY: 0.40, FA: 0.2, FB: 0.2}], [18, {HX: 0.16, HY: 0.35, LEAN: 0.45, AX: 0.62, AY: 0.74, BX: 0.62, BY: 0.62, FA: 0.8, FB: 0.8}], [28, {HX: 0.16, HY: 0.35, LEAN: 0.48, AX: 0.58, AY: 0.70, BX: 0.58, BY: 0.60, FA: 0.8, FB: 0.8}]],
+		dash = [[6, {HY: 0.32, LEAN: 0.40}], [9, {HY: 0.20, LEAN: 1.35, BOW: -0.15, AX: 0.62, AY: 0.30, BX: 0.58, BY: 0.26, CX: -0.38, CY: 0.06, DX: -0.46, DY: 0.12, HEAD: -0.9, FA: 0.0, FB: 0.0}], [26, {HY: 0.16, LEAN: 1.42, BOW: -0.15, AX: 0.60, AY: 0.22, BX: 0.56, BY: 0.18, CX: -0.38, CY: 0.04, DX: -0.46, DY: 0.08, HEAD: -0.9, FA: 0.0, FB: 0.0}]],
+		fair = [[7, {AX: 0.02, AY: 1.10, BX: -0.04, BY: 1.08, LEAN: -0.30, BOW: -0.22}], [13, {LEAN: 0.40, AX: 0.50, AY: 0.70, BX: 0.48, BY: 0.58, FA: 0.6, FB: 0.6}], [22, {LEAN: 0.50, AX: 0.44, AY: 0.40, BX: 0.42, BY: 0.36}]],
+		nair = [[4, {AX: 0.10, AY: 0.62, BX: 0.02, BY: 0.60, CY: 0.18, DY: 0.18}], [7, {HY: 0.42, LEAN: 1.25, BOW: -0.25, AX: 0.46, AY: 0.62, BX: 0.40, BY: 0.56, CX: -0.34, CY: 0.36, DX: -0.40, DY: 0.32, HEAD: -0.7, FA: 0.1, FB: 0.1}], [28, {HY: 0.42, LEAN: 1.30, BOW: -0.25, AX: 0.46, AY: 0.58, BX: 0.40, BY: 0.52, CX: -0.34, CY: 0.34, DX: -0.40, DY: 0.30, HEAD: -0.7, FA: 0.1, FB: 0.1}]],
+		dair = [[8, {HY: 0.50, CX: 0.12, CY: 0.30, DX: 0.02, DY: 0.28, AX: 0.20, AY: 0.98, BX: -0.20, BY: 0.98, LEAN: -0.10}], [15, {HY: 0.32, LEAN: 1.45, BOW: -0.10, AX: 0.50, AY: 0.42, BX: 0.10, BY: 0.38, AZ: 0.25, BZ: -0.25, CX: -0.40, CY: 0.28, DX: -0.44, DY: 0.32, HEAD: -0.8, FA: 0.0, FB: 0.0}], [30, {HY: 0.32, LEAN: 1.45, BOW: -0.10, AX: 0.50, AY: 0.42, BX: 0.10, BY: 0.38, AZ: 0.25, BZ: -0.25, CX: -0.40, CY: 0.28, DX: -0.44, DY: 0.32, HEAD: -0.8, FA: 0.0, FB: 0.0}]]},
+	wren = {
+		fsmash = [[8, {HX: -0.05, TWIST: 0.9, AX: 0.34, AY: 0.66, BX: 0.16, BY: 0.66, LEAN: -0.10}], [14, {TWIST: 1.0, AX: 0.40, AY: 0.66, BX: -0.24, BY: 0.70, LEAN: -0.12, EB: 1.0}], [16, {HX: 0.06, TWIST: 0.8, AX: 0.54, AY: 0.64, BX: -0.34, BY: 0.72, LEAN: 0.10, EB: 1.0, FB: 0.0}], [26, {HX: 0.05, TWIST: 0.8, AX: 0.52, AY: 0.66, BX: -0.34, BY: 0.70, LEAN: 0.05, EB: 1.0, FB: 0.0}]],
+		usmash = [[6, {HY: 0.31, LEAN: 0.15, AX: 0.30, AY: 0.40, BX: -0.30, BY: 0.40, EA: 0.9, EB: 0.9}], [12, {HY: 0.46, BOW: -0.15, AX: 0.18, AY: 1.10, BX: -0.18, BY: 1.10, FA: 0.0, FB: 0.0, TA: 0.6, TB: 0.6}], [20, {HY: 0.48, BOW: -0.15, AX: 0.10, AY: 1.16, BX: -0.10, BY: 1.16, FA: 0.0, FB: 0.0, TA: 0.8, TB: 0.8}]],
+		dsmash = [[4, {HY: 0.34, CY: 0.10, DY: 0.08}], [8, {HY: 0.205, CX: 0.60, CY: 0.04, DX: -0.60, DY: 0.04, LEAN: 0.05, TWIST: 0.0, AX: 0.34, AY: 0.74, BX: -0.34, BY: 0.74, EA: 0.9, EB: 0.9}], [16, {HY: 0.205, CX: 0.58, CY: 0.04, DX: -0.58, DY: 0.04, LEAN: 0.05, TWIST: 0.0, AX: 0.34, AY: 0.74, BX: -0.34, BY: 0.74, EA: 0.9, EB: 0.9}]],
+		dair = [[6, {HY: 0.48, CY: 0.20, DY: 0.18, AX: 0.10, AY: 0.70, BX: 0.04, BY: 0.70}], [11, {ROLL: 0.0, LEAN: 0.70, AX: 0.20, AY: 0.06, BX: 0.10, BY: 0.06, CX: -0.14, CY: 0.34, DX: -0.22, DY: 0.38, FA: 0.7, FB: 0.7, HEAD: -0.2}], [24, {ROLL: 0.0, LEAN: 0.70, AX: 0.20, AY: 0.06, BX: 0.10, BY: 0.06, CX: -0.14, CY: 0.34, DX: -0.22, DY: 0.38, FA: 0.7, FB: 0.7, HEAD: -0.2}]]},
+	pip = {
+		nair = [[3, {HY: 0.40, CY: 0.18, DY: 0.18, AX: 0.10, AY: 0.60, BX: -0.02, BY: 0.60, BOW: 0.2}], [6, {AX: 0.50, AY: 0.86, BX: -0.50, BY: 0.86, CX: 0.26, CY: 0.04, DX: -0.26, DY: 0.04, LEAN: 0.0, TWIST: 0.0, FA: 0.0, FB: 0.0, EA: 0.9, EB: 0.9}], [24, {AX: 0.50, AY: 0.82, BX: -0.50, BY: 0.82, CX: 0.24, CY: 0.05, DX: -0.24, DY: 0.05, LEAN: 0.0, TWIST: 0.0, FA: 0.0, FB: 0.0, EA: 0.9, EB: 0.9}]],
+		dash = [[5, {HY: 0.36, LEAN: 0.95, BOW: 0.1, AX: -0.30, AY: 0.70, BX: -0.34, BY: 0.64, CX: -0.10, CY: 0.05, DX: -0.34, DY: 0.10, HEAD: -0.2}], [20, {HY: 0.34, LEAN: 1.05, BOW: 0.1, AX: -0.30, AY: 0.66, BX: -0.34, BY: 0.60, CX: -0.10, CY: 0.04, DX: -0.34, DY: 0.08, HEAD: -0.2}]],
+		dsmash = [[4, {HY: 0.36, AX: 0.10, AY: 0.60, BX: -0.02, BY: 0.60}], [8, {HY: 0.36, AX: 0.54, AY: 0.60, BX: -0.54, BY: 0.60, LEAN: 0.0, TWIST: 0.0, EA: 0.9, EB: 0.9}], [28, {HY: 0.36, AX: 0.54, AY: 0.60, BX: -0.54, BY: 0.60, LEAN: 0.0, TWIST: 0.0, EA: 0.9, EB: 0.9}]]}}
 
 # The frames of a move as a list of [frame, pose, how it gets there].
 func track() -> Array:
@@ -457,6 +533,8 @@ func attack() -> Array:
 	var special := script_pose()
 	if not special.is_empty():
 		cutting = f.move.get("script", "") in ["breaker", "cuts", "rising"]
+		var end: float = f.move.len
+		if f.move.script in ["toss", "sizzle", "chilli", "longshot", "swoop", "spark", "fist", "magnet"] and f.t > end - 13.0: return mixed(special, idle_shape(), smoothstep(end - 13.0, end, f.t))
 		return special
 	if f.move.hits.is_empty(): return idle()
 	var keys := track()
@@ -512,6 +590,75 @@ func script_pose() -> Array:
 			return mixed(stand({LEAN: -0.24, TWIST: -0.5, AX: -0.10, AY: 0.62, BX: -0.12, BY: 0.60, FA: 0.1, FB: 0.1, CY: 0.05, DY: 0.08}), stand({HX: 0.08, LEAN: 0.32, AX: 0.52, AY: 0.62, BX: 0.48, BY: 0.60, FA: 0.0, FB: 0.0, CX: 0.10, CY: 0.05, DX: -0.26, DY: 0.14}), smoothstep(8.0, 12.0, f.t))
 		"ring": return mixed(stand({TWIST: -1.4, HIPT: -0.6, AX: -0.34, AY: 0.76, BX: 0.24, BY: 0.70, LEAN: -0.12, CY: 0.05, DY: 0.08}), stand({TWIST: 1.4, HIPT: 0.6, HX: 0.06, AX: 0.54, AY: 0.64, BX: -0.24, BY: 0.60, LEAN: 0.28, FA: 0.0, CX: 0.12, CY: 0.05, DX: -0.26, DY: 0.14}), smoothstep(10.0, 14.0, f.t))
 		"mine": return mixed(stand({CY: 0.05, DY: 0.08, AX: 0.14, AY: 0.70, BX: 0.10, BY: 0.70}), stand({HY: 0.36, LEAN: 0.40, AX: 0.24, AY: 0.26, BX: 0.18, BY: 0.28, FA: 0.0, FB: 0.0, CY: 0.03, DY: 0.06}), smoothstep(2.0, 7.0, f.t) * (1.0 - smoothstep(18.0, 34.0, f.t)))
+		"toss":        # under the arm, like at a fair
+			var back := stand({TWIST: -0.9, HIPT: -0.4, AX: -0.26, AY: 0.42, BX: 0.24, BY: 0.64, LEAN: -0.06, HY: 0.38})
+			var away := stand({HX: 0.05, TWIST: 1.0, HIPT: 0.4, AX: 0.46, AY: 0.72, BX: -0.20, BY: 0.56, LEAN: 0.20, FA: 0.0, TB: 0.7})
+			return stand(fly, mixed(back, away, smoothstep(8.0, 14.0, f.t)))
+		"sizzle":
+			if f.t < 9: return stand(fly, stand({HX: -0.06, HY: 0.35, LEAN: 0.10, TWIST: -1.1, AX: -0.20, AY: 0.60, BX: 0.10, BY: 0.60}))
+			if f.t < 33: return stand(fly, stand({HX: 0.04, HY: 0.38, LEAN: 0.14, TWIST: 0.0, AX: 0.50, AY: 0.60, BX: -0.50, BY: 0.60, CX: 0.12, DX: -0.10, CY: 0.03, EA: 0.8, EB: 0.8, FA: 0.1, FB: 0.1, TA: 0.6, TB: 0.6}))
+			return stand(fly, stand({HX: 0.08, HY: 0.36, LEAN: 0.34, TWIST: 0.5, AX: 0.46, AY: 0.60, BX: -0.30, BY: 0.70, EA: 0.7, EB: 0.7, CX: 0.24, DX: -0.22, TB: 0.8, FA: 0.1, FB: 0.1}))
+		"geyser":
+			if f.t < 6: return stand({HY: 0.29, LEAN: 0.32, AX: 0.20, AY: 0.18, BX: -0.10, BY: 0.20, FA: 0.0, FB: 0.0, HEAD: -0.3})
+			return stand({HY: 0.46, LEAN: 0.05, BOW: -0.18, TWIST: 0.7, AX: 0.12, AY: 1.14, BX: -0.26, BY: 0.36, CX: 0.10, CY: 0.18, DX: -0.06, DY: 0.0, FA: 0.1, FB: 0.0, HEAD: -0.45, TA: 0.6, TB: 0.9})
+		"chilli":      # up, in, and then it arrives
+			var hold := stand({HY: 0.41, LEAN: -0.12, BOW: -0.10, TWIST: 0.2, AX: 0.10, AY: 0.98, BX: -0.08, BY: 0.50, EB: 1.0, HEAD: -0.55, FA: 0.8})
+			var bite := stand({HY: 0.40, LEAN: 0.06, TWIST: 0.2, AX: 0.13, AY: 0.79, AZ: -0.04, BX: -0.08, BY: 0.50, EA: 0.7, EB: 1.0, HEAD: 0.10, FA: 1.0})
+			var fire := stand({HX: 0.02, HY: 0.38, LEAN: -0.10, BOW: -0.22, AX: 0.34, AY: 0.52, BX: -0.34, BY: 0.52, EA: 0.8, EB: 0.8, FA: 1.0, FB: 1.0, HEAD: -0.45, CX: 0.18, DX: -0.18})
+			if f.t < 14: return stand(fly, mixed(idle_shape(), hold, smoothstep(0.0, 9.0, f.t)))
+			if f.t < 28: return stand(fly, mixed(hold, bite, smoothstep(14.0, 19.0, f.t)))
+			return stand(fly, mixed(bite, fire, smoothstep(28.0, 32.0, f.t)))
+		"chomp":
+			var gape := stand({HX: -0.05, HY: 0.36, LEAN: 0.05, BOW: -0.10, AX: 0.26, AY: 1.02, BX: 0.26, BY: 0.36, EA: 0.6, EB: 0.6, FA: 0.35, FB: 0.35, CX: 0.20, DX: -0.20, HEAD: -0.2})
+			var shut := stand({HX: 0.12, HY: 0.36, LEAN: 0.42, BOW: 0.10, AX: 0.50, AY: 0.68, BX: 0.50, BY: 0.60, EA: 0.6, EB: 0.6, FA: 0.8, FB: 0.8, CX: 0.24, DX: -0.22, TB: 0.8, HEAD: -0.1})
+			return stand(fly, mixed(mixed(idle_shape(), gape, smoothstep(0.0, 6.0, f.t)), shut, smoothstep(8.0, 11.0, f.t)) if f.t < 28 else mixed(shut, idle_shape(), smoothstep(28.0, 44.0, f.t)))
+		"suplex":
+			if f.t < 10: return stand(fly, stand({HX: -0.08, HY: 0.30, LEAN: 0.45, AX: 0.10, AY: 0.42, BX: 0.02, BY: 0.40, FA: 0.2, FB: 0.2, HEAD: -0.4, DX: -0.24, TB: 0.8}))
+			return stand({HY: 0.42, LEAN: 0.85, BOW: -0.05, AX: 0.56, AY: 0.72, BX: 0.52, BY: 0.64, AZ: 0.10, BZ: -0.10, EA: 0.7, EB: 0.7, FA: 0.1, FB: 0.1, CX: -0.10, CY: 0.14, DX: -0.34, DY: 0.18, HEAD: -0.6, TA: 0.7, TB: 0.7})
+		"breach":
+			if f.t < 9: return stand({HY: 0.25, LEAN: 0.35, AX: 0.10, AY: 0.30, BX: 0.02, BY: 0.30, HEAD: -0.5})
+			if f.step_no == 1: return stand({HY: 0.36, LEAN: 1.45, BOW: -0.18, AX: 0.40, AY: 0.50, BX: 0.10, BY: 0.48, AZ: 0.30, BZ: -0.30, CX: -0.42, CY: 0.34, DX: -0.46, DY: 0.30, HEAD: -0.8, FA: 0.0, FB: 0.0, EA: 0.9, EB: 0.9})
+			return stand({HY: 0.47, LEAN: 0.0, BOW: -0.18, AX: 0.05, AY: 1.18, BX: -0.03, BY: 1.18, CX: 0.02, CY: 0.0, DX: -0.05, DY: 0.05, HEAD: -0.5, FA: 0.0, FB: 0.0, TA: 1.0, TB: 1.0, YAW: f.t * 0.22 if f.t < 26 else 0.0})
+		"undertow":
+			var sweep := sin(clock * 0.30)
+			if f.t < 34: return stand(fly, stand({HY: 0.33 + 0.01 * sweep, LEAN: 0.12, BOW: 0.05, TWIST: 0.25 * sweep, AX: 0.42 - 0.14 * absf(sweep), AY: 0.44 + 0.10 * sweep, BX: -0.42 + 0.14 * absf(sweep), BY: 0.44 - 0.10 * sweep, AZ: 0.06, BZ: -0.06, EA: 0.7, EB: 0.7, FA: 0.2, FB: 0.2, CX: 0.20, DX: -0.20, HEAD: -0.1}))
+			var slap := stand({HY: 0.27, LEAN: 0.30, BOW: 0.15, AX: 0.44, AY: 0.24, BX: -0.40, BY: 0.24, EA: 0.8, EB: 0.8, FA: 0.0, FB: 0.0, CX: 0.21, DX: -0.21, HEAD: -0.25})
+			return stand(fly, mixed(slap, idle_shape(), smoothstep(44.0, 62.0, f.t)))
+		"longshot":    # the far hand draws the string along the near arm
+			var k2: float = clampf(f.charge / 54.0, 0.0, 1.0) if f.t <= 11 else 0.0
+			var up_: float = f.aim if f.t > 9 else clampf(f.stick.y, -1.0, 1.0) * 0.7
+			var arm := Vector2(0.44, 0.0).rotated(up_)
+			var pull := Vector2(0.10 - 0.22 * smoothstep(3.0, 9.0, f.t) - 0.10 * k2, 0.02).rotated(up_)
+			var q := stand({HX: -0.02, HY: 0.415 - 0.02 * k2, LEAN: -0.06 - 0.25 * up_, TWIST: 0.95, HIPT: 0.4, AX: 0.02 + arm.x, AY: 0.68 + arm.y, BX: 0.06 + pull.x, BY: 0.70 + pull.y, EA: 0.2, EB: 1.0, FA: 0.9, FB: 0.9, CX: 0.19, DX: -0.19, HEAD: -0.3 * up_, LOOK: 0.1})
+			if f.t >= 12: q[BX] -= 0.10; q[FB] = 0.0; q[HX] = -0.05
+			return stand(fly, q)
+		"swoop":
+			if f.t < 9: return stand({HX: -0.04, HY: 0.36, LEAN: 0.30, AX: 0.20, AY: 1.00, BX: -0.24, BY: 1.00, EA: 0.9, EB: 0.9, FA: 0.1, FB: 0.1, AZ: 0.1, BZ: -0.1, HEAD: -0.3})
+			return stand({HY: 0.42, LEAN: 1.20, BOW: -0.12, AX: 0.22, AY: 0.74, AZ: 0.34, BX: 0.10, BY: 0.74, BZ: -0.34, EA: 0.9, EB: 0.9, FA: 0.0, FB: 0.0, CX: -0.36, CY: 0.30, DX: -0.42, DY: 0.26, TA: 0.9, TB: 0.9, HEAD: -0.75})
+		"updraft":
+			var beat: float = f.t - (8 if f.t < 26 else 26)
+			var flap := smoothstep(-6.0, -1.0, beat) if beat < 0 else 1.0 - smoothstep(0.0, 7.0, beat)
+			if beat > 9.0 and f.t < 26: flap = smoothstep(9.0, 16.0, beat)
+			return stand({HY: 0.45, LEAN: 0.14, BOW: -0.12, AX: 0.40 - 0.08 * flap, AY: lerpf(0.52, 1.06, flap), BX: -0.40 + 0.08 * flap, BY: lerpf(0.52, 1.06, flap), AZ: 0.16, BZ: -0.16, EA: 0.95, EB: 0.95, FA: 0.0, FB: 0.0, CX: 0.02, CY: 0.05 + 0.08 * flap, DX: -0.12, DY: 0.10 + 0.08 * flap, TA: 0.8, TB: 0.8, HEAD: -0.25})
+		"snare": return stand(fly, mixed(stand({AX: 0.14, AY: 0.70, BX: 0.10, BY: 0.68}), stand({HY: 0.27, LEAN: 0.62, AX: 0.32, AY: 0.12, BX: 0.10, BY: 0.34, FA: 0.1, HEAD: -0.4, CX: 0.18, DX: -0.20, TB: 0.8}), smoothstep(2.0, 8.0, f.t) * (1.0 - smoothstep(16.0, 32.0, f.t))))
+		"spark":
+			var hold2 := stand({HY: 0.42, LEAN: -0.10, AX: 0.06, AY: 1.10, BX: -0.04, BY: 1.10, FA: 0.0, FB: 0.0, HEAD: -0.3})
+			var drop := stand({HX: 0.05, HY: 0.36, LEAN: 0.42, AX: 0.42, AY: 0.42, BX: 0.36, BY: 0.40, FA: 0.0, FB: 0.0, TB: 0.6})
+			return stand(fly, mixed(hold2, drop, smoothstep(8.0, 13.0, f.t)))
+		"fist":
+			var load_ := stand({HX: -0.05, TWIST: -1.0, HIPT: -0.4, AX: -0.18, AY: 0.66, BX: 0.22, BY: 0.70, LEAN: -0.15})
+			var fired := stand({HX: 0.03, TWIST: 1.0, HIPT: 0.4, AX: 0.50, AY: 0.66, BX: -0.20, BY: 0.62, LEAN: 0.12, EB: 0.7, HEAD: -0.05})
+			var p3 := mixed(load_, fired, smoothstep(10.0, 14.0, f.t))
+			p3[HX] -= 0.10 * exp(-absf(f.t - 16.0) * 0.4)
+			return stand(fly, p3)
+		"booster":
+			if f.t < 8: return stand({HY: 0.31, LEAN: 0.15, AX: 0.14, AY: 0.50, BX: -0.10, BY: 0.50, HEAD: -0.3})
+			var fast_ := stand({HY: 0.46, LEAN: 0.0, AX: 0.06, AY: 1.16, BX: -0.18, BY: 0.52, FA: 1.0, FB: 1.0, CX: 0.04, CY: 0.0, DX: -0.06, DY: 0.05, TA: 1.0, TB: 1.0, HEAD: -0.2})
+			fast_[ROLL] = clampf(-f.v.x * f.face * 0.32, -1.2, 1.2) if f.t < 40 else 0.0
+			return fast_
+		"magnet":
+			var hum := 0.012 * sin(clock * 0.9)
+			return stand(fly, stand({HY: 0.40 + hum, LEAN: 0.0, BOW: -0.12, AX: 0.42, AY: 0.86 + hum, BX: -0.42, BY: 0.86 - hum, EA: 0.9, EB: 0.9, FA: 0.0, FB: 0.0, CX: 0.17, DX: -0.17, HEAD: -0.2}))
 		"blink": return tucked() if f.t < 14 else stand({HY: 0.46, BOW: -0.2, AX: 0.40, AY: 0.80, BX: -0.40, BY: 0.80, CX: 0.05, CY: 0.04, DX: -0.10, DY: 0.18, FA: 0.0, FB: 0.0, EA: 0.8, EB: 0.8, TA: 0.6, TB: 0.6})
 	return []
 
@@ -529,6 +676,7 @@ func steel() -> Vector3:
 
 func whirl() -> float:
 	if f.state == F.ATTACK:
+		if f.move.get("script", "") == "sizzle": return clampf(f.t - 8, 0, 25) / 25.0 * TAU * 3.0
 		if f.move.get("script", "") == "cyclone" and f.t > 4 and f.t < 60: return f.t * 0.62
 		if f.move.get("twirl", false) and f.t < 26: return f.t * 0.72
 	return 0.0

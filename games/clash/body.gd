@@ -13,16 +13,26 @@ const COATS := {
 	kite = [["ffbe1f", "e8412b", "262b45", "eda878"], ["2fc9bb", "1b5fd0", "20304c", "8a5636"], ["ff5f9e", "6a2bd0", "2c2347", "f0c4a0"], ["9ae03a", "2f8f3a", "24382c", "c98a5e"]],
 	brick = [["f26a1b", "8d95a3", "39405a", "b0713f"], ["2f6fe0", "9aa4b5", "3a3f50", "e0a77c"], ["c23a3a", "74706c", "3a3434", "6b4128"], ["57b03a", "8c8f80", "3a4632", "d9a075"]],
 	sable = [["5b3fd0", "e8365a", "241f3d", "dba47c"], ["128f8c", "f2b93a", "14282e", "6e4630"], ["d9d4ea", "c4304a", "3a3550", "f2cbb0"], ["2f2f3a", "ff7424", "17171f", "b87850"]],
-	juno = [["ff74b8", "f7eefb", "6a35c8", "8c5638"], ["5cc4ff", "eef8ff", "2b52c0", "f0bf98"], ["ffc94a", "fff8e2", "d0561f", "5f3a28"], ["9be86a", "f2ffea", "1f8a62", "e3aa80"]]}
+	juno = [["ff74b8", "f7eefb", "6a35c8", "8c5638"], ["5cc4ff", "eef8ff", "2b52c0", "f0bf98"], ["ffc94a", "fff8e2", "d0561f", "5f3a28"], ["9be86a", "f2ffea", "1f8a62", "e3aa80"]],
+	pepper = [["e8352e", "ffb52e", "33405e", "7a4a30"], ["2f9e5a", "ff8a3a", "4a3a2e", "f0c09a"], ["2f7fe0", "ffd84a", "2a2f45", "c58a5c"], ["f0782a", "7a3fd0", "3a2f3a", "5a3626"]],
+	mako = [["4a7f9e", "ff6a3a", "1f3246", "d59a70"], ["6a6f86", "e8c12e", "2b2436", "6b4430"], ["2fb0a0", "e8357a", "173a44", "f0c4a2"], ["8a4a5e", "4ad0d8", "2e1c2c", "a8704a"]],
+	wren = [["2f8f6a", "e9dcc0", "5a4632", "c98f66"], ["b8433a", "f0e4cc", "3a2c34", "7a4e34"], ["3a5fc0", "e4e8f4", "2c3350", "f2cbb0"], ["d89a2a", "f4ead2", "5a3320", "5f3c2a"]],
+	pip = [["ffd23a", "ff7a2a", "2d3350", "bff4ff"], ["5ad0ff", "ffffff", "2a3a6a", "ffe9b8"], ["ff7ab0", "fff0a8", "4a2a5a", "d8ffe6"], ["b8e84a", "4a5a6a", "20303a", "ffdcec"]]}
 # White, hair, metal or glass, leather, lamp.
 const REST := {
 	kite = ["f4f2f8", "3a1f18", "8fe6ff", "1c1c28", "ffffff"], brick = ["e9e4da", "45281a", "ffc82a", "6b4326", "ffffff"],
-	sable = ["ffffff", "e6e2f6", "ffcb52", "120f1c", "ffffff"], juno = ["ffffff", "30183f", "ffd84a", "2a1a3a", "7dfff0"]}
+	sable = ["ffffff", "e6e2f6", "ffcb52", "120f1c", "ffffff"], juno = ["ffffff", "30183f", "ffd84a", "2a1a3a", "7dfff0"],
+	pepper = ["f8f4ee", "2a1512", "d9dee8", "4a3028", "ffffff"], mako = ["f6f7fa", "2b1a16", "ffcb52", "241c26", "ffffff"],
+	wren = ["fbf7ec", "6a3420", "f2b53a", "5b3d28", "ffffff"], pip = ["ffffff", "2d3350", "cfd8e8", "2d3350", "5affe8"]}
 const FACES := {
 	kite = {iris = "2f9e6a", hair = "2a1510", lash = 0.35, eye = Vector4(0.225, 0.42, 0.092, 0.122), brow = Vector4(0.225, 0.245, 0.120, 0.030), smile = 0.7, blush = 0.35},
 	brick = {iris = "5a3a22", hair = "45281a", lash = 0.0, eye = Vector4(0.215, 0.44, 0.078, 0.078), brow = Vector4(0.215, 0.325, 0.140, 0.046), mouth = Vector3(0.75, 0.11, 0.014), mad = 0.35, smile = 0.0},
 	sable = {iris = "c0304e", hair = "8f88b8", lash = 1.0, eye = Vector4(0.225, 0.42, 0.098, 0.098), brow = Vector4(0.230, 0.285, 0.115, 0.019), tilt = 0.22, smile = 0.15, mouth = Vector3(0.745, 0.070, 0.012)},
-	juno = {iris = "8a4be8", hair = "30183f", lash = 0.9, eye = Vector4(0.230, 0.43, 0.098, 0.142), brow = Vector4(0.230, 0.225, 0.095, 0.020), smile = 0.9, blush = 0.8, mouth = Vector3(0.735, 0.075, 0.014)}}
+	juno = {iris = "8a4be8", hair = "30183f", lash = 0.9, eye = Vector4(0.230, 0.43, 0.098, 0.142), brow = Vector4(0.230, 0.225, 0.095, 0.020), smile = 0.9, blush = 0.8, mouth = Vector3(0.735, 0.075, 0.014)},
+	pepper = {iris = "b8641e", hair = "2a1512", lash = 0.8, eye = Vector4(0.225, 0.42, 0.094, 0.112), brow = Vector4(0.225, 0.262, 0.115, 0.026), smile = 0.9, blush = 0.45, mouth = Vector3(0.740, 0.098, 0.015)},
+	mako = {iris = "3a6f8a", hair = "2b1a16", lash = 0.0, eye = Vector4(0.215, 0.44, 0.080, 0.076), brow = Vector4(0.215, 0.335, 0.135, 0.038), tilt = 0.10, mouth = Vector3(0.745, 0.120, 0.016), mad = 0.3, smile = 0.6},
+	wren = {iris = "2f8f8a", hair = "4a2416", lash = 0.6, eye = Vector4(0.225, 0.425, 0.096, 0.104), brow = Vector4(0.228, 0.290, 0.112, 0.021), tilt = 0.16, smile = 0.4, blush = 0.4, mouth = Vector3(0.745, 0.070, 0.013)},
+	pip = {iris = "1f7fe0", hair = "2d3350", lash = 0.0, eye = Vector4(0.215, 0.42, 0.080, 0.150), brow = Vector4(0.215, 0.185, 0.070, 0.020), smile = 1.0, blush = 0.8, mouth = Vector3(0.690, 0.080, 0.016)}}
 var f
 var id := ""
 var H := 14.0
@@ -351,6 +361,7 @@ func draw_body(at: Vector3, frozen: bool):
 		var limb := "hf" if near else "hb"
 		var hot: String = striking()
 		if hot in [limb, "both"]: big = 1.28 if id != "brick" else 1.16
+		if near and poses.handless(): big = 0.02
 		var i_h: int = I["hand" + s]
 		mats[i_h] = Transform3D(b_hand.scaled_local(Vector3.ONE * H * big), w_ha) * fig.rest[i_h]
 		var curl: float = pose[P.FA] if near else pose[P.FB]
@@ -436,9 +447,10 @@ func hang(frozen: bool):
 			s.new = false
 		s.at[0] = home[0]
 		if not frozen:
-			var coat: bool = s.name.begins_with("tail")
+			var coat: bool = s.name.begins_with("tail") or s.name.begins_with("cape")
 			var stiff := 0.10 if coat else 0.03 if s.name.begins_with("scarf") else 0.05
 			var weight := 0.030 if coat else 0.010 if s.name.begins_with("scarf") else 0.034
+			if s.name.begins_with("aerial"): stiff = 0.30; weight = 0.0
 			for i in range(1, n + 1):
 				var p: Vector3 = s.at[i]
 				var v: Vector3 = (p - s.old[i]) * 0.86
@@ -464,7 +476,7 @@ func hang(frozen: bool):
 		for i in n:
 			var b: int = s.first + i
 			var y: Vector3 = (s.at[i + 1] - s.at[i]).normalized()
-			mats[b] = Transform3D(Figure.frame(y, m.basis.z.normalized() if absf(y.dot(m.basis.z.normalized())) < 0.95 else m.basis.y.normalized()).scaled_local(Vector3.ONE * H), s.at[i]) * fig.rest[b]
+			mats[b] = Transform3D(Figure.frame(y, m.basis.z.normalized() if absf(y.dot(m.basis.z.normalized())) < 0.95 and not s.name.begins_with("rudder") else m.basis.y.normalized()).scaled_local(Vector3.ONE * H), s.at[i]) * fig.rest[b]
 			if s.name.begins_with("scarf"):
 				# Ribbons lie flat: their rest runs backwards, up is up.
 				var rb := frame_flat(y)

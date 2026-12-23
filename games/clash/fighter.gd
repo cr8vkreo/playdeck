@@ -58,6 +58,8 @@ var hit_by := -1
 var combo := 0
 var armor_hit := false
 var used_side := false
+var hot := 0                 # frames a chilli still burns
+var traps := 0
 var note := ""               # the last technique, for training
 var guard_at := 99
 
@@ -152,6 +154,7 @@ func step(p: Dictionary):
 		return
 	if safe > 0: safe -= 1
 	if edge_wait > 0: edge_wait -= 1
+	if hot > 0: hot -= 1
 	if not state in [SHIELD, BLOCKED]: hp = minf(60.0, hp + 0.07)
 	act()
 	t += 1
@@ -706,7 +709,7 @@ func tick():
 				var o = holds
 				holds = null
 				o.held_by = null
-				o.ground = true
+				o.ground = ground
 				var way := face
 				o.enter(HURT)
 				say("throw", move.d)
@@ -719,7 +722,7 @@ func tick():
 				o.launch = {ang = move.ang, way = way}
 				o.pos.y = maxf(o.pos.y, pos.y)
 				o.fly()
-			if t >= move.len: enter(IDLE)
+			if t >= move.len: enter(IDLE if ground else AIR)
 		HURT:
 			if t >= stun:
 				stun = 0
@@ -811,7 +814,7 @@ func carry(k: float):
 	var at := Vector2(face * (kit.w + o.kit.w + 1.0), 1.0)
 	if state == THROW:
 		match key:
-			"bthrow": at = Vector2(cos(k * PI) * at.x, 1.0 + sin(k * PI) * kit.h * 0.9)
+			"bthrow", "suplex": at = Vector2(cos(k * PI) * at.x, 1.0 + sin(k * PI) * kit.h * 0.9)
 			"uthrow": at = Vector2(at.x * (1.0 - k), 1.0 + k * kit.h)
 			"dthrow": at = Vector2(at.x, 0.0)
 			_: at.x -= face * 3.0 * sin(k * PI)
@@ -884,7 +887,7 @@ func learn(name: String):
 	if stale.size() > 9: stale.pop_back()
 
 func power(q: Dictionary) -> float:
-	return q.d * (1.0 + 0.3671 * charge / 60.0 if move.has("chg") and not move.has("script") else 1.0) * staled(key)
+	return q.d * (1.0 + 0.3671 * charge / 60.0 if move.has("chg") and not move.has("script") else 1.0) * staled(key) * (1.25 if hot > 0 else 1.0)
 
 # ---- Specials --------------------------------------------------------------
 func do_dart():
@@ -1084,6 +1087,165 @@ func do_blink():
 	elif t < 30: v = dir * 4.1
 	elif t == 30: v = dir * 0.6; say("appear")
 
+func do_toss():
+	if t == move.fire:
+		world.shoot(self, {kind = "potato", at = Vector2(7, kit.h * 0.6), v = Vector2(2.1, 0.5), r = 1.9, d = 6.0, base = 22, grow = 40, ang = 65, life = 100, weight = 0.09, bounce = 1.25})
+		say("shot", 0.2)
+
+func do_sizzle():
+	if t < 9: slow(kit.stop); return
+	if t == 9:
+		# In the air it only carries once.
+		step_no = 1 if ground or not used_side else 2
+		if not ground: used_side = true
+		say("streak")
+	if t <= 31:
+		# Whoever it has got, it stays with.
+		v.x = face * (1.05 if landed else 2.3 if step_no == 1 else 0.8)
+		if not ground and step_no == 1: v.y = maxf(v.y, -0.15)
+	elif t == 32: v.x = face * 0.9
+
+func do_geyser():
+	if t < 6: v *= 0.6
+	elif t == 6:
+		ground = false
+		plat = -1
+		if absf(stick.x) > 0.5: face = int(signf(stick.x))
+		v = Vector2(stick.x * 1.2, 3.5)
+		say("streak")
+	elif t < 26: v.y = minf(v.y + 0.06, 2.55 if landed else 3.6)       # the steam pushes on
+	elif t == 26: v.y *= 0.8
+
+func do_chilli():
+	if t == move.fire:
+		hot = 600
+		call_out("HOT!")
+		say("power")
+
+func do_chomp():
+	if ground and t == 7: v.x = face * 1.5
+
+func do_suplex():
+	if t < 10:
+		slow(kit.stop)
+		if not ground: v.y = maxf(v.y, -0.6)
+		return
+	if t == 10:
+		if not ground and used_side: v.x = face * 1.2
+		else: v = Vector2(face * 2.5, 1.5); ground = false; plat = -1
+		used_side = true
+		say("swing", 1.4)
+	if t > 28: v.x = move_toward(v.x, face * 0.6, 0.12)
+	if t <= 28:
+		world.try_grab(self, 9.0)
+		if state != HOLD: return
+		var o = holds
+		enter(THROW)
+		holds = o
+		key = "suplex"
+		move = kit.moves.suplex
+		v = Vector2(face * 0.4, 1.9)
+		ground = false
+		plat = -1
+		o.ground = false
+
+func do_breach():
+	if t < 9: v *= 0.7
+	elif t == 9:
+		ground = false
+		plat = -1
+		v = Vector2(stick.x * 1.3, 4.6)
+		say("streak")
+	elif t > 22 and step_no == 0 and stick.y <= -0.55:
+		step_no = 1
+		move = move.duplicate()
+		move.hits = [Moves.h(t + 6, 300, 15, 290, 30, 85, [[2, 2, 5.4], [0, 7, 4.6]], "body", {fx = "heavy", n = 1})]
+		move.len = 300
+		v = Vector2(v.x * 0.4, 0.8)
+		say("charge")
+	elif step_no == 1:
+		v.y = -4.0 if t >= move.hits[0].a else maxf(v.y, 0.0)
+		if pos.y < -40: enter(HELPLESS)
+	elif t > 46 and step_no == 0 and v.y < 0.0: over()
+
+func do_undertow():
+	if t == 6: say("charge")
+	if not ground: v.y = maxf(v.y, -0.5)
+	if t < 6 or t > 34: return
+	for o in world.fighters:
+		if o == self or o.safe > 0 or o.held_by or o.state in [DEAD, REBIRTH, LEDGE, CLIMB]: continue
+		var way: Vector2 = pos - o.pos
+		if absf(way.x) < 46.0 and absf(way.x) > 8.0 and absf(way.y) < 22.0: o.slide(Vector2(signf(way.x) * 0.95, 0))
+
+func do_longshot():
+	if not ground: v.y = maxf(v.y, -0.7)
+	if t == move.chg and charge < 54 and held & B:
+		charging = true
+		charge += 1
+		if charge == 54: say("charge")
+		t -= 1
+		if ground: slow(kit.stop)
+		return
+	if t == move.chg: aim = clampf(stick.y, -1, 1) * 0.7 if absf(stick.y) > 0.2 else 0.0
+	if t == move.fire:
+		var k := charge / 54.0
+		var way := Vector2.RIGHT.rotated(aim)
+		world.shoot(self, {kind = "arrow", at = Vector2(3, kit.h * 0.62) + way * 5.0, v = way * (3.0 + 3.4 * k), r = 1.2, d = 4.0 + 12.0 * k, base = 12.0 + 24.0 * k, grow = 45.0 + 40.0 * k, ang = 361, life = 62})
+		v.x -= face * k * 0.6
+		say("shot", k)
+
+func do_swoop():
+	if t < 9: v *= 0.75
+	elif t == 9:
+		step_no = 1 if ground or not used_side else 2
+		if not ground: used_side = true
+		say("streak")
+	if t >= 9 and t <= 28:
+		var k := (t - 9) / 19.0
+		v.x = face * (2.9 if step_no == 1 else 1.4)
+		if not ground: v.y = lerpf(-1.5, 1.9 if step_no == 1 else 0.0, k)
+	elif t == 29: v *= 0.6
+
+func do_updraft():
+	if t < 8: v *= 0.7
+	elif t == 8 or t == 26:
+		ground = false
+		plat = -1
+		v = Vector2(stick.x * kit.air, 3.0 if t == 8 else 2.7)
+		say("jump2")
+
+func do_snare():
+	if t == move.fire and traps == 0:
+		traps = 1
+		world.shoot(self, {kind = "snare", at = Vector2(4, 2), v = Vector2(0.3, 0.3), r = 2.6, d = 6.0, base = 58, grow = 12, ang = 90, life = 720, weight = 0.09})
+		say("drop")
+
+func do_spark():
+	if t == move.fire: world.shoot(self, {kind = "spark", at = Vector2(6, kit.h * 0.4), v = Vector2(2.3, -0.4), r = 1.9, d = 6.0, base = 18, grow = 45, ang = 72, life = 84, weight = 0.10, bounce = 0.0}); say("shot", 0.1)
+
+func do_fist():
+	if t == move.fire: world.shoot(self, {kind = "fist", at = Vector2(8, kit.h * 0.5), v = Vector2(1.0, 0), r = 2.3, d = 11.0, base = 30, grow = 78, ang = 361, life = 48, steer = true}); say("shot", 0.6)
+
+func do_booster():
+	if t == 2: say("charge")
+	if t < 8: v *= 0.7
+	elif t == 8:
+		ground = false
+		plat = -1
+		v = Vector2(stick.x * 1.4, 2.8)
+		say("boom_small")
+	elif t <= 38:
+		var way := stick.normalized() if stick.length() > 0.3 else Vector2(0, 1)
+		way.y = maxf(way.y, 0.1)
+		v = v.move_toward(way.normalized() * 2.7, 0.22)
+
+func magnetic() -> bool: return state == ATTACK and move.get("script", "") == "magnet" and t >= 4 and t <= 22
+
+func do_magnet():
+	if t == 1: say("burst"); v.x *= 0.5
+	if not ground: v.y = maxf(v.y, -0.55)
+	if t == 20 and held & B: t = 12
+
 # ---- Moving ----------------------------------------------------------------
 func physics():
 	if kv != Vector2.ZERO:
@@ -1092,7 +1254,7 @@ func physics():
 	if ground: return
 	air_time += 1
 	var name: String = move.get("script", "") if state == ATTACK else ""
-	var steer := state in [AIR, TUMBLE, ATTACK, HELPLESS] and not (name in ["streak", "comet", "blink", "ram", "quake"])
+	var steer := state in [AIR, TUMBLE, ATTACK, HELPLESS] and not (name in ["streak", "comet", "blink", "ram", "quake", "sizzle", "swoop", "booster", "suplex"])
 	if steer:
 		var top: float = kit.air * (0.75 if state == HELPLESS else 1.0)
 		if absf(stick.x) >= TILT:
@@ -1101,7 +1263,7 @@ func physics():
 			else: v.x = move_toward(v.x, want, kit.air_stop)
 		else: v.x = move_toward(v.x, 0.0, kit.air_stop)
 	if state == DODGE and t < 30 or state == WALLED: return
-	if name == "comet" and t <= 72 or name == "blink" and t >= 14 and t < 31 or name == "streak" and t >= 18 and t <= 22 or name == "quake": return
+	if name == "comet" and t <= 72 or name == "blink" and t >= 14 and t < 31 or name == "streak" and t >= 18 and t <= 22 or name == "quake" or name == "swoop" and t >= 9 and t <= 28 or name == "booster" and t >= 8 and t <= 38: return
 	if state in [AIR, ATTACK, HELPLESS] and not fast and v.y <= 0.0 and tapped_down() and name == "":
 		fast = true
 		v.y = -kit.fast
@@ -1121,7 +1283,7 @@ func travel():
 		if ground:
 			if not world.stands(self):
 				# These stop at the end of the floor, everything else goes over it.
-				if state in [ROLL, ATTACK, GRAB, GETUP, TECH, SPOT, THROW, HOLD, CLIMB, DIZZY, TAUNT, DOWN] and not (state == ATTACK and move.get("script", "") in ["streak", "ram"]):
+				if state in [ROLL, ATTACK, GRAB, GETUP, TECH, SPOT, THROW, HOLD, CLIMB, DIZZY, TAUNT, DOWN] and not (state == ATTACK and move.get("script", "") in ["streak", "ram", "sizzle", "swoop", "suplex"]):
 					pos = from
 					v.x = 0
 					kv.x = 0
@@ -1181,6 +1343,7 @@ func touch_down():
 			enter(LAND, 10)
 			say("skid")
 		HELPLESS: enter(LAND, helpless_lag); say("land")
+		HOLD, THROW: say("land")
 		BROKEN:
 			enter(DIZZY, int(490 - minf(percent, 400.0)))
 			say("land")
@@ -1190,7 +1353,7 @@ func touch_down():
 				step_no = 0
 				t = 19
 				say("quake")
-			elif name == "comet" and t <= 72 or name == "streak" and t <= 22 or name in ["ram", "cyclone", "haymaker", "orb", "cuts", "breaker", "dart", "burst", "ring", "mine", "answer", "blink"]:
+			elif name == "comet" and t <= 72 or name == "streak" and t <= 22 or name in ["ram", "cyclone", "haymaker", "orb", "cuts", "breaker", "dart", "burst", "ring", "mine", "answer", "blink", "toss", "sizzle", "chilli", "chomp", "undertow", "longshot", "snare", "spark", "fist", "magnet"] or name == "swoop" and t <= 28:
 				if name == "comet": enter(LAND, move.land); say("land")
 				elif name in ["dart"]: enter(LAND, 4)
 			elif move.has("land"):
@@ -1198,6 +1361,7 @@ func touch_down():
 				if move.has("auto") and (t < move.auto[0] or t > move.auto[1]): n = kit.land
 				# Every aerial lands in half its time, with nothing to press.
 				elif move.has("auto"): n = int(n / 2.0)
+				if name == "suplex": v.x *= 0.4
 				enter(LAND, n)
 				say("land")
 			else: enter(LAND, kit.land)
