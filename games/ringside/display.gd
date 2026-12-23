@@ -1,6 +1,8 @@
 extends Control
 
 const E=preload("edition.gd")
+const U=preload("ui.gd")
+const P=preload("portraits.gd")
 var scene
 var trailing := [100.0,100.0]
 var view_note := 0
@@ -12,29 +14,24 @@ func _ready():
 	scene = get_parent().get_parent()
 	mouse_filter = MOUSE_FILTER_IGNORE
 
-func caption(x,y,w,value,size,color=Color.WHITE,alignment=HORIZONTAL_ALIGNMENT_CENTER):
-	draw_string(ThemeDB.fallback_font,Vector2(x,y),value,alignment,w,size,color)
-
-# Bare knuckle row: wound chips for each arm and the ribs, plus focus.
-func bare_status(f,x:int,i:int):
-	var labels:=["L ARM","RIBS","R ARM"]
+# Bare knuckle: wounds to each arm and the ribs, and focus.
+func bare_status(f,x:float,i:int,k:float,lean:float):
 	var levels:=[f.wounds[0],f.ribs,f.wounds[1]]
-	var chips:=x+24+(0 if i==0 else 212)
-	var meter:=x+24+(208 if i==0 else 0)
-	var tones:=[Color("2b3a50"),Color("e08a2c"),Color("e0302c")]
-	for k in 3:
-		var cx:=chips+k*66
-		draw_rect(Rect2(cx,708,60,16),tones[levels[k]])
-		caption(cx,721,60,labels[k],11,Color.WHITE if levels[k] else Color("8c9ab0"))
-	draw_rect(Rect2(meter,712,196,9),Color("283548"))
-	var w:float=196.0*f.focus
-	var glow:=Color("ffe9a8") if f.focus>=1.0 else Color("c99a3a")
-	if f.focus>=1.0: glow=glow.lerp(Color.WHITE,0.5+0.5*sin(scene.frame*0.3))
-	draw_rect(Rect2(meter+i*(196-w),712,w,9),glow)
-	caption(meter,721,196,"FOCUS",11,Color.WHITE)
+	var tones:=[Color(1,1,1,0.13*k),Color(Color("e08a2c"),k),Color(Color("e0302c"),k)]
+	var glow:Color=U.GOLD if f.focus<1.0 else U.GOLD.lerp(Color.WHITE,0.5+0.5*sin(scene.frame*0.3))
+	bar(x,62,8,1.0,i,Color(0,0,0,0.6*k),lean)
+	bar(x,62,8,f.focus,i,Color(glow,k),lean)
+	for n in 3:
+		var at:=x+n*92 if i==0 else x+LONG-(3-n)*92
+		U.slab(self,Rect2(at,78,84,20),tones[levels[n]],lean*0.6)
+		U.text(self,at,94,["LEFT ARM","RIBS","RIGHT ARM"][n],14,Color(1,1,1,(1.0 if levels[n] else 0.55)*k),U.bold(),HORIZONTAL_ALIGNMENT_CENTER,86)
+	U.text(self,x+(300 if i==0 else 0),94,"FOCUS",14,Color(glow,k),U.wide(),HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT,LONG-300)
 
 # The referee's count, and a balance dial for every player who is down.
-func count_card(ink:Color,gold:Color,dim:Color):
+func count_card():
+	var ink:=Color(U.NIGHT,0.9)
+	var gold:=U.GOLD
+	var dim:=U.PALE
 	var downed:=[]
 	var number:=0
 	for i in 2:
@@ -44,17 +41,16 @@ func count_card(ink:Color,gold:Color,dim:Color):
 			if not f.got_up: number=maxi(number,f.count())
 	if downed.is_empty(): return
 	var who:String=scene.corner_name(downed[0])+" IS DOWN" if downed.size()==1 else "DOUBLE KNOCKDOWN"
-	draw_rect(Rect2(400,24,480,58),ink)
-	draw_rect(Rect2(400,24,480,4),gold)
-	caption(400,63,480,who,26)
+	U.veil(self,Rect2(0,0,1280,240),Color(0,0,0,0.6),Color(0,0,0,0))
+	U.title(self,0,70,who,46,Color.WHITE,1280,HORIZONTAL_ALIGNMENT_CENTER)
+	U.slab(self,Rect2(600,84,80,4),gold,0.4)
 	var climbing:=true
 	for i in downed: climbing=climbing and [scene.a,scene.b][i].got_up>0
-	if climbing: caption(0,180,1280,"UP!",96,gold)
+	if climbing: U.title(self,0,210,"UP!",120,gold,1280,HORIZONTAL_ALIGNMENT_CENTER)
 	elif number>0:
 		var beat:float=float((scene.a.down_age-scene.Fighter.FALL_TICKS)%scene.Fighter.BEAT)/scene.Fighter.BEAT
 		var tall:=int(lerpf(150,112,smoothstep(0,0.3,beat)))
-		caption(4,214,1280,str(number),tall,Color(0,0,0,0.55))
-		caption(0,210,1280,str(number),tall,Color("ff5a4d") if number>=8 else Color.WHITE)
+		U.title(self,0,236,str(number),tall,U.RED if number>=8 else Color.WHITE,1280,HORIZONTAL_ALIGNMENT_CENTER)
 	for i in downed:
 		var f=[scene.a,scene.b][i]
 		var human:bool=i==0 or scene.mode==2
@@ -62,9 +58,9 @@ func count_card(ink:Color,gold:Color,dim:Color):
 		if human: balance_dial(f,Vector2(1072 if (i==0)==(downed.size()==1) else 208,540),i,ink,gold,dim)
 		elif downed.size()==1:
 			draw_rect(Rect2(440,700,400,40),ink)
-			draw_rect(Rect2(456,724,368,6),Color("283548"))
+			draw_rect(Rect2(456,724,368,6),U.LINE)
 			draw_rect(Rect2(456,724,368*f.rise,6),gold)
-			caption(440,718,400,scene.corner_name(i)+" IS TRYING TO GET UP",13,dim)
+			U.text(self,440,718,scene.corner_name(i)+" is trying to get up",17,dim,null,HORIZONTAL_ALIGNMENT_CENTER,400)
 
 func balance_dial(f,c:Vector2,corner:int,ink:Color,gold:Color,dim:Color):
 	var size_px:=104.0
@@ -72,7 +68,7 @@ func balance_dial(f,c:Vector2,corner:int,ink:Color,gold:Color,dim:Color):
 	var inside:bool=f.tip.length()<f.CIRCLE[f.difficulty()]
 	var waiting:bool=f.down_age<f.FALL_TICKS
 	draw_circle(c,size_px+22,ink)
-	draw_arc(c,size_px+13,0,TAU,72,Color("283548"),10,true)
+	draw_arc(c,size_px+13,0,TAU,72,U.LINE,10,true)
 	if f.rise>0: draw_arc(c,size_px+13,-PI/2,-PI/2+TAU*f.rise,72,gold,10,true)
 	draw_circle(c,size_px,Color("33161c"))
 	draw_circle(c,safe,Color("2f8f5b") if inside else Color("235c42"))
@@ -84,9 +80,9 @@ func balance_dial(f,c:Vector2,corner:int,ink:Color,gold:Color,dim:Color):
 	draw_circle(dot,13,Color.WHITE if inside else Color("ff6a5c"))
 	var words:="GET READY" if waiting else ("HOLD IT THERE" if inside else "PUSH THE OTHER WAY")
 	draw_rect(Rect2(c.x-190,c.y+136,380,64),ink)
-	caption(c.x-190,c.y+162,380,words,20,gold if inside or waiting else Color("ff8d7f"))
-	var keys:="STICK" if scene.pads.size()>0 else ("WASD" if corner==0 else "ARROWS")
-	caption(c.x-190,c.y+186,380,keys+"  KEEPS THE DOT IN THE GREEN     /     KNOCKDOWN %d"%f.falls,13,dim)
+	U.text(self,c.x-190,c.y+163,words,25,gold if inside or waiting else Color("ff8d7f"),U.display(),HORIZONTAL_ALIGNMENT_CENTER,380)
+	var keys:="Stick" if scene.pads.size()>0 else ("WASD" if corner==0 else "Arrows")
+	U.text(self,c.x-190,c.y+187,keys+" keeps the dot in the green.   Knockdown %d"%f.falls,16,dim,null,HORIZONTAL_ALIGNMENT_CENTER,380)
 
 func update_bars():
 	for i in 2:
@@ -98,134 +94,180 @@ func update_bars():
 	queue_redraw()
 
 func _draw():
-	var dim := Color("adbbce")
-	var ink := Color("090f1de8")
-	var gold := Color("ffca64")
-	var mode = ["VS CPU","SPARRING","LOCAL VS","DEFENSE"][scene.mode]
-	var red:String=scene.corner_name(1)
-	var blue:String=scene.corner_name(0)
-	if scene.circuit.chapter>=0: mode="LAST BELL   /   %02d"%(scene.circuit.chapter+1)
-	if not scene.bare and scene.mode in [0,2]: mode+="    /    RD %d OF 3"%scene.round_no
-	var seconds:=ceili((scene.E.ROUND*scene.round_no-scene.frame)/60.0)
-	if scene.rest_ticks>0:
-		var score:Array=scene.round_scores.back()
-		draw_rect(Rect2(0,0,1280,800),Color("060d1b9c"))
-		draw_rect(Rect2(298,222,684,356),ink)
-		draw_rect(Rect2(298,222,684,5),gold)
-		caption(298,291,684,"END OF ROUND %d    /    3"%scene.round_no,22,gold)
-		caption(298,350,684,blue+"                       "+red,24)
-		caption(298,428,684,"%d    –    %d"%score,64)
-		caption(298,481,684,"TOTAL     %d    –    %d"%scene.cards,22,gold)
-		caption(298,541,684,"NEXT BELL IN %d     /     CROSS OR ENTER TO CONTINUE"%ceili(scene.rest_ticks/60.0),16,dim)
-		return
-	if scene.count_ticks>0:
-		count_card(ink,gold,dim)
-		return
-	if scene.replay.playing:
-		draw_rect(Rect2(0,0,1280,64),Color.BLACK)
-		draw_rect(Rect2(0,736,1280,64),Color.BLACK)
-		draw_rect(Rect2(56,22,8,26),Color("db2036"))
-		caption(76,44,300,"REPLAY",24,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
-		caption(0,776,1280,"PRESS ANY BUTTON TO SKIP",14,dim)
-		return
-	if scene.finished() and scene.ending<51 and (scene.bare or minf(scene.a.hp,scene.b.hp)<=0):
-		var band:=smoothstep(0,15,scene.ending)*27.0
-		draw_rect(Rect2(0,0,1280,band),Color.BLACK)
-		draw_rect(Rect2(0,800-band,1280,band),Color.BLACK)
-		return
-	if scene.ending<12:
-		draw_set_transform(Vector2(0,152),0,Vector2(1,0.8))
-		draw_rect(Rect2(524,672,232,83),ink)
-		caption(524,698,232,mode,15,gold)
-		if scene.bare:
-			caption(524,735,232,"GRIT" if scene.grit else "FLASH KO",22)
-		else:
-			caption(524,740,232,"OPEN" if scene.mode==1 else "%d:%02d" % [seconds/60,seconds%60],36)
-		for i in 2:
-			var f = scene.a if i==0 else scene.b
-			var x := 60 if i==0 else 768
-			var c := Color("50b3ff") if i==0 else Color("ff534e")
-			draw_rect(Rect2(x,672,452,83),ink)
-			draw_rect(Rect2(x+444*i,672,8,83),c)
-			var stamina:=gold
-			if f.rocked>0:
-				var pulse:=0.5+0.5*cos((f.ROCK_TIME-f.rocked)*TAU/38)
-				stamina=Color("d31324").lerp(Color("ff9975"),pulse)
-				draw_rect(Rect2(x,629,452,41),Color("480c14ed"))
-				caption(x,657,452,"STUNNED     /     WEAK GUARD" if f.guard else "STUNNED",21)
-				var left:float=452.0*f.rocked/f.ROCK_TIME
-				draw_rect(Rect2(x+i*(452-left),666,left,4),stamina)
-			var info:String = f.event if f.notice>0 else ""
-			if f.guard:
-				var height := "LOW" if f.low else "HIGH"
-				if f.side_guard!=0: height="RIGHT" if f.side_guard>0 else "LEFT"
-				if f.low and abs(f.side_guard)==1: height+=" RIBS"
-				if f.side_guard==2: height="CHIN"
-				if f.side_guard==3: height="HIGH"
-				if not f.guard_set: height="SHIFTING"
-				elif f.roll_tick: height+=" ROLL"
-				elif f.parry_armed: height+=" PARRY"
-				elif f.auto_cover:
-					height="RIBS" if f.low else ("FRESH" if f.pump_ready() else "REACTIVE")
-					if f.cover_age>94: height="FADING"
-				if f.gas<9 or f.strength<12: height = "EXHAUSTED"
-				var prefix := "BLOCK   /   " if info=="BLOCK" else ""
-				info = prefix + height + " GUARD   %02d" % f.strength
-			elif f.roll_tick>0: info="WEAVE"
-			elif f.evading: info="SLIP" if absf(f.lean.z)>0.12 else "LEAN"
-			elif info=="" and f.arm_effort.max()>1.95:
-				info="LEFT ARM TIRED" if f.arm_effort[0]>f.arm_effort[1] else "RIGHT ARM TIRED"
-			elif info=="" and f.tick<0: info="OPEN"
-			if f.notice>0 and f.event=="PUMP" and f.tick<0: info="PUMP BLOCK"
-			if f.hop>=0:
-				var forward:float=f.hop_dir.dot(f.basis.x)
-				info="STEP IN" if forward>0.6 else ("STEP BACK" if forward< -0.6 else "SIDE STEP")
-				if f.roll_tick>0: info="WEAVE"
-				elif f.tick>=0 and f.kind==0: info+="  /  JAB"
-			if f.fake: info="FEINT"
-			if f.shove: info="PUSH"
-			if f.tied: info="CLINCH"
-			if f.notice>0 and f.event=="THROUGH GUARD": info=f.event
-			if f.opening>0: info=("UPPERCUT CAUGHT" if f.caught_upper else "PARRIED") if f.event=="PARRY" and f.notice>0 else "COUNTER READY"
-			elif f.tick>=0 and f.timed_counter: info="COUNTER"
-			if scene.bare:
-				if f.wound_time>0: info=f.wound_note
-				elif f.focus>=1.0: info="FOCUSED"
-				elif f.tick>=0 and f.focused: info="FOCUS STRIKE"
-				bare_status(f,x,i)
-			caption(x+24,700,404,blue if i==0 else red,19,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT)
-			caption(x+24,699,404,info,16,gold,HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT)
-			if scene.bare and f.chain>0:
-				var side:=HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT
-				caption(x+24,620,404,"%d %s     /     %d DAMAGE" % [f.chain,"HIT" if f.chain==1 else "HITS",f.total],18,c,side)
-			for j in 2:
-				if scene.bare and j==0: continue
-				var y := 711+20*j
-				var h := 13 if j==0 else 8
-				draw_rect(Rect2(x+24,y,404,h),Color("283548"))
-				if scene.bare:
-					caption(x+24,749,404,"STAMINA",12,gold,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT)
-					draw_rect(Rect2(x+24,y,404,h),ink)
-					var start:=x+24+(76 if i==0 else 0)
-					draw_rect(Rect2(start,y,328,h),Color("283548"))
-					var gas:float=3.28*f.gas
-					draw_rect(Rect2(start+i*(328-gas),y,gas,h),stamina)
-					continue
-				var length:float = 4.04*(f.hp if j==0 else f.gas)
-				if j==0:
-					# What can still come back, under what is there now.
-					var most:float=4.04*f.vital
-					draw_rect(Rect2(x+24+i*(404-most),y,most,h),Color(c.darkened(0.52),1.0))
-					for n in range(0,int(most),8):
-						if n<length: continue
-						var at:float=x+24+(n if i==0 else 404-n-3)
-						draw_rect(Rect2(at,y,3,h),Color(c,0.45))
-					var trail:float=4.04*trailing[i]
-					if trail>length: draw_rect(Rect2(x+24+(length if i==0 else 404-trail),y,trail-length,h),Color(1,1,1,0.85))
-				draw_rect(Rect2(x+24+i*(404-length),y,length,h),c if j==0 else stamina)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	draw_rect(Rect2(0,764,1280,36),ink)
 	var pad:bool = scene.pads.size()>0
+	if scene.rest_ticks>0: return draw_rest(pad)
+	if scene.count_ticks>0: return count_card()
+	if scene.replay.playing: return draw_replay()
+	if scene.finished() and scene.ending<51 and (scene.bare or minf(scene.a.hp,scene.b.hp)<=0):
+		letterbox(smoothstep(0,15,scene.ending)*27.0)
+		return
+	var near:float=scene.close.mix
+	if scene.ending<12: draw_bars(1.0-near)
+	if near>0: draw_stun(near)
+	draw_controls(pad,1.0-near)
+	if near<0.4: draw_words(pad)
+
+func letterbox(h:float):
+	draw_rect(Rect2(0,0,1280,h),Color.BLACK)
+	draw_rect(Rect2(0,800-h,1280,h),Color.BLACK)
+
+func draw_replay():
+	letterbox(64)
+	draw_circle(Vector2(68,33),7,U.RED)
+	U.text(self,86,42,"REPLAY",26,Color.WHITE,U.display())
+	U.text(self,0,774,"Press any button to skip",17,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+
+func draw_rest(pad:bool):
+	var score:Array=scene.round_scores.back()
+	draw_rect(Rect2(0,0,1280,800),Color(U.NIGHT,0.72))
+	U.scrim(self,Rect2(0,196,640,386),Color(U.NIGHT,0.2),Color(U.NIGHT,0.96))
+	U.scrim(self,Rect2(640,196,640,386),Color(U.NIGHT,0.96),Color(U.NIGHT,0.2))
+	U.slab(self,Rect2(590,214,100,4),U.GOLD,0.4)
+	U.text(self,0,258,"END OF ROUND %d"%scene.round_no,24,U.GOLD,U.wide(),HORIZONTAL_ALIGNMENT_CENTER,1280)
+	for i in 2:
+		var x:=120 if i==0 else 760
+		var on:bool=score[i]>=score[1-i]
+		U.title(self,x,330,scene.corner_name(i),46,Color.WHITE,400,HORIZONTAL_ALIGNMENT_CENTER)
+		U.title(self,x,478,str(score[i]),150,(U.BLUE if i==0 else U.RED) if on else U.DIM,400,HORIZONTAL_ALIGNMENT_CENTER)
+	U.text(self,0,424,"VS",30,U.PALE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
+	U.text(self,0,524,"TOTAL   %d – %d"%scene.cards,22,Color.WHITE,U.wide(),HORIZONTAL_ALIGNMENT_CENTER,1280)
+	U.text(self,0,560,"Next bell in %d     %s to continue"%[ceili(scene.rest_ticks/60.0),"Cross" if pad else "Enter"],19,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+
+# Portrait, name, health and stamina along the top, the clock in the middle.
+func draw_bars(k:float):
+	if k<=0: return
+	draw_set_transform(Vector2(0,-40*(1.0-k)))
+	U.veil(self,Rect2(0,0,1280,150),Color(0,0,0,0.62*k),Color(0,0,0,0))
+	var mode:String=["VS CPU","SPARRING","VERSUS","DEFENSE"][scene.mode]
+	if scene.circuit.chapter>=0: mode="LAST BELL  %d"%(scene.circuit.chapter+1)
+	if not scene.bare and scene.mode in [0,2]: mode="ROUND %d OF 3"%scene.round_no
+	U.slab(self,Rect2(566,20,138,62),Color(U.NIGHT,0.9*k),0.16)
+	U.slab(self,Rect2(566+8.7,20,138,4),Color(U.GOLD,k),0.16)
+	var seconds:=ceili((scene.E.ROUND*scene.round_no-scene.frame)/60.0)
+	var face:="OPEN" if scene.mode in [1,scene.DRILL] else "%d:%02d"%[seconds/60,seconds%60]
+	if scene.bare: face="GRIT" if scene.grit else "FLASH"
+	var late:bool=not scene.bare and scene.mode in [0,2] and seconds<=10
+	U.text(self,566,68,face,46 if face.length()<5 else 38,Color(U.RED if late else Color.WHITE,k),U.display(),HORIZONTAL_ALIGNMENT_CENTER,144)
+	U.text(self,540,102,mode,15,Color(U.PALE,k),U.wide(),HORIZONTAL_ALIGNMENT_CENTER,200)
+	for i in 2: draw_side(i,k)
+	draw_set_transform(Vector2.ZERO)
+
+const LONG:=440.0
+func draw_side(i:int,k:float):
+	var f=scene.a if i==0 else scene.b
+	var c:Color=U.BLUE if i==0 else U.RED
+	var edge:=HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT
+	var x:=112.0 if i==0 else 1280.0-112-LONG
+	# The face.
+	var frame:=Rect2(24 if i==0 else 1186,14,70,70)
+	draw_rect(frame,Color(U.PANEL,0.9*k))
+	var shot:=P.of(scene.who[i])
+	if shot:
+		var w:=float(P.SIZE.x)
+		if i==1: draw_set_transform(Vector2(frame.position.x*2+frame.size.x,-40*(1.0-k)),0,Vector2(-1,1))
+		draw_texture_rect_region(shot,frame,Rect2(w*0.13,w*0.06,w*0.74,w*0.74),Color(1,1,1,k))
+		if i==1: draw_set_transform(Vector2(0,-40*(1.0-k)))
+	draw_rect(frame,Color(c,k),false,2.5)
+	U.text(self,x,38,scene.corner_name(i),27,Color(1,1,1,k),U.display(),edge,LONG)
+	var hurt:Color=U.GOLD
+	if f.rocked>0: hurt=Color("d31324").lerp(Color("ff9975"),0.5+0.5*cos((f.ROCK_TIME-f.rocked)*TAU/38))
+	var say:=status(f)
+	if f.rocked>0: say="STUNNED     WEAK GUARD" if f.guard else "STUNNED"
+	U.text(self,x,37,say,17,Color(hurt,k),U.bold(),HORIZONTAL_ALIGNMENT_RIGHT if i==0 else HORIZONTAL_ALIGNMENT_LEFT,LONG)
+	var lean:=0.4 if i==0 else -0.4
+	if not scene.bare:
+		bar(x,46,20,1.0,i,Color(0,0,0,0.6*k),lean)
+		# What can still come back sits under what is there now.
+		bar(x,46,20,f.vital/100.0,i,Color(c.darkened(0.6),k),lean)
+		if trailing[i]>f.hp: bar(x,46,20,trailing[i]/100.0,i,Color(1,1,1,0.9*k),lean)
+		var low:bool=f.hp<28
+		var fill:=c.lerp(Color.WHITE,0.35+0.35*sin(scene.frame*0.2)) if low else c
+		bar(x,46,20,f.hp/100.0,i,Color(fill,k),lean)
+		bar(x,46,7,f.hp/100.0,i,Color(1,1,1,0.24*k),lean)
+	var y:=71.0 if not scene.bare else 48.0
+	bar(x,y,8,1.0,i,Color(0,0,0,0.6*k),lean)
+	bar(x,y,8,f.gas/100.0,i,Color(hurt,k),lean)
+	if f.tireless: U.text(self,x,96,"UNLIMITED STAMINA",13,Color(U.GOLD,0.9*k),U.wide(),edge,LONG)
+	if f.rocked>0: bar(x,y+11,4,float(f.rocked)/f.ROCK_TIME,i,Color(hurt,k),lean)
+	if scene.bare:
+		bare_status(f,x,i,k,lean)
+		if f.chain>0: U.text(self,x,150,"%d %s     %d DAMAGE"%[f.chain,"HIT" if f.chain==1 else "HITS",f.total],24,Color(c,k),U.display(),edge,LONG)
+
+# Part of a bar, filled from the outer edge.
+func bar(x:float,y:float,h:float,part:float,i:int,c:Color,lean:float):
+	part=clampf(part,0,1)
+	if part>0: U.slab(self,Rect2(x if i==0 else x+LONG*(1.0-part),y,LONG*part,h),c,lean)
+
+# What the fighter is doing, in a word or two.
+func status(f) -> String:
+	var info:String = f.event if f.notice>0 else ""
+	if f.guard:
+		var height := "LOW" if f.low else "HIGH"
+		if f.side_guard!=0: height="RIGHT" if f.side_guard>0 else "LEFT"
+		if f.low and abs(f.side_guard)==1: height+=" RIBS"
+		if f.side_guard==2: height="CHIN"
+		if f.side_guard==3: height="HIGH"
+		if not f.guard_set: height="SHIFTING"
+		elif f.roll_tick: height+=" ROLL"
+		elif f.parry_armed: height+=" PARRY"
+		elif f.auto_cover:
+			height="RIBS" if f.low else ("FRESH" if f.pump_ready() else "REACTIVE")
+			if f.cover_age>94: height="FADING"
+		if f.gas<9 or f.strength<12: height = "EXHAUSTED"
+		var prefix := "BLOCK   /   " if info=="BLOCK" else ""
+		info = prefix + height + " GUARD   %02d" % f.strength
+	elif f.roll_tick>0: info="WEAVE"
+	elif f.evading: info="SLIP" if absf(f.lean.z)>0.12 else "LEAN"
+	elif info=="" and f.arm_effort.max()>1.95:
+		info="LEFT ARM TIRED" if f.arm_effort[0]>f.arm_effort[1] else "RIGHT ARM TIRED"
+	elif info=="" and f.tick<0: info="OPEN"
+	if f.notice>0 and f.event=="PUMP" and f.tick<0: info="PUMP BLOCK"
+	if f.hop>=0:
+		var forward:float=f.hop_dir.dot(f.basis.x)
+		info="STEP IN" if forward>0.6 else ("STEP BACK" if forward< -0.6 else "SIDE STEP")
+		if f.roll_tick>0: info="WEAVE"
+		elif f.tick>=0 and f.kind==0: info+="  /  JAB"
+	if f.fake: info="FEINT"
+	if f.shove: info="PUSH"
+	if f.tied: info="CLINCH"
+	if f.notice>0 and f.event=="THROUGH GUARD": info=f.event
+	if f.opening>0: info=("UPPERCUT CAUGHT" if f.caught_upper else "PARRIED") if f.event=="PARRY" and f.notice>0 else "COUNTER READY"
+	elif f.tick>=0 and f.timed_counter: info="COUNTER"
+	if scene.bare:
+		if f.wound_time>0: info=f.wound_note
+		elif f.focus>=1.0: info="FOCUSED"
+		elif f.tick>=0 and f.focused: info="FOCUS STRIKE"
+	return info
+
+# Slow motion after a stun: who is hurt, and what to do about it.
+func draw_stun(k:float):
+	letterbox(74.0*k)
+	var victim=scene.close.victim
+	if not victim: return
+	var i:=0 if victim==scene.a else 1
+	var mine:bool=scene.mode!=2 and i==0
+	var c:Color=U.RED if mine else U.GOLD
+	var slide:=(1.0-k)*-120
+	U.title(self,60+slide,168,"STUNNED",104,Color(1,1,1,k))
+	U.slab(self,Rect2(62+slide,184,320*k,6),Color(c,k),0.4)
+	var pad:bool=scene.pads.size()>0
+	var say:String=scene.corner_name(i)+" is hurt. Pick your shot now."
+	if mine: say="Hold %s now, then move."%("R1" if pad else "Space")
+	elif scene.mode==2: say=scene.corner_name(i)+" is hurt. "+scene.corner_name(1-i)+", pick your shot."
+	U.text(self,64+slide,222,say,26,Color(1,1,1,k),U.bold())
+	U.text(self,64,775,"COVER UP" if mine else "GET READY",25,Color(c,k),U.display())
+	# How long the moment lasts.
+	var left:=clampf(float(victim.rocked-(victim.ROCK_TIME-scene.STUN_BEAT))/scene.STUN_BEAT,0,1)
+	U.slab(self,Rect2(250,760,966,6),Color(1,1,1,0.15*k),0.4)
+	U.slab(self,Rect2(250,760,966*left,6),Color(c,k),0.4)
+
+# The controls, while they help: at the start of a fight and in the gym.
+func draw_controls(pad:bool,k:float):
+	var show_for:=1.0
+	if scene.mode in [0,2] and scene.ending==0 and scene.active: show_for=1.0-smoothstep(420,520,scene.frame)
+	k*=show_for
+	if k<=0: return
+	draw_rect(Rect2(0,764,1280,36),Color(U.NIGHT,0.86*k))
 	var controls := "WASD  Move     J K  Straight     U I  Hook     N M  Upper     Shift  Lean / Body     Space  Guard     Space + Q/E  Side guard     Q E  Weave     Ctrl  Power     Esc  Menu"
 	if pad: controls="LS  Move / Flick step     RS  Punch     L1  Lean / Body     R1  Block     L1 + R1  Low / Lean     %s  Power     %s  Push     L2 + R2  Clinch     Options  Pause" % (["L2","R2"] if scene.left_power else ["R2","L2"])
 	if not E.FIRST:
@@ -239,19 +281,24 @@ func _draw():
 		if scene.bare:
 			var winner=scene.a if scene.a.finish!="" else scene.b
 			controls="BARE KNUCKLE     /     %d %s     /     %d DAMAGE" % [winner.chain,"HIT" if winner.chain==1 else "HITS",winner.total]
-	caption(0,788,1280,controls,14,dim)
+	U.text(self,0,789,controls,U.fit(controls,1240,17,U.medium()),Color(U.PALE,k),null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+
+func draw_words(pad:bool):
+	var blue:String=scene.corner_name(0)
+	var red:String=scene.corner_name(1)
 	if scene.dragging and not scene.finished():
 		draw_circle(scene.mouse_origin,92,Color("00000045"))
-		draw_arc(scene.mouse_origin,92,0,TAU,48,dim,2,true)
-		draw_circle(scene.mouse_origin+scene.mouse_stick*92,10,gold)
+		draw_arc(scene.mouse_origin,92,0,TAU,48,U.PALE,2,true)
+		draw_circle(scene.mouse_origin+scene.mouse_stick*92,10,U.GOLD)
 	var msg := ""
 	if not scene.active: msg="MOVE TO BEGIN"
 	if scene.circuit.chapter>=0 and not scene.finished() and not scene.paused:
 		var id:int=scene.circuit.chapter
 		var done:bool=scene.circuit.goal(id)
-		draw_rect(Rect2(38,28,316,62),ink)
-		caption(54,53,286,"BONUS   /   "+("COMPLETE" if done else "CHAPTER %02d"%(id+1)),14,gold,HORIZONTAL_ALIGNMENT_LEFT)
-		caption(54,78,286,scene.Circuit.GOAL[id],17,Color.WHITE,HORIZONTAL_ALIGNMENT_LEFT)
+		U.scrim(self,Rect2(0,112,330,54),Color(U.NIGHT,0.8),Color(U.NIGHT,0))
+		draw_rect(Rect2(0,112,4,54),U.GOLD)
+		U.text(self,24,133,"BONUS EARNED" if done else "BONUS",14,U.GOLD,U.wide())
+		U.text(self,24,157,scene.Circuit.GOAL[id],20,Color.WHITE,U.bold())
 	if scene.mode==scene.DRILL:
 		var step:int=scene.lesson()
 		var beat:int=scene.frame%scene.LESSON_TIME
@@ -274,10 +321,9 @@ func _draw():
 		msg=("BLUE" if fighter==scene.a else "RED")+"     /     COUNTER NOW"
 		if fighter.event=="PARRY" and fighter.notice>0: msg="CATCH    /    PRESS A PUNCH" if fighter.catch_ticks>0 else "PARRY    /    COUNTER NOW"
 		var fraction:float = float(fighter.opening)/fighter.OPENING
-		draw_rect(Rect2(404,62,472,4),ink)
-		draw_rect(Rect2(640-236*fraction,62,472*fraction,4),gold)
-		for side in 2:
-			draw_rect(Rect2(1274*side,0,6,764),gold)
+		U.slab(self,Rect2(640-220*fraction,166,440*fraction,5),U.GOLD,0.4)
+		U.scrim(self,Rect2(0,0,70,800),Color(U.GOLD,0.42*fraction),Color(U.GOLD,0))
+		U.scrim(self,Rect2(1210,0,70,800),Color(U.GOLD,0),Color(U.GOLD,0.42*fraction))
 	if view_note>0 and not ready: msg="RINGSIDE CAMERA" if scene.cam.ringside else "STEADY CAMERA"
 	if pad_note>0: msg=pad_text
 	if detail_note>0: msg="PICTURE     /     "+scene.perf.label()
@@ -289,8 +335,10 @@ func _draw():
 			elif scene.a.finish!="": result=blue+" WINS     /     "+scene.a.finish
 			else: result=red+" WINS     /     "+scene.b.finish
 		msg=result
-		draw_rect(Rect2(404,55,472,36),ink)
-		caption(404,79,472,"CROSS   Scorecard     SHARE   Rematch" if pad else "ENTER   Scorecard     R   Rematch",16,gold)
+		U.text(self,0,196,"Cross  Scorecard        Share  Rematch" if pad else "Enter  Scorecard        R  Rematch",18,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
 	if msg!="":
-		draw_rect(Rect2(404,16,472,39),ink)
-		caption(404,42,472,msg,18,gold if ready else Color.WHITE)
+		msg=msg.replace("     /     ","   /   ")
+		var px:=U.fit(msg,700,25,U.display())
+		var w:=U.width(msg,px,U.display())+70
+		U.slab_fade(self,Rect2(640-w/2-5,120,w,40),U.GOLD if ready else Color(U.NIGHT,0.9),U.HOT if ready else Color(U.PANEL,0.9),0.26)
+		U.text(self,0,149,msg,px,U.NIGHT if ready else Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)

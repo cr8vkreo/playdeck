@@ -4,9 +4,11 @@ extends RefCounted
 # picker, the model builder and the corner's scouting report.
 const E=preload("edition.gd")
 const F=preload("fighter.gd")
+const Wardrobe=preload("wardrobe.gd")
+static var Roster=load("res://roster.gd")
 const SPEEDS=[60,75,90,100]
 const NAMES=["FUSE","KITE","OX","VESPER","SWITCH","CROWN"]
-const FULL=["MACK DOYLE","ELI SOTO","DARIUS HOLT","LEON VALE","REN ITO","AMOS REED"]
+const FULL=["MACK DOYLE","ELI SOTO","DANTE HOLT","LEON VALE","REN ITO","AMOS REED"]
 const STYLE=["Pressure fighter","Outside boxer","Body puncher","Counterpuncher","Combination fighter","City champion"]
 const INK=["cf2422","19bca0","f38b2c","a574e8","e0e6eb","efb83e"]
 const PLACE=["WARD NINE GYM","PIER 14","THE FOUNDRY","NORTH HALL","STATION EAST","CIVIC ARENA"]
@@ -14,7 +16,7 @@ const TITLE=["The spare key","On the ropes","Night shift","The old corner","A se
 const STORY=[
 "Coach left you the keys to Ward Nine and six weeks of unpaid rent. Mack, your old sparring partner, has a way into the city tournament. One problem. He wants the same spot.",
 "Mack rides with you to the docks. The purse here will keep the lights on for a week. Across the ring, Eli Soto is already moving. The boards squeak twice before every jab.",
-"The night crew have pooled their overtime to back Darius Holt. You used to work that line. When your name comes over the speakers, half the floor starts banging on the rails.",
+"The night crew have pooled their overtime to back Dante Holt. You used to work that line. When your name comes over the speakers, half the floor starts banging on the rails.",
 "Leon Vale once held the pads for both you and Amos Reed. Tonight he brings out Coach’s old towel. ‘You still drop that right when you get tired, Brass.’",
 "Two tickets for the final are taped inside your locker. One has your name on it. The other says Coach. Ren Ito is the last man between you and a chance to use them.",
 "Amos left Ward Nine with a title belt. You stayed to teach the kids. Now your old teammate waits under the house lights. On the empty seat beside Mack sits Coach’s towel."
@@ -44,7 +46,7 @@ var winded:=false
 
 func handicap(player,rival_fighter):
 	var row:Array=LEVEL[chapter]
-	player.engine=OWN_ENGINE
+	player.engine*=OWN_ENGINE
 	rival_fighter.engine=row[0]
 	rival_fighter.power_rating=row[1]
 	rival_fighter.chin=row[2]
@@ -62,6 +64,9 @@ var path:=SAVE
 var speed:=100
 # Roster picks for each corner and each player's right-stick layout.
 var picks:=[0,1]
+# Who the player takes through Last Bell, and where exhibition bouts are held.
+var hero:=0
+var arena:=2
 var layouts:=[1,1] if E.FIRST else [0,0]
 var high_up:=1
 # Background music on (1) or off (0).
@@ -92,7 +97,7 @@ func restore():
 	if cfg.load(path)!=OK:
 		valid_save=false
 		return
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
 	# Full speed is the default. Saves from when it was 75 and then 90 move
@@ -104,10 +109,15 @@ func restore():
 	if cfg.get_value("career","guard_v",0)!=1: high_up=1
 	for i in 2:
 		var p=cfg.get_value("career","pick%d"%i,picks[i])
-		if typeof(p)==TYPE_INT and p>=0 and p<16: picks[i]=p
+		if typeof(p)==TYPE_INT and p>=0 and p<Roster.COUNT: picks[i]=p
 		var l=cfg.get_value("career","layout%d"%i,layouts[i])
 		if typeof(l)==TYPE_INT and l>=0 and l<3: layouts[i]=l
+	for i in 2:
+		var who=Wardrobe.accept(cfg.get_value("locker","fighter%d"%i) if cfg.has_section_key("locker","fighter%d"%i) else null)
+		if who: Roster.made[i]=who
 	cleared=mini(6,cleared)
+	if hero>=Roster.COUNT or Roster.locked(hero,self): hero=0
+	arena=mini(arena,7)
 	selected=mini(5,selected)
 	high_up=mini(high_up,1)
 	if speed not in SPEEDS: speed=100
@@ -115,13 +125,14 @@ func restore():
 func store_record():
 	if path=="" or not valid_save: return
 	var cfg:=ConfigFile.new()
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena"]:
 		cfg.set_value("career",key,get(key))
 	cfg.set_value("career","pace_v",2)
 	cfg.set_value("career","guard_v",1)
 	for i in 2:
 		cfg.set_value("career","pick%d"%i,picks[i])
 		cfg.set_value("career","layout%d"%i,layouts[i])
+		if Roster.made[i]: cfg.set_value("locker","fighter%d"%i,Roster.made[i])
 	valid_save=cfg.save(path)==OK
 
 func reset():

@@ -2,8 +2,9 @@ extends Control
 # The two scenes around a fight: each fighter is introduced before the bout,
 # and the winner gets a moment after it. Any button moves on.
 const R=preload("roster.gd")
-const GOLD:=Color("ffca64")
-const PALE:=Color("c3cfdf")
+const U=preload("ui.gd")
+const GOLD:=U.GOLD
+const PALE:=U.PALE
 enum {IDLE,INTRO,OUTRO}
 const SHOT:=330      # ticks per introduction
 const FINISH:=390
@@ -21,18 +22,11 @@ var ids:=[0,1]
 var done:=false      # the finish scene has been shown
 var winner:=0
 var forced:=false    # tests turn the scenes on without a screen
-var bold:=FontVariation.new()
-var poster:=FontVariation.new()
 
 func _ready():
 	scene=get_parent().get_parent()
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
-	bold.base_font=ThemeDB.fallback_font
-	bold.variation_embolden=0.62
-	poster.base_font=ThemeDB.fallback_font
-	poster.variation_embolden=1.25
-	poster.variation_transform=Transform2D(Vector2(0.88,0),Vector2(0.13,1),Vector2.ZERO)
 	hide()
 
 func clear():
@@ -153,46 +147,42 @@ func frame_up(f,angle:float,distance:float,height:float,aim:float,aside:float,ed
 
 # ---- Drawing ---------------------------------------------------------------
 
-func label(x,y,s,size_px,color=Color.WHITE,font=ThemeDB.fallback_font,align=HORIZONTAL_ALIGNMENT_LEFT,w=-1):
-	draw_string(font,Vector2(x,y),s,align,w,size_px,color)
-
 func bars():
 	var h:=54.0*smoothstep(0,20,t)
 	draw_rect(Rect2(0,0,1280,h),Color.BLACK)
 	draw_rect(Rect2(0,800-h,1280,h),Color.BLACK)
-	if t>18: label(0,782,"PRESS ANY BUTTON TO SKIP",14,Color("8c9ab0"),bold,HORIZONTAL_ALIGNMENT_CENTER,1280)
+	if t>18: U.text(self,0,779,"Press any button to skip",17,PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
 
 func _draw():
 	if stage==INTRO: draw_intro()
 	elif stage==OUTRO: draw_outro()
 
+func shade(on_left:bool,k:float,far:=470.0,near:=240.0):
+	var dark:=Color(U.NIGHT,0.9*k)
+	var clear_ink:=Color(U.NIGHT,0)
+	U.scrim(self,Rect2(0 if on_left else 1280-far,0,far,800),dark,dark)
+	U.scrim(self,Rect2(far if on_left else 1280-far-near,0,near,800),dark if on_left else clear_ink,clear_ink if on_left else dark)
+
 func draw_intro():
-	var id:int=ids[shot]
-	var ink:=Color(R.INK[id])
-	var corner:=Color("50b3ff") if shot==0 else Color("ff5f58")
-	var slide:=ease(clampf((t-6)/26.0,0,1),0.3)
+	var data:=R.card(ids[shot])
+	var ink:=Color(data.ink)
+	var corner:=U.BLUE if shot==0 else U.RED
+	var slide:=ease(clampf((t-6)/26.0,0,1),0.25)
 	# Blue reads from the left, Red from the right.
 	var x:=70.0-(1.0-slide)*160 if shot==0 else 730.0+(1.0-slide)*160
-	var w:=490.0
-	var dark:=Color(0.02,0.04,0.08,0.86*slide)
-	var clear_ink:=Color(dark,0)
-	if shot==0: draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(470,0),Vector2(690,0),Vector2(690,800),Vector2(470,800),Vector2(0,800)]),PackedColorArray([dark,dark,clear_ink,clear_ink,dark,dark]))
-	else: draw_polygon(PackedVector2Array([Vector2(1280,0),Vector2(810,0),Vector2(590,0),Vector2(590,800),Vector2(810,800),Vector2(1280,800)]),PackedColorArray([dark,dark,clear_ink,clear_ink,dark,dark]))
-	draw_rect(Rect2(x,150,64*slide,6),corner)
-	label(x,180,"BLUE CORNER" if shot==0 else "RED CORNER",18,corner,bold)
-	label(x-4,276,R.NAMES[id],92,Color.WHITE,poster)
-	label(x,314,R.FULL[id],22,ink.lightened(0.3),bold)
-	label(x,345,R.STYLE[id]+"     /     "+R.HOME[id],17,PALE)
-	var show_bio:=clampf((t-34)/24.0,0,1)
-	draw_multiline_string(ThemeDB.fallback_font,Vector2(x,392),R.BIO[id],HORIZONTAL_ALIGNMENT_LEFT,w,21,5,Color(1,1,1,show_bio))
+	shade(shot==0,slide)
+	# The name again, huge and faint, sliding across behind everything.
+	U.text(self,(40.0 if shot==0 else 560.0)-t*0.35,250,data.name,210,Color(1,1,1,0.05*slide),U.display())
+	U.slab(self,Rect2(x,150,150*slide,30),corner,0.3)
+	U.text(self,x+4,172,"BLUE CORNER" if shot==0 else "RED CORNER",17,U.NIGHT,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,150)
+	U.title(self,x-4,288,data.name,124,Color.WHITE,480)
+	U.text(self,x,324,data.full,26,ink.lightened(0.3),U.display())
+	U.text(self,x,354,data.style+"   /   "+data.home,20,PALE)
+	U.paragraph(self,x,404,480,data.bio,24,Color(1,1,1,clampf((t-34)/24.0,0,1)),4)
 	for k in 4:
-		var y:=560.0+k*38
-		label(x,y,R.STAT_NAMES[k],15,PALE,bold)
-		for n in 5:
-			var fill:=clampf((t-60-k*10-n*5)/8.0,0,1)
-			var lit:bool=n<R.PIPS[id][k]
-			draw_rect(Rect2(x+170+n*58,y-13,50,12),Color("26354b"))
-			if lit: draw_rect(Rect2(x+170+n*58,y-13,50*fill,12),ink.lightened(0.12))
+		var y:=566.0+k*38
+		U.text(self,x,y,R.STAT_NAMES[k],17,PALE,U.bold())
+		U.pips(self,x+150,y-13,data.pips[k]*clampf((t-60-k*10)/34.0,0,1),ink.lightened(0.12),54,13)
 	bars()
 
 func headline() -> String:
@@ -202,18 +192,16 @@ func headline() -> String:
 	return "KNOCKOUT" if scene.circuit.knockout else "WIN ON POINTS"
 
 func draw_outro():
-	var id:int=0 if scene.names[winner]==R.NAMES[0] else maxi(0,R.NAMES.find(scene.names[winner]))
-	var corner:=Color("50b3ff") if winner==0 else Color("ff5f58")
-	var slide:=ease(clampf((t-14)/26.0,0,1),0.3)
-	var clear_ink:=Color(0.02,0.04,0.08,0)
-	var dark:=Color(0.02,0.04,0.08,0.9*slide)
-	draw_polygon(PackedVector2Array([Vector2(0,0),Vector2(380,0),Vector2(640,0),Vector2(640,800),Vector2(380,800),Vector2(0,800)]),PackedColorArray([dark,dark,clear_ink,clear_ink,dark,dark]))
+	var id:int=scene.who[winner]
+	var corner:=U.BLUE if winner==0 else U.RED
+	var slide:=ease(clampf((t-14)/26.0,0,1),0.25)
+	shade(true,slide,380,280)
 	var x:=70.0-(1.0-slide)*160
-	draw_rect(Rect2(x,286,64*slide,6),corner)
-	label(x,328,headline(),24,Color(GOLD,slide),bold)
-	label(x-4,424,scene.names[winner],92,Color(1,1,1,slide),poster)
-	label(x-4,500,"WINS",64,Color(corner.lightened(0.3),slide),poster)
+	U.slab(self,Rect2(x+6,270,90*slide,5),corner,0.4)
+	U.text(self,x,318,headline(),30,Color(GOLD,slide),U.wide())
+	U.title(self,x-4,424,scene.names[winner],120,Color(1,1,1,slide),470)
+	U.title(self,x-4,506,"WINS",84,Color(corner.lightened(0.2),slide))
 	var clock:String=scene.Circuit.clock(scene.circuit.elapsed-scene.E.ROUND*(scene.round_no-1) if not scene.bare else scene.circuit.elapsed)
-	label(x,544,"%s     /     %s"%["BARE KNUCKLE" if scene.bare else "ROUND %d"%scene.round_no,clock],18,Color(PALE,slide),bold)
-	if t>70: draw_multiline_string(ThemeDB.fallback_font,Vector2(x,592),"“"+R.WORDS[id]+"”",HORIZONTAL_ALIGNMENT_LEFT,380,23,3,Color(1,1,1,clampf((t-70)/20.0,0,1)))
+	U.text(self,x,548,"%s   /   %s"%["BARE KNUCKLE" if scene.bare else "ROUND %d"%scene.round_no,clock],20,Color(PALE,slide),U.bold())
+	if t>70: U.paragraph(self,x,598,400,"“"+R.card(id).words+"”",25,Color(1,1,1,clampf((t-70)/20.0,0,1)),3)
 	bars()

@@ -15,12 +15,12 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 ## Private matches in Ringside I and II
 
-For two players on the same device, choose Play → Player vs Player. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
+For two players on the same device, choose Play → Versus. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need CR8V Games 0.5.8 or newer, on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Games 0.5.9 or newer and Ringside 0.9.6 or newer, each on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
 1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or manual IP entry.
-2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 6-character code with one trusted opponent. Waiting rooms expire after five minutes.
+2. Choose a fighter. Fighters you made in the game are at the end of the list. The fight is in the arena the room creator used last. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 6-character code with one trusted opponent. Waiting rooms expire after five minutes.
 3. On the other device, enter the code and choose Join room. With a controller, up and down change a letter and left and right move along. Check the opponent, select a fighter and press Ready on both devices.
 4. Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10, holding Start or the small Leave button leaves a bout. Create another room for a rematch.
 
@@ -89,7 +89,7 @@ Use a trusted private network only. Sharing is off by default. The host uses TCP
 
 The app checks a publisher signature and content hash before installing. Packages contain executable Godot scripts, run with the same permissions as the launcher and are intended for trusted playtests. Only publisher-signed packages are accepted. Keep the signing keys private.
 
-Powered by Godot Engine. See [Godot licensing](https://godotengine.org/license/) and the included license notices.
+Powered by Godot Engine. See [Godot licensing](https://godotengine.org/license/) and the included license notices. Ringside uses the Barlow Condensed typeface under the SIL Open Font License; the licence is in each game's fonts folder.
 
 ## Screen
 

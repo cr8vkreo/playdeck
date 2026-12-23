@@ -670,6 +670,7 @@ func room_page():
 		label(46, 260, 900, 56, "Select Ringside I or Ringside II in your library to play.", 23)
 		focus_target = button(46, 340, 244, 56, "Choose game", change.bind(0), true)
 		return
+	if idle: fit_duel(selected)
 	var direct = "Wi-Fi" if duel.lan else "Internet"
 	panel(45, 217, 555, 496, PANEL, 10)
 	image_at(ART[selected], 45, 217, 555, 165)
@@ -680,7 +681,7 @@ func room_page():
 	if idle or (lobby and not duel.confirmed):
 		button(74, 444, 63, 56, "‹", duel.choose.bind(-1))
 		button(502, 444, 63, 56, "›", duel.choose.bind(1))
-	heading(144, 431, 351, 78, duel.PICKS[duel.pick], 37).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading(144, 431, 351, 78, duel.my_name(), 37).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge(74, 531, "MATCH RULES", MUTED)
 	if idle:
 		button(74, 566, 491, 57, duel.RULES[duel.rules] + "     ›", rule_next)
@@ -710,7 +711,7 @@ func room_page():
 	elif lobby or duel.phase == "loading":
 		badge(653, 247, "OPPONENT")
 		label(653, 284, 545, 45, duel.peer_name, 26, TEXT, true)
-		heading(651, 338, 515, 70, duel.PICKS[duel.opponent], 45)
+		heading(651, 338, 515, 70, duel.their_name(), 45)
 		label(653, 412, 502, 40, "Ready" if duel.other_ready else "Choosing a fighter…", 19, MINT)
 		label(653, 464, 530, 43, "Ping   " + str(duel.latency) + " ms      /      Host   " + ("You" if duel.host else duel.peer_name), 18, MUTED)
 		focus_target = button(653, 534, 547, 59, "Ready" if not duel.confirmed else "Waiting for opponent…", duel.confirm, true)
@@ -767,12 +768,29 @@ func open_room(creator):
 		return
 	start_room(creator, code, selected, d.sha256)
 
+# Who can be picked depends on the installed build. From 0.9.6 that includes
+# the fighters made in the game, which are read from its own save.
+func fit_duel(id):
+	if not vault.installed.has(id): return
+	var made_at = int(vault.installed[id].build)
+	duel.fighters = 20 if made_at >= {ringside = 42, ringside_i = 7}.get(id, 0) else (16 if made_at >= {ringside = 40, ringside_i = 5}.get(id, 0) else 15)
+	duel.own = [null, null]
+	duel.arena = 0
+	var save = ConfigFile.new()
+	if save.load("user://saves/" + id + "/last_bell_v1.cfg") == OK:
+		for i in 2:
+			var who = save.get_value("locker", "fighter%d" % i) if save.has_section_key("locker", "fighter%d" % i) else null
+			if who != null and duel.valid_made(who): duel.own[i] = who
+		var place = save.get_value("career", "arena", 0)
+		if place is int: duel.arena = clampi(place, 0, 7)
+	if duel.pick >= duel.fighters or (duel.pick >= duel.CUSTOM and duel.mine() == null): duel.pick = 0
+
 func start_room(creator, code, id, build):
 	friends.identity()
 	match_lines = []
 	bond = {}
 	duel.card = friends.me
-	duel.fighters = 16 if int(vault.installed[id].build) >= {ringside = 40, ringside_i = 5}.get(id, 0) else 15
+	fit_duel(id)
 	duel.begin(creator, code, id, build, friends.nickname)
 
 func exit_match(reason):

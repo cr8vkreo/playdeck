@@ -6,12 +6,16 @@ signal said(text)
 signal friend_note(note)
 const Link = preload("duel_link.gd")
 const Simulation = preload("rollback.gd")
-const PICKS = ["BRASS", "FUSE", "KITE", "OX", "VESPER", "SWITCH", "CROWN", "BANKS", "ZIP", "SLATE", "GHOST", "RELAY", "JINX", "ANVIL", "ACE", "DYNAMO"]
+const PICKS = ["BRASS", "FUSE", "KITE", "OX", "VESPER", "SWITCH", "CROWN", "BANKS", "ZIP", "SLATE", "GHOST", "RELAY", "JINX", "ANVIL", "ACE", "DYNAMO", "DARIUS", "DUCHESS", "MY FIGHTER 1", "MY FIGHTER 2"]
+const CUSTOM = 18            # these two were made in the game's own editor
 const RULES = ["Boxing", "Bare  /  Flash KO", "Bare  /  Grit"]
 var link = Link.new()
 var lan = false
 var pick = 0
 var fighters = PICKS.size()  # older Ringside builds have fewer
+var own = [null, null]       # what we made there: {name, look}
+var guest = null             # the made fighter the other side brings
+var arena = 0                # the room creator's last arena
 var rules = 0
 var game_id = ""
 var build = ""
@@ -71,6 +75,7 @@ func begin(creator, code, id, hash_value, alias):
 	build = hash_value
 	nickname = alias
 	opponent = -1
+	guest = null
 	confirmed = false
 	other_ready = false
 	host = false
@@ -115,14 +120,35 @@ func close(reason = "Left the room."):
 func on_connect():
 	phase = "testing"
 	info = "Testing the connection…"
-	link.send({t = "hello", v = 4, card = card, id = game_id, build = build, alias = nickname, pick = pick, rules = rules})
+	link.send({t = "hello", v = 5, card = card, id = game_id, build = build, alias = nickname, pick = pick, made = mine(), arena = arena, rules = rules})
 	changed.emit()
+
+# The made fighter we are bringing, if we picked one.
+func mine():
+	return own[pick - CUSTOM] if pick >= CUSTOM else null
+
+func called(n: int, made) -> String:
+	if n >= CUSTOM and made is Dictionary and made.get("name") is String:
+		var clean = ""
+		for c in made.name.to_upper().left(10):
+			if c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -.'": clean += c
+		if clean.strip_edges() != "": return clean.strip_edges()
+	return PICKS[n]
+
+func my_name() -> String: return called(pick, mine())
+func their_name() -> String: return called(opponent, guest)
+
+# Only the shape is checked here. The game checks every value before it
+# builds anything from it, and does so the same way on both sides.
+func valid_made(v, n := 0) -> bool:
+	return (v == null and n < CUSTOM) or (v is Dictionary and v.get("name") is String and v.name.length() <= 40 and v.get("look") is Array and v.look.size() <= 64)
 
 func choose(delta):
 	if confirmed or phase not in ["idle", "lobby"]: return
 	pick = posmod(pick + delta, fighters)
-	if pick == 6: pick = posmod(pick + delta, fighters)
-	if link.open: link.send({t = "pick", value = pick})
+	# Not the champion, and not an empty slot of our own.
+	while pick == 6 or (pick >= CUSTOM and mine() == null): pick = posmod(pick + signi(delta), fighters)
+	if link.open: link.send({t = "pick", value = pick, made = mine()})
 	changed.emit()
 
 func confirm():
@@ -140,7 +166,17 @@ func start_if_ready():
 
 func loaded(game, layer):
 	sim = Simulation.new()
-	game.circuit.picks = [pick, opponent] if side == 0 else [opponent, pick]
+	var corners = [pick, opponent] if side == 0 else [opponent, pick]
+	var brought = [mine(), guest] if side == 0 else [guest, mine()]
+	if "SEAT" in game.Roster:
+		for i in 2:
+			if corners[i] < CUSTOM: continue
+			# Both consoles stand the same two fighters in the same seats.
+			game.Roster.made[game.Roster.SEAT - CUSTOM + i] = null
+			game.Roster.seat(i, JSON.parse_string(JSON.stringify(brought[i])))
+			corners[i] = game.Roster.SEAT + i
+		game.circuit.arena = arena
+	game.circuit.picks = corners
 	game.circuit.speed = 100
 	game.menu.rules = rules
 	game.start_match(2, rules != 0)
@@ -157,8 +193,8 @@ func loaded(game, layer):
 	ribbon.add_theme_stylebox_override("normal", box)
 	layer.add_child(ribbon)
 	clock_label = Label.new()
-	clock_label.position = Vector2(524, 690)
-	clock_label.size = Vector2(232, 28)
+	clock_label.position = Vector2(524, 690) if not "close" in game else Vector2(538, 84)
+	clock_label.size = Vector2(232, 28) if not "close" in game else Vector2(204, 26)
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -194,11 +230,13 @@ func on_packet(m):
 		"keep": pass
 		"hello":
 			if phase != "testing" or opponent >= 0: return
-			if m.get("id") != game_id or m.get("build") != build or m.get("v") != 4:
+			if m.get("id") != game_id or m.get("build") != build or m.get("v") != 5:
 				return close("Your versions don’t match. Update CR8V Games and Ringside on both devices.")
-			if not valid_pick(m.get("pick")) or m.get("rules") not in [0.0, 1.0, 2.0] or not m.get("alias") is String:
+			if not valid_pick(m.get("pick")) or not valid_made(m.get("made"), m.pick) or m.get("rules") not in [0.0, 1.0, 2.0] or not m.get("alias") is String:
 				return close("Invalid room settings.")
 			opponent = int(m.pick)
+			guest = m.get("made")
+			if not link.creator and m.get("arena") is float: arena = clampi(int(m.arena), 0, 7)
 			peer_name = m.alias.strip_edges().replace("\n", " ").replace("\r", " ").left(18)
 			if not link.creator: rules = int(m.rules)
 			if m.get("card") is String and m.card.length() == 37: peer_card = m.card
@@ -211,8 +249,9 @@ func on_packet(m):
 			peer_score = clampi(int(m.value), 0, 9999)
 			elect()
 		"pick":
-			if phase in ["testing", "lobby"] and not other_ready and valid_pick(m.get("value")):
+			if phase in ["testing", "lobby"] and not other_ready and valid_pick(m.get("value")) and valid_made(m.get("made"), m.value):
 				opponent = int(m.value)
+				guest = m.get("made")
 				changed.emit()
 		"confirmed":
 			if phase != "lobby": return

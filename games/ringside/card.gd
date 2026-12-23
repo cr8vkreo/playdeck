@@ -4,6 +4,10 @@ extends Control
 const HOLD := 2.15
 const FADE := 0.7
 const E=preload("edition.gd")
+const U=preload("ui.gd")
+const P=preload("portraits.gd")
+const R=preload("roster.gd")
+const V=preload("venue.gd")
 const TIPS := [
 	"Hold R1 and push up for a high guard. Flick it just as an uppercut comes to catch it." if E.FIRST else "Release R1 between punches. Tap again just before impact to save your arms.",
 	"Push R1 toward a hook's side as it lands to parry it, then counter while they are open." if E.FIRST else "Keep R1 held and flick the right stick to punch out of your guard.",
@@ -12,7 +16,7 @@ const TIPS := [
 	"A rocked fighter can't defend well. Press when you see them wobble.",
 	"Bare knuckle: one clean shot can end it. Patience wins.",
 	"Knocked down? Push the sticks against the lean and stay in the circle to beat the count.",
-	"Turn music on or off from the menu.",
+	"Stunned? Cover up first. The slow motion is there so you can get ready.",
 ]
 var shown := false
 var t := 0.0
@@ -21,18 +25,13 @@ var right := ""
 var heading := ""
 var tip := ""
 var tip_index := randi()%TIPS.size()
-var bold := FontVariation.new()
-var poster := FontVariation.new()
+var scene
 var colors := [Color("2a62d8"),Color("cf2422")]
 
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
-	bold.base_font=ThemeDB.fallback_font
-	bold.variation_embolden=0.62
-	poster.base_font=ThemeDB.fallback_font
-	poster.variation_embolden=1.25
-	poster.variation_transform=Transform2D(Vector2(0.88,0),Vector2(0.13,1),Vector2.ZERO)
+	scene=get_parent().get_parent()
 	hide()
 
 func open(a:String,b:String,title:String,a_color:Color,b_color:Color):
@@ -66,30 +65,38 @@ func _process(delta:float):
 	queue_redraw()
 
 func _draw():
-	var w:=1280.0
-	var h:=800.0
-	draw_rect(Rect2(0,0,w,h),Color("070b14"))
-	# Corner colour washes sweeping in from each side.
-	var sweep:=ease(clampf(t/0.5,0,1),0.3)
+	var k:=ease(clampf(t/0.45,0,1),0.25)
+	draw_rect(Rect2(0,0,1280,800),U.NIGHT)
+	# Two halves meet on a slant.
 	for i in 2:
 		var c:Color=colors[i]
-		var edge:=Color(c.r,c.g,c.b,0.34*sweep)
-		var clear:=Color(c.r,c.g,c.b,0.0)
-		var x0:=0.0 if i==0 else w
-		draw_polygon(PackedVector2Array([Vector2(x0,0),Vector2(w*0.5,0),Vector2(w*0.5,h),Vector2(x0,h)]),PackedColorArray([edge,clear,clear,edge]))
-	draw_line(Vector2(w*0.5+28,190),Vector2(w*0.5-28,520),Color(1,1,1,0.12),3)
-	draw_string(bold,Vector2(0,150),heading,HORIZONTAL_ALIGNMENT_CENTER,w,22,Color("ffca64"))
-	var slide:=(1.0-sweep)*120.0
-	draw_string(poster,Vector2(40-slide,400),left,HORIZONTAL_ALIGNMENT_CENTER,w*0.5-80,78,Color.WHITE)
-	draw_string(poster,Vector2(w*0.5+40+slide,400),right,HORIZONTAL_ALIGNMENT_CENTER,w*0.5-80,78,Color.WHITE)
-	draw_string(bold,Vector2(40,440),"BLUE CORNER",HORIZONTAL_ALIGNMENT_CENTER,w*0.5-80,15,colors[0].lightened(0.35))
-	draw_string(bold,Vector2(w*0.5+40,440),"RED CORNER",HORIZONTAL_ALIGNMENT_CENTER,w*0.5-80,15,colors[1].lightened(0.35))
-	draw_string(poster,Vector2(0,392),"VS",HORIZONTAL_ALIGNMENT_CENTER,w,44,Color("ffca64"))
-	# Tip and loading bar.
-	draw_string(ThemeDB.fallback_font,Vector2(160,600),"TIP",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("ffca64"))
-	draw_multiline_string(ThemeDB.fallback_font,Vector2(210,600),tip,HORIZONTAL_ALIGNMENT_LEFT,900,18,2,Color("dfe7f2"))
+		var off:=(1.0-k)*(-700.0 if i==0 else 700.0)
+		var deep:=Color(c.darkened(0.72))
+		var lit:=Color(c.darkened(0.3))
+		var pts:=PackedVector2Array([Vector2(0,96),Vector2(716,96),Vector2(556,596),Vector2(0,596)]) if i==0 else PackedVector2Array([Vector2(724,96),Vector2(1280,96),Vector2(1280,596),Vector2(564,596)])
+		for n in 4: pts[n].x+=off
+		draw_polygon(pts,PackedColorArray([deep,lit,lit.darkened(0.3),deep] if i==0 else [lit,deep,deep,lit.darkened(0.3)]))
+		var shot:=P.of(scene.who[i])
+		if shot:
+			var r:=Rect2((150.0 if i==0 else 760.0)+off,133,372,403)
+			if i==1: draw_set_transform(Vector2(r.position.x*2+r.size.x,0),0,Vector2(-1,1))
+			draw_texture_rect(shot,r,false)
+			if i==1: draw_set_transform(Vector2.ZERO)
+	U.veil(self,Rect2(0,430,1280,167),Color(U.NIGHT,0),U.NIGHT)
+	for i in 2:
+		var c:Color=colors[i]
+		var off:=(1.0-k)*(-700.0 if i==0 else 700.0)
+		var data:=R.card(scene.who[i])
+		var x:=56.0 if i==0 else 724.0
+		var edge:=HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_RIGHT
+		U.title(self,x+off*0.3,540,left if i==0 else right,96,Color(1,1,1,k),500,edge)
+		U.text(self,x+off*0.3,572,data.full+"   /   "+data.style,20,Color(c.lightened(0.45),k),U.bold(),edge,500)
+	var pop:=1.0+0.6*(1.0-ease(clampf((t-0.25)/0.25,0,1),0.4))
+	if t>0.25: U.title(self,0,390,"VS",int(110*pop),U.GOLD,1280,HORIZONTAL_ALIGNMENT_CENTER)
+	U.text(self,0,62,heading.replace("     /     ","   /   ")+"   /   "+(V.NAMES[maxi(0,scene.venue.id)]),23,U.GOLD,U.wide(),HORIZONTAL_ALIGNMENT_CENTER,1280)
+	U.text(self,56,650,"TIP",18,U.GOLD,U.wide())
+	U.paragraph(self,116,650,1100,tip,22,Color.WHITE,2)
 	var fill:=clampf(t/HOLD,0,1)
-	draw_rect(Rect2(160,680,960,4),Color("1c2536"))
-	draw_rect(Rect2(160,680,960*ease(fill,0.6),4),Color("ffca64"))
-	draw_string(ThemeDB.fallback_font,Vector2(160,712),"GETTING READY" if fill<1.0 else "FIGHT",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("8c9ab0"))
-	if t>0.4: draw_string(ThemeDB.fallback_font,Vector2(160,712),"PRESS ANY BUTTON TO SKIP",HORIZONTAL_ALIGNMENT_RIGHT,960,13,Color("8c9ab0"))
+	draw_rect(Rect2(56,722,1168,4),Color(1,1,1,0.14))
+	draw_rect(Rect2(56,722,1168*ease(fill,0.6),4),U.GOLD)
+	if t>0.4: U.text(self,56,756,"Press any button to skip",17,U.PALE,null,HORIZONTAL_ALIGNMENT_RIGHT,1168)

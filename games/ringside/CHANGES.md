@@ -1,5 +1,17 @@
 # Ringside release notes
 
+## 0.9.6 (build 42)
+
+- Last Bell asks who fights. Take any fighter into the story, your own included. Every chapter has its own arena.
+- Eight arenas: Ward Nine Gym, Pier 14, The Foundry, North Hall, Station East, Civic Arena, The Rooftop and The Gold Room. Choose one after picking the fighters. Bare knuckle stays in the street.
+- Darius joins the roster. Shoulder roll, fast hands, great reflexes, and he never runs out of stamina. The computer plays him as the hardest opponent to hit.
+- Duchess joins the roster. Nia Calloway, a showtime brawler who swings first.
+- Create a fighter: two slots, with a name, build, skin, face, hair, beard, headwear, glasses, jewellery, tattoos, tops, trunks, gloves, boots, guard, fight plan, salute and home arena. Shuffle and undo included. Made fighters work in every mode, online too.
+- A stun is a moment. Time slows for about a second, the camera goes in on the hit, and both players can get the next move ready. Whatever you press during it is kept.
+- New menus throughout, with fighter portraits. Settings have their own page. The fight display is along the top, and the list of controls leaves the screen once the fight is going.
+- New fight card, introductions, end-of-round score, scorecard and record.
+- Online: needs CR8V Games 0.5.9 on both devices.
+
 ## 0.9.5 (build 41)
 
 - Health has two parts. The solid bar is what you have; the hatched part behind it comes back when you stay out of trouble for two seconds. Every clean hit also takes a small piece for good. The rest between rounds brings back most of the hatched part, never more.

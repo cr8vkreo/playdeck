@@ -1,8 +1,9 @@
 extends Control
 const Stick = preload("punch_stick.gd")
-const GOLD = Color("ffc44d")
-const INK = Color("09111f")
-const LIGHT = Color("b7c9df")
+const U = preload("ui.gd")
+const GOLD = U.GOLD
+const INK = U.NIGHT
+const LIGHT = U.PALE
 const CENTER = Vector2(330,418)
 const RADIUS = 136.0
 var menu
@@ -80,21 +81,21 @@ func _physics_process(_dt):
 	queue_redraw()
 
 func label(x,y,t,sz,c=Color.WHITE,strong=false):
-	draw_string(menu.bold if strong else ThemeDB.fallback_font,Vector2(x,y),t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
+	draw_string(U.bold() if strong else U.medium(),Vector2(x,y),t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
 
 func _draw():
 	draw_rect(Rect2(0,0,1280,800),INK)
-	draw_string(menu.poster,Vector2(58,88),"PUNCH CONTROL",HORIZONTAL_ALIGNMENT_LEFT,-1,55,Color.WHITE)
+	draw_string(U.display(),Vector2(58,88),"PUNCH CONTROL",HORIZONTAL_ALIGNMENT_LEFT,-1,55,Color.WHITE)
 	label(1055,74,"Circle / Esc  Back",18,GOLD,true)
 	for i in 2:
 		var x:=56+i*592
 		var color:=Color("62bbff") if i==0 else Color("ff716a")
-		draw_rect(Rect2(x,122,570,70),Color("18283d"))
+		draw_rect(Rect2(x,122,570,70),U.PANEL)
 		draw_rect(Rect2(x,122,6,70),color)
 		if i==player: draw_rect(Rect2(x,122,570,70),GOLD,false,2)
 		label(x+25,166,"BLUE" if i==0 else "RED",21,color,true)
-		draw_string(menu.bold,Vector2(x+290,166),"<   "+Stick.LAYOUTS[menu.scene.sticks[i].layout]+"   >",HORIZONTAL_ALIGNMENT_CENTER,260,21,GOLD if i==player else LIGHT)
-	draw_circle(CENTER,RADIUS,Color("14243a"))
+		draw_string(U.bold(),Vector2(x+290,166),"<   "+Stick.LAYOUTS[menu.scene.sticks[i].layout]+"   >",HORIZONTAL_ALIGNMENT_CENTER,260,21,GOLD if i==player else LIGHT)
+	draw_circle(CENTER,RADIUS,U.PANEL)
 	draw_arc(CENTER,RADIUS,0,TAU,96,LIGHT,2,true)
 	if test.layout==Stick.CLASSIC:
 		var lanes:=[[0.0,Stick.CLASSIC_EDGES[0],"STRAIGHT",Color("3a6fb0")],[Stick.CLASSIC_EDGES[0],Stick.CLASSIC_EDGES[1],"HOOK",Color("b0703a")],[Stick.CLASSIC_EDGES[1],180.0,"UPPER",Color("9c3a52")]]
@@ -110,7 +111,7 @@ func _draw():
 				c.a=0.38
 				draw_colored_polygon(pts,c)
 				var mid:=Vector2.UP.rotated((a0+a1)*0.5*side)
-				draw_string(menu.bold,CENTER+mid*(RADIUS*0.62)+Vector2(-40,6),lane[2],HORIZONTAL_ALIGNMENT_CENTER,80,14,Color.WHITE)
+				draw_string(U.bold(),CENTER+mid*(RADIUS*0.62)+Vector2(-40,6),lane[2],HORIZONTAL_ALIGNMENT_CENTER,80,14,Color.WHITE)
 		draw_line(CENTER+Vector2.UP*(RADIUS-4),CENTER+Vector2.DOWN*(RADIUS-4),LIGHT,1)
 		label(620,269,"CLASSIC",32,Color.WHITE,true)
 		label(620,312,"Three wide lanes. The side of the stick picks the hand.",20,LIGHT)
@@ -127,7 +128,7 @@ func _draw():
 				var tip:=CENTER+dir*(RADIUS-6)
 				draw_line(CENTER+dir*52,tip,LIGHT,2,true)
 				draw_circle(tip,5,GOLD)
-				draw_string(menu.bold,tip+dir*33+Vector2(-20,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,40,17,GOLD)
+				draw_string(U.bold(),tip+dir*33+Vector2(-20,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,40,17,GOLD)
 		label(620,269,"FULL SPECTRUM",32,Color.WHITE,true)
 		label(620,312,"Flick once. The side chooses the hand.",21,LIGHT)
 		for i in 6:
@@ -154,9 +155,9 @@ func _draw():
 		draw_arc(CENTER,RADIUS*test.start_radius(),0,TAU,80,Color("bc923a"),2,true)
 	draw_circle(CENTER,32,Color("263b55"))
 	draw_circle(CENTER+pos*RADIUS,16,Color.WHITE)
-	draw_string(menu.bold,Vector2(60,642),result.to_upper(),HORIZONTAL_ALIGNMENT_CENTER,540,24,GOLD)
+	draw_string(U.bold(),Vector2(60,642),result.to_upper(),HORIZONTAL_ALIGNMENT_CENTER,540,24,GOLD)
 	label(620,606,"FROM GUARD",17,GOLD,true)
 	label(620,638,"Hold R1 and fire any punch with the stick." if not menu.E.FIRST else "R1 + up guards high. Use face buttons to punch." if menu.scene.circuit.high_up else "Hold R1. Flick up for a jab or use the face buttons.",20,LIGHT)
-	draw_line(Vector2(58,681),Vector2(1220,681),Color("34455c"),1)
+	draw_line(Vector2(58,681),Vector2(1220,681),U.LINE,1)
 	label(59,730,"Up / Down   Player         Left / Right   Layout         Cross / Enter   Done",19,Color.WHITE,true)
 	label(59,766,"Return to center between punches. Face buttons work with either layout.",17,LIGHT)

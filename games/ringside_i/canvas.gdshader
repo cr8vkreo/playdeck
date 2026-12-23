@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded;
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap;
+uniform vec4 base : source_color = vec4(0.51,0.53,0.53,1.0);
+uniform vec4 mark : source_color = vec4(0.81,0.73,0.6,1.0);
 varying vec2 pos;
 void vertex(){
 	pos=VERTEX.xz*7.0;
@@ -20,7 +22,7 @@ void fragment(){
 	ink+=step(abs(stripes-0.35),.10)*step(abs(p.y),.61);
 	float rail=max(abs(p.x),abs(p.y));
 	ink+=1.0-smoothstep(.016,.025,abs(rail-2.83));
-	vec3 base=mix(vec3(.065,.07,.088),vec3(.225,.244,.244),1.0-smoothstep(.1,3.66,r));
-	base=mix(base,vec3(.62,.49,.315),clamp(ink,0.,1.)*fade*.88);
-	ALBEDO=base*grit;
+	vec3 cloth=mix(base.rgb*.42,base.rgb,1.0-smoothstep(.1,3.66,r));
+	cloth=mix(cloth,mark.rgb,clamp(ink,0.,1.)*fade*.88);
+	ALBEDO=cloth*grit;
 }

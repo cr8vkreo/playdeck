@@ -106,7 +106,7 @@ func roster_suite():
 	check(ring.circuit.rival==3,"CPU style follows the pick")
 	ring.circuit.picks=[2,2]
 	ring.start_match(2,false)
-	check(ring.b.get_child(0).outfit%2!=0,"Mirror match uses the alternate kit")
+	check(ring.b.get_child(0).outfit!=ring.a.get_child(0).outfit,"Mirror match uses the alternate kit")
 	ring.start_match(0,false,1)
 	check(ring.names[0]=="BRASS" and is_equal_approx(ring.a.power_rating,1.0),"Story uses Brass with neutral stats")
 	# Menu flow: roster page, both picks, then the bout starts.
@@ -120,7 +120,17 @@ func roster_suite():
 	check(ring.menu.roster_side==0,"Back returns to first pick")
 	ring.menu.roster_confirm()
 	ring.menu.roster_confirm()
-	check(not ring.menu.visible and ring.mode==0,"Bout starts after both picks")
+	check(ring.menu.page=="arena","Then the arena")
+	ring.menu.arena_move(1)
+	var room:int=ring.circuit.arena
+	ring.menu.advance_page()
+	check(not ring.menu.visible and ring.mode==0 and ring.venue.id==room,"Bout starts in the arena picked")
+	ring.menu.change_rules(1)
+	ring.menu.roster(2)
+	ring.menu.roster_confirm()
+	ring.menu.roster_confirm()
+	check(not ring.menu.visible and ring.bare and ring.mode==2,"Street fights skip the arena")
+	ring.menu.change_rules(2)
 
 func run():
 	ring=load("res://Ring.tscn").instantiate()

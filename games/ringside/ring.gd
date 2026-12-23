@@ -27,6 +27,10 @@ var b = Fighter.new()
 var cam := preload("broadcast.gd").new()
 var fx = preload("feedback.gd").new()
 var overlay = preload("display.gd").new()
+const Venue=preload("venue.gd")
+var venue:=Venue.new()
+var canvas_mat:ShaderMaterial
+var wear_map:NoiseTexture2D
 var walls := []
 var stands := []
 var ending := 0
@@ -43,6 +47,8 @@ var card = preload("card.gd").new()
 var replay = preload("replay.gd").new()
 var perf = preload("perf.gd").new()
 var scenes = preload("showtime.gd").new()
+var close = preload("closeup.gd").new()
+var faces = preload("portraits.gd").new()
 var inputs = preload("inputs.gd").new()
 var bare := false
 var mode := 0
@@ -101,11 +107,14 @@ func _ready():
 	noise.fractal_octaves=4
 	wear.noise=noise
 	wear.seamless=true
+	wear_map=wear
+	add_child(venue)
 	add_child(street)
 	street.build(wear)
 	var surface:=ShaderMaterial.new()
 	surface.shader=preload("canvas.gdshader")
 	surface.set_shader_parameter("wear",wear)
+	canvas_mat=surface
 	arena.piece("canvas",Vector3(0,-0.06,0),Vector3(7,0.12,7),Color("304767"),true).material_override=surface
 	var wall_mat:=ShaderMaterial.new()
 	wall_mat.shader=preload("foundry.gdshader")
@@ -158,6 +167,8 @@ func _ready():
 		f.get_child(0).prepare(f==a)
 	add_child(fx)
 	add_child(replay)
+	add_child(close)
+	add_child(faces)
 	replay.bind()
 	hud.add_child(overlay)
 	hud.add_child(inputs)
@@ -218,6 +229,7 @@ func set_reduced(value:bool):
 	for lamp in lamps: lamp.visible=not reduced
 	for crowd in extras: crowd.multimesh.visible_instance_count=120 if reduced else -1
 	grade.visible=not reduced
+	for soft in venue.haze: soft.visible=not reduced
 	preload("sculpt.gd").fine=not reduced
 	for f in [a,b]:
 		if f==null: continue
@@ -226,20 +238,59 @@ func set_reduced(value:bool):
 			if mat is ShaderMaterial: mat.set_shader_parameter("detail",0.0 if reduced else 1.0)
 	menu.queue_redraw()
 
+# Where the fight is held. Bare knuckle bouts are always in the alley.
+func set_venue(id:int):
+	id=clampi(id,0,Venue.NAMES.size()-1)
+	if venue.id==id: return
+	venue.build(id,wear_map)
+	var look:Array=Venue.LOOKS[id]
+	canvas_mat.set_shader_parameter("base",Color(look[0][0]))
+	canvas_mat.set_shader_parameter("mark",Color(look[0][1]))
+	for i in walls.size():
+		for j in 4: paint(walls[i].parts[j],look[1][j])
+		paint(walls[i].parts.pad,look[3] if i%2 else look[2])
+	for soft in venue.haze: soft.visible=not reduced
+	light_up()
+
+func paint(node:MeshInstance3D,color):
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=Color(color)
+	mat.roughness=0.55
+	node.material_override=mat
+
+# The room's lamps, leaning a little toward the opponent's colours.
+func light_up():
+	var look:Array=Venue.LOOKS[2 if bare else maxi(0,venue.id)]
+	keys[0].light_color=Color(look[4])
+	keys[1].light_color=Color(look[5]).lerp(accent,0.2)
+	keys[2].light_color=Color(look[6])
+	cam.environment.ambient_light_color=Color(look[7]).lerp(accent,0.2)
+	cam.environment.background_color=Color(look[8])
+var accent:=Color("cf2422")
+
 func corner_name(i:int) -> String:
 	return names[i]
 
-# Story and rival bouts: Brass against a circuit fighter, neutral stats.
+# Roster index of the fighter in each corner.
+var who:=[0,1]
+
+# Story and rival bouts: the player's pick against a circuit fighter.
 func dress(id:int):
 	circuit.rival=id
-	a.get_child(0).dress(-1)
-	b.get_child(0).dress(id)
-	names=["BRASS",Circuit.NAMES[id]]
-	for f in [a,b]: Roster.neutral(f)
+	var hero:int=circuit.hero
+	who=[hero,id+1]
+	Roster.dress(a.get_child(0),hero)
+	b.get_child(0).dress(id,hero==id+1)
+	names=[Roster.card(hero).name,Circuit.NAMES[id]]
+	Roster.apply(a,hero)
+	Roster.neutral(b)
 	b.style_id=id+1
+	b.guard_style=Roster.GUARD[id+1]
+	b.reflex=Roster.REFLEX[id+1]
+	b.pose_id=Roster.POSE[id+1]
 	if circuit.chapter>=0: circuit.handicap(a,b)
-	keys[1].light_color=Color("85d4ff").lerp(Color(Circuit.INK[id]),0.24 if id>0 else 0)
-	cam.environment.ambient_light_color=Color("98abd2").lerp(Color(Circuit.INK[id]),0.32 if id>0 else 0)
+	accent=Color(Circuit.INK[id])
+	light_up()
 
 func fade(seconds:=0.53):
 	if dissolve: dissolve.kill()
@@ -255,11 +306,13 @@ func fade(seconds:=0.53):
 func main_menu():
 	circuit.chapter=-1
 	dress(circuit.selected)
+	set_venue(circuit.arena)
 	bare = menu.bare
 	mode = 0
 	reset()
-	a.position.x = -0.49
-	b.position.x = 0.49
+	a.position.x = 0.0
+	b.position.x = 1.6
+	b.visible=false
 	for f in [a,b]:
 		f.get_child(0).plant(f)
 		f.cover=0.63
@@ -271,16 +324,17 @@ func main_menu():
 func dress_roster(vs_cpu:=false):
 	var picks:Array=circuit.picks
 	var alt:bool=picks[0]==picks[1]
-	a.get_child(0).dress(Roster.look(picks[0]))
-	b.get_child(0).dress(Roster.look(picks[1]),alt)
+	who=picks.duplicate()
+	Roster.dress(a.get_child(0),picks[0])
+	Roster.dress(b.get_child(0),picks[1],alt)
 	circuit.rival=Roster.rival(picks[1])
-	names=[Roster.NAMES[picks[0]],Roster.NAMES[picks[1]]]
+	names=[Roster.card(picks[0]).name,Roster.card(picks[1]).name]
 	Roster.apply(a,picks[0])
 	Roster.apply(b,picks[1])
 	if vs_cpu: b.engine*=circuit.CPU_ENGINE
-	var ink:=Color(Roster.INK[picks[1]])
-	keys[1].light_color=Color("85d4ff").lerp(ink,0.24 if picks[1]>0 else 0)
-	cam.environment.ambient_light_color=Color("98abd2").lerp(ink,0.32 if picks[1]>0 else 0)
+	var ink:=Color(Roster.card(picks[1]).ink)
+	accent=ink
+	light_up()
 
 func start_match(which:int,knuckles:bool,chapter:=-1):
 	circuit.chapter=chapter
@@ -288,11 +342,13 @@ func start_match(which:int,knuckles:bool,chapter:=-1):
 	else: dress(chapter if chapter>=0 else 0)
 	mode=which
 	bare=knuckles and mode in [0,2]
+	set_venue(chapter if chapter>=0 else (circuit.arena if mode in [0,2] else 0))
+	faces.want(who)
 	reset()
 	present()
 	if mode in [0,2]:
 		if scenes.forced or DisplayServer.get_name()!="headless":
-			scenes.introduce(0 if chapter>=0 else circuit.picks[0],chapter+1 if chapter>=0 else circuit.picks[1])
+			scenes.introduce(who[0],who[1])
 		else: open_card()
 
 func open_card():
@@ -301,7 +357,7 @@ func open_card():
 		var title:String=E.RULES[menu.rules] if bare else "BOXING     /     3 ROUNDS"
 		if chapter>=0: title="LAST BELL     /     CHAPTER %02d"%(chapter+1)
 		elif mode==2: title+="     /     PLAYER VS PLAYER"
-		var rival:=Color(Roster.INK[circuit.picks[1]]) if chapter<0 and circuit.picks[1]>0 else Color("cf2422")
+		var rival:=Color(Roster.card(who[1]).ink) if chapter<0 and circuit.picks[1]>0 else Color("cf2422")
 		card.open(corner_name(0),corner_name(1),title,Color("2a62d8"),rival)
 
 func pad_slot(device:int) -> int:
@@ -570,7 +626,7 @@ func cpu():
 	if bare:
 		var tactic=bare_tactics(dir,dist)
 		if tactic!=null: return tactic
-	if b.style_id==7 and a.tick>=2 and not a.spent and b.tick<0 and dist<1.14 and frame%60<46:
+	if b.style_id in [7,Roster.DARIUS] and a.tick>=2 and not a.spent and b.tick<0 and dist<1.14 and frame%60<(46 if b.style_id==7 else 53):
 		if not E.FIRST: return [Vector3.ZERO,-1,Fighter.BLOCK]
 		var face:int=a.read_direction()
 		var cover:int={-1:Fighter.LEFT_COVER,1:Fighter.RIGHT_COVER,2:Fighter.CHIN_COVER}.get(face,0)
@@ -807,10 +863,19 @@ func count_out():
 	fx.cheer(1.0)
 	if finished(): circuit.finalize(self)
 
+# The first moments after somebody is stunned. Both players can see it land
+# and get the next move ready: everything pressed meanwhile is kept.
+const STUN_BEAT:=16
+func stun_beat() -> bool:
+	return maxi(a.rocked,b.rocked)>Fighter.ROCK_TIME-STUN_BEAT and not (a.buckled or b.buckled) and not finished()
+
 func pace_step() -> bool:
 	# Bend real time smoothly, never shorten the fixed simulation tick.
 	var aim:=1.0
-	if a.opening>0 or b.opening>0 or slow_tail>0: aim=0.43 if not E.FIRST else 0.58
+	if stun_beat():
+		aim=0.22
+		rate=minf(rate,0.3)
+	elif a.opening>0 or b.opening>0 or slow_tail>0: aim=0.43 if not E.FIRST else 0.58
 	elif impact_tail>0: aim=lerpf(1.0,0.49,smoothstep(0,12,impact_tail))
 	elif loading_shot(a) or loading_shot(b): aim=0.81
 	rate=lerpf(rate,aim,0.19 if aim<rate else 0.095)
@@ -1027,7 +1092,7 @@ func resolve(attacker,victim,slot):
 		else: practice_result="OPEN    /    TRY AGAIN"
 	circuit.impact(1-slot,attacker,victim)
 	if attacker==a and mode in [1,DRILL]: inputs.outcome(victim)
-	if victim.style_id==Roster.ROBOT and not victim.defended(): fx.play_clip("clank",-13+4*minf(1,victim.impact),1.1-0.25*minf(1,victim.impact))
+	if who[1 if victim==b else 0]==Roster.ROBOT and not victim.defended(): fx.play_clip("clank",-13+4*minf(1,victim.impact),1.1-0.25*minf(1,victim.impact))
 	if bare: attacker.score(victim,exposed)
 	elif not victim.defended():
 		points[1-slot]+=victim.last_damage+2*int(victim.event=="COUNTER")+12*int(victim.buckled)
@@ -1075,7 +1140,7 @@ func set_intensity(value:float):
 	keys[0].light_energy=(1.40 if bare else 1.54)-0.27*value
 	keys[1].light_energy=(3.95 if bare else 3.12)+1.13*value
 	keys[2].light_energy=(1.18 if bare else 0.72)+0.82*value
-	keys[2].light_color=Color("ff5231" if bare else "ff8052").lerp(Color("ff4b29"),value)
+	keys[2].light_color=(Color("ff5231") if bare else Color(Venue.LOOKS[maxi(0,venue.id)][6])).lerp(Color("ff4b29"),value)
 	grade.material.set_shader_parameter("urgency",value)
 
 func present():
@@ -1089,17 +1154,30 @@ func present():
 		var target:=pulse*smoothstep(0,25,hurt) if ending==0 else 0.0
 		set_intensity(move_toward(intensity,target,0.14 if target>intensity else 0.041))
 	if ending==0: axis=axis.lerp(a.position.direction_to(b.position),0.18).normalized()
-	if menu.visible and not paused and menu.page=="roster":
-		cam.position=Vector3(0.0,1.45,2.92+0.03*sin(a.breath*0.3))
-		cam.look_at(Vector3(0.0,1.27,0))
+	if menu.visible and not paused and menu.page not in ["result","record"]: cam.fov=cam.lens
+	if menu.visible and not paused and menu.locker.visible: menu.locker.film(cam,a)
+	elif menu.visible and not paused and menu.page=="roster":
+		var solo:bool=menu.roster_mode==menu.STORY
+		cam.position=Vector3(-0.62 if solo else 0.0,1.32,3.3+0.03*sin(a.breath*0.3))
+		cam.look_at(Vector3(-0.62 if solo else 0.0,0.93,0))
+	elif menu.visible and not paused and menu.page=="arena":
+		# A slow walk around the outside of the room.
+		var t:float=a.breath*0.055
+		cam.position=Vector3(2.75*cos(0.9+0.32*sin(t)),2.15,2.75*sin(0.9+0.32*sin(t))+0.4)
+		cam.fov=56
+		cam.look_at(Vector3(-0.5,1.42,-0.9))
 	elif menu.visible and not paused and menu.page=="story":
 		cam.position=Vector3(-0.51,1.43,1.38)
 		cam.look_at(Vector3(0.015,1.37,0.0))
 	elif menu.visible and not paused:
-		cam.position=Vector3(-0.57+0.05*sin(a.breath*0.39),1.31,2.13) if not E.FIRST else Vector3(0.57,1.52,2.51)
-		cam.look_at(Vector3(-0.455,1.31,0) if not E.FIRST else Vector3(-0.51,1.28,0))
+		# The player's fighter, alone, with the room behind them.
+		var sway:float=0.1*sin(a.breath*0.17)
+		cam.position=Vector3(2.5*cos(0.62+sway),1.42,2.5*sin(0.62+sway))
+		cam.look_at(Vector3(-0.33,1.22,0.5))
 	else:
 		cam.follow(a,b,axis,fx)
+	var rest:float=0.0 if not menu.visible or paused else (0.86 if menu.page=="" or menu.locker.visible else 0.62)
+	for f in [a,b]: f.get_child(0).ease_off=rest
 	fx.advance()
 	cull()
 	for i in 2:
@@ -1110,6 +1188,7 @@ func present():
 		if before>=0 and model.swinging<0: fx.play_clip("shoe",-33,0.75)
 		model.pose(f)
 	overlay.update_bars()
+	close.mark()
 	if not menu.visible and (active or ending>0): replay.record()
 
 # Hide the walls and stands between the camera and the ring.
@@ -1120,4 +1199,5 @@ func cull():
 	for wall in walls:
 		wall.visible=not bare and wall.to_local(cam.position).z > -3.16
 	for stand in stands:
-		stand.visible=not bare and stand.to_local(cam.position).z > -5.4
+		stand.visible=not bare and venue.id==Venue.FOUNDRY and stand.to_local(cam.position).z > -5.4
+	venue.cull(cam,not bare)

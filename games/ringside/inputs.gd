@@ -3,9 +3,10 @@ extends Control
 # down the left with the newest input on top, each line the stick direction,
 # the buttons held with it and how many frames it lasted. The punches it
 # turned into run along the bottom. Watches input, never uses it.
-const GOLD:=Color("ffca64")
-const PALE:=Color("adbbce")
-const BACK:=Color("060b16")
+const U=preload("ui.gd")
+const GOLD:=U.GOLD
+const PALE:=U.PALE
+const BACK:=U.NIGHT
 const SHORT:=["STRAIGHT","HOOK","UPPERCUT","FLARED STRAIGHT","OVERHAND","HOOKERCUT"]
 # Buttons in the order they are drawn: kind, pad button or axis, key, letter.
 enum { L1, R1, L2, R2, CROSS, TRIANGLE, SQUARE, CIRCLE, LOWER_LEFT, LOWER_RIGHT }
@@ -24,13 +25,11 @@ var combo:=0
 var best:=0
 var idle:=999
 var keys:=false
-var bold:=FontVariation.new()
+var bold:=U.bold()
 
 func _ready():
 	scene=get_parent().get_parent()
 	mouse_filter=MOUSE_FILTER_IGNORE
-	bold.base_font=ThemeDB.fallback_font
-	bold.variation_embolden=0.62
 	hide()
 
 func clear():
@@ -186,7 +185,7 @@ func icons(line:Dictionary,at:Vector2) -> float:
 
 func _draw():
 	# The history. Older lines fade towards the bottom.
-	var y:=112.0
+	var y:=124.0
 	var shown:=0
 	for line in lines:
 		if line.move==0 and line.punch==0 and line.buttons==0: continue

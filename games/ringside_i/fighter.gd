@@ -131,15 +131,18 @@ var rib_side:=0.0
 var last_line:=0
 const LOW_COVER=1048576
 enum { TEXTBOOK, CROSS, SHELL }
-const STYLES=[0,0,2,1,2,0,0,2,0,1,2,0,0,1,0,1]
+var guard_style:=TEXTBOOK
+var reflex:=3
+var pose_id:=0
+# Never short of breath: stamina, arms and guard are always fresh.
+var tireless:=false
 const GUARD_NAMES=["TEXTBOOK","CROSS ARM","SHOULDER ROLL"]
-const REFLEX=[3,2,3,2,4,3,4,5,4,2,5,3,4,2,4,2]
 
 func block_style() -> int:
-	return STYLES[style_id]
+	return guard_style
 
 func base_reflex() -> int:
-	return REFLEX[style_id]
+	return reflex
 
 func pump_ready() -> bool:
 	return not E.FIRST and guard and pump_ticks>0 and not pump_hit and protecting() and rocked==0
@@ -606,6 +609,10 @@ func stagger() -> Vector3:
 	return Vector3(0.045*sin(age*0.092),-0.08-0.035*cos(age*0.16),0.101*sin(age*0.105))*amount
 
 func step(foe, dir:Vector3, attack:int, flags:int):
+	if tireless:
+		gas=100
+		strength=100
+		arm_effort.fill(0.0)
 	notice -= 1
 	untouched+=1
 	if untouched>MEND_WAIT and rocked==0 and hp<vital: hp=minf(vital,hp+MEND*engine)

@@ -92,8 +92,8 @@ func computer_suite():
 	check(ups[0]>ups[1] and ups[1]>ups[2] and ups[2]>2,"Computer gets up less often each time")
 
 func robot_suite():
-	check(R.NAMES.size()==R.COUNT and R.BIO.size()==R.COUNT and R.WORDS.size()==R.COUNT and R.PIPS.size()==R.COUNT and R.ENGINE.size()==R.COUNT and R.CHIN.size()==R.COUNT and R.SPEED.size()==R.COUNT and R.POWER.size()==R.COUNT,"Roster tables complete")
-	check(F.STYLES.size()==R.COUNT and F.REFLEX.size()==R.COUNT,"Fighter tables complete")
+	check(R.NAMES.size()==R.CUSTOM and R.BIO.size()==R.CUSTOM and R.WORDS.size()==R.CUSTOM and R.PIPS.size()==R.CUSTOM and R.ENGINE.size()==R.CUSTOM and R.CHIN.size()==R.CUSTOM and R.SPEED.size()==R.CUSTOM and R.POWER.size()==R.CUSTOM,"Roster tables complete")
+	check(R.GUARD.size()==R.CUSTOM and R.REFLEX.size()==R.CUSTOM and R.POSE.size()==R.CUSTOM and R.HOUSE.size()==R.CUSTOM and R.FULL.size()==R.CUSTOM and R.STYLE.size()==R.CUSTOM and R.HOME.size()==R.CUSTOM and R.INK.size()==R.CUSTOM,"Fighter tables complete")
 	ring.circuit.picks=[R.ROBOT,R.ROBOT]
 	floor_red()
 	check(ring.names==["DYNAMO","DYNAMO"] and ring.a.get_child(0).robot and ring.b.get_child(0).robot,"Robot in both corners")
@@ -170,6 +170,14 @@ func sparring_suite():
 	ring.inputs._physics_process(0)
 	check(not ring.inputs.visible,"No read-out in a real fight")
 
+func press(menu,id:String) -> bool:
+	for i in menu.rows().size():
+		if menu.rows()[i][0]!=id: continue
+		menu.choice=i
+		menu.choose()
+		return true
+	return false
+
 func buttons_suite():
 	ring.start_match(0,false)
 	var quality:int=ring.perf.quality
@@ -181,9 +189,9 @@ func buttons_suite():
 	check(ring.perf.quality==quality and not ring.perf.shown and ring.punches==[-1,-1],"Clicking the sticks does nothing")
 	ring.main_menu()
 	var menu=ring.menu
-	menu.choice=menu.items().size()-1
-	check(menu.items()[menu.choice].begins_with("PICTURE"),"Picture quality is in the menu")
-	menu.choose()
+	press(menu,"settings")
+	check(menu.page=="settings","Settings open")
+	check(press(menu,"picture"),"Picture quality is in the settings")
 	check(ring.perf.quality!=quality,"and works from there")
 	ring.perf.set_quality(quality)
 

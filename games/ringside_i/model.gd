@@ -90,15 +90,29 @@ func prepare(is_blue:bool):
 		add_child(shadow)
 		shadow_nodes.append(shadow)
 
-var outfit:=0
-# look -1 is Brass, 0-5 the rivals. alt swaps the kit colour for a mirror match.
-func dress(look:int,alt:=false):
-	var wanted:=look*2+int(alt)
-	if wanted==outfit: return
+var outfit=0
+# Built bodies are kept, so flipping through the roster is instant after the
+# first time. Shared by both corners and the portraits.
+static var shelf:={}
+static func body_for(look:int,alt:bool,data=null) -> Dictionary:
+	var tag=str(look)+str(alt)+(str(data) if data!=null else "")
+	if not shelf.has(tag):
+		if shelf.size()>=44: shelf.erase(shelf.keys()[0])
+		shelf[tag]=preload("forge.gd").new().build_look(data,alt) if data!=null else preload("sculpt.gd").new().build(look<0,maxi(look,0),alt)
+	return shelf[tag]
+
+static func forget(look:int,data):
+	for alt in [false,true]: shelf.erase(str(look)+str(alt)+str(data))
+
+# look -1 is Brass, 0 and up the others. alt swaps the kit colour for a mirror
+# match. data is a wardrobe look and replaces the numbered one.
+func dress(look:int,alt:=false,data=null):
+	var wanted=str(look)+str(alt)+(str(data) if data!=null else "")
+	if str(outfit)==wanted: return
 	outfit=wanted
-	blue=look<0
-	kit_meshes=preload("sculpt.gd").new().build(blue,maxi(look,0),alt)
-	robot=look==14
+	blue=look<0 or data!=null
+	kit_meshes=body_for(look,alt,data)
+	robot=look==14 and data==null
 	# Damage on a machine is scorched paint and live wiring.
 	for i in 2:
 		tint("bruise"+str(i),Color("191b20") if robot else Color("66333b"),false)
@@ -107,7 +121,7 @@ func dress(look:int,alt:=false):
 	for key in ["head","body","hip","neck"]: rig[key].mesh=kit_meshes[key]
 	for i in 2:
 		for key in ["arm","fore","leg","shin","boot","glove"]:
-			rig[key+str(i)].mesh=kit_meshes[key]
+			rig[key+str(i)].mesh=kit_meshes.get(key+str(i),kit_meshes[key])
 
 var robot:=false
 func tint(key:String,color:Color,glow:bool):
@@ -273,6 +287,7 @@ func animate(f):
 		if i: knee=knee.lerp(Vector3(-0.054,0.075,0.174),f.knee)
 		var g:Vector3=f.glove(i).lerp(Vector3(0.44 if i else 0.41,0.18 if i else 0.55,s*0.19),f.knee)
 		if not f.guard and (f.tick<0 or f.kind%2!=i): g+=spring*0.96
+		if ease_off>0: g=g.lerp(Vector3(0.24+0.03*s,1.0+0.012*sin(f.breath*2.0+i),s*0.27),ease_off)
 		if f.cheer>0: g=g.lerp(salute(f,i,s),f.cheer)
 		var shoulder:=chest+Vector3(0,0.033,s*(0.215 if blue else 0.234)).rotated(Vector3.UP,yaw)
 		if f.kind%2==i:
@@ -302,10 +317,13 @@ func animate(f):
 		joints[base+4]=knee
 		joints[base+5]=foot
 
+# Hands down between rounds of a menu, so faces can be seen. 0 in a fight.
+var ease_off:=0.0
+
 # Winners and introductions: each fighter has one of three ways to salute.
 func salute(f,i:int,s:int) -> Vector3:
 	var beat:=0.045*sin(f.breath*4.0+i*0.6)
-	match f.style_id%3:
+	match f.pose_id:
 		0: return Vector3(0.06,1.93+beat,s*0.31)
 		1: return Vector3(0.09,1.99+beat,s*0.2) if i else Vector3(0.23,1.16,-0.2)
 	return Vector3(0.12,1.62+beat*0.6,s*0.66)

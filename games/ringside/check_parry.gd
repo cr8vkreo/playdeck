@@ -135,7 +135,7 @@ func reactive():
 	bout()
 	var poses:=[]
 	for index in [0,3,7]:
-		ring.a.style_id=index
+		ring.Roster.apply(ring.a,index)
 		for t in 12: ring.simulate([Vector3.ZERO,-1,F.BLOCK],REST)
 		poses.append(ring.a.glove(0))
 	check(poses[0].z<0 and poses[1].z>0 and poses[2].y<poses[0].y-0.16,"distinct defensive stances")

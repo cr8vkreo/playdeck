@@ -1,10 +1,10 @@
 {
   "id": "ringside",
-  "version": "0.9.5",
-  "build": 41,
+  "version": "0.9.6",
+  "build": 42,
   "title": "Ringside II",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
-  "notes": "New: health in two parts (the hatched part heals, a stun burns it), longer stuns with a weak guard, missed punches open up and can graze or land wild, heavier hits, 100% pace, a fairer Last Bell story, and a fighting-game input history in Sparring.",
+  "notes": "New: pick who you play in the story, eight arenas, two new fighters (Darius, who never tires, and Duchess), your own fighters in a full editor, a slow-motion close-up when somebody is stunned, and new menus, fight display and intros.",
   "controls": "Flick the right stick to punch. Hold R1 to cover head and body. Release and tap again just before impact for a fresh block. L1 leans. R2 adds power. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks and N/M uppercuts."
 }
