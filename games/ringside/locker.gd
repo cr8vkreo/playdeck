@@ -31,6 +31,7 @@ var spots:=[]
 var ready_x:=true
 var ready_y:=true
 var undo:=[]
+var fits:=[]                # the look with only what is really theirs
 
 func _ready():
 	menu=get_parent()
@@ -61,12 +62,15 @@ func load_slot(which:int):
 	sure=false
 	var who:=R.custom(me())
 	look=who.look.duplicate()
+	fits=look.duplicate()
 	called=who.name
 	undo.clear()
 	wear()
 
 func wear():
 	dirty=false
+	for i in look.size():
+		if waits(i)=="": fits[i]=look[i]
 	var old:Dictionary=R.custom(me())
 	if old.look!=look: Model.forget(R.look(me()),old.look)
 	R.made[me()]=W.fighter(called,look)
@@ -74,7 +78,16 @@ func wear():
 	R.apply(scene.a,me())
 	queue_redraw()
 
+# What has not been won can be tried on, and comes off again on the way out.
+func waits(i:int) -> String:
+	return W.needs(i,look[i],scene.circuit.trophies)
+
+func settle():
+	for i in look.size():
+		if waits(i)!="": look[i]=fits[i] if W.needs(i,fits[i],scene.circuit.trophies)=="" else 0
+
 func close():
+	settle()
 	if called.strip_edges()=="": called="ROOKIE"
 	wear()
 	scene.circuit.store_record()
@@ -89,6 +102,7 @@ func close():
 	else: scene.main_menu()
 
 func keep():
+	settle()
 	if called.strip_edges()=="": called="ROOKIE"
 	wear()
 	scene.circuit.store_record()
@@ -340,9 +354,15 @@ func _draw():
 		if kind not in ["slot","option"]: continue
 		var value:="%d OF %d"%[slot+1,R.own().size()] if kind=="slot" else W.word(all[i][1],look[all[i][1]])
 		var tone=null if kind=="slot" else W.swatch(all[i][1],look[all[i][1]])
-		if tone==null:
+		var lock:="" if kind=="slot" else waits(all[i][1])
+		if lock!="":
+			U.text(self,300,y+26,value,U.fit(value,230,21,U.bold()),U.DIM if not sel else U.PALE,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,260)
+			var how:="WIN  "+String(preload("trophies.gd").about(lock).get("name","")).to_upper()
+			U.text(self,300,y+44,how,U.fit(how,250,14,U.bold()),U.GOLD,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,260)
+		elif tone==null:
 			U.text(self,300,y+35,value,U.fit(value,250,23,U.bold()),U.GOLD if sel else U.PALE,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,260)
 		else: swatches(all[i][1],y,sel)
+		if sel and lock!="": padlock(lock)
 		if sel or tone==null:
 			U.chevron(self,Vector2(290,y+27),-1,U.GOLD if sel else U.DIM)
 			U.chevron(self,Vector2(572,y+27),1,U.GOLD if sel else U.DIM)
@@ -357,6 +377,16 @@ func _draw():
 			U.text(self,918,618+i*28,R.STAT_NAMES[i],15,U.PALE,U.bold())
 			U.pips(self,1040,608+i*28,plan.pips[i],Color(plan.ink).lightened(0.15),32,10)
 	U.footer(self,[["move","Change"],["tabs","Section"],["turn","Turn"],["alt","Shuffle"],["top","Undo"],["back","Save"]])
+
+# Which trophy opens the piece that is being tried on.
+func padlock(id:String):
+	var t:Dictionary=preload("trophies.gd").about(id)
+	U.slab(self,Rect2(690,664,534,76),Color(U.NIGHT,0.9),0.1)
+	var c:=Vector2(728,706)
+	draw_arc(c+Vector2(0,-8),9,PI,TAU,16,U.GOLD,3.5,true)
+	draw_rect(Rect2(c-Vector2(13,8),Vector2(26,21)),U.GOLD)
+	U.text(self,760,696,"JUST TRYING IT ON   /   TROPHY  "+String(t.get("name","")).to_upper(),17,U.GOLD,U.bold())
+	U.text(self,760,722,String(t.get("how","")),19,Color.WHITE)
 
 # The colours themselves, in a line. Every one can be tapped.
 func cell(i:int,k:int,y:float) -> Rect2:

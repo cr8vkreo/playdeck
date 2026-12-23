@@ -61,6 +61,9 @@ func run():
 	b.say(o, "yes")
 	await till("both calling at once settles on one connection", func (): return a.chats[o].size() == 3 and b.chats[o].size() == 3)
 	expect(crossed > 0 and odd == 0, "only real connection setup goes through the service")
+	a.trophies = func (): return {ringside = ["first_win", "city"]}
+	a.share_trophies()
+	await till("a friend sees what we won", func (): return b.trophies_of(o) == {ringside = ["first_win", "city"]})
 	b.disable()
 	await till("going offline is noticed", func (): return not a.seen.has(o))
 	print("Friends failures ", failures)

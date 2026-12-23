@@ -46,6 +46,10 @@ A game says in game.json how many it takes: `"seats": {"least": 2, "most": 10, "
 
 Stay on a game and its case turns to the back, with the game being played on it. The films are `app/play_one.ogv` and `app/play_two.ogv` (528 x 336, Theora, no sound, a few seconds), the words beside them are in `app/flipside.gd`. A game without a film simply does not turn.
 
+### Trophies
+
+A game with a `trophies.json` has trophies. Each row is `{"id", "name", "how", "tier", "gives"}`, the tier is bronze, silver, gold or crown, `gives` is optional and says what it opens in the game. The game calls `launcher.trophies.call(ids)` with everything it has given out so far, as often as it likes; the launcher works out what is new, shows the banner and keeps the date. Friends get the ids when both are online, never through a server. Betas and copies to edit do not count, since they could hand out anything. `games/ringside/trophies.gd` is the example.
+
 ### Quick play and lobbies (beta)
 
 In Ringside II everything is under **ONLINE** in the main menu, without leaving the game:

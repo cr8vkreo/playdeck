@@ -1093,6 +1093,12 @@ func draw_result():
 	elif scene.mode==2: blurb="Swap corners for a rematch, or go back to the menu to change fighters."
 	elif win and c.chapter<0: blurb="Your win is on the record. Run it back or pick somebody new."
 	U.paragraph(self,760,512,464,blurb,22)
+	if not c.fresh.is_empty():
+		var t:Dictionary=preload("trophies.gd").about(c.fresh[-1])
+		var said:="TROPHY   /   "+String(t.name).to_upper() if c.fresh.size()==1 else "%d TROPHIES WON"%c.fresh.size()
+		var gifts:Array=c.fresh.map(func(id): return preload("trophies.gd").about(id).get("gives","")).filter(func(g): return g!="")
+		if not gifts.is_empty(): said+="   /   IN THE LOCKER: "+", ".join(gifts).to_upper()
+		U.text(self,760,622,said,U.fit(said,464,19,U.bold()),GOLD,U.bold())
 	if c.chapter>=0: U.text(self,760,650,("BONUS EARNED   /   " if c.medal else "BONUS MISSED   /   ")+C.GOAL[id],19,GOLD if c.medal else PALE,U.bold())
 	elif not scene.bare and not scene.round_scores.is_empty():
 		var line:=""
@@ -1118,6 +1124,7 @@ func draw_record():
 		U.slab_fade(self,Rect2(x,194,176,104),Color(U.PANEL,k),Color(U.PANEL.lightened(0.05),k),0.12)
 		U.title(self,x+22,262,str(numbers[i]),62,Color(1,1,1,k),150)
 		U.text(self,x+20,288,["WINS","LOSSES","DRAWS","KNOCKOUTS","HITS","FASTEST KO"][i],15,Color(GOLD,k),U.wide())
+	U.text(self,820,120,"TROPHIES   %d OF %d"%[c.trophies.size(),preload("trophies.gd").list().size()],21,GOLD,U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,404)
 	U.text(self,58,356,"LAST BELL   /   %d OF 6 WON"%c.cleared,21,GOLD,U.wide())
 	if c.cleared==6: U.text(self,820,358,"CITY CHAMPION",30,GOLD,U.display(),HORIZONTAL_ALIGNMENT_RIGHT,404)
 	for i in 6:

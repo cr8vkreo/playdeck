@@ -66,6 +66,8 @@ void fragment() {
 	}
 	bool skin = kind > 0.95;
 	bool metal = kind > 0.81 && !skin;
+	bool ice = kind > 0.89 && !skin;   // cut stones
+	bool glow = kind > 0.14 && kind <= 0.18;   // neon: only the colour itself, not the trim
 	bool satin = kind > 0.71 && kind <= 0.81;
 	bool cotton = kind > 0.62 && kind <= 0.71;
 	bool leather = kind > 0.38 && kind <= 0.62;
@@ -98,7 +100,23 @@ void fragment() {
 		c *= 0.46 + 0.62 * smoothstep(-0.5, 0.9, up.y) + smoothstep(0.12, 0.0, abs(up.y - 0.42)) * 0.35;
 		METALLIC = 0.25;
 	}
-	if (lamp) {
+	if (ice) {
+		// Small flat faces, each of which catches the light at its own moment.
+		vec3 cell = floor(here * 130.0);
+		vec3 lean_to = fract(sin(vec3(dot(cell, vec3(12.99, 78.23, 37.72)), dot(cell, vec3(39.35, 11.14, 83.16)), dot(cell, vec3(73.16, 52.24, 9.15)))) * 43758.5) - 0.5;
+		vec3 facet = normalize(NORMAL + lean_to * 0.9);
+		vec3 off = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, facet), 0.0)).xyz;
+		METALLIC = 0.0;
+		c = first * (0.62 + 0.34 * facet.y) * mix(0.55, 1.0, ao);
+		EMISSION += first * 0.10 * ao + vec3(0.85, 0.95, 1.0) * (0.25 * rig_light(off, 0.05) + smoothstep(0.93, 1.0, abs(sin(dot(off, vec3(9.0, 7.0, 11.0)) + lean_to.x * 20.0))) * 0.8) * ao;
+		ROUGHNESS = 0.16;
+	}
+	if (glow) {
+		float worn = 1.0 - max(smoothstep(0.3, 0.7, m.r), smoothstep(0.3, 0.7, m.g));
+		EMISSION = first * worn * (0.95 + 1.1 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0)) * mix(0.6, 1.0, ao);
+		c *= mix(1.0, 0.3, worn);
+		ROUGHNESS = 0.45;
+	} else if (lamp) {
 		EMISSION = first * 1.3;
 		c = vec3(0.0);
 		SPECULAR = 0.0;

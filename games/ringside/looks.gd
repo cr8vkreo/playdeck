@@ -10,7 +10,7 @@ const SCALP:=["shadow","buzz","fade","waves","solid","solid","solid","fade","fad
 const BEARD:=["","stubble","moustache","goatee","chin","strap","full","full"]
 const MARK:=["","brow_scar","cheek_scar","eye_black","war_paint","strip","star"]
 const MARK_COLOR:=["000000","6b2f2b","6b2f2b","0d0c10","f4f1ea","f4f1ea","f4f1ea"]
-const HAT:=["","headband","bandana","beanie","cap","durag","crown"]
+const HAT:=["","headband","bandana","beanie","cap","durag","crown","crown","halo","horns"]
 const TOP:=["","tank","tee","sports","vest","compression"]
 const DESIGN:=["plain","stripe","two_tone","flames","stars","checked","split","bolt"]
 const BLACK:="16161b"
@@ -21,7 +21,7 @@ const ROBOT:=15
 # Everything there is to say, with plain answers.
 const BASE:={frame="m_athletic",face="man_natural",skin="b97a50",eyes="2a1710",brows=1,hair="",scalp="shadow",hair_color="18141b",beard="",long_beard=false,beard_color="",
 	freckles=0,mark="",mark_color="f4f1ea",tattoo=0,hat="",hat_color=WHITE,glasses="",stud=false,hoop=false,chain=false,top="",top_color=WHITE,top_trim=BLACK,
-	trunks=BLACK,trim=WHITE,accent=WHITE,design="plain",band=WHITE,plate=BLACK,plate_edge=GOLD,plate_text=WHITE,belt=false,
+	trunks=BLACK,trim=WHITE,accent=WHITE,design="plain",band=WHITE,plate=BLACK,plate_edge=GOLD,plate_text=WHITE,belt=false,belt_ink="f0b53a",gems=false,ice_hat=false,shine="",boot_shine="",
 	glove="cf2422",glove_trim=WHITE,glove_accent=BLACK,glove_kind="plain",metallic=false,wrap=WHITE,boot="cf2422",boot_panel=BLACK,boot_sole=WHITE,r_edge=GOLD,r_letter="cf2422",
 	tassel=false,sock=WHITE,knees="",legs="",crew="",lips="",robot=false}
 # The original sixteen, in roster order.
@@ -103,8 +103,8 @@ static func from_wardrobe(d:Array) -> Dictionary:
 	var out:={frame=("w_" if woman else "m_")+BUILDS[d[W.BUILD]],face=("woman_" if woman else "man_")+JAWS[d[W.JAW]],skin=W.SKINS[d[W.SKIN]],eyes=W.EYES[d[W.EYE]],brows=d[W.BROW],
 		hair=HAIR[style],scalp=SCALP[style] if not (style==0 and woman) else "",hair_color=W.HAIRS[d[W.HAIR_COLOR]],beard=BEARD[d[W.BEARD]],long_beard=d[W.BEARD]==7,
 		freckles=d[W.FRECKLES],mark=MARK[d[W.MARK]],mark_color=MARK_COLOR[d[W.MARK]],tattoo=d[W.TATTOO],hat=hat,hat_color=at(d,W.HAT_COLOR),glasses=["","shades","glasses"][d[W.GLASSES]],
-		stud=d[W.JEWELRY] in [1,4],hoop=d[W.JEWELRY] in [2,5],chain=d[W.JEWELRY]>=3,top=TOP[top],top_color=at(d,W.TOP_COLOR),
-		trunks=trunks,trim=trim,accent=trim,design=design,belt=d[W.BELT]==2,glove=glove,glove_kind=["plain","two_tone","striped","plain","smiley"][d[W.GLOVES]],metallic=d[W.GLOVES]==3,
+		stud=d[W.JEWELRY] in [1,4,6,7],hoop=d[W.JEWELRY] in [2,5],chain=d[W.JEWELRY] in [3,4,5,7],gems=d[W.JEWELRY]>=6,ice_hat=d[W.HAT]==7,top=TOP[top],top_color=at(d,W.TOP_COLOR),
+		trunks=trunks,trim=trim,accent=trim,design=design,belt=d[W.BELT]>=2,belt_ink="dfe8f2" if d[W.BELT]==3 else "f0b53a",glove=glove,glove_kind=["plain","two_tone","striped","plain","smiley","plain","two_tone","plain"][d[W.GLOVES]],metallic=d[W.GLOVES]==3,shine=["","","","","","gold","neon","diamond"][d[W.GLOVES]],boot_shine=["","","","gold","neon"][d[W.BOOTS]],
 		wrap=at(d,W.WRAPS),boot=boot,tassel=d[W.BOOTS]==2,knees=["","pad","sleeve"][d[W.KNEES]],legs="1b1d26" if d.size()>W.OPTIONS.size() else ""}
 	out.top_trim=WHITE if dark(out.top_color) else Color(out.top_color).darkened(0.55).to_html(false)
 	out.band=trim if d[W.BELT]==1 else (WHITE if trunks!=W.COLORS[0] else BLACK)
@@ -117,6 +117,13 @@ static func from_wardrobe(d:Array) -> Dictionary:
 	out.r_letter=boot if not dark(boot) else glove
 	out.sock=[WHITE,"",trim][d[W.SOCKS]]
 	if d[W.BOOTS]==1: out.sock=boot
+	match out.shine:
+		"gold": out.merge({glove="ffcf4a",glove_trim=BLACK},true)
+		"neon": out.glove_trim=BLACK
+		"diamond": out.merge({glove="dcf3ff",glove_trim="8fd2ff"},true)
+	match out.boot_shine:
+		"gold": out.merge({boot="ffcf4a",boot_panel=BLACK,r_letter="f0b53a",r_edge=WHITE},true)
+		"neon": out.merge({boot_panel=BLACK,boot_sole=BLACK,r_letter=boot,r_edge=boot},true)
 	# Hats sit on short hair; the big styles go under.
 	if hat in ["beanie","cap","durag"]:
 		out.scalp="solid" if out.hair!="" else out.scalp

@@ -74,6 +74,10 @@ static func paint(on: CanvasItem, symbol: String, where: Rect2, ink: Color):
 			line(on, [Vector2(13, 3), Vector2(4, 3), Vector2(4, 21), Vector2(13, 21)], ink, 2.0)
 			line(on, [Vector2(9, 12), Vector2(21, 12)], ink, 2.0)
 			line(on, [Vector2(16.5, 7), Vector2(21.5, 12), Vector2(16.5, 17)], ink, 2.0)
+		"trophy":
+			on.draw_colored_polygon(PackedVector2Array([Vector2(6, 2.5), Vector2(18, 2.5), Vector2(17.4, 8.5), Vector2(15.6, 12), Vector2(13.4, 13.8), Vector2(13.4, 17.5), Vector2(17, 21.5), Vector2(7, 21.5), Vector2(10.6, 17.5), Vector2(10.6, 13.8), Vector2(8.4, 12), Vector2(6.6, 8.5)]), ink)
+			on.draw_arc(Vector2(5.6, 7), 3.1, PI/2, PI*1.5, 12, ink, 1.7, true)
+			on.draw_arc(Vector2(18.4, 7), 3.1, -PI/2, PI/2, 12, ink, 1.7, true)
 		"crown": on.draw_colored_polygon(PackedVector2Array([Vector2(3, 19), Vector2(2, 7), Vector2(7.5, 12), Vector2(12, 4), Vector2(16.5, 12), Vector2(22, 7), Vector2(21, 19)]), ink)
 		"eye":
 			var pts := PackedVector2Array()

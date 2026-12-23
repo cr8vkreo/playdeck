@@ -58,7 +58,10 @@ var frame := 0
 var active := false
 var paused := false
 # Set by the launcher: {messages = Callable, home = Callable}
-var launcher := {}
+var launcher := {}:
+	set(v):
+		launcher=v
+		preload("trophies.gd").tell(self)
 const Stick = preload("punch_stick.gd")
 var sticks := [Stick.new(),Stick.new()]
 const Motion=preload("movement.gd")

@@ -4,6 +4,7 @@ extends Control
 const Keep = preload("keep.gd")
 const Look = preload("look.gd")
 const Picture = preload("picture.gd")
+const Trophies = preload("trophies.gd")
 const TEXT = Color("f3f6fa")
 var MINT: Color:
 	get: return Look.accent
@@ -102,6 +103,11 @@ var steps := {}              # menu sounds of each theme
 var held_spot := Vector2.INF # keeps the cursor on a button while it redraws
 var invite = preload("invite.gd").new()
 var chat = preload("chat.gd").new()
+var cheer = preload("cheer.gd").new()   # the banner for a trophy
+var trophies = Trophies.new()
+var trophy_who = ""          # a friend on the Trophies page, or us
+var trophy_game = ""
+var trophy_page_at = 0
 var adder = preload("adder.gd").new()   # a friend's code, over anything
 var straight = false         # open the game's online pages as soon as they are ready
 var parked = -1              # game process mode while messages are open
@@ -138,6 +144,8 @@ func _ready():
 	invite.picked.connect(invite_picked)
 	add_child(wifi)
 	wifi.setup(vault)
+	trophies.setup(vault)
+	friends.trophies = trophies.told
 	Look.setup(wifi.config)
 	emblem.paint()
 	make_home()
@@ -153,6 +161,7 @@ func _ready():
 	player.closed.connect(refresh)
 	top.add_child(party_bar)
 	top.add_child(chat)
+	top.add_child(cheer)
 	chat.lines = chat_lines
 	top.add_child(strip)
 	strip.items_for = strip_items
@@ -718,6 +727,7 @@ func refresh():
 		7: clips_page()
 		8: safe_page()
 		9: studio_page()
+		10: trophies_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -840,6 +850,7 @@ func home_activate(cat_key, item_key):
 		"friends": change(3)
 		"party": change(6)
 		"clips": change(7)
+		"trophies": open_trophies()
 		"wifi": change(2)
 		"look": change(5)
 
@@ -886,6 +897,7 @@ func columns() -> Array:
 	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
 	settings[0].pic = friends.pic
+	settings.push_front({title = "Trophies", sub = "Yours and your friends’", act = open_trophies})
 	settings.push_front({title = "Clips", sub = "Watch, copy and set up your clips", act = change.bind(7)})
 	var together = [{title = ("Party   ·   %d in" % party.size()) if party.live() else "Party", sub = "Talk, and play together", act = change.bind(6)}]
 	if table.on() and table.obstacle() == "": together.push_front({title = "Go to " + party.table.title, sub = seat_word(), act = go_in})
@@ -1303,6 +1315,7 @@ func guide_rows(page_now) -> Array:
 	if not playing:
 		out.append({head = "YOU"})
 		out.append({title = "Name, picture and theme", icon = "star", act = to_page.bind(5)})
+		out.append({title = "Trophies", sub = trophy_line(""), icon = "trophy", act = open_trophies})
 		out.append({title = "Backup and PIN", icon = "settings", act = to_page.bind(8)})
 		if studio.allowed(): out.append({title = "Developer", icon = "download", act = to_page.bind(9)})
 		if Lock.there(): out.append({title = "Lock now", icon = "power", act = lock_now})
@@ -1369,6 +1382,7 @@ func friend_rows(f) -> Array:
 		if friends.seen[f].party > 0 or friends.seen[f].game != "":
 			out.append({title = "Asked to join…" if party.asking.has(f) else "Ask to join them", sub = friend_line(f), icon = "eye", quiet = party.asking.has(f), act = party.knock.bind(f)})
 	out.append({title = "Message", icon = "chat", tip = "%d new" % friends.unread[f] if friends.unread.has(f) else "", act = message_friend.bind(f)})
+	if not playing: out.append({title = "Trophies", sub = trophy_line(f), icon = "trophy", act = open_trophies.bind(f)})
 	if not playing: out.append({title = "Really remove %s?" % friends.peers[f].name if confirm_id == f else "Remove friend", icon = "leave", act = func ():
 		if confirm_id == f:
 			confirm_id = ""
@@ -1379,6 +1393,122 @@ func friend_rows(f) -> Array:
 func message_friend(f):
 	guide.close()
 	open_chat(f)
+
+# ---- Trophies --------------------------------------------------------------
+
+func trophies_won(ids):
+	if not playing: return
+	var fresh = trophies.take(selected, ids)
+	if fresh.is_empty(): return
+	cheer.loud = not muted()
+	cheer.bring(fresh)
+	friends.share_trophies()
+
+func trophies_by(who) -> Dictionary:
+	return trophies.told() if who == "" else friends.trophies_of(who)
+
+func trophy_line(who) -> String:
+	var whose = trophies_by(who)
+	var n = trophies.tally(whose).values().reduce(func (a, b): return a + b)
+	if n == 0: return "None yet"
+	return "Level %d   ·   %d won" % [Trophies.level(trophies.points(whose)), n]
+
+func open_trophies(who = ""):
+	guide.close()
+	trophy_who = who
+	trophy_page_at = 0
+	change(10)
+
+func trophies_page():
+	if trophy_who != "" and not friends.peers.has(trophy_who): trophy_who = ""
+	var name_now = friends.nickname if trophy_who == "" else friends.peers[trophy_who].name
+	var pic_now = friends.pic if trophy_who == "" else friends.picture_of(trophy_who)
+	var whose = trophies_by(trophy_who)
+	var pts = trophies.points(whose)
+	var lvl = Trophies.level(pts)
+	heading(45, 94, 640, 65, "TROPHIES", 42)
+	label(46, 158, 1190, 42, "Won in the games, kept here. Your friends see yours, and you see theirs.", 18, MUTED)
+	# People, the ones with the most points first.
+	panel(45, 216, 300, 542, PANEL, 14)
+	var people = friends.peers.keys()
+	var worth = {}
+	for f in people: worth[f] = trophies.points(friends.trophies_of(f))
+	people.sort_custom(func (a, b): return worth[a] > worth[b] if worth[a] != worth[b] else friends.peers[a].name.naturalnocasecmp_to(friends.peers[b].name) < 0)
+	people = [""] + people
+	for i in mini(8, people.size()):
+		var f = people[i]
+		var y = 230 + i * 64
+		var b = pick_button(57, y, 276, 58, f == trophy_who, func ():
+			trophy_who = f
+			trophy_page_at = 0
+			refresh(), func (on): on.draw_style_box(box(Color(1, 1, 1, 0.05), 12), Rect2(Vector2.ZERO, on.size)))
+		face_at(87, y + 29, 21, friends.pic if f == "" else friends.picture_of(f), friends.nickname if f == "" else friends.peers[f].name)
+		label(118, y + 6, 206, 26, "You" if f == "" else friends.peers[f].name, 18, TEXT, true)
+		label(118, y + 30, 206, 22, trophy_line(f), 14, MUTED)
+		if f == trophy_who: focus_target = b
+	# Whose they are.
+	panel(365, 216, 870, 118, PANEL, 14)
+	face_at(424, 275, 38, pic_now, name_now)
+	heading(480, 226, 330, 48, name_now.to_upper(), 30)
+	label(481, 268, 330, 24, "Level %d   ·   %d points" % [lvl, pts], 16, MUTED)
+	var bar = Control.new()
+	bar.mouse_filter = MOUSE_FILTER_IGNORE
+	bar.position = Vector2(481, 302)
+	var part = float(pts - Trophies.needed(lvl)) / (Trophies.needed(lvl + 1) - Trophies.needed(lvl))
+	bar.draw.connect(func ():
+		bar.draw_style_box(box(Color(1, 1, 1, 0.14), 4), Rect2(0, 0, 320, 8))
+		if part > 0.02: bar.draw_style_box(box(MINT, 4), Rect2(0, 0, 320 * clampf(part, 0, 1), 8)))
+	ui.add_child(bar)
+	var many = trophies.tally(whose)
+	for i in 4:
+		cup_at(858 + i * 98, 262, 25, Trophies.RANK[i], many[Trophies.RANK[i]] > 0)
+		label(818 + i * 98, 294, 80, 28, str(many[Trophies.RANK[i]]), 20, TEXT, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# One game at a time.
+	var all = trophies.games()
+	if all.is_empty():
+		label(365, 380, 870, 60, "Update your games and they show up here.", 20, MUTED)
+		return
+	if not trophy_game in all: trophy_game = base_of(selected) if base_of(selected) in all else all[0]
+	var list = trophies.list_of(trophy_game)
+	var has = whose.get(trophy_game, [])
+	var x = 365
+	for g in all.slice(0, 4):
+		var n = 0
+		for t in trophies.list_of(g): n += int(t.id in whose.get(g, []))
+		var b = button(x, 348, 206, 46, "%s   %d / %d" % [vault.installed[g].title, n, trophies.list_of(g).size()], func ():
+			trophy_game = g
+			trophy_page_at = 0
+			refresh(), g == trophy_game)
+		b.add_theme_font_size_override("font_size", 15)
+		x += 216
+	# What is won comes first, the best of it at the front.
+	list = list.duplicate()
+	var order = list.duplicate()
+	list.sort_custom(func (a, b):
+		if (a.id in has) != (b.id in has): return a.id in has
+		if a.tier != b.tier: return Trophies.WORTH[a.tier] > Trophies.WORTH[b.tier] if a.id in has else Trophies.WORTH[a.tier] < Trophies.WORTH[b.tier]
+		return order.find(a) < order.find(b))
+	var pages = ceili(list.size() / 12.0)
+	trophy_page_at = clampi(trophy_page_at, 0, maxi(0, pages - 1))
+	for i in mini(12, list.size() - trophy_page_at * 12):
+		var t = list[trophy_page_at * 12 + i]
+		var got = t.id in has
+		var at = Vector2(365 + (i % 3) * 292, 406 + int(i / 3) * 76)
+		panel(at.x, at.y, 286, 70, Color(PANEL, 0.98 if got else 0.55), 12)
+		cup_at(at.x + 31, at.y + 35, 20, t.tier, got)
+		label(at.x + 62, at.y + 5, 220, 24, t.name, 16, TEXT if got else Color(TEXT, 0.72), true)
+		label(at.x + 62, at.y + 26, 222, 20, t.how, 12, MUTED)
+		if t.gives != "": label(at.x + 62, at.y + 44, 222, 20, ("Unlocked: " if got else "Unlocks: ") + t.gives, 12, MINT if got else Color(MINT, 0.75), true)
+	if pages > 1: button(1085, 712, 150, 42, "More  %d / %d" % [trophy_page_at + 1, pages], hold_spot.bind(1085, 712, func ():
+		trophy_page_at = (trophy_page_at + 1) % pages
+		refresh())).add_theme_font_size_override("font_size", 16)
+
+func cup_at(x, y, r, tier, there):
+	var spot = Control.new()
+	spot.mouse_filter = MOUSE_FILTER_IGNORE
+	spot.position = Vector2(x, y)
+	spot.draw.connect(func (): Trophies.cup(spot, Vector2.ZERO, r, tier, 1.0, there))
+	ui.add_child(spot)
 
 # ---- The quick bar in a game -----------------------------------------------
 
@@ -2586,7 +2716,7 @@ func start_game():
 	pad.leave.connect(leave)
 	pad.duel = table
 	pad.talk.connect(strip.open)
-	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told, party = wait_info, stay = stay_out, net = net_state, act = net_act}
+	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told, party = wait_info, stay = stay_out, net = net_state, act = net_act, trophies = trophies_won}
 	var fresh = wifi.config.get_value("display", "fresh", [])
 	if selected in fresh:
 		fresh.erase(selected)

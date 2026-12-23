@@ -16,6 +16,9 @@ const COTTON:=0.68
 const LEATHER:=0.5
 const HAIR:=0.25
 const LAMP:=0.12
+const GLOW:=0.16
+const ICE:=0.92
+const SHINE:={"gold":METAL,"neon":GLOW,"diamond":ICE}
 const PLAIN:=0.0
 
 static var head:={}
@@ -148,6 +151,29 @@ static func in_cell(uv:PackedVector2Array,cell:Array) -> PackedVector2Array:
 
 # Adds a part: base colour with its kind, then trim and accent colours. `cell`
 # moves its picture to another design on the sheet.
+# A bent tube along some points, for what was never sculpted.
+static func tube(b:Batch,path:Array,wide:Callable,ink:Color):
+	var at:int=b.a[0].size()
+	var around:=10
+	for i in path.size():
+		var way:Vector3=(path[mini(i+1,path.size()-1)]-path[maxi(i-1,0)]).normalized()
+		var x:=way.cross(Vector3.UP if absf(way.y)<0.9 else Vector3.RIGHT).normalized()
+		var y:=x.cross(way)
+		for k in around:
+			var out:=x*cos(k*TAU/around)+y*sin(k*TAU/around)
+			b.a[0].append(path[i]+out*float(wide.call(i/float(path.size()-1))))
+			b.a[1].append(out)
+			b.a[2].append_array(PackedFloat32Array([way.x,way.y,way.z,1.0]))
+			b.a[3].append(ink)
+			b.a[4].append(Vector2(0.7324,0.8496))
+			b.a[5].append(Vector2(0.99825,0.9965))
+			b.c0.append(Color(1,1,1,1))
+			b.c1.append(Color(1,1,1,1))
+			if i==0: continue
+			var p:=at+i*around+k
+			var q:=at+i*around+(k+1)%around
+			b.idx.append_array(PackedInt32Array([p-around,p,q,p-around,q,q-around]))
+
 static func put(b:Batch,key:String,frame:String,base:Color,trim:="ffffff",accent:="ffffff",cell=null,rows:=1.0):
 	if frame.begins_with("w_") and head.parts.has(key+"_w"): key+="_w"
 	var part:Dictionary=head.parts[key]
@@ -294,16 +320,16 @@ static func build(s:Dictionary) -> Dictionary:
 		put(wear,"trunks",f,paint(s.trunks,SATIN),s.trim,s.accent,[(d%4)*0.25,(d/4)*0.25,0.25])
 		put(wear,"band",f,paint(s.band,COTTON))
 	if s.crew!="": pass
-	elif s.belt: put(wear,"belt",f,paint("f0b53a",METAL))
+	elif s.belt: put(wear,"belt",f,paint(s.belt_ink,METAL if s.belt_ink=="f0b53a" else ICE))
 	else: put(wear,"plate",f,paint(s.plate,LEATHER),s.plate_edge,s.plate_text)
 	if not s.robot:
-		put(wear,"boot","",paint(s.boot,LEATHER),s.boot_panel,s.boot_sole)
+		put(wear,"boot","",paint(s.boot,SHINE.get(s.boot_shine,LEATHER)),s.boot_panel,s.boot_sole)
 		put(wear,"tongue","",paint(s.boot_panel,LEATHER),s.r_edge,s.r_letter)
 		if s.sock!="": put(wear,"sock","",paint(s.sock,COTTON))
 		if s.tassel: put(wear,"tassel","",paint(s.boot_sole,COTTON))
 		if s.top=="tee": put(wear,"tee",f,paint(s.top_color,COTTON),s.top_trim)
 		if s.top=="vest": put(wear,"vest",f,paint(s.top_color,COTTON),s.top_trim)
-		if s.chain: put(wear,"chain_"+s.top if s.top in ["tee","vest"] else "chain",f,paint("f0b53a",METAL))
+		if s.chain: put(wear,"chain_"+s.top if s.top in ["tee","vest"] else "chain",f,paint("e4f5ff" if s.gems else "f0b53a",ICE if s.gems else METAL))
 	if s.knees!="":
 		var first:int=wear.a[0].size()
 		put(wear,s.knees,f,paint(s.trim if s.knees=="pad" else "1b1c22",COTTON))
@@ -317,7 +343,7 @@ static func build(s:Dictionary) -> Dictionary:
 	for i in 2:
 		var side:=str(i)
 		var hand:=Batch.new()
-		put(hand,"glove",side,paint(s.glove,METAL if s.metallic else LEATHER),s.glove_trim,s.glove_accent,[maxi(g,0)*0.25,0.5,0.25])
+		put(hand,"glove",side,paint(s.glove,METAL if s.metallic else SHINE.get(s.shine,LEATHER)),s.glove_trim,s.glove_accent,[maxi(g,0)*0.25,0.5,0.25])
 		put(hand,"cuff",side,paint(s.wrap,COTTON))
 		kit["glove"+side]=hand.mesh(fabric("kit"))
 		var fist:=Batch.new()
@@ -341,7 +367,7 @@ static func build(s:Dictionary) -> Dictionary:
 			tuck(hair,s.hat)
 		if s.long_beard: put(hair,"hat_long_beard","",paint(s.beard_color if s.beard_color!="" else s.hair_color,HAIR))
 		if s.hat in ["headband","bandana"]: put(gear,"headband","",paint(s.hat_color,COTTON))
-		if s.hat in ["bandana","beanie","cap","durag","crown"]: put(hair,"hat_"+(s.hat if s.hat!="bandana" else "knot"),"",paint(s.hat_color if s.hat!="crown" else "f0b53a",METAL if s.hat=="crown" else COTTON if s.hat!="durag" else SATIN))
+		if s.hat in ["bandana","beanie","cap","durag","crown"]: put(hair,"hat_"+(s.hat if s.hat!="bandana" else "knot"),"",paint(s.hat_color if s.hat!="crown" else "e4f5ff" if s.ice_hat else "f0b53a",(ICE if s.ice_hat else METAL) if s.hat=="crown" else COTTON if s.hat!="durag" else SATIN))
 		if s.hat=="beanie": put(hair,"hat_pom","",paint(s.hat_color,COTTON))
 		if s.glasses!="":
 			var dark:bool=s.glasses=="shades"
@@ -353,8 +379,19 @@ static func build(s:Dictionary) -> Dictionary:
 			var usual:Array=head.eyes["man_natural"]
 			var by:=Vector3(eye[0]-usual[0],eye[1]-usual[1],0)
 			for i in range(from,gear.a[0].size()): gear.a[0][i]=gear.a[0][i]*Vector3(1,1,eye[3])+by
-		if s.stud: put(gear,"stud","",paint("f0b53a",METAL))
+		if s.stud: put(gear,"stud","",paint("e4f5ff" if s.gems else "f0b53a",ICE if s.gems else METAL))
 		if s.hoop: put(gear,"hoop","",paint("f0b53a",METAL))
+		if s.hat=="halo":
+			var ring:=[]
+			for i in 33: ring.append(Vector3(-0.022,0.236,0)+Vector3(cos(i*TAU/32),0.0,sin(i*TAU/32))*0.108)
+			tube(gear,ring,func(_t): return 0.0095,paint("ffc23d",LAMP))
+		if s.hat=="horns":
+			for side in [-1.0,1.0]:
+				var horn:=[]
+				for i in 13:
+					var t:=i/12.0
+					horn.append(Vector3(0.050+0.030*t-0.050*t*t,0.118+0.150*t,side*(0.052+0.075*sin(t*2.3)-0.018*t)))
+				tube(gear,horn,func(t): return 0.021*pow(1.0-t,0.75)+0.001,paint(s.hat_color,LEATHER))
 	kit.hair=gear.mesh(fabric("kit"),hair.mesh(fabric("hair")))
 	if s.robot: kit.head=kit.hair
 	return kit

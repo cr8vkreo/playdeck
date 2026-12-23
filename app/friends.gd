@@ -10,6 +10,7 @@ signal changed
 signal message_in(id, text)
 signal party_note(id, note)   # an invite to a party, or the answer to one
 const Picture = preload("picture.gd")
+const Trophies = preload("trophies.gd")
 const Link = preload("duel_link.gd")
 const Wires = preload("wires.gd")
 const BROKER := "wss://0.peerjs.com/peerjs?key=peerjs"
@@ -46,6 +47,7 @@ var silent := 0
 var tick := 0
 var retry := 0
 var party_size := func (): return 0
+var trophies := func (): return {}   # what friends may see of ours
 var store := "user://messages.cfg"
 var circles := {}             # party id -> who reads notes sealed with its key
 var circle_peers := func (): return []   # people we only know from a party
@@ -218,6 +220,12 @@ func change_picture(value: String):
 	pic = value
 	save()
 	for id in seen: tell(id, {type = "pic", pic = pic})
+
+func share_trophies():
+	for id in seen: tell(id, {type = "trophies", won = trophies.call()})
+
+func trophies_of(id: String) -> Dictionary:
+	return peers[id].get("trophies", {}) if peers.has(id) else {}
 
 func picture_of(id: String) -> String:
 	return peers[id].get("pic", "") if peers.has(id) else ""
@@ -458,10 +466,17 @@ func heard(id: String, p: Dictionary, now: int):
 			if p.get("hello") == true:
 				ping(id)
 				tell(id, {type = "pic", pic = pic})
+				tell(id, {type = "trophies", won = trophies.call()})
 		"pic":
 			var shown = p.get("pic")
 			if shown is String and (shown == "" or Picture.valid(shown)) and picture_of(id) != shown:
 				peers[id].pic = shown
+				save()
+				redraw = true
+		"trophies":
+			var theirs := Trophies.clean(p.get("won"))
+			if theirs != trophies_of(id):
+				peers[id].trophies = theirs
 				save()
 				redraw = true
 		"msg":
@@ -483,6 +498,7 @@ func heard(id: String, p: Dictionary, now: int):
 	if fresh:
 		resend(id)
 		tell(id, {type = "pic", pic = pic})
+		tell(id, {type = "trophies", won = trophies.call()})
 	if redraw: changed.emit()
 
 # ---- Connection ------------------------------------------------------------

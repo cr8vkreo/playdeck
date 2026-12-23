@@ -9,7 +9,7 @@ const Keep = preload("keep.gd")
 const ENDING := "cr8vbackup"
 const MOST := 200
 const LARGEST := 4 * 1024 * 1024
-const OWN := ["wifi.cfg", "messages.cfg"]
+const OWN := ["wifi.cfg", "messages.cfg", "trophies.cfg"]
 
 static func save_names() -> Array:
 	var out := []

@@ -1,11 +1,11 @@
 {
   "id": "ringside",
-  "version": "0.9.16",
-  "build": 52,
+  "version": "0.9.17",
+  "build": 53,
   "title": "Ringside II",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
   "seats": {"least": 2, "most": 2, "watch": true},
-  "notes": "Every fighter has an edge now, something only they can do, and every edge has an answer. The select page tells you both, and a light over the health bar shows when it is on. Darius never tires, Sharkiesha turns a finished taunt into a big punch, Anvil goes through gloves. Both players need this version online.",
+  "notes": "Twenty-three trophies, and eleven of them put something in the locker for your own fighter: neon, gold and diamond gloves, a halo, horns, a diamond crown and chain and more. You can try them on before you win them. What you did already counts. Both players need this version online.",
   "controls": "Right stick: flick up for a straight, half circle from the side to the top for a hook, half circle from the bottom round the side for an uppercut. The side you draw on is the hand. Hold half way to load, let go to feint. R1 covers head and body, L1 leans, R2 adds power, D-pad taunts. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks, N/M uppercuts and 1/2/3 taunt."
 }

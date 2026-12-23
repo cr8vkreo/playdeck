@@ -62,6 +62,12 @@ func run():
 			lib.game.punches[0]=0
 			lib.game._physics_process(0)
 			check(lib.game.a.sequence==1,"jab registered")
+			lib.game.launcher.trophies.call(["first_win","knockout","made_up",7])
+			lib.game.launcher.trophies.call(["first_win","knockout"])
+			check(lib.trophies.won.ringside.keys()==["first_win","knockout"] and lib.cheer.waiting.size()==2,"trophies the game hands out are kept, once, and only real ones")
+			var kept=lib.Trophies.new()
+			kept.setup(v)
+			check(kept.won.ringside.size()==2 and kept.points(kept.told())==20,"they are still there next time")
 		else:
 			var touch=InputEventScreenTouch.new()
 			touch.index=1
@@ -137,6 +143,7 @@ func run():
 		g.free()
 	v.rollback("sample")
 	check(v.installed.sample.build==1,"rollback")
+	await prizes()
 	await parties()
 	await clip_checks()
 	saves()
@@ -214,6 +221,25 @@ func clip_checks():
 	await tap(JOY_BUTTON_BACK)
 	check(held[0]==1,"tapping it does not")
 	lib.ears.clipping=was
+	lib.change(0)
+
+# Our own trophies and those of friends, who may send anything.
+func prizes():
+	var T=lib.Trophies
+	check(T.clean("x")=={} and T.clean({"a b":["x"],"ringside":["first_win","first_win",3,"../x","city"],"old":7})=={"ringside":["first_win","city"]},"what friends say they won is checked")
+	check(T.read("nonsense")==[] and T.read('[{"id":"a","tier":"bronze"},{"id":"b","tier":"wood"},4]').size()==1,"a broken list of trophies does no harm")
+	for l in range(1,40): check(T.level(T.needed(l))==l and T.level(T.needed(l+1)-1)==l,"level %d"%l) if T.level(T.needed(l))!=l or T.level(T.needed(l+1)-1)!=l else null
+	var id="%032x"%91
+	lib.friends.peers[id]={name="Tay",peer="cr8v-%032x"%92,key="%064x"%1,trophies={"ringside":["city"],"unknown_game":["x"]}}
+	for who in ["",id]:
+		lib.open_trophies(who)
+		await process_frame
+		check(lib.tab==10 and lib.focus_target!=null,"trophies page of "+("us" if who=="" else "a friend"))
+	check(lib.trophies.points(lib.friends.trophies_of(id))==60 and "Level 2" in lib.trophy_line(id),"theirs are counted")
+	check(lib.guide_rows("friend:"+id).any(func(r): return r.title=="Trophies"),"a friend's menu leads there")
+	lib.friends.peers.erase(id)
+	lib.refresh()
+	check(lib.trophy_who=="","a friend who is gone leaves our own page")
 	lib.change(0)
 
 # The party page, an invite on the home screen, and one in the middle of a game.

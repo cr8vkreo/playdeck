@@ -2,6 +2,7 @@ extends RefCounted
 
 # Last Bell. The opponent index is shared by the story, the exhibition
 # picker, the model builder and the corner's scouting report.
+const Trophies=preload("trophies.gd")
 const E=preload("edition.gd")
 const F=preload("fighter.gd")
 const Wardrobe=preload("wardrobe.gd")
@@ -89,6 +90,9 @@ var chapter:=-1
 var rival:=0
 var completed:=false
 var valid_save:=true
+var online_wins:=0
+var trophies:=[]            # won so far, see trophies.gd
+var fresh:=[]               # won in the fight that just ended
 var result:=0
 var knockout:=false
 var medal:=false
@@ -105,7 +109,7 @@ func restore():
 		if not FileAccess.file_exists(path+".bak") or cfg.load(path+".bak")!=OK:
 			valid_save=false
 			return
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look","online_wins"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
 	# Full speed is the default. Saves from when it was 75 and then 90 move
@@ -135,6 +139,10 @@ func restore():
 		for called in past:
 			var row=past[called]
 			if called is String and row is Array and row.size()==4 and row.all(func(n): return n is int and n>=0): Roster.career[called]=row
+	var held=cfg.get_value("career","trophies",[])
+	if held is Array:
+		for id in held:
+			if id is String and id not in trophies and not Trophies.about(id).is_empty(): trophies.append(id)
 	cleared=mini(6,cleared)
 	if not Roster.exists(hero) or Roster.locked(hero,self): hero=0
 	arena=clampi(arena,0,preload("venue.gd").NAMES.size()-1)
@@ -142,14 +150,16 @@ func restore():
 	feel=mini(2,feel)
 	look=mini(2,look)
 	high_up=mini(high_up,1)
+	Trophies.add(self,Trophies.by_record(self))
 	if speed not in SPEEDS: speed=clampi(roundi(speed/10.0+0.01)*10,50,100)
 
 func store_record():
 	if path=="" or not valid_save: return
 	var cfg:=ConfigFile.new()
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look"]:
+	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look","online_wins"]:
 		cfg.set_value("career",key,get(key))
 	cfg.set_value("career","fighters",Roster.career)
+	cfg.set_value("career","trophies",trophies)
 	cfg.set_value("career","pace_v",2)
 	cfg.set_value("career","guard_v",1)
 	for i in 2:
@@ -172,6 +182,7 @@ func reset():
 	medal=false
 	knockout=false
 	winded=false
+	fresh=[]
 	stats=[[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]]
 	thrown=[0,0]
 
@@ -222,7 +233,18 @@ func finalize(scene):
 	row[[2,0,1][result]]+=1
 	if result==1 and knockout: row[3]+=1
 	Roster.career[called]=row
+	reward(scene,Trophies.by_fight(self,scene))
+
+func reward(scene,won:Array):
+	fresh=Trophies.add(self,won+Trophies.by_record(self))
 	store_record()
+	Trophies.tell(scene)
+
+# An online fight is over and both sides agree on it.
+func online_over(scene,side:int):
+	if result!=(1 if side==0 else -1): return
+	online_wins+=1
+	reward(scene,[])
 
 static func clock(ticks:int) -> String:
 	return "%d:%02d"%[ticks/3600,(ticks/60)%60]

@@ -1,5 +1,12 @@
 # Ringside release notes
 
+## 0.9.17 (build 53)
+
+- Twenty-three trophies: for a first-round knockout, for getting up and still winning, for the whole story, for wins online and more. The launcher keeps them and your friends see them there. What the record already proves counts right away.
+- Eleven of them open something in the locker for fighters you made: neon, gold and diamond gloves, neon and gold boots, a platinum belt, diamond studs and chain, a diamond crown, a halo and horns. Locked pieces can be tried on, and the locker says how to win them.
+- The result page says what a fight won you, the fight record counts your trophies.
+- Both players need the same version online.
+
 ## 0.9.16 (build 52)
 
 - Twenty-two fighters, twenty-two edges. Each one does something nobody else does, and each has an answer:

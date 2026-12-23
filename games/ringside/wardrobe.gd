@@ -25,20 +25,20 @@ const OPTIONS := [
 	["HAIR",2,["BALD","BUZZ CUT","FADE","WAVES","SHORT AFRO","BIG AFRO","BIG CURLS","CURLY TOP","HIGH TOP","CORNROWS","SHORT LOCS","LONG LOCS","BOX BRAIDS","TOP KNOT","MOHAWK","PONYTAIL","SLICKED BACK","SPIKES","TWO PUFFS","BOB","LONG STRAIGHT","LONG WAVES","SLEEK TAIL"]],
 	["HAIR COLOUR",2,"hair"],
 	["BEARD",2,["NONE","STUBBLE","MOUSTACHE","GOATEE","CHIN BEARD","CHIN STRAP","FULL BEARD","LONG BEARD"]],
-	["HEADWEAR",3,["NONE","HEADBAND","BANDANA","BEANIE","BACKWARDS CAP","DURAG","CROWN"]],
+	["HEADWEAR",3,["NONE","HEADBAND","BANDANA","BEANIE","BACKWARDS CAP","DURAG","CROWN","DIAMOND CROWN","HALO","HORNS"]],
 	["HEADWEAR COLOUR",3,"color"],
 	["EYEWEAR",3,["NONE","SHADES","ROUND GLASSES"]],
-	["JEWELRY",3,["NONE","STUDS","HOOPS","CHAIN","STUDS + CHAIN","HOOPS + CHAIN"]],
+	["JEWELRY",3,["NONE","STUDS","HOOPS","CHAIN","STUDS + CHAIN","HOOPS + CHAIN","DIAMOND STUDS","DIAMOND CHAIN"]],
 	["TOP",4,["NONE","TANK","T-SHIRT","SPORTS TOP","SLEEVELESS","COMPRESSION"]],
 	["TOP COLOUR",4,"color"],
 	["TRUNKS",4,["PLAIN","SIDE STRIPE","TWO TONE","FLAMES","STARS","CHECKED","SPLIT","LIGHTNING"]],
 	["TRUNKS COLOUR",4,"color"],
 	["TRIM COLOUR",4,"color"],
-	["WAISTBAND",4,["CLASSIC","TRIM COLOUR","CHAMPION BELT"]],
-	["GLOVES",5,["CLASSIC","TWO TONE","STRIPED","METALLIC","SMILEY"]],
+	["WAISTBAND",4,["CLASSIC","TRIM COLOUR","CHAMPION BELT","PLATINUM BELT"]],
+	["GLOVES",5,["CLASSIC","TWO TONE","STRIPED","METALLIC","SMILEY","GOLD","NEON","DIAMOND"]],
 	["GLOVE COLOUR",5,"color"],
 	["WRIST WRAPS",5,"color"],
-	["BOOTS",5,["CLASSIC","HIGH","TASSELS"]],
+	["BOOTS",5,["CLASSIC","HIGH","TASSELS","GOLD","NEON"]],
 	["BOOT COLOUR",5,"color"],
 	["SOCKS",5,["WHITE","NONE","TRIM COLOUR"]],
 	["KNEES",5,["NONE","PADS","SLEEVES"]],
@@ -54,6 +54,13 @@ const OPTIONS := [
 	["STAMINA",7,BY_HAND],
 	["BEST PUNCH",7,["NONE","STRAIGHTS","HOOKS","UPPERCUTS"]],
 	["SOFT SPOT",7,["CHIN","TEMPLES","RIBS"]]]
+# Pieces that have to be won: which trophy opens each one, see trophies.json.
+# New choices go at the end of a row, so that saved looks stay what they are.
+const EARNED := {HAT:{7:"bonuses",8:"clean_face",9:"bare"},JEWELRY:{6:"online_ten",7:"city"},BELT:{3:"stable"},GLOVES:{5:"knockouts",6:"round_one",7:"undisputed"},BOOTS:{3:"ten_wins",4:"online_first"}}
+# The trophy a choice still waits for, or nothing.
+static func needs(i:int,v:int,won:Array) -> String:
+	var id:String=EARNED.get(i,{}).get(v,"")
+	return "" if id in won else id
 # Heights in inches, one per choice above. Fighters saved before there were
 # heights get the last two of these.
 const INCHES := [62,64,66,68,70,72,74,76,78]
@@ -160,7 +167,7 @@ static func shuffle(look:Array) -> Array:
 	var out:=look.duplicate()
 	for i in out.size():
 		if i in [GUARD,PLAN,POSE,HOME] or i>=POWER: continue
-		out[i]=randi()%choices(i)
+		out[i]=randi()%(choices(i)-EARNED.get(i,{}).size())
 	# Keep most of them believable.
 	if randf()<0.85: out[SKIN]=randi()%13
 	if randf()<0.75: out[HAIR_COLOR]=randi()%6

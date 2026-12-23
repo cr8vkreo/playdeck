@@ -304,5 +304,6 @@ func over(why:String):
 	scene.watched=false
 	if why=="":
 		menu.scorecard()
+		if not watching(): scene.circuit.online_over(scene,side())
 		send()
 	else: enter(why)
