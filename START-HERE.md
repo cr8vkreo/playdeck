@@ -17,7 +17,7 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 For two players on the same device, choose Play → Player vs Player. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need CR8V Games 0.5.6 or newer, on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Games 0.5.7 or newer, on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
 1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or manual IP entry.
 2. Choose a fighter. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 6-character code with one trusted opponent. Waiting rooms expire after five minutes.
@@ -94,3 +94,9 @@ Powered by Godot Engine. See [Godot licensing](https://godotengine.org/license/)
 ## Screen
 
 CR8V Games fills the monitor it opens on. Press **F11** or use **Settings → Screen** to switch to a window sized to that monitor. **Settings → Quit** closes it. Games keep their 16:10 picture, with thin bars at the sides on wider screens.
+
+## Knockdowns and sparring in Ringside 0.9.4
+
+- Down on the canvas: push the left or right stick (WASD on a keyboard) against the lean and keep the dot in the green circle until the ring fills. You have a count of ten. Each knockdown in a fight is harder than the last.
+- Sparring in the main menu has two versions, open sparring and the defense drill. Left and right change it. Your sticks, buttons and combinations show on screen.
+- Picture quality is in the main menu and the pause menu. Clicking the sticks does nothing.

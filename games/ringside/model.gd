@@ -98,10 +98,26 @@ func dress(look:int,alt:=false):
 	outfit=wanted
 	blue=look<0
 	kit_meshes=preload("sculpt.gd").new().build(blue,maxi(look,0),alt)
+	robot=look==14
+	# Damage on a machine is scorched paint and live wiring.
+	for i in 2:
+		tint("bruise"+str(i),Color("191b20") if robot else Color("66333b"),false)
+		tint("cut"+str(i),Color("ffae3b") if robot else Color("aa1719"),robot)
+	tint("blood",Color("0d0e12") if robot else Color("aa1719"),false)
 	for key in ["head","body","hip","neck"]: rig[key].mesh=kit_meshes[key]
 	for i in 2:
 		for key in ["arm","fore","leg","shin","boot","glove"]:
 			rig[key+str(i)].mesh=kit_meshes[key]
+
+var robot:=false
+func tint(key:String,color:Color,glow:bool):
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=color
+	mat.roughness=0.55
+	if glow:
+		mat.emission_enabled=true
+		mat.emission=color
+	parts[key].material_override=mat
 
 func add_mesh(id,key,parent):
 	var node:=MeshInstance3D.new()
@@ -174,9 +190,26 @@ func bone(id,a:Vector3,b:Vector3,across:=Vector3.BACK,length_scale:=1.0):
 func launch(f):
 	fall=preload("fall.gd").new()
 	fall.launch(f,joints)
+	raised=0.0
+	swinging=-1
+	if f.buckled: return   # a knockdown keeps sliding with the fight's own rules
 	f.impulse=Vector3.ZERO
 	f.velocity=Vector3.ZERO
+
+# Puts the feet back under a fighter who is about to stand.
+func square(f):
 	swinging=-1
+	for i in 2:
+		soles[i]=stance(f,i)
+		foot_yaw[i]=f.rotation.y+(-0.67 if i else 0.13)
+		heel[i]=0.0
+
+# How far a downed fighter has pushed up from the canvas, 0 to 1.
+var raised:=0.0
+func rise_goal(f) -> float:
+	if not f.buckled or f.out_cold: return 0.0
+	if f.got_up: return 1.0
+	return 0.8*smoothstep(0.04,0.9,f.rise)
 
 func animate(f):
 	var t:float=f.extension()
@@ -212,6 +245,10 @@ func animate(f):
 	var chest:Vector3=h-Vector3(0.095,0.30,0)-f.recoil*reaction*0.44+spring*0.58
 	chest.z+=sway*0.45-f.lean.z*0.28
 	chest.y-=f.lean.y*0.16
+	if f.buckled:
+		# The legs go wherever the balance goes.
+		chest+=Vector3(-f.tip.y*0.07,0,f.tip.x*0.12)
+		h+=Vector3(-f.tip.y*0.1,0,f.tip.x*0.19)
 	hip=hip.lerp(Vector3(-0.066,0.443,0.025),f.knee)
 	chest=chest.lerp(Vector3(0.162,0.836,0.016),f.knee)
 	h=h.lerp(Vector3(0.356,1.024,0.016),f.knee)
@@ -236,6 +273,7 @@ func animate(f):
 		if i: knee=knee.lerp(Vector3(-0.054,0.075,0.174),f.knee)
 		var g:Vector3=f.glove(i).lerp(Vector3(0.44 if i else 0.41,0.18 if i else 0.55,s*0.19),f.knee)
 		if not f.guard and (f.tick<0 or f.kind%2!=i): g+=spring*0.96
+		if f.cheer>0: g=g.lerp(salute(f,i,s),f.cheer)
 		var shoulder:=chest+Vector3(0,0.033,s*(0.215 if blue else 0.234)).rotated(Vector3.UP,yaw)
 		if f.kind%2==i:
 			shoulder.x+=t*0.064
@@ -264,8 +302,25 @@ func animate(f):
 		joints[base+4]=knee
 		joints[base+5]=foot
 
+# Winners and introductions: each fighter has one of three ways to salute.
+func salute(f,i:int,s:int) -> Vector3:
+	var beat:=0.045*sin(f.breath*4.0+i*0.6)
+	match f.style_id%3:
+		0: return Vector3(0.06,1.93+beat,s*0.31)
+		1: return Vector3(0.09,1.99+beat,s*0.2) if i else Vector3(0.23,1.16,-0.2)
+	return Vector3(0.12,1.62+beat*0.6,s*0.66)
+
 func pose(f):
-	if fall: joints=f.global_transform.affine_inverse()*fall.points
+	if f.buckled and f.down_age>0 and not fall: launch(f)
+	var up:=1.0
+	if fall:
+		var lying:PackedVector3Array=f.global_transform.affine_inverse()*fall.points
+		raised=move_toward(raised,rise_goal(f),0.04)
+		up=smoothstep(0,1,raised)
+		if up>0.0:
+			animate(f)
+			for i in joints.size(): joints[i]=lying[i].lerp(joints[i],up)
+		else: joints=lying
 	else: animate(f)
 	var hip:=joints[0]
 	var chest:=joints[1]
@@ -281,7 +336,7 @@ func pose(f):
 	var tilt:float=-0.14+f.lean.y*0.42+f.reaction()*(-0.46 if f.folded else 0.49)*f.impact
 	tilt-=0.55*f.knee+0.14*f.guard_pose
 	var look:=Basis.from_euler(Vector3(0,-f.twist*f.reaction()+f.lean.z*0.58,tilt))
-	if fall: look=upper*Basis(Vector3.BACK,0.11)
+	if fall: look=(upper*Basis(Vector3.BACK,0.11)).orthonormalized().slerp(look,up)
 	face_pivot.transform=Transform3D(look,head)
 	parts.blood.visible=f.bleeding
 	for i in 2:
@@ -305,7 +360,7 @@ func pose(f):
 		for limb in ["arm","fore","leg"]:
 			rig[limb+k].scale*=Vector3(1.05,1,1.05)
 		var boot:=Basis(Vector3.UP,foot_yaw[i]-f.rotation.y+heel[i]*(0.9 if i else -1.0))*Basis(Vector3.BACK,-heel[i])
-		if fall: boot=frame(knee-foot,pelvis)*Basis(Vector3.UP,(-0.53 if i else 0.53))
+		if fall: boot=(frame(knee-foot,pelvis)*Basis(Vector3.UP,(-0.53 if i else 0.53))).orthonormalized().slerp(boot.orthonormalized(),up)
 		rig["boot"+k].transform=Transform3D(boot,foot)
 		var glove=rig["glove"+k]
 		glove.mesh=kit_meshes["fist" if f.bare else "glove"]

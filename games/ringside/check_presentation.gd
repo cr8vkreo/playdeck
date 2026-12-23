@@ -19,6 +19,7 @@ func knockout() -> bool:
 	ring.b.position=Vector3.ZERO
 	ring.a.position=Vector3(-0.9,0,0)
 	ring.b.hp=0.1
+	ring.b.falls=ring.b.MAX_FALLS
 	for f in [ring.a,ring.b]: f.get_child(0).plant(f)
 	# Some ordinary footwork first so the replay has a lead-in.
 	for i in 60:

@@ -42,6 +42,7 @@ func setup(game, slot):
 	r.set_process_input(false)
 	r.card.shown = false
 	r.card.hide()
+	if "scenes" in r: r.scenes.clear()
 	r.curtain.hide()
 	r.pads = Input.get_connected_joypads()
 	r.circuit.path = ""
@@ -100,6 +101,9 @@ func capture():
 		var v = Vector2(Input.get_joy_axis(r.pads[0], JOY_AXIS_LEFT_X), Input.get_joy_axis(r.pads[0], JOY_AXIS_LEFT_Y))
 		if v.length() <= 0.36 or v.x <= -0.25: cmd[2] |= r.Fighter.LEAN
 		else: cmd[2] &= ~r.Fighter.LEAN
+	if r.count_ticks and r.has_method("steer_input"):
+		var push = r.steer_input(0)
+		cmd[0] = Vector3(push.x, 0, push.y)
 	r.axis = axis
 	r.mode = 2
 	r.punches.fill(-1)
@@ -130,7 +134,12 @@ func step(n):
 	var pair = [inputs[n], other] if side == 0 else [other, inputs[n]]
 	if r.count_ticks:
 		buffer = [[-1, 0], [-1, 0]]
-		r.count_step()
+		# Both corners steer their own balance. Builds before 0.9.4 take no input.
+		if r.get_method_argument_count("count_step") > 0:
+			var steers = []
+			for cmd in pair: steers.append((Vector2(cmd[0], cmd[1]) / 127.0).limit_length())
+			r.count_step(steers)
+		else: r.count_step()
 		return
 	if r.rest_ticks:
 		r.rest_ticks -= 1

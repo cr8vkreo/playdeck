@@ -17,6 +17,7 @@ var online:=false
 var quiet:=false             # chat has the input
 var enabled:=true
 var show_keys:=false
+var counting:=false
 const MINT=Color("71f9c3")
 const HOME:=Rect2(1172,766,100,31)
 const TALK:=Rect2(8,766,100,31)
@@ -57,7 +58,12 @@ func release_all():
 	queue_redraw()
 
 func _process(dt):
-	var active=with_touch and mobile and Input.get_connected_joypads().is_empty() and (not ring or not game.menu.visible) and not quiet
+	# Scenes are skipped with a tap anywhere, and the count only needs the stick.
+	var scene:bool=ring and "scenes" in game and game.scenes.visible
+	if counting!=(ring and "count_ticks" in game and game.count_ticks>0):
+		counting=not counting
+		queue_redraw()
+	var active=with_touch and mobile and Input.get_connected_joypads().is_empty() and (not ring or not game.menu.visible) and not scene and not quiet
 	if show_keys!=active:
 		show_keys=active
 		release_all()
@@ -116,6 +122,7 @@ func _draw():
 	draw_circle(Vector2(165,540),95,Color("06121d90"))
 	draw_circle(Vector2(165,540),95,Color("ffffff80"),false,2,true)
 	draw_circle(Vector2(165,540)+move,37,Color("d3fffdb0"),true,-1,true)
+	if counting: return
 	for a in actions:
 		var on=touches.values().has(a[2])
 		draw_circle(a[0],44, MINT if on else Color("081827ad"),true,-1,true)

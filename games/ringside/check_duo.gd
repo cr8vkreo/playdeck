@@ -91,7 +91,8 @@ func run():
 	start(2)
 	shot(3,F.POWER)
 	check(not r.finished() and r.b.drops==1 and r.count_ticks>0 and r.b.bleeding,"grit recovery")
-	for i in 152: r._physics_process(1.0/60.0)
+	for i in 700:
+		if r.count_ticks: r.count_step([Vector2.ZERO,(-r.b.tip*3.0-r.b.tip_speed*1.6).limit_length()])
 	check(r.b.knee==0 and r.b.drops==1 and r.count_ticks==0,"back on feet")
 	r.a.position.x=-0.42
 	r.b.position.x=0.42

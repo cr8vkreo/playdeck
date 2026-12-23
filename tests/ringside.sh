@@ -19,6 +19,7 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 EOF
 for f in "$module"/*; do ln -s "$f" "$work/$(basename "$f")"; done
+ln -s "$module/../../app/rollback.gd" "$work/rollback.gd"
 export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
 godot --headless --path "$work" --import >/dev/null 2>&1 || true
 suites=("$@")

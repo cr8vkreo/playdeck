@@ -75,7 +75,7 @@ func restore():
 	if cfg.get_value("career","guard_v",0)!=1: high_up=1
 	for i in 2:
 		var p=cfg.get_value("career","pick%d"%i,picks[i])
-		if typeof(p)==TYPE_INT and p>=0 and p<15: picks[i]=p
+		if typeof(p)==TYPE_INT and p>=0 and p<16: picks[i]=p
 		var l=cfg.get_value("career","layout%d"%i,layouts[i])
 		if typeof(l)==TYPE_INT and l>=0 and l<3: layouts[i]=l
 	cleared=mini(6,cleared)

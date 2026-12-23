@@ -6,11 +6,12 @@ signal said(text)
 signal friend_note(note)
 const Link = preload("duel_link.gd")
 const Simulation = preload("rollback.gd")
-const PICKS = ["BRASS", "FUSE", "KITE", "OX", "VESPER", "SWITCH", "CROWN", "BANKS", "ZIP", "SLATE", "GHOST", "RELAY", "JINX", "ANVIL", "ACE"]
+const PICKS = ["BRASS", "FUSE", "KITE", "OX", "VESPER", "SWITCH", "CROWN", "BANKS", "ZIP", "SLATE", "GHOST", "RELAY", "JINX", "ANVIL", "ACE", "DYNAMO"]
 const RULES = ["Boxing", "Bare  /  Flash KO", "Bare  /  Grit"]
 var link = Link.new()
 var lan = false
 var pick = 0
+var fighters = PICKS.size()  # older Ringside builds have fewer
 var rules = 0
 var game_id = ""
 var build = ""
@@ -63,6 +64,7 @@ func _ready():
 
 func begin(creator, code, id, hash_value, alias):
 	phase = "pairing"
+	if pick >= fighters: pick = 0
 	side = 0 if creator else 1
 	peer_name = ""
 	game_id = id
@@ -113,13 +115,13 @@ func close(reason = "Left the room."):
 func on_connect():
 	phase = "testing"
 	info = "Testing the connection…"
-	link.send({t = "hello", v = 2, card = card, id = game_id, build = build, alias = nickname, pick = pick, rules = rules})
+	link.send({t = "hello", v = 3, card = card, id = game_id, build = build, alias = nickname, pick = pick, rules = rules})
 	changed.emit()
 
 func choose(delta):
 	if confirmed or phase not in ["idle", "lobby"]: return
-	pick = posmod(pick + delta, PICKS.size())
-	if pick == 6: pick = posmod(pick + delta, PICKS.size())
+	pick = posmod(pick + delta, fighters)
+	if pick == 6: pick = posmod(pick + delta, fighters)
 	if link.open: link.send({t = "pick", value = pick})
 	changed.emit()
 
@@ -183,7 +185,7 @@ func begin_clock():
 		go_at = Time.get_ticks_msec() + 3200 + mini(latency / 2, 300)
 
 func valid_pick(v):
-	return typeof(v) in [TYPE_INT, TYPE_FLOAT] and v >= 0 and v < PICKS.size() and v == int(v) and v != 6
+	return typeof(v) in [TYPE_INT, TYPE_FLOAT] and v >= 0 and v < fighters and v == int(v) and v != 6
 
 func on_packet(m):
 	var now = Time.get_ticks_msec()
@@ -192,7 +194,7 @@ func on_packet(m):
 		"keep": pass
 		"hello":
 			if phase != "testing" or opponent >= 0: return
-			if m.get("id") != game_id or m.get("build") != build or m.get("v") != 2:
+			if m.get("id") != game_id or m.get("build") != build or m.get("v") != 3:
 				return close("Your versions don’t match. Update CR8V Games and Ringside on both devices.")
 			if not valid_pick(m.get("pick")) or m.get("rules") not in [0.0, 1.0, 2.0] or not m.get("alias") is String:
 				return close("Invalid room settings.")
@@ -312,7 +314,7 @@ func _input(event):
 
 
 	if event is InputEventKey and event.keycode not in [KEY_J, KEY_K, KEY_U, KEY_I, KEY_N, KEY_M, KEY_P, KEY_C]: return
-	if event is InputEventJoypadButton and event.button_index not in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_STICK]: return
+	if event is InputEventJoypadButton and event.button_index not in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y]: return
 	if event is InputEventJoypadMotion or event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouse:
 		sim.r.mode = 0
 		sim.r._input(event)

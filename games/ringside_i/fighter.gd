@@ -7,6 +7,75 @@ var grit:=false
 var drops:=0
 var knee:=0.0
 var buckled:=false
+# Knockdowns. A fighter goes down up to three times and gets a ten count.
+# They stand up by holding their balance: the tip point leans away on its own
+# and the sticks push it back inside the circle. Every trip to the canvas in
+# the same bout makes the circle smaller, the wobble stronger and the climb
+# longer. All of it lives on the fighter so online matches can rewind it.
+const FALL_TICKS:=66
+const BEAT:=60
+const UP_TICKS:=54
+const MAX_FALLS:=3
+const CIRCLE:=[0.44,0.36,0.29]
+const CLIMB:=[2.4,3.7,5.0]     # seconds of balance needed
+const WOBBLE:=[1.0,1.45,1.9]
+const RECOVER:=[44.0,31.0,20.0]  # health after getting up from an empty bar
+const CPU_RISES:=[0.92,0.6,0.28]
+var falls:=0
+var down_age:=0
+var got_up:=0
+var rise:=0.0
+var tip:=Vector2.ZERO
+var tip_speed:=Vector2.ZERO
+var luck:=0.0
+var out_cold:=false
+var cheer:=0.0
+
+func difficulty() -> int:
+	return clampi(falls-1+int(grit),0,2)
+
+# What the referee has counted so far.
+func count() -> int:
+	return clampi((down_age-FALL_TICKS)/BEAT,0,10) if down_age>=FALL_TICKS else 0
+
+func go_down():
+	falls+=1
+	drops+=1
+	luck=guard_roll.randf()
+	got_up=0
+	rise=0.0
+	tip=Vector2.ZERO
+	tip_speed=Vector2.ZERO
+	hp=maxf(hp,1.0)
+
+# One tick on the canvas. computer: nobody is steering. sure: always gets up.
+func balance(steer:Vector2,computer:bool,sure:bool):
+	var hard:=difficulty()
+	var t:=(down_age-FALL_TICKS)/60.0
+	var turn:=falls*1.7+style_id
+	var pull:Vector2=Vector2(sin(t*1.7+turn)+0.55*sin(t*3.9),cos(t*1.35+turn*2.0)+0.55*sin(t*4.4+1.0))*WOBBLE[hard]
+	if computer:
+		var able:bool=sure or luck<CPU_RISES[hard]+(chin-1.0)*0.7
+		var needed:float=minf(9.2,2.4+1.7*hard+fmod(luck*7.0,1.0)*2.4)
+		tip=tip.lerp(pull*(0.13 if able else 0.36),0.09).limit_length()
+		rise=t/needed if able else minf(0.72,0.6*(1.0-exp(-t*0.6))+0.09*sin(t*2.1))
+	else:
+		tip_speed+=(pull*1.15+tip*1.4+steer*4.8)/60.0
+		tip_speed*=0.97
+		tip+=tip_speed/60.0
+		if tip.length()>1.0:
+			tip=tip.normalized()
+			tip_speed=Vector2.ZERO
+		# Rounded so two different processors online always agree.
+		tip=tip.snapped(Vector2.ONE/4096.0)
+		tip_speed=tip_speed.snapped(Vector2.ONE/4096.0)
+		rise+=1.0/(CLIMB[hard]*60.0) if tip.length()<CIRCLE[hard] else -0.1/60.0
+	rise=clampf(rise,0,1)
+	if rise>=1.0:
+		got_up=1
+		hp=maxf(hp,RECOVER[clampi(falls-1,0,2)])
+		gas=maxf(gas,54)
+		strength=maxf(strength,72)
 var read_pose:=0.0
 var high_pose:=0.0
 var low_pose:=0.0
@@ -28,9 +97,9 @@ var rib_side:=0.0
 var last_line:=0
 const LOW_COVER=1048576
 enum { TEXTBOOK, CROSS, SHELL }
-const STYLES=[0,0,2,1,2,0,0,2,0,1,2,0,0,1,0]
+const STYLES=[0,0,2,1,2,0,0,2,0,1,2,0,0,1,0,1]
 const GUARD_NAMES=["TEXTBOOK","CROSS ARM","SHOULDER ROLL"]
-const REFLEX=[3,2,3,2,4,3,4,5,4,2,5,3,4,2,4]
+const REFLEX=[3,2,3,2,4,3,4,5,4,2,5,3,4,2,4,2]
 
 func block_style() -> int:
 	return STYLES[style_id]
@@ -814,7 +883,7 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 		follow_damage+=weight
 		if (not folded and not leaked and impact>=0.91) or follow_damage>=1.34:
 			if bare: other.finish="STOPPAGE"
-			elif hp<36 or drops>=2: hp=0
+			elif falls>=MAX_FALLS: hp=0
 			else: buckled=true
 		return
 	# Shots during a windup, timed counters and low reserves magnify shock.
@@ -940,6 +1009,9 @@ func take_hit(other):
 			wound_note="RIBS HURT"
 			wound_time=90
 		check_stagger(other,counter,tick>=0 and tick<wind(),leaked)
+		# An empty bar is a knockdown too, until the legs have gone for good.
+		if not bare and hp<=0 and falls<MAX_FALLS: buckled=true
+		if buckled: hp=maxf(hp,1.0)
 		clear_requests()
 		interrupt_motion()
 		stun = 4+roundi(impact*10) + (5 if other.timed_counter else 0)
@@ -980,6 +1052,15 @@ func reset_state():
 	slip_launch=Vector3.ZERO
 	last_line=0
 	drops=0
+	falls=0
+	down_age=0
+	got_up=0
+	rise=0
+	tip=Vector2.ZERO
+	tip_speed=Vector2.ZERO
+	luck=0
+	out_cold=false
+	cheer=0
 	knee=0
 	buckled=false
 	read_pose=0

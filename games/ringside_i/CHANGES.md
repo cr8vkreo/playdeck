@@ -1,5 +1,16 @@
 # Ringside release notes
 
+## 0.9.4 (build 5)
+
+- Clicking the sticks (L3 and R3) does nothing now. Picture quality is a row in the main menu and the pause menu.
+- Knockdowns have a ten count. Push the sticks against the lean and keep the dot in the green circle to stand up. Each knockdown in the fight makes the circle smaller, the wobble stronger and the climb longer, and you get up with less health. The fourth one ends it.
+- An empty health bar is a knockdown first instead of an instant knockout. The computer has to beat the count too, and does it less often each time.
+- New fighter: DYNAMO, a boxing robot built from gym scrap. Hits ring off the plates and damage shows as scorch marks and sparks.
+- Both fighters are introduced before the bout with their story, style and stats. Any button skips.
+- After the finish the winner celebrates over the beaten fighter, then the scorecard opens.
+- Sparring in the main menu: open sparring or the defense drill. Both show your stick movement, every button and the combination you just threw, with what landed.
+- Online: both players steer their own balance during the count. Needs CR8V Games 0.5.7 on both devices.
+
 ## 0.9.3 (build 4)
 
 - Stamina lasts longer. Punches cost about a third less, blocking a hit costs 6 instead of 9, and body shots take less wind. Going all out still empties you: about 13 punches instead of 8.

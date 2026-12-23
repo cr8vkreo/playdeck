@@ -58,6 +58,7 @@ func _ready():
 	for sound in ["guard","body","snap","heavy","air","shoe","pulse"]:
 		clips[sound] = synth(sound)
 	clips["bell"] = synth_bell()
+	clips["clank"] = synth_clank()
 	for sound in ["smack","thump","focus","tick","pick"]:
 		clips[sound] = synth_extra(sound)
 	load_recorded()
@@ -197,6 +198,21 @@ func wave(data:PackedByteArray,rate:int) -> AudioStreamWAV:
 	wav.data = data
 	return wav
 
+# A dented steel panel, for the robot.
+func synth_clank() -> AudioStreamWAV:
+	var rate := 22050
+	var samples := int(rate*0.42)
+	var data := PackedByteArray()
+	data.resize(samples*2)
+	for i in samples:
+		var t := float(i)/rate
+		var value := 0.0
+		for p in 5:
+			value += [0.8,0.7,0.5,0.35,0.25][p]*sin(TAU*[212.0,547.0,911.0,1630.0,2470.0][p]*t)*exp(-t*(9.0+p*7.0))
+		value += rng.randf_range(-1,1)*exp(-t*130)*0.8
+		data.encode_s16(i*2,int(20000*tanh(value*0.8)*minf(1,(samples-i)/300.0)))
+	return wave(data,rate)
+
 # Rings the bell count times, about a third of a second apart.
 func bell(count:int):
 	bells = count
@@ -283,7 +299,7 @@ func strike(attacker,victim,pads,slot):
 		for i in roundi((20 if victim.grit else 11)*force):
 			var d = spray[spray_index]
 			spray_index=(spray_index+1)%spray.size()
-			var red:bool = victim.bleeding and i%(5 if victim.grit else 3)!=0
+			var red:bool = victim.bleeding and victim.style_id!=15 and i%(5 if victim.grit else 3)!=0
 			d[0].material_override=blood if red else null
 			d[0].position = victim.to_global(victim.head()+Vector3(0.105,-0.055 if red else 0.073,0))
 			d[1]=push*rng.randf_range(0.65,2.45)+Vector3(rng.randf_range(-0.35,0.35),rng.randf_range(0.35,1.9),rng.randf_range(-1,1))

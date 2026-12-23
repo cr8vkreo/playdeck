@@ -27,17 +27,39 @@ void fragment() {
 	float kind = COLOR.a;
 	vec3 base = COLOR.rgb;
 	bool skin = kind > 0.88;
-	bool cloth = kind > 0.62 && !skin;
+	bool metal = kind > 0.81 && !skin;
+	bool lamp = kind > 0.06 && kind <= 0.18;
+	bool cloth = kind > 0.62 && !skin && !metal;
 	bool leather = kind > 0.38 && kind <= 0.62;
-	bool hair = kind > 0.12 && kind <= 0.38;
+	bool hair = kind > 0.18 && kind <= 0.38;
 	ROUGHNESS = skin ? 0.5 : cloth ? 0.3 : leather ? 0.24 : hair ? 0.62 : 0.4;
 	SPECULAR = skin ? 0.36 : cloth ? 0.55 : leather ? 0.6 : 0.4;
 	ALBEDO = base;
-	if (detail > 0.5) {
-		float scale = skin ? 3.2 : cloth ? 7.0 : leather ? 4.5 : 9.0;
+	if (metal) {
+		// There is nothing to reflect in the ring, so paint the overhead
+		// lights and the dark floor onto the plates by their direction.
+		vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		float sky = smoothstep(-0.5, 0.9, up.y);
+		float strip = smoothstep(0.12, 0.0, abs(up.y - 0.42)) * 0.35;
+		ALBEDO = base * (0.42 + 0.62 * sky + strip);
+		METALLIC = 0.3;
+		ROUGHNESS = 0.27;
+		SPECULAR = 0.75;
+	} else if (lamp) {
+		ALBEDO = vec3(0.0);
+		SPECULAR = 0.0;
+		EMISSION = base;
+	}
+	if (detail > 0.5 && !lamp) {
+		float scale = metal ? 5.0 : skin ? 3.2 : cloth ? 7.0 : leather ? 4.5 : 9.0;
 		vec3 g = triplanar(here, normalize(facing), scale);
 		float height = 0.0;
-		if (skin) {
+		if (metal) {
+			// Scuffed, not new.
+			ALBEDO *= 0.84 + 0.24 * g.b;
+			ROUGHNESS = 0.22 + 0.25 * g.g;
+			height = g.b * 0.12;
+		} else if (skin) {
 			ALBEDO = base * (0.9 + 0.18 * g.g) * (0.95 + 0.07 * g.r);
 			// Break the key light into beads of sweat along the silhouette.
 			float sweat=smoothstep(0.49,0.78,g.r);

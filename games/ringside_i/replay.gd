@@ -22,6 +22,7 @@ var first := 0
 var length := 0
 var watched := false
 var saved_cam := Transform3D.IDENTITY
+var last := []                # the pose on screen when the replay began
 var aim := Vector3.ZERO
 var side := 1.0
 var away := Vector3.BACK
@@ -65,6 +66,8 @@ func snapshot() -> Array:
 # Called after every presented simulation or knockout tick.
 func record():
 	if playing: return
+	# A ten count outlasts the buffer. Keep the punch and the fall.
+	if finish_at > FOLLOW+10: return
 	var total := 0
 	for f in [scene.a, scene.b]:
 		total += 1+count_nodes(f)
@@ -106,6 +109,7 @@ func begin():
 	length = mini(back, LEAD_IN+mini(finish_at, FOLLOW))
 	cursor = 0.0
 	playing = true
+	last = snapshot()
 	saved_cam = scene.cam.global_transform
 	side = -1.0 if scene.b.hp <= 0 or scene.a.finish != "" else 1.0
 	# Nodes still hold the final pose. Film from the side the loser fell away from.
@@ -171,8 +175,8 @@ func stop():
 	watched = true
 
 func restore():
-	if count == 0: return
-	var latest:Array = frames[posmod(write-1, CAPACITY)]
+	if last.size() != nodes.size()*2: return
+	var latest := last
 	for n in nodes.size():
 		nodes[n].transform = latest[n*2]
 		nodes[n].visible = latest[n*2+1]

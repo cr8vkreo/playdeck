@@ -1,1 +1,1 @@
-Add friends anywhere with an 8-character code, not just on the same Wi-Fi. Message them from the launcher or during a game. Matches handle lost packets better and show the real network ping.
+Online matches support the new knockdown count in Ringside 0.9.4, and you can pick DYNAMO the robot in a room. Both players need this version to play each other. Clicking the right stick no longer changes picture quality in a match.

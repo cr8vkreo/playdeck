@@ -1,10 +1,10 @@
 {
   "id": "ringside",
-  "version": "0.9.3",
-  "build": 39,
+  "version": "0.9.4",
+  "build": 40,
   "title": "Ringside II",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
-  "notes": "Stamina lasts longer: about 13 nonstop punches instead of 8, and blocking and body shots cost less. Pause to message friends or go back to CR8V Games.",
+  "notes": "New: beat the ten count with a balance challenge, fighter introductions, a winner's scene, DYNAMO the robot, and Sparring that shows your sticks, buttons and combinations. Clicking L3 or R3 no longer changes anything.",
   "controls": "Flick the right stick to punch. Hold R1 to cover head and body. Release and tap again just before impact for a fresh block. L1 leans. R2 adds power. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks and N/M uppercuts."
 }

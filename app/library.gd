@@ -770,6 +770,7 @@ func start_room(creator, code, id, build):
 	match_lines = []
 	bond = {}
 	duel.card = friends.me
+	duel.fighters = 16 if int(vault.installed[id].build) >= {ringside = 40, ringside_i = 5}.get(id, 0) else 15
 	duel.begin(creator, code, id, build, friends.nickname)
 
 func exit_match(reason):

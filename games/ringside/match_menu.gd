@@ -38,6 +38,7 @@ var choice := 1
 var bare := false
 var help := false
 var notice := ""
+var sparring := 0            # open sparring or the defense drill
 var stick_ready := true
 var bold := FontVariation.new()
 var poster := FontVariation.new()
@@ -73,12 +74,13 @@ func resume():
 func items() -> Array:
 	var pace:="PACE    %d%%"%scene.circuit.speed
 	var tune:="MUSIC    "+("ON" if scene.circuit.music else "OFF")
-	if scene.paused: return ["RESUME","RESTART","CONTROLS","MAIN MENU",pace,"PUNCH CONTROL",tune]+(["MESSAGES",LEAVE] if scene.launcher else [])
-	return [E.RULES[rules],"PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","DEFENSE DRILL",pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL",tune]+([LEAVE] if scene.launcher else [])
+	var picture:String="PICTURE    "+scene.perf.label()
+	if scene.paused: return ["RESUME","RESTART","CONTROLS","MAIN MENU",pace,"PUNCH CONTROL",tune,picture]+(["MESSAGES",LEAVE] if scene.launcher else [])
+	return [E.RULES[rules],"PLAYER VS CPU","PLAYER VS PLAYER","LAST BELL    /    STORY","SPARRING    "+["OPEN","DEFENSE DRILL"][sparring],pace,"FIGHT RECORD","CONTROLS","PUNCH CONTROL",tune,picture]+([LEAVE] if scene.launcher else [])
 
 # The rows close up a little when the launcher adds its own.
 func gap() -> int:
-	return 49 if items().size()<11 else 45
+	return 49 if items().size()<11 else (45 if items().size()<12 else 42)
 
 func change_rules(delta:=1):
 	rules=posmod(rules+delta,3)
@@ -101,21 +103,23 @@ func choose():
 			4: adjust(1)
 			5: guide.open()
 			6: toggle_music()
-			7: scene.launcher.messages.call()
-			8: scene.launcher.home.call()
+			7: scene.perf.cycle()
+			8: scene.launcher.messages.call()
+			9: scene.launcher.home.call()
 	else:
 		match choice:
 			0: change_rules()
 			1: roster(0)
 			2: roster(2)
 			3: story(mini(scene.circuit.cleared,5))
-			4: scene.start_match(scene.DRILL,false)
+			4: scene.start_match([1,scene.DRILL][sparring],false)
 			5: adjust(1)
 			6: page="record"
 			7: help=true
 			8: guide.open()
 			9: toggle_music()
-			10: scene.launcher.home.call()
+			10: scene.perf.cycle()
+			11: scene.launcher.home.call()
 	queue_redraw()
 
 func toggle_music():
@@ -215,6 +219,15 @@ func adjust(delta:int):
 		roster_move(delta)
 		return
 	if page!="": return
+	if choice==(7 if scene.paused else 10):
+		scene.perf.set_quality(posmod(scene.perf.quality+delta,3))
+		queue_redraw()
+		return
+	if not scene.paused and choice==4:
+		sparring=1-sparring
+		scene.fx.play_clip("shoe",-18,1.2)
+		queue_redraw()
+		return
 	if (scene.paused and choice==4) or (not scene.paused and choice==5):
 		c.speed=C.SPEEDS[posmod(C.SPEEDS.find(c.speed)+delta,4)]
 		for f in [scene.a,scene.b]:
@@ -268,7 +281,8 @@ func handle(e):
 				choice=i
 				queue_redraw()
 				if click:
-					if e.position.x<110 and choice in ([4] if scene.paused else [0,5]): adjust(-1)
+					if e.position.x<110 and choice in ([4,7] if scene.paused else [0,4,5,10]): adjust(-1)
+					elif e.position.x>445 and not scene.paused and choice==4: adjust(1)
 					else: choose()
 		return
 	if e is InputEventJoypadMotion:
@@ -604,19 +618,18 @@ func _draw():
 		else:
 			draw_rect(Rect2(54,y,448,step-5),Color("492e2580") if E.FIRST else Color("1c303e80"))
 			draw_line(Vector2(54,y+step-6),Vector2(502,y+step-6),Color(PALE,0.19))
-		if i in ([4] if scene.paused else [0,5]):
+		if i in ([4,7] if scene.paused else [0,4,5,10]):
 			label(72,y+29,"<",21,ink,bold)
 			draw_string(bold,Vector2(109,y+30),options[i],HORIZONTAL_ALIGNMENT_CENTER,332,20,ink)
 			label(461,y+29,">",21,ink,bold)
 		else:
 			label(74,y+30,options[i],20,ink,bold)
 			if i==3 and not scene.paused:
-				draw_rect(Rect2(54,y,5,44),GOLD)
+				draw_rect(Rect2(54,y,5,step-5),GOLD)
 				label(418,y+29,"%d / 6"%scene.circuit.cleared,17,NIGHT if sel else GOLD,bold)
 			elif sel: label(462,y+30,">",22,ink,bold)
 	label(56,711,"Arrows / D-pad    Select or change setting",16,PALE)
 	label(56,751,"CROSS / ENTER    OK",16,GOLD,bold)
-	label(300,751,"P / R3   "+scene.perf.label(),15,PALE,bold)
 	if notice!="":
 		draw_rect(Rect2(548,40,685,52),Color("480c14ed"))
 		draw_string(bold,Vector2(548,73),notice,HORIZONTAL_ALIGNMENT_CENTER,685,17,Color.WHITE)
@@ -630,12 +643,13 @@ func _draw():
 			[E.RULES[rules]+"    /    VS CPU",("Trace punches with the right stick. Choose high or low guard manually." if E.FIRST else "Tap R1 with each punch to protect your arms. Fire back with the right stick while holding guard.") if not bare else ("First fighter down loses. No clock, no health bar." if rules==1 else "One recovery each. The second fall ends the fight.")],
 			["LOCAL PLAY","One controller plays Red. With two, the first plays Blue. You can also share the keyboard."],
 			["LAST BELL    /    SIX FIGHTS","Save the gym that raised you. Follow Brass from his first qualifier to the city title."],
-			["DEFENSE DRILL","D-pad right or G for hooks. D-pad left or B for uppercuts."],
+			["OPEN SPARRING","Work on your combinations. Your sticks, buttons and every punch you throw show on screen. No clock, nobody loses."] if sparring==0 else ["DEFENSE DRILL","D-pad right or G for hooks. D-pad left or B for uppercuts. Your sticks and buttons show on screen."],
 			["FIGHT PACE","100% is full speed and the most responsive. Lower it for practice or slower, cinematic fights."],
 			["FIGHT RECORD","See your solo record, fastest knockout, chapter wins and optional bonuses."],
 			["CONTROLS","See both players’ controls and swap the power and push triggers."],
 			["PUNCH CONTROL","Classic uses three wide lanes. Full Spectrum adds angled punches. Total Control traces arcs. Practice on the dial."],
 			["SOUNDTRACK","Toggle the music in the menus. Punch sounds stay on."],
+			["PICTURE QUALITY","AUTO keeps the fight smooth. CINEMATIC is the best look. PERFORMANCE is the lightest on your device."],
 			["CR8V GAMES","Leave Ringside and go back to your games."]
 		][choice]
 	draw_rect(Rect2(555,613,675,142),Color(NIGHT,0.95))

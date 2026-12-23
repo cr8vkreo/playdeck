@@ -11,7 +11,7 @@ const TIPS := [
 	"Body shots slow a fighter down. Work the body early, go upstairs late.",
 	"A rocked fighter can't defend well. Press when you see them wobble.",
 	"Bare knuckle: one clean shot can end it. Patience wins.",
-	"Click the left stick to show frame rate. Click the right stick to change graphics quality.",
+	"Knocked down? Push the sticks against the lean and stay in the circle to beat the count.",
 	"Turn music on or off from the menu.",
 ]
 var shown := false

@@ -33,6 +33,61 @@ func bare_status(f,x:int,i:int):
 	draw_rect(Rect2(meter+i*(196-w),712,w,9),glow)
 	caption(meter,721,196,"FOCUS",11,Color.WHITE)
 
+# The referee's count, and a balance dial for every player who is down.
+func count_card(ink:Color,gold:Color,dim:Color):
+	var downed:=[]
+	var number:=0
+	for i in 2:
+		var f=[scene.a,scene.b][i]
+		if f.buckled:
+			downed.append(i)
+			if not f.got_up: number=maxi(number,f.count())
+	if downed.is_empty(): return
+	var who:String=scene.corner_name(downed[0])+" IS DOWN" if downed.size()==1 else "DOUBLE KNOCKDOWN"
+	draw_rect(Rect2(400,24,480,58),ink)
+	draw_rect(Rect2(400,24,480,4),gold)
+	caption(400,63,480,who,26)
+	var climbing:=true
+	for i in downed: climbing=climbing and [scene.a,scene.b][i].got_up>0
+	if climbing: caption(0,180,1280,"UP!",96,gold)
+	elif number>0:
+		var beat:float=float((scene.a.down_age-scene.Fighter.FALL_TICKS)%scene.Fighter.BEAT)/scene.Fighter.BEAT
+		var tall:=int(lerpf(150,112,smoothstep(0,0.3,beat)))
+		caption(4,214,1280,str(number),tall,Color(0,0,0,0.55))
+		caption(0,210,1280,str(number),tall,Color("ff5a4d") if number>=8 else Color.WHITE)
+	for i in downed:
+		var f=[scene.a,scene.b][i]
+		var human:bool=i==0 or scene.mode==2
+		if f.got_up: continue
+		if human: balance_dial(f,Vector2(1072 if (i==0)==(downed.size()==1) else 208,540),i,ink,gold,dim)
+		elif downed.size()==1:
+			draw_rect(Rect2(440,700,400,40),ink)
+			draw_rect(Rect2(456,724,368,6),Color("283548"))
+			draw_rect(Rect2(456,724,368*f.rise,6),gold)
+			caption(440,718,400,scene.corner_name(i)+" IS TRYING TO GET UP",13,dim)
+
+func balance_dial(f,c:Vector2,corner:int,ink:Color,gold:Color,dim:Color):
+	var size_px:=104.0
+	var safe:float=f.CIRCLE[f.difficulty()]*size_px
+	var inside:bool=f.tip.length()<f.CIRCLE[f.difficulty()]
+	var waiting:bool=f.down_age<f.FALL_TICKS
+	draw_circle(c,size_px+22,ink)
+	draw_arc(c,size_px+13,0,TAU,72,Color("283548"),10,true)
+	if f.rise>0: draw_arc(c,size_px+13,-PI/2,-PI/2+TAU*f.rise,72,gold,10,true)
+	draw_circle(c,size_px,Color("33161c"))
+	draw_circle(c,safe,Color("2f8f5b") if inside else Color("235c42"))
+	draw_arc(c,safe,0,TAU,48,Color("8dffbd"),2,true)
+	draw_line(c-Vector2(size_px,0),c+Vector2(size_px,0),Color(1,1,1,0.1))
+	draw_line(c-Vector2(0,size_px),c+Vector2(0,size_px),Color(1,1,1,0.1))
+	var dot:Vector2=c+f.tip*(size_px-10)
+	draw_line(c,dot,Color(1,1,1,0.35),3,true)
+	draw_circle(dot,13,Color.WHITE if inside else Color("ff6a5c"))
+	var words:="GET READY" if waiting else ("HOLD IT THERE" if inside else "PUSH THE OTHER WAY")
+	draw_rect(Rect2(c.x-190,c.y+136,380,64),ink)
+	caption(c.x-190,c.y+162,380,words,20,gold if inside or waiting else Color("ff8d7f"))
+	var keys:="STICK" if scene.pads.size()>0 else ("WASD" if corner==0 else "ARROWS")
+	caption(c.x-190,c.y+186,380,keys+"  KEEPS THE DOT IN THE GREEN     /     KNOCKDOWN %d"%f.falls,13,dim)
+
 func update_bars():
 	for i in 2:
 		var fighter = scene.a if i==0 else scene.b
@@ -46,7 +101,7 @@ func _draw():
 	var dim := Color("adbbce")
 	var ink := Color("090f1de8")
 	var gold := Color("ffca64")
-	var mode = ["VS CPU","TARGET","LOCAL VS","DEFENSE"][scene.mode]
+	var mode = ["VS CPU","SPARRING","LOCAL VS","DEFENSE"][scene.mode]
 	var red:String=scene.corner_name(1)
 	var blue:String=scene.corner_name(0)
 	if scene.circuit.chapter>=0: mode="LAST BELL   /   %02d"%(scene.circuit.chapter+1)
@@ -64,8 +119,7 @@ func _draw():
 		caption(298,541,684,"NEXT BELL IN %d     /     CROSS OR ENTER TO CONTINUE"%ceili(scene.rest_ticks/60.0),16,dim)
 		return
 	if scene.count_ticks>0:
-		draw_rect(Rect2(380,57,520,76),ink)
-		caption(380,105,520,"KNOCKDOWN   /   "+("LAST CHANCE" if scene.bare else "RECOVERING"),22,gold)
+		count_card(ink,gold,dim)
 		return
 	if scene.replay.playing:
 		draw_rect(Rect2(0,0,1280,64),Color.BLACK)
@@ -86,7 +140,7 @@ func _draw():
 		if scene.bare:
 			caption(524,735,232,"GRIT" if scene.grit else "FLASH KO",22)
 		else:
-			caption(524,740,232,"%d:%02d" % [seconds/60,seconds%60],36)
+			caption(524,740,232,"OPEN" if scene.mode==1 else "%d:%02d" % [seconds/60,seconds%60],36)
 		for i in 2:
 			var f = scene.a if i==0 else scene.b
 			var x := 60 if i==0 else 768
@@ -172,6 +226,7 @@ func _draw():
 	if scene.mode==scene.DRILL:
 		controls="D-pad right   Hooks     /     D-pad left   Uppercuts     /     R1 + RS left, right or up     /     Counter with a face button" if pad else "G   Hooks     /     B   Uppercuts     /     Space + Q or E   Side guard     /     Space + X   Chin guard     /     Punch from guard"
 		if not E.FIRST: controls="Tap R1 in time with each punch     /     L1 + LS to slip     /     Punch with RS from guard" if pad else "Tap Space before each impact     /     Shift + WASD to slip     /     Q or E to roll"
+	if scene.mode==1: controls="Every stick move and button shows on the left     /     Your combination shows on the right     /     "+("Options   Pause" if pad else "Esc   Pause")
 	if scene.ending>=22:
 		controls="RINGSIDE"
 		if scene.bare:

@@ -42,6 +42,8 @@ var menu = preload("match_menu.gd").new()
 var card = preload("card.gd").new()
 var replay = preload("replay.gd").new()
 var perf = preload("perf.gd").new()
+var scenes = preload("showtime.gd").new()
+var inputs = preload("inputs.gd").new()
 var bare := false
 var mode := 0
 var frame := 0
@@ -158,6 +160,8 @@ func _ready():
 	add_child(replay)
 	replay.bind()
 	hud.add_child(overlay)
+	hud.add_child(inputs)
+	hud.add_child(scenes)
 	hud.add_child(menu)
 	hud.add_child(perf)
 	hud.add_child(card)
@@ -277,13 +281,20 @@ func dress_roster():
 
 func start_match(which:int,knuckles:bool,chapter:=-1):
 	circuit.chapter=chapter
-	if chapter<0 and which in [0,2]: dress_roster()
+	if chapter<0 and which in [0,1,2]: dress_roster()
 	else: dress(chapter if chapter>=0 else 0)
 	mode=which
 	bare=knuckles and mode in [0,2]
 	reset()
 	present()
-	if mode!=DRILL:
+	if mode in [0,2]:
+		if scenes.forced or DisplayServer.get_name()!="headless":
+			scenes.introduce(0 if chapter>=0 else circuit.picks[0],chapter+1 if chapter>=0 else circuit.picks[1])
+		else: open_card()
+
+func open_card():
+	var chapter:int=circuit.chapter
+	if mode in [0,2]:
 		var title:String=E.RULES[menu.rules] if bare else "BOXING     /     3 ROUNDS"
 		if chapter>=0: title="LAST BELL     /     CHAPTER %02d"%(chapter+1)
 		elif mode==2: title+="     /     PLAYER VS PLAYER"
@@ -301,6 +312,8 @@ func pad_id(i:int) -> int:
 
 func reset():
 	practice_result=""
+	scenes.clear()
+	inputs.clear()
 	practice_time=0
 	circuit.reset()
 	pace_credit=10.0
@@ -359,13 +372,20 @@ func _input(e):
 		card.skip()
 		get_viewport().set_input_as_handled()
 		return
-	if (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_P) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_RIGHT_STICK):
+	if scenes.visible:
+		if (e is InputEventKey or e is InputEventJoypadButton or e is InputEventScreenTouch or e is InputEventMouseButton) and e.is_pressed() and not e.is_echo():
+			scenes.skip()
+			get_viewport().set_input_as_handled()
+		return
+	# Clicking a stick does nothing: it is too easy to do by accident.
+	if e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_LEFT_STICK,JOY_BUTTON_RIGHT_STICK]: return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_P:
 		perf.cycle()
 		overlay.detail_note=85
 		overlay.queue_redraw()
 		menu.queue_redraw()
 		return
-	if (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F3) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_LEFT_STICK):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F3:
 		perf.toggle_stats()
 		return
 	if menu.visible:
@@ -521,7 +541,10 @@ func lesson() -> int:
 func cpu():
 	var dir:Vector3=b.position.direction_to(a.position)
 	var dist:float=b.position.distance_to(a.position)
-	if mode==1: return [Vector3.ZERO,-1,0]
+	if mode==1:
+		# A sparring partner: comes back to you and covers up now and then.
+		var cover:=Fighter.BLOCK if frame%540>360 else 0
+		return [dir*0.6 if dist>1.12 else Vector3.ZERO,-1,cover]
 	if mode==DRILL:
 		var beat := frame%LESSON_TIME
 		if beat==CUE:
@@ -599,6 +622,7 @@ func bare_tactics(dir:Vector3,dist:float):
 
 func finished() -> bool:
 	if bare: return a.finish!="" or b.finish!=""
+	if mode==1: return false
 	return minf(a.hp,b.hp)<=0 or frame>=(E.ROUND*E.ROUNDS if mode in [0,2] else E.ROUND)
 
 func at_bell():
@@ -624,11 +648,13 @@ func next_round():
 		var fuel:float=minf(100,f.gas+60)
 		var marks:Array=f.bruises
 		var cut:bool=f.bleeding
+		var tally:int=f.falls
 		f.reset_state()
 		f.hp=health
 		f.gas=fuel
 		f.bruises=marks
 		f.bleeding=cut
+		f.falls=tally
 		f.position=Vector3(-0.79 if f==a else 0.79,0,0)
 		f.rotation.y=0 if f==a else PI
 		f.get_child(0).plant(f)
@@ -643,9 +669,10 @@ func next_round():
 	fade(0.46)
 
 func start_count():
-	count_ticks=152
+	count_ticks=Fighter.FALL_TICKS+Fighter.BEAT*10
 	for f in [a,b]:
-		if f.buckled: f.drops+=1
+		f.down_age=0
+		if f.buckled: f.go_down()
 		f.clear_requests()
 		f.break_chain()
 		f.tick=-1
@@ -669,30 +696,97 @@ func start_count():
 		f.velocity=Vector3.ZERO
 	reset_sticks()
 
-func count_step():
-	count_ticks-=1
-	var elapsed:=152-count_ticks
-	for f in [a,b]:
+# Both sticks steer the balance, so either thumb can save the fight.
+func steer_input(i:int) -> Vector2:
+	var v:=Vector2.ZERO
+	var keyset:=[KEY_A,KEY_D,KEY_W,KEY_S] if i==0 else [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]
+	v=Vector2(int(Input.is_key_pressed(keyset[1]))-int(Input.is_key_pressed(keyset[0])),int(Input.is_key_pressed(keyset[3]))-int(Input.is_key_pressed(keyset[2])))
+	var p:=pad_id(i)
+	if p>=0:
+		for pair in [[JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y],[JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y]]:
+			var push:=Vector2(Input.get_joy_axis(p,pair[0]),Input.get_joy_axis(p,pair[1]))
+			if push.length()>0.15: v+=push
+	if dragging and i==0: v+=mouse_stick
+	return v.limit_length()
+
+# Commands are a Vector2 per corner, or null where nobody is steering.
+# A launcher older than 0.5.7 sends none; then everybody gets up.
+func count_step(steers=null):
+	var waiting:=false
+	var climbing:=false
+	for i in 2:
+		var f=[a,b][i]
+		f.down_age+=1
 		f.reaction_age+=1
 		f.impulse*=0.83
 		f.position+=f.impulse/60
-		if f.buckled:
-			f.knee=smoothstep(0,33,elapsed)*smoothstep(0,48,count_ticks)
-			if elapsed==31: fx.canvas_hit(0.68)
-		elif elapsed<40:
-			f.position-=f.basis.x*0.019
-			f.stride=0.68
-			f.phase+=0.12
-		if count_ticks==0:
+		if not f.buckled:
+			if f.down_age<58:
+				f.position-=f.basis.x*0.017
+				f.stride=0.68
+				f.phase+=0.12
+			else: f.settle()
+			continue
+		var model=f.get_child(0)
+		if model.fall and not fx.silenced:
+			model.fall.advance()
+			if model.fall.thud>0: fx.canvas_hit(model.fall.thud)
+		if f.got_up:
+			f.got_up+=1
+			f.knee=1.0-smoothstep(4,Fighter.UP_TICKS-6,f.got_up)
+			if f.got_up<Fighter.UP_TICKS: climbing=true
+			continue
+		waiting=true
+		if f.down_age<Fighter.FALL_TICKS: continue
+		f.knee=1.0
+		var before:int=f.count()
+		var steer=steers[i] if steers!=null else null
+		f.balance(steer if steer!=null else Vector2.ZERO,steer==null,steers==null or mode in [1,DRILL])
+		if f.got_up:
+			model.square(f)
+			fx.play_clip("pick",-9,1.15)
+		elif (f.down_age-Fighter.FALL_TICKS)%Fighter.BEAT==0 and before>0:
+			fx.play_clip("tick",-3,0.42)
+			fx.play_clip("guard",-13,0.62)
+	count_ticks=maxi(1,count_ticks-1)
+	contain()
+	if waiting and count_ticks<=1:
+		count_out()
+	elif not waiting and not climbing:
+		count_ticks=0
+		replay.clear()
+		for f in [a,b]:
 			f.buckled=false
+			f.down_age=0
+			f.got_up=0
+			f.knee=0
 			f.stun=0
 			f.stride=0
 			f.notice=0
-			f.gas=maxf(f.gas,54)
-			f.strength=maxf(f.strength,72)
-	contain()
-	if count_ticks==0: reset_sticks()
+			if mode in [1,DRILL]:
+				f.falls=0
+				f.drops=0
+				if f.hp<60: f.hp=100
+		reset_sticks()
 	present()
+
+# Ten. Whoever is still down has lost.
+func count_out():
+	if mode in [1,DRILL]:
+		# Practice. Nobody loses, they just get up.
+		for f in [a,b]:
+			if f.buckled and not f.got_up:
+				f.got_up=1
+				f.get_child(0).square(f)
+		return
+	count_ticks=0
+	for f in [a,b]:
+		if not f.buckled or f.got_up: continue
+		f.out_cold=true
+		if bare: (b if f==a else a).finish="TEN COUNT"
+		else: f.hp=0
+	fx.cheer(1.0)
+	if finished(): circuit.finalize(self)
 
 func pace_step() -> bool:
 	# Bend real time smoothly, never shorten the fixed simulation tick.
@@ -714,6 +808,11 @@ func loading_shot(f) -> bool:
 
 func _physics_process(_dt):
 	pads=Input.get_connected_joypads()
+	if scenes.stage==scenes.INTRO and active: scenes.clear()
+	if scenes.stage and not menu.visible:
+		last_page="scene"
+		scenes.advance()
+		return
 	var screen:String=("help" if menu.help else "menu"+menu.page) if menu.visible else ("card" if card.holding() else "fight")
 	if screen!=last_page:
 		if last_page!="card" or screen!="fight": fade(0.88 if last_page=="" else 0.58)
@@ -729,7 +828,7 @@ func _physics_process(_dt):
 		return
 	if paused: return
 	if count_ticks:
-		count_step()
+		count_step([steer_input(0),steer_input(1) if mode==2 else null])
 		return
 	if rest_ticks:
 		rest_ticks-=1
@@ -751,7 +850,9 @@ func _physics_process(_dt):
 			fx.advance()
 			var was:bool=replay.playing
 			if replay.tick() or was: overlay.queue_redraw()
-			elif mode in [0,2] and not replay.wanted(): menu.scorecard()
+			elif mode in [0,2] and not replay.wanted():
+				if scenes.wanted(): scenes.celebrate()
+				else: menu.scorecard()
 			return
 		if ending==0:
 			circuit.finalize(self)
@@ -839,7 +940,9 @@ func simulate(x,y):
 	b.step(a,y[0],y[1],y[2])
 	a.track(b)
 	b.track(a)
-	if a.tick==0: circuit.thrown[0]+=1
+	if a.tick==0:
+		circuit.thrown[0]+=1
+		if mode in [1,DRILL]: inputs.note(a)
 	if b.tick==0: circuit.thrown[1]+=1
 	if a.position.distance_to(b.position)<1.03:
 		if a.shove==7: separate(a,b)
@@ -872,6 +975,7 @@ func simulate(x,y):
 		fx.play_clip("body",-18,0.64)
 	for f in [a,b]:
 		if f.tick==0 and f.timed_counter: slow_tail=3
+	if mode==1 and b.reaction_age>150: b.hp=minf(100,b.hp+0.4)
 	if not finished() and (a.buckled or b.buckled):
 		start_count()
 	at_bell()
@@ -893,6 +997,8 @@ func resolve(attacker,victim,slot):
 		elif a.release_ticks==0: practice_result="GUARD THE OTHER SIDE"
 		else: practice_result="OPEN    /    TRY AGAIN"
 	circuit.impact(1-slot,attacker,victim)
+	if attacker==a and mode in [1,DRILL]: inputs.outcome(victim)
+	if victim.style_id==Roster.ROBOT and not victim.defended(): fx.play_clip("clank",-13+4*minf(1,victim.impact),1.1-0.25*minf(1,victim.impact))
 	if bare: attacker.score(victim,exposed)
 	elif not victim.defended():
 		points[1-slot]+=victim.last_damage+2*int(victim.event=="COUNTER")+12*int(victim.buckled)
@@ -917,6 +1023,13 @@ func resolve(attacker,victim,slot):
 		fx.flash=1.0
 		replay.mark_finish()
 		if fx.enabled: fx.kick=1.72
+	elif victim.buckled:
+		freeze=5
+		fx.play_clip("ko" if fx.has_clip("ko") else "heavy",-5,1.0)
+		fx.cheer(0.8)
+		fx.flash=0.8
+		replay.mark_finish()
+		if fx.enabled: fx.kick=1.4
 
 func contain():
 	for i in 5:
@@ -935,6 +1048,9 @@ func set_intensity(value:float):
 	grade.material.set_shader_parameter("urgency",value)
 
 func present():
+	for f in [a,b]:
+		# Back on their feet, or an online correction undid the knockdown.
+		if f.get_child(0).fall and not f.buckled and not finished(): f.get_child(0).plant(f)
 	var hurt:=maxi(a.rocked,b.rocked)
 	if hurt>0 or intensity>0:
 		var pulse:=0.9+0.1*cos((Fighter.ROCK_TIME-hurt)*TAU/38)
