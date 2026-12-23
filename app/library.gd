@@ -23,7 +23,7 @@ var LINE: Color:
 const FILMS = {"ringside_i": preload("play_one.ogv"), "clash": preload("play_clash.ogv"), "ringside": preload("play_two.ogv")}
 const ART = {"ringside_i": preload("cover_one.jpg"), "clash": preload("cover_clash.jpg"), "ringside": preload("cover_two.jpg")}
 const TINTS = {"ringside_i": Color("ff9d2e"), "clash": Color("35c8ff"), "ringside": Color("ff3fae")}   # the colour of each game
-const SUBS = {"ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Four fighters, no mercy"}
+const SUBS = {"ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Eight fighters, no mercy"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
