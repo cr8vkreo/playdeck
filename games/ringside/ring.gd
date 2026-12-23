@@ -213,6 +213,19 @@ func _notification(what):
 		perf.hold()
 	# Playdeck handles Android Back for all games.
 
+# The launcher's online room: see app/duel.gd for what each call means.
+func online(room):
+	menu.net.join(room)
+
+func lobby():
+	menu.net.enter()
+
+func play_online(setup:Dictionary) -> bool:
+	return menu.net.play(setup)
+
+func online_over(why:String):
+	menu.net.over(why)
+
 func in_bout() -> bool:
 	return not menu.visible and active and not finished()
 
@@ -304,6 +317,7 @@ func fade(seconds:=0.53):
 	dissolve.tween_property(curtain,"modulate:a",0.0,seconds).set_trans(Tween.TRANS_SINE)
 
 func main_menu():
+	menu.net.leave()
 	circuit.chapter=-1
 	dress(circuit.selected)
 	set_venue(circuit.arena)

@@ -1,1 +1,1 @@
-Online matches support the new Ringside fighters, Darius and Duchess, the fighters you make yourself, and the new arenas. Both players need this version and Ringside 0.9.6.
+Play together: connect once and stay connected. Pick a game, then choose fighters, rules and arenas inside it. Play again or switch games without a new code, and keep the same chat. Both players need this version and Ringside 0.9.7.

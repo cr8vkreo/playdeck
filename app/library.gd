@@ -62,6 +62,8 @@ var home = preload("home.gd").new()
 var invite = preload("invite.gd").new()
 var chat = preload("chat.gd").new()
 var match_lines = []         # chat with the current opponent
+var ping_label
+var straight = false         # open the next game on its online page
 var bond = {}                # friend offers exchanged during a match
 var parked = -1              # game process mode while messages are open
 var slide: Tween
@@ -97,7 +99,7 @@ func _ready():
 	wifi.setup(vault)
 	add_child(duel)
 	duel.changed.connect(on_change)
-	duel.launch_match.connect(launch)
+	duel.launch_match.connect(follow)
 	duel.closed.connect(exit_match)
 	duel.said.connect(match_said)
 	duel.friend_note.connect(friend_note)
@@ -227,7 +229,7 @@ func wifi_change():
 
 func friend_change():
 	if playing: return
-	if not friends.incoming.is_empty() and not invite.visible and not chat.showing and not duel.phase in ["pairing", "testing", "lobby", "loading"]:
+	if not friends.incoming.is_empty() and not invite.visible and not chat.showing and not duel.phase in ["pairing", "testing", "loading"]:
 		get_viewport().gui_release_focus()
 		invite.open(true, friends.incoming.values()[0].name, "", true)
 		sound(go)
@@ -255,7 +257,7 @@ func _input(e):
 			chat.hide_panel()
 			get_viewport().set_input_as_handled()
 		return
-	var talk = playing and ((e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB) or (tab == 4 and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK))
+	var talk = playing and ((e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_TAB) or (duel.together() and (duel.in_fight() or game_online()) and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK))
 	if (talk or chat.tapped(e)) and not invite.visible:
 		open_chat()
 		get_viewport().set_input_as_handled()
@@ -438,7 +440,8 @@ func refresh():
 	if focus_target and not focus_target.disabled: focus_target.grab_focus()
 
 func change(id):
-	if tab == 4 and id != 4 and duel.phase != "idle": duel.close()
+	# A room being opened is given up; an open one stays while you look around.
+	if tab == 4 and id != 4 and duel.phase in ["pairing", "testing"]: duel.close()
 	tab = id
 	note = ""
 	details = false
@@ -497,7 +500,7 @@ func library():
 		var mins = int(st.seconds / 60)
 		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
 		var buttons = [["play", "Play"]]
-		if id in ["ringside", "ringside_i"]: buttons.append(["netplay", "Netplay"])
+		if id in ["ringside", "ringside_i"]: buttons.append(["netplay", "Play together"])
 		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(id, ICON), badge = "update" if pending or id in wifi.config.get_value("display", "fresh", []) else "",
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
@@ -532,7 +535,7 @@ func home_options(cat_key, item_key):
 	if cat_key != "games" or not vault.installed.has(item_key): return []
 	var favorites = wifi.config.get_value("display", "favorites", [])
 	var list = [["play", "Play"]]
-	if item_key in ["ringside", "ringside_i"]: list.append(["netplay", "Netplay"])
+	if item_key in ["ringside", "ringside_i"]: list.append(["netplay", "Play together"])
 	list.append(["controls", "Controls"])
 	list.append(["favorite", "Remove from favorites" if item_key in favorites else "Add to favorites"])
 	list.append(["updates", "Updates and version"])
@@ -661,77 +664,103 @@ func updates():
 	if pages > 1: button(1001, 720, 234, 53, "Page %d of %d" % [update_page + 1, pages], flip.bind(true, pages))
 
 func room_page():
-	var idle = duel.phase == "idle"
-	var lobby = duel.phase == "lobby"
-	var match_game = vault.installed.get(selected)
-	heading(45, 98, 620, 62, "PRIVATE MATCH", 42)
+	var match_games = online_games()
+	duel.offer(match_games)
+	heading(45, 98, 620, 62, "PLAY TOGETHER", 42)
 	label(46, 161, 1190, 41, duel.info, 18, MUTED)
-	if not match_game or selected not in ["ringside", "ringside_i"]:
-		label(46, 260, 900, 56, "Select Ringside I or Ringside II in your library to play.", 23)
-		focus_target = button(46, 340, 244, 56, "Choose game", change.bind(0), true)
-		return
-	if idle: fit_duel(selected)
-	var direct = "Wi-Fi" if duel.lan else "Internet"
+	if duel.phase == "idle": closed_room()
+	elif duel.together(): open_page(match_games)
+	else: opening_room()
+
+# No room yet: open one, join one, or ask a friend.
+func closed_room():
 	panel(45, 217, 555, 496, PANEL, 10)
-	image_at(ART[selected], 45, 217, 555, 165)
-	gradient(45, 217, 555, 165, [Color(0, 0.1, 0.4, 0.95), Color(0, 0.1, 0.4, 0.6), Color(0, 0.1, 0.4, 0)], [0, 0.42, 1])
-	badge(74, 249, "DIRECT   /   " + direct.to_upper())
-	heading(71, 276, 415, 73, match_game.title.to_upper(), 52)
-	badge(74, 405, "YOUR FIGHTER", MUTED)
-	if idle or (lobby and not duel.confirmed):
-		button(74, 444, 63, 56, "‹", duel.choose.bind(-1))
-		button(502, 444, 63, 56, "›", duel.choose.bind(1))
-	heading(144, 431, 351, 78, duel.my_name(), 37).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge(74, 531, "MATCH RULES", MUTED)
-	if idle:
-		button(74, 566, 491, 57, duel.RULES[duel.rules] + "     ›", rule_next)
-		label(74, 636, 500, 52, "The room creator chooses the rules.", 17, MUTED)
-	else:
-		label(74, 568, 491, 52, duel.RULES[duel.rules], 23, TEXT, true)
-		label(74, 635, 495, 49, ("Blue corner" if duel.side == 0 else "Red corner") + "    /    " + direct, 17, MINT)
+	badge(74, 249, "HOW IT WORKS", MUTED)
+	label(74, 284, 495, 400, "Open a room and give your friend the code. Once you’re connected, the room stays open until one of you leaves it.\n\nPick a game together. Fighters, rules and arenas are chosen inside the game.\n\nPlay as many fights as you like and switch games. The chat stays with you the whole time.", 21, TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	panel(619, 217, 616, 496, PANEL, 10)
-	if idle:
-		button(650, 249, 267, 54, "Internet", transport.bind(false), not duel.lan)
-		button(929, 249, 274, 54, "Same Wi-Fi", transport.bind(true), duel.lan)
-		focus_target = button(650, 329, 553, 62, "Create room", open_room.bind(true), true)
-		panel(650, 419, 553, 1, CARD, 0)
-		badge(650, 441, "JOIN WITH A CODE", MUTED)
-		room_edit = CodeBox.new(room_draft)
-		room_edit.position = Vector2(650, 470)
-		room_edit.size = Vector2(339, 82)
-		room_edit.submitted.connect(open_room.bind(false))
-		ui.add_child(room_edit)
-		button(1003, 480, 200, 62, "Join room", open_room.bind(false))
-		var rivals = friends.seen.keys().filter(func (id): return friends.peers.has(id) and friends.seen[id].game == "")
-		if not rivals.is_empty():
-			badge(650, 577, "OR FIGHT A FRIEND", MUTED)
-			for i in mini(rivals.size(), 2):
-				button(650 + i * 283, 612, 270, 58, "Fight  " + friends.peers[rivals[i]].name.left(12), fight_friend.bind(rivals[i]))
-		else: label(651, 577, 539, 109, "Both devices need the same game and Wi-Fi network. No internet or account is needed." if duel.lan else "PeerJS introduces the players. WebRTC encrypts the fight. Play with trusted people, as direct connections reveal your network address.", 17, MUTED, false, true)
-	elif lobby or duel.phase == "loading":
-		badge(653, 247, "OPPONENT")
-		label(653, 284, 545, 45, duel.peer_name, 26, TEXT, true)
-		heading(651, 338, 515, 70, duel.their_name(), 45)
-		label(653, 412, 502, 40, "Ready" if duel.other_ready else "Choosing a fighter…", 19, MINT)
-		label(653, 464, 530, 43, "Ping   " + str(duel.latency) + " ms      /      Host   " + ("You" if duel.host else duel.peer_name), 18, MUTED)
-		focus_target = button(653, 534, 547, 59, "Ready" if not duel.confirmed else "Waiting for opponent…", duel.confirm, true)
-		focus_target.disabled = duel.confirmed
-		button(653, 609, 176, 53, "Leave room", cancel_room)
-		button(839, 609, 176, 53, "Chat", open_chat)
-		var word = bond_label("match")
-		if word == "": label(1025, 609, 176, 53, "Friends", 18, MINT, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		else: button(1025, 609, 176, 53, word.get_slice("  ", 0), offer_friend)
+	button(650, 249, 267, 54, "Internet", transport.bind(false), not duel.lan)
+	button(929, 249, 274, 54, "Same Wi-Fi", transport.bind(true), duel.lan)
+	focus_target = button(650, 329, 553, 62, "Create room", open_room.bind(true), true)
+	panel(650, 419, 553, 1, CARD, 0)
+	badge(650, 441, "JOIN WITH A CODE", MUTED)
+	room_edit = CodeBox.new(room_draft)
+	room_edit.position = Vector2(650, 470)
+	room_edit.size = Vector2(339, 82)
+	room_edit.submitted.connect(open_room.bind(false))
+	ui.add_child(room_edit)
+	button(1003, 480, 200, 62, "Join room", open_room.bind(false))
+	var rivals = friends.seen.keys().filter(func (id): return friends.peers.has(id) and friends.seen[id].game == "")
+	if not rivals.is_empty():
+		badge(650, 577, "OR PLAY WITH A FRIEND", MUTED)
+		for i in mini(rivals.size(), 2):
+			button(650 + i * 283, 612, 270, 58, "Invite  " + friends.peers[rivals[i]].name.left(12), fight_friend.bind(rivals[i]))
+	else: label(651, 577, 539, 109, "Both devices need the same Wi-Fi network. No internet or account is needed." if duel.lan else "PeerJS introduces the players. WebRTC encrypts the connection. Play with trusted people, as direct connections reveal your network address.", 17, MUTED, false, true)
+
+# Waiting for the other side.
+func opening_room():
+	panel(45, 217, 1190, 496, PANEL, 10)
+	if duel.link.creator and duel.link.signaled and duel.phase == "pairing":
+		badge(90, 264, "YOUR ROOM CODE")
+		heading(86, 312, 700, 110, formatted_code(), 84)
+		button(90, 447, 547, 58, "Copy code", copy_room)
+		label(91, 525, 900, 80, "Your friend opens Play together in CR8V Games, selects " + ("Same Wi-Fi" if duel.lan else "Internet") + " and enters this code. It expires in five minutes.", 19, MUTED, false, true)
 	else:
-		if duel.link.creator and duel.link.signaled:
-			badge(654, 264, "YOUR ROOM CODE")
-			heading(650, 312, 551, 81, formatted_code(), 53)
-			button(652, 407, 547, 55, "Copy code", copy_room)
-			label(653, 479, 530, 91, "Your friend opens " + match_game.title + " in CR8V Games, selects " + direct + " and enters this code. Expires in five minutes.", 18, MUTED, false, true)
-		else:
-			heading(653, 299, 547, 73, "CONNECTING…", 40)
-			label(653, 388, 531, 107, "Keep this screen open while both devices establish a direct connection.", 19, MUTED, false, true)
-		focus_target = button(653, 605, 547, 55, "Cancel", cancel_room)
-	label(46, 727, 1172, 48, "For two players on one device, select Play in Library and choose Player vs Player.", 17, MUTED)
+		heading(88, 299, 900, 83, "CONNECTING…", 56)
+		label(91, 400, 900, 107, "Keep this screen open while both devices establish a direct connection.", 20, MUTED, false, true)
+	focus_target = button(90, 625, 547, 55, "Cancel", cancel_room)
+
+# Connected. This page stays the same however many games come and go.
+func open_page(match_games):
+	panel(45, 217, 420, 496, PANEL, 10)
+	badge(74, 247, "ROOM OPEN    /    " + ("WI-FI" if duel.lan else "INTERNET"))
+	heading(71, 280, 370, 78, duel.peer_name.to_upper(), 46)
+	var where = "In the launcher"
+	if duel.there != "": where = "In " + (vault.installed[duel.there].title if vault.installed.has(duel.there) else "a game")
+	label(74, 362, 370, 36, where, 20, MINT)
+	label(74, 402, 370, 36, "You  %d   –   %d  %s" % [duel.wins[0], duel.wins[1], duel.peer_name], 20, TEXT, true)
+	ping_label = label(74, 440, 370, 36, "", 18, MUTED)
+	button(74, 498, 362, 56, "Chat", open_chat)
+	var word = bond_label("match")
+	if word != "": button(74, 566, 362, 56, word.replace("  ", " "), offer_friend)
+	button(74, 634, 362, 56, "Leave room", cancel_room)
+	badge(500, 229, "PICK A GAME FOR BOTH OF YOU", MUTED)
+	var ids = match_games.keys()
+	for id in duel.peer_games:
+		if not id in ids and vault.installed.has(id): ids.append(id)
+	if ids.is_empty(): label(500, 270, 700, 80, "No game here can be played online yet. Install the Ringside updates first.", 20, MUTED, false, true)
+	for i in mini(ids.size(), 3):
+		var id = ids[i]
+		var y = 262 + i * 152
+		panel(500, y, 735, 138, PANEL, 10)
+		if ART.has(id): image_at(ART[id], 500, y, 250, 138)
+		heading(772, y + 12, 440, 52, vault.installed[id].title.to_upper(), 34)
+		if duel.shared(id):
+			var b = button(774, y + 70, 330, 54, "Join " + duel.peer_name if duel.there == id else "Play", play_together.bind(id), true)
+			if not focus_target or duel.there == id or (duel.there == "" and id == selected): focus_target = b
+		else: label(774, y + 68, 440, 56, "Both devices need the same version. Check for updates.", 17, MUTED, false, true)
+
+# Games with a room of their own inside, by the build that brought it.
+func online_games() -> Dictionary:
+	var out = {}
+	for id in {ringside = 43, ringside_i = 8}:
+		if vault.installed.has(id) and int(vault.installed[id].build) >= {ringside = 43, ringside_i = 8}[id]: out[id] = vault.installed[id].sha256
+	return out
+
+func play_together(id):
+	if playing or not duel.shared(id): return
+	straight = true
+	selected = id
+	launch()
+
+# The other side opened a game. Follow when we are waiting on the room page.
+func follow(id):
+	if playing or tab != 4 or chat.showing or typing() or invite.visible or not duel.shared(id):
+		if vault.installed.has(id): chat.toast(duel.peer_name, "opened " + vault.installed[id].title + (". Join from Play together." if duel.shared(id) else "."))
+		return
+	play_together(id)
+
+func told(text):
+	chat.toast(duel.peer_name, text)
 
 func formatted_code():
 	return duel.link.code.left(3) + " " + duel.link.code.substr(3)
@@ -748,12 +777,8 @@ func transport(local):
 	duel.lan = local
 	refresh()
 
-func rule_next():
-	duel.rules = (duel.rules + 1) % 3
-	refresh()
-
 func open_room(creator):
-	if duel.phase != "idle" or selected not in ["ringside", "ringside_i"] or not vault.installed.has(selected): return
+	if duel.phase != "idle": return
 	if releases.busy or wifi.peer:
 		duel.info = "Finishing an update check. Try again in a moment."
 		refresh()
@@ -761,44 +786,23 @@ func open_room(creator):
 	var code = "" if creator else (room_edit.text if is_instance_valid(room_edit) else room_draft)
 	if not creator: room_draft = code
 	if is_instance_valid(room_edit): room_edit.release_focus()
-	var d = vault.installed[selected]
-	if not str(d.version).begins_with("0.9."):
-		duel.info = "This netplay build supports Ringside 0.9. Check your installed version."
-		refresh()
-		return
-	start_room(creator, code, selected, d.sha256)
+	start_room(creator, code)
 
-# Who can be picked depends on the installed build. From 0.9.6 that includes
-# the fighters made in the game, which are read from its own save.
-func fit_duel(id):
-	if not vault.installed.has(id): return
-	var made_at = int(vault.installed[id].build)
-	duel.fighters = 20 if made_at >= {ringside = 42, ringside_i = 7}.get(id, 0) else (16 if made_at >= {ringside = 40, ringside_i = 5}.get(id, 0) else 15)
-	duel.own = [null, null]
-	duel.arena = 0
-	var save = ConfigFile.new()
-	if save.load("user://saves/" + id + "/last_bell_v1.cfg") == OK:
-		for i in 2:
-			var who = save.get_value("locker", "fighter%d" % i) if save.has_section_key("locker", "fighter%d" % i) else null
-			if who != null and duel.valid_made(who): duel.own[i] = who
-		var place = save.get_value("career", "arena", 0)
-		if place is int: duel.arena = clampi(place, 0, 7)
-	if duel.pick >= duel.fighters or (duel.pick >= duel.CUSTOM and duel.mine() == null): duel.pick = 0
-
-func start_room(creator, code, id, build):
+func start_room(creator, code):
 	friends.identity()
 	match_lines = []
 	bond = {}
 	duel.card = friends.me
-	fit_duel(id)
-	duel.begin(creator, code, id, build, friends.nickname)
+	duel.offer(online_games())
+	duel.begin(creator, code, friends.nickname)
 
 func exit_match(reason):
 	if chat.showing and chat.current() == "match": chat.hide_panel()
 	note = reason
-	if playing: leave()
-	else: refresh()
-
+	if playing: chat.toast("Room", reason)
+	else:
+		refresh()
+		releases.install_next()
 
 func friends_page():
 	friends.enable()
@@ -869,12 +873,12 @@ func copy_friend_code():
 # ---- Messages ---------------------------------------------------------------
 
 func in_match() -> bool:
-	return duel.phase in ["lobby", "loading", "fight", "result"]
+	return duel.together()
 
 func open_chat(id = ""):
 	if invite.visible: return
 	var from = []
-	if in_match(): from.append({key = "match", name = duel.peer_name, note = "This match"})
+	if in_match(): from.append({key = "match", name = duel.peer_name, note = "In your room"})
 	var ids = friends.peers.keys()
 	ids.sort_custom(func (a, b): return friends.unread.get(a, 0) * 10 + int(friends.seen.has(a)) > friends.unread.get(b, 0) * 10 + int(friends.seen.has(b)))
 	for f in ids: from.append({key = f, name = friends.peers[f].name, note = "Online" if friends.seen.has(f) else "Offline. They get it when you’re both online."})
@@ -888,9 +892,13 @@ func chat_opened():
 	pad.release_all()
 	duel.talking = true
 	# A fight against the computer waits; an online one goes on.
-	if duel.phase == "idle" and parked < 0:
+	if not duel.in_fight() and not game_online() and parked < 0:
 		parked = game.process_mode
 		game.process_mode = Node.PROCESS_MODE_DISABLED
+
+# The open game is on its online pages, which keep listening.
+func game_online() -> bool:
+	return playing and is_instance_valid(game) and "menu" in game and "net" in game.menu and (game.menu.net.inside or not game.menu.net.kept.is_empty())
 
 func chat_closed():
 	duel.talking = false
@@ -987,7 +995,7 @@ func fight_friend(id):
 	var game_id = fight_game()
 	if game_id == "" or duel.phase != "idle": return
 	var d = vault.installed[game_id]
-	if not str(d.version).begins_with("0.9.") or releases.stage in ["game", "launcher"] or wifi.peer:
+	if not online_games().has(game_id) or releases.stage in ["game", "launcher"] or wifi.peer:
 		friends.message("Finish updating Ringside first.")
 		return
 	friends.enable()
@@ -1027,7 +1035,8 @@ func fight_agreed(v, creator):
 	pick(v.game)
 	duel.lan = false
 	if tab != 4: change(4)
-	start_room(creator, v.code, v.game, v.build)
+	start_room(creator, v.code)
+	duel.wanted = v.game
 	refresh()
 
 func next_friends(pages):
@@ -1151,6 +1160,7 @@ func set_inbox(path: String):
 
 func _process(_dt):
 	if is_instance_valid(logo_image) and not playing: logo_image.scale.x = home.logo_turn()
+	if is_instance_valid(ping_label) and not playing: ping_label.text = "Ping   %d ms" % duel.latency
 	if is_instance_valid(clock_label): clock_label.text = home.clock_text()
 	sync_home()
 	if not playing and releases.busy and is_instance_valid(progress_label):
@@ -1238,7 +1248,7 @@ func start_game():
 	ui.hide()
 	if not game:
 		playing = false
-		if duel.phase != "idle": duel.close(vault.error)
+		straight = false
 		note = vault.error
 		ui.show()
 		refresh()
@@ -1261,9 +1271,9 @@ func start_game():
 	pad.ring = selected in ["ringside", "ringside_i"]
 	pad.with_touch = selected in ART
 	pad.leave.connect(leave)
-	pad.online = tab == 4
+	pad.duel = duel
 	pad.talk.connect(open_chat)
-	if "launcher" in game: game.launcher = {messages = open_chat, home = leave}
+	if "launcher" in game: game.launcher = {messages = open_chat, home = leave, note = told}
 	var fresh = wifi.config.get_value("display", "fresh", [])
 	if selected in fresh:
 		fresh.erase(selected)
@@ -1271,14 +1281,18 @@ func start_game():
 		wifi.config.save("user://wifi.cfg")
 	overlay.add_child(pad)
 	started_at = Time.get_ticks_msec()
-	if tab == 4:
-		if duel.phase == "loading": duel.loaded(game, overlay)
-		else: leave()
+	duel.enter(selected, game if game.has_method("play_online") else null, overlay)
+	if straight and duel.together() and game.has_method("lobby"): game.lobby()
+	straight = false
 
 func leave():
 	if not playing or not game or not pad.enabled: return
+	# Leaving a fight goes back to the fighter select; the room stays open.
+	if duel.in_fight():
+		duel.stop_match("You stopped the fight.", friends.nickname + " stopped the fight.")
+		return
 	pad.enabled = false
-	if duel.phase != "idle": duel.close()
+	duel.leave_game()
 	pad.release_all()
 	call_deferred("finish_game")
 

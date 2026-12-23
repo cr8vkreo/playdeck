@@ -47,28 +47,6 @@ func shape(kind:float,c:Color,profile:Array,at:=Vector3.ZERO,n:=14,roundness:=1.
 	form(c,profile,at,n,roundness)
 	surface_kind=-1.0
 
-# A tube along a path: locs, braids, chains, scars.
-func strand(kind:float,c:Color,path:Array,r0:float,r1:float,n:=6,beads:=0.0):
-	for j in path.size():
-		var p:Vector3=path[j]
-		var along:Vector3=(path[mini(j+1,path.size()-1)]-path[maxi(j-1,0)]).normalized()
-		var x:=along.cross(Vector3.BACK if absf(along.z)<0.8 else Vector3.RIGHT).normalized()
-		var z:=along.cross(x)
-		var r:=lerpf(r0,r1,j/float(maxi(1,path.size()-1)))*(1.0+(beads if j%2 else -beads))
-		var shade:=1.0 if j%2==0 or beads==0 else 0.72
-		for i in n:
-			var a:=TAU*i/n
-			tool.set_color(Color(c.r*shade,c.g*shade,c.b*shade,kind))
-			tool.add_vertex(p+(x*cos(a)+z*sin(a))*r)
-			if j>0:
-				var l:=count-n+i
-				var k:=count-n+(i+1)%n
-				for idx in [l,l+n,k,k,l+n,k+n]: tool.add_index(idx)
-		count+=n
-	for i in range(1,n-1):
-		for idx in [0,i,i+1]: tool.add_index(count-path.size()*n+idx)
-		for idx in [0,i+1,i]: tool.add_index(count-n+idx)
-
 # One ringlet.
 func ringlet(c:Color,at:Vector3,out:Vector3,big:float,thin:float):
 	var x:=out.cross(Vector3.UP if absf(out.y)<0.9 else Vector3.RIGHT).normalized()
@@ -79,7 +57,6 @@ func ringlet(c:Color,at:Vector3,out:Vector3,big:float,thin:float):
 		path.append(at+(x*cos(a)+y*sin(a))*big*(1.0-i*0.05)*Vector3.ONE+out*i*thin*0.34)
 	strand(HAIR,c,path,thin,thin*0.45,6)
 
-const FACE:=[[-0.149,0.041,0.041,0.076],[-0.13,0.083,0.065,0.045],[-0.098,0.102,0.083,0.024],[-0.052,0.119,0.096,0.004],[-0.024,0.132,0.108,-0.003],[0.006,0.121,0.102,-0.005],[0.037,0.137,0.107,-0.004],[0.08,0.126,0.105,-0.01],[0.118,0.103,0.092,-0.016],[0.144,0.065,0.058,-0.021]]
 # A point on the skin of the face: height, and angle from straight ahead.
 func skin_at(y:float,a:float,off:=0.0) -> Vector3:
 	var j:=0
@@ -100,10 +77,9 @@ func jaw_scale(y:float) -> float:
 func make_head():
 	other_kind=PLAIN
 	var rows:=[]
-	var shades:=[0.63,0.87,1.0,1.0,1.04,0.84,1.0,1.0,1.0,1.0]
 	for j in FACE.size():
 		var f:Array=FACE[j]
-		rows.append([f[0],f[1],f[2]*jaw_scale(f[0]),f[3],shades[j]])
+		rows.append([f[0],f[1],f[2]*jaw_scale(f[0]),f[3],FACE_SHADE[j]])
 	rows.append([0.15,0.022,0.018,-0.021])
 	shape(SKIN,skin,rows,Vector3.ZERO,20,0.79)
 	# Nose, ears, eyes.
@@ -122,8 +98,8 @@ func make_head():
 		if woman: put(HAIR,INK,Vector3(0.1235,0.0052,s*0.05),0.009,0.0021,0.0255,s*0.007)
 		put(SKIN,skin.darkened(0.56),Vector3(0.15,-0.048,s*0.012),0.006,0.0045,0.006)
 		var brow:float=[0.006,0.0085,0.0125,0.0105][look[W.BROW]]
-		put(HAIR,hair.darkened(0.25) if look[W.HAIR_COLOR]<12 else hair,Vector3(0.1165,0.0235,s*0.054),0.0165,brow,0.0385,s*(0.001 if woman else 0.0035),12)
-		if look[W.BROW]==3 and s>0: put(SKIN,skin,Vector3(0.121,0.024,0.072),0.015,0.014,0.0028)
+		put(HAIR,hair.darkened(0.25) if look[W.HAIR_COLOR]<12 else hair,Vector3(0.1075,0.0235,s*0.054),0.0165,brow,0.0385,s*(0.001 if woman else 0.0035),12)
+		if look[W.BROW]==3 and s>0: put(SKIN,skin,Vector3(0.112,0.024,0.072),0.015,0.014,0.0028)
 	# Mouth.
 	var lip:Color=skin.lerp(Color("b0413f"),0.42 if woman else 0.26)
 	put(SKIN,skin.darkened(0.55),skin_at(-0.0885,0,-0.001),0.011,0.0026,0.031,0,12)
@@ -150,7 +126,7 @@ func marks():
 		var p:=skin_at(y,a,-0.0006)
 		if absf(a)<0.18: p=Vector3(lerpf(0.1375,0.157,smoothstep(0.016,-0.03,y))-0.0006 if y>-0.044 else 0.151,y,rng.randf_range(-0.016,0.016))
 		var r:=rng.randf_range(0.0011,0.0027)
-		put(SKIN,spot.lightened(rng.randf()*0.1),p,r*0.55,r,r,0,8)
+		put(SKIN,spot.lightened(rng.randf()*0.1),p,0.0008,r,r,0,8)
 	match look[W.MARK]:
 		1: strand(SKIN,skin.lightened(0.32),[skin_at(0.052,0.42,0.003),skin_at(0.028,0.5,0.012),skin_at(0.012,0.52,0.004)],0.0034,0.0028)
 		2: strand(SKIN,skin.lightened(0.3),[skin_at(-0.03,0.95,0.002),skin_at(-0.055,0.72,0.002),skin_at(-0.07,0.55,0.002)],0.0036,0.0026)
@@ -401,17 +377,17 @@ func make_body():
 	var width:float=lerpf(0.203,0.246,big)*(0.9 if woman else 1.0)
 	var waist:float=lerpf(0.131,0.166,big*big)*(0.9 if woman else 1.0)
 	var deep:float=lerpf(0.120,0.152,big*big)*(0.92 if woman else 1.0)
-	var rows:=[[-0.05,deep,waist],[0.28,deep*1.08,waist*1.06,0,0.7],[0.48,deep*1.09,waist*1.12],[0.63,lerpf(0.144,0.16,big),lerpf(0.178,0.2,big)*(0.92 if woman else 1.0)],
-		[0.79,lerpf(0.158,0.176,big),width,0,0.88],[0.94,lerpf(0.17,0.188,big),width+0.012],[1.065,0.158,width+0.018],[1.16,0.126,width*0.9,-0.015],[1.27,0.089,0.094,-0.024]]
+	var rows:=[[-0.05,deep,waist],[0.28,deep*1.08,waist*1.06,0,0.7 if woman else 0.94],[0.48,deep*1.09,waist*1.12],[0.63,lerpf(0.144,0.16,big),lerpf(0.178,0.2,big)*(0.92 if woman else 1.0)],
+		[0.79,lerpf(0.158,0.176,big),width,0,0.88 if woman else 1.0],[0.94,lerpf(0.17,0.188,big),width+0.012],[1.065,0.158,width+0.018],[1.16,0.126,width*0.9,-0.015],[1.27,0.089,0.094,-0.024]]
 	shape(SKIN,skin,rows,Vector3.ZERO,16,0.86)
 	var top:int=look[W.TOP]
 	if woman and top==0: top=3
 	var c:=paint(W.TOP_COLOR)
 	for s in [-1,1]:
 		put(SKIN,skin,Vector3(-0.02,1.12,s*0.1),0.07,0.06,0.095,s*0.03,10)
-		if not woman: put(SKIN,skin,Vector3(0.108+0.012*big,0.925,s*0.083),0.064+0.004*big,0.125,0.086,s*0.02,14)
-		if look[W.BUILD]<3 and top in [0,3]:
+		if woman and look[W.BUILD]<3 and top==3:
 			for j in 3: put(SKIN,skin.darkened(0.05),Vector3(deep*1.08+0.007*j-0.012,0.36+0.125*j,s*0.043),0.021,0.066,0.043,0,12)
+	if not woman and top==0: outline(rows)
 	if woman: shape(SKIN,skin,[[0.76,0.05,0.12,0.09],[0.87,0.075,0.158,0.105],[0.96,0.066,0.155,0.098],[1.06,0.035,0.12,0.085]],Vector3.ZERO,16,0.8)
 	if look[W.TATTOO] in [5,6]:
 		var ink:=skin.lerp(Color("141a26"),0.72)
@@ -428,7 +404,6 @@ func make_body():
 			if top==1: cut.append([1.1,0.12,0.13,-0.012])
 			shape(CLOTH,c,cut,Vector3.ZERO,16,0.86)
 			for s in [-1,1]:
-				if not woman: put(CLOTH,c,Vector3(0.114+0.012*big,0.925,s*0.083),0.066+0.004*big,0.125,0.088,s*0.02,14)
 				if top==1: strand(CLOTH,c,[Vector3(0.145,1.02,s*0.1),Vector3(0.05,1.21,s*0.115),Vector3(-0.09,1.13,s*0.1)],0.024,0.024)
 			if woman: shape(CLOTH,c,[[0.75,0.05,0.12,0.098],[0.87,0.077,0.162,0.113],[0.96,0.068,0.158,0.106],[1.06,0.037,0.122,0.09]],Vector3.ZERO,16,0.8)
 			if top==4:

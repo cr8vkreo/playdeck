@@ -1191,6 +1191,12 @@ func settle():
 	stride*=0.81
 
 func reset_state():
+	# Everything, so that both sides of an online match start the same.
+	kind=0
+	target=Vector3.ZERO
+	recoil=Vector3.ZERO
+	twist=0.0
+	reaction_length=1
 	release_ticks=12
 	pump_ticks=0
 	cover_age=0

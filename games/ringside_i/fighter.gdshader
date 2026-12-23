@@ -1,6 +1,7 @@
 shader_type spatial;
 // Fighter surfaces. Vertex colour is the base colour; its alpha says what
-// the surface is: 1 skin, 0.75 satin cloth, 0.5 leather, 0.25 hair, 0 plain.
+// the surface is: 1 skin, 0.94 a line
+// drawn on it, 0.75 satin cloth, 0.5 leather, 0.25 hair, 0 plain.
 // tex/grain.jpg is sampled triplanar in the piece's own space, so the detail
 // stays put on the body, and its height is turned into lighting bumps with
 // screen-space derivatives (no extra texture reads, no UVs needed).
@@ -90,4 +91,11 @@ void fragment() {
 	}
 	RIM = skin ? 0.34 : cloth ? 0.45 : 0.15;
 	RIM_TINT = skin ? 0.55 : 0.9;
+	if (skin && kind < 0.97) {
+		// Lines drawn on the body: ink, without any shine.
+		ALBEDO = base;
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+		RIM = 0.0;
+	}
 }

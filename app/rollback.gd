@@ -42,12 +42,17 @@ func setup(game, slot):
 	r.set_process_input(false)
 	r.card.shown = false
 	r.card.hide()
-	if "scenes" in r: r.scenes.clear()
+	r.scenes.clear()
 	r.curtain.hide()
 	r.pads = Input.get_connected_joypads()
-	r.circuit.path = ""
-	r.circuit.speed = 100
 	r.mode = 2
+
+# Hands the game back to its own clock and controls.
+func release():
+	if not is_instance_valid(r): return
+	r.fx.silenced = false
+	r.set_physics_process(true)
+	r.set_process_input(true)
 
 func snapshot(obj, keys):
 	var a = []

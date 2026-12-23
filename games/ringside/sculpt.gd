@@ -17,6 +17,7 @@ var surfaces:={}
 var material:=ShaderMaterial.new()
 # Surface kinds, stored in vertex alpha for fighter.gdshader.
 const SKIN:=1.0
+const LINE:=0.94
 const CLOTH:=0.75
 const LEATHER:=0.5
 const HAIR:=0.25
@@ -113,6 +114,63 @@ func form(color:Color,profile:Array,at:=Vector3.ZERO,n:=12,roundness:=1.0,tilt:=
 
 func detail(c:Color,p:Vector3,x:float,y:float,z:float,tilt:=0.0,n:=8):
 	form(c,[[-y,x*0.42,z*0.54,0,0.67],[-y*0.42,x*0.96,z*0.95],[y*0.37,x,z],[y,x*0.52,z*0.61]],p,n,0.81,tilt)
+
+# A tube along a path: locs, braids, chains, scars.
+func strand(kind:float,c:Color,path:Array,r0:float,r1:float,n:=6,beads:=0.0):
+	for j in path.size():
+		var p:Vector3=path[j]
+		var along:Vector3=(path[mini(j+1,path.size()-1)]-path[maxi(j-1,0)]).normalized()
+		var x:=along.cross(Vector3.BACK if absf(along.z)<0.8 else Vector3.RIGHT).normalized()
+		var z:=along.cross(x)
+		var r:=lerpf(r0,r1,j/float(maxi(1,path.size()-1)))*(1.0+(beads if j%2 else -beads))
+		var shade:=1.0 if j%2==0 or beads==0 else 0.72
+		for i in n:
+			var a:=TAU*i/n
+			tool.set_color(Color(c.r*shade,c.g*shade,c.b*shade,kind))
+			tool.add_vertex(p+(x*cos(a)+z*sin(a))*r)
+			if j>0:
+				var l:=count-n+i
+				var k:=count-n+(i+1)%n
+				for idx in [l,l+n,k,k,l+n,k+n]: tool.add_index(idx)
+		count+=n
+	for i in range(1,n-1):
+		for idx in [0,i,i+1]: tool.add_index(count-path.size()*n+idx)
+		for idx in [0,i+1,i]: tool.add_index(count-n+idx)
+
+# The face, bottom to top, without ridges at the cheeks and brow.
+const FACE:=[[-0.149,0.041,0.041,0.076],[-0.13,0.083,0.065,0.045],[-0.098,0.104,0.083,0.022],[-0.052,0.119,0.096,0.004],[-0.024,0.123,0.101,-0.001],[0.006,0.122,0.103,-0.004],[0.037,0.124,0.104,-0.005],[0.08,0.121,0.102,-0.01],[0.118,0.103,0.092,-0.016],[0.144,0.065,0.058,-0.021]]
+const FACE_SHADE:=[0.72,0.92,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]
+
+# Chest and stomach drawn as lines on a smooth torso, not modelled.
+# `rows` is the torso's own profile, so the lines follow its surface.
+func outline(rows:Array):
+	var skin_rows:=refine(rows)
+	var ink:=skin.darkened(0.42)
+	var line:=func(marks:Array,thick:float):
+		var path:=[]
+		for i in marks.size()-1:
+			var p0:Vector2=marks[maxi(i-1,0)]
+			var p3:Vector2=marks[mini(i+2,marks.size()-1)]
+			for k in 6: path.append(torso_at(skin_rows,marks[i].cubic_interpolate(marks[i+1],p0,p3,k/6.0)))
+		path.append(torso_at(skin_rows,marks[-1]))
+		strand(LINE,ink,path,thick,thick*0.75,6)
+	# Each mark is (height, angle from straight ahead).
+	for s in [-1.0,1.0]:
+		line.call([Vector2(0.835,0.05*s),Vector2(0.80,0.18*s),Vector2(0.785,0.45*s),Vector2(0.805,0.75*s),Vector2(0.865,1.0*s),Vector2(0.95,1.13*s)],0.0075)
+		line.call([Vector2(0.70,0.40*s),Vector2(0.56,0.47*s),Vector2(0.40,0.45*s),Vector2(0.24,0.33*s)],0.006)
+		for y in [0.61,0.475,0.34]: line.call([Vector2(y,0.05*s),Vector2(y-0.012,0.22*s),Vector2(y+0.004,0.40*s)],0.006)
+	line.call([Vector2(0.98,0),Vector2(0.835,0)],0.006)
+	line.call([Vector2(0.72,0),Vector2(0.20,0)],0.006)
+
+func torso_at(rows:Array,mark:Vector2) -> Vector3:
+	var j:=0
+	while j<rows.size()-2 and rows[j+1][0]<mark.x: j+=1
+	var p:Array=rows[j]
+	var q:Array=rows[j+1]
+	var t:=clampf((mark.x-p[0])/(q[0]-p[0]),0,1)
+	var c:=cos(mark.y)
+	var s:=sin(mark.y)
+	return Vector3(lerpf(p[3],q[3],t)+lerpf(p[1],q[1],t)*signf(c)*pow(absf(c),0.86),mark.x,lerpf(p[2],q[2],t)*signf(s)*pow(absf(s),0.86))
 
 func build(is_blue:bool,id:=0,alt:=false) -> Dictionary:
 	style=id if id<6 else [4,1,2,5,4,3,5,1,5][id-6]
@@ -260,10 +318,10 @@ func robot_limbs():
 func head():
 	other_kind=PLAIN
 	var jaw:float=0.083 if blue else [0.097,0.082,0.104,0.093,0.084,0.099][style]
-	form(skin,[[-0.149,0.041,0.041,0.076,0.63],[-0.13,0.083,0.065,0.045,0.87],[-0.098,0.102,jaw,0.024],
-		[-0.052,0.119,0.096,0.004],[-0.024,0.132,0.108,-0.003,1.04],[0.006,0.121,0.102,-0.005,0.81],
-		[0.037,0.137,0.107,-0.004],[0.08,0.126,0.105,-0.01],[0.118,0.103,0.092,-0.016],
-		[0.144,0.065,0.058,-0.021],[0.15,0.022,0.018,-0.021]],Vector3.ZERO,20,0.79)
+	var rows:=[]
+	for j in FACE.size(): rows.append([FACE[j][0],FACE[j][1],jaw if j==2 else FACE[j][2],FACE[j][3],FACE_SHADE[j]])
+	rows.append([0.15,0.022,0.018,-0.021])
+	form(skin,rows,Vector3.ZERO,20,0.79)
 	form(skin,[[-0.057,0.015,0.022,0.132,0.6],[-0.039,0.026,0.024,0.136],[-0.024,0.021,0.016,0.137,1.1],[0.033,0.014,0.015,0.117]],Vector3.ZERO,8)
 	for s in [-1,1]:
 		detail(skin,Vector3(-0.019,-0.024,s*0.105),0.023,0.039,0.02)
@@ -272,14 +330,11 @@ func head():
 		detail(skin.darkened(0.42),Vector3(0.105,0.001,s*0.048),0.017,0.016,0.032,s*0.006)
 		detail(IVORY,Vector3(0.117,0.001,s*0.047),0.008,0.0065,0.021,s*0.004)
 		detail(INK,Vector3(0.125,0.001,s*0.042),0.0045,0.007,0.007)
-		detail(hair,Vector3(0.117,0.022,s*0.054),0.016,0.0095,0.042,s*0.013)
+		detail(hair,Vector3(0.108,0.022,s*0.054),0.016,0.0095,0.042,s*0.013)
 		detail(skin.darkened(0.56),Vector3(0.15,-0.048,s*0.013),0.007,0.005,0.007)
 	# A close taper with a tied crown versus a swept copper ridge and beard.
 	if blue:
 		form(hair,[[0.044,0.137,0.108,-0.018],[0.084,0.132,0.111,-0.017],[0.137,0.109,0.095,-0.022],[0.161,0.069,0.057,-0.036]],Vector3.ZERO,16,0.85)
-		for i in 7:
-			var z:float=(i-3)*0.026
-			detail(Color("241c25"),Vector3(-0.02,0.12-z*z*5,z),0.11,0.044,0.017)
 		form(BRASS,[[0.144,0.043,0.047],[0.164,0.044,0.047]],Vector3(-0.07,0,0))
 		for i in 8:
 			detail(hair,Vector3(-0.094+0.04*cos(i*PI/4),0.193,0.044*sin(i*PI/4)),0.054,0.042,0.03)
@@ -311,7 +366,7 @@ func head():
 		for s in [-1,1]:
 			detail(hair,Vector3(0.012,-0.067,s*0.095),0.052,0.053,0.013)
 			detail(hair,Vector3(0.122,-0.073,s*0.021),0.014,0.012,0.03,-s*0.009)
-		for i in 10:
+		for i in range(2,10):
 			var t:=i*0.265
 			var c:=Color("944129") if i%2==0 else Color("723123")
 			var pos:=Vector3(0.099*cos(t)-0.008,0.122*sin(t)+0.039,0)
@@ -330,15 +385,14 @@ func head():
 func body():
 	# Spine coordinates run from the waistband (0) to sternum (1).
 	var width:float=0.211 if blue else [0.232,0.205,0.251,0.222,0.211,0.241][style]
-	form(skin,[[-0.05,0.122,0.132],[0.28,0.139,0.15,0,0.65],[0.48,0.137,0.158],[0.63,0.147,0.183],
-		[0.79,0.163,width,0,0.87],[0.94,0.175,width+0.012],[1.065,0.158,width+0.018],
-		[1.16,0.126,0.191,-0.015],[1.27,0.089,0.094,-0.024]],Vector3.ZERO,16,0.86)
+	var rows:=[[-0.05,0.122,0.132],[0.28,0.139,0.15,0,0.94],[0.48,0.137,0.158],[0.63,0.147,0.183],
+		[0.79,0.163,width],[0.94,0.175,width+0.012],[1.065,0.158,width+0.018],
+		[1.16,0.126,0.191,-0.015],[1.27,0.089,0.094,-0.024]]
+	form(skin,rows,Vector3.ZERO,16,0.86)
+	outline(rows)
 	for s in [-1,1]:
-		# Pecs sit flat on the ribcage; traps slope from the neck to the shoulder.
-		detail(skin,Vector3(0.1,0.94,s*0.098),0.046,0.13,0.104,s*0.02,12)
+		# Traps slope from the neck to the shoulder.
 		detail(skin,Vector3(-0.02,1.12,s*0.105),0.07,0.06,0.1,s*0.03,10)
-		for j in 3:
-			detail(skin.darkened(0.04),Vector3(0.114,0.435+0.137*j,s*0.048),0.024,0.077,0.047)
 	finish("body")
 	form(INK.lightened(0.042),[[-0.111,0.152,0.202],[-0.041,0.172,0.211],[0.097,0.157,0.18],[0.149,0.148,0.168]],Vector3.ZERO,14,0.77)
 	for i in 3:

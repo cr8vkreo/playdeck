@@ -17,14 +17,17 @@ On Android, touch buttons appear during fights when no controller is connected. 
 
 For two players on the same device, choose Play → Versus. Use two controllers, a controller and keyboard, or the main keyboard and number pad. This works offline. It is head-to-head boxing.
 
-For two devices, both players need CR8V Games 0.5.9 or newer and Ringside 0.9.6 or newer, each on the same version. Earlier builds shipped the wrong WebRTC library and could not connect; 0.5.5 puts the right one next to Playdeck.x86_64 by itself. Both players select the same Ringside edition with the same version, then Netplay. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
+For two devices, both players need CR8V Games 0.6.0 or newer and Ringside 0.9.7 or newer, each on the same version. Install updates on both devices first. The separate standalone boxing executables do not include this feature.
 
-1. Choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or manual IP entry.
-2. Choose a fighter. Fighters you made in the game are at the end of the list. The fight is in the arena the room creator used last. The room creator selects Boxing, Flash KO or Grit, then Create room. Blue creates the room and red joins. Share the private 6-character code with one trusted opponent. Waiting rooms expire after five minutes.
-3. On the other device, enter the code and choose Join room. With a controller, up and down change a letter and left and right move along. Check the opponent, select a fighter and press Ready on both devices.
-4. Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10, holding Start or the small Leave button leaves a bout. Create another room for a rematch.
+1. Open **Play together** and choose Internet or Same Wi-Fi on both devices. Neither mode needs an account or an IP address.
+2. One player presses Create room and shares the 6-character code with one trusted person. Waiting rooms expire after five minutes. The other enters the code and presses Join room. With a controller, up and down change a letter and left and right move along.
+3. You are now connected, and stay connected until one of you presses Leave room, closes CR8V Games or loses the connection. Pick a game: it opens on both devices.
+4. Inside the game both players choose a fighter at the same time and press Ready. Fighters you made in the game are at the end of the list. The player who created the room then picks the arena (left and right) and the rules (up and down) and rings the bell. The creator fights from the blue corner.
+5. After the scorecard you are back at the fighter select. No new code is needed. ONLINE in the main menu takes you back in after a story bout. Tab, or Share on a controller, opens the chat anywhere in the room.
 
-Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. It cannot read Wi-Fi signal strength. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement cancels the fight. Online exhibitions do not change the solo record.
+Each player uses their own first controller or WASD and J/K, U/I, N/M. Move right to close from blue and left to close from red. Online fights cannot be paused. F10, holding Start or the small Leave button stops the fight and brings both players back to the fighter select.
+
+Both devices simulate the fight. The connection check selects the countdown coordinator using round-trip timing, jitter, local frame stalls and connection setup time. It cannot read Wi-Fi signal strength. Each side predicts up to ten missing frames, replays corrected inputs and compares confirmed states. Unresolved disagreement stops the fight without a result; the room stays open. Online exhibitions do not change the solo record.
 
 During a match, the bar at the bottom shows the real network ping. It also says when the signal is dropping packets, or when either device runs below 50 frames a second, since both can feel like lag. For the best connection use a cable or 5 GHz Wi-Fi, stop downloads and turn off any VPN.
 
@@ -36,7 +39,7 @@ There is no TURN relay in this build. Some carrier networks, strict routers, fir
 
 Open **Friends**. Your friend code (8 letters and numbers) is at the top. Send it to someone, or enter theirs and press **Send request**. It works from anywhere, not just the same Wi-Fi. If they aren't online yet, the request keeps trying, and arrives within about a minute of you both having CR8V Games open with Friends online. They get a pop-up with Accept and Decline. You can also press **Add friend** on the match screen or in the match chat to add your opponent.
 
-To fight a friend, press **Fight** next to their name in Friends or Netplay. A pop-up appears on their screen for 30 seconds. When they accept, both devices go straight to the fighter screen with no code to type. Both need the same CR8V Games and Ringside versions and must be in the launcher, not in a game.
+To fight a friend, press **Fight** next to their name in Friends or Play together. A pop-up appears on their screen for 30 seconds. When they accept, both devices connect and go straight to the fighter select inside the game with no code to type. Both need the same CR8V Games and Ringside versions and must be in the launcher, not in a game.
 
 **Messages:** press **Chat** next to a friend, or Tab during a game (the Share/Back button on a controller during an online match, or Messages in Ringside's pause menu). Messages to someone offline are sent once you're both online. During an online match you can chat with your opponent; your fighter stands still while the chat is open.
 

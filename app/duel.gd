@@ -1,53 +1,67 @@
 extends Node
+# A room for two. It connects the players once and stays open until somebody
+# leaves it: games open and close inside it, and so do matches.
+#
+# A game that can be played online has two calls of its own:
+#   online(room)        the room is open (or null: it closed). The game shows
+#                       its own fighter select and talks to the other side with
+#                       room.tell(); what the other side tells arrives in
+#                       room.heard. When both are ready the room's creator
+#                       calls room.go(setup).
+#   play_online(setup)  set up that match, the same way on both sides. Returns
+#                       false if the setup makes no sense.
+#   online_over(why)    the match is over. An empty `why` means it was fought to
+#                       the end.
+# The fight itself runs in lockstep with corrections, see rollback.gd.
 signal changed
-signal launch_match
+signal launch_match(id)      # the other side opened a game: open it here too
 signal closed(reason)
 signal said(text)
 signal friend_note(note)
+signal heard(data)           # for the game, from the game on the other side
+signal arrived               # the other side opened the game we are in
 const Link = preload("duel_link.gd")
 const Simulation = preload("rollback.gd")
-const PICKS = ["BRASS", "FUSE", "KITE", "OX", "VESPER", "SWITCH", "CROWN", "BANKS", "ZIP", "SLATE", "GHOST", "RELAY", "JINX", "ANVIL", "ACE", "DYNAMO", "DARIUS", "DUCHESS", "MY FIGHTER 1", "MY FIGHTER 2"]
-const CUSTOM = 18            # these two were made in the game's own editor
-const RULES = ["Boxing", "Bare  /  Flash KO", "Bare  /  Grit"]
+const VERSION = 6
 var link = Link.new()
 var lan = false
-var pick = 0
-var fighters = PICKS.size()  # older Ringside builds have fewer
-var own = [null, null]       # what we made there: {name, look}
-var guest = null             # the made fighter the other side brings
-var arena = 0                # the room creator's last arena
-var rules = 0
-var game_id = ""
-var build = ""
 var nickname = ""
 var peer_name = ""
-var opponent = -1
-var confirmed = false
-var other_ready = false
-var phase = "idle"
+var phase = "idle"           # idle, pairing, testing, room, loading, fight, result
 var info = "Create a private room or join with a friend’s code."
-var side = 0
-var host = false
+var side = 0                 # the creator takes the blue corner
+var host = false             # keeps the start clock
+var games = {}               # games we can play online: id -> build hash
+var peer_games = {}
+var here = ""                # the game open on this side, and on the other
+var there = ""
+var wanted = ""              # open this one as soon as the room is ready
+var wins = [0, 0]            # ours, theirs, for as long as the room is open
+var met = false
 var score = -1
 var peer_score = -1
 var latency = 0
 var last_frame = 0
 var stalls = 0
+# One match.
+var game                     # the open game, when it can play online
+var layer
+var number = 0
 var go_at = 0
 var other_loaded = false
 var sim
 var ribbon: Label
 var result: Label
+var clock_label: Label
 var sent = -1
 var checks = {}
 var checked = {}
 var waiting_since = 0
 var final_peer = -1
 var final_sent = false
-
 var last_progress = 0
+var over_at = 0
 var live = false
-var clock_label: Label
 var card = ""                # our id at the friends service, sent in hello
 var peer_card = ""
 var talking = false          # chat is open: our fighter stands still
@@ -66,24 +80,31 @@ func _ready():
 	link.failed.connect(close)
 	link.status_changed.connect(func (): info = link.status; changed.emit())
 
-func begin(creator, code, id, hash_value, alias):
+func begin(creator, code, alias):
 	phase = "pairing"
-	if pick >= fighters: pick = 0
 	side = 0 if creator else 1
-	peer_name = ""
-	game_id = id
-	build = hash_value
 	nickname = alias
-	opponent = -1
-	guest = null
-	confirmed = false
-	other_ready = false
+	peer_name = ""
+	peer_card = ""
+	peer_games = {}
+	there = ""
+	wins = [0, 0]
+	met = false
 	host = false
 	score = -1
 	peer_score = -1
 	latency = 0
 	last_frame = 0
 	stalls = 0
+	number = 0
+	wanted = ""
+	talking = false
+	clear_match()
+	link.begin(creator, lan, code)
+
+func clear_match():
+	sim = null
+	live = false
 	go_at = 0
 	other_loaded = false
 	sent = -1
@@ -93,153 +114,172 @@ func begin(creator, code, id, hash_value, alias):
 	peer_lead = 0.0
 	ease_at = 0
 	peer_fps = 60
-	peer_card = ""
-	talking = false
 	checks.clear()
 	checked.clear()
 	final_peer = -1
 	final_sent = false
 	waiting_since = 0
 	last_progress = 0
-	link.begin(creator, lan, code)
+	for piece in [ribbon, clock_label, result]:
+		if is_instance_valid(piece): piece.queue_free()
+	ribbon = null
+	clock_label = null
+	result = null
+
+# The two sides know each other and the room is usable.
+func together() -> bool:
+	return phase in ["room", "loading", "fight", "result"]
+
+func in_fight() -> bool:
+	return phase in ["loading", "fight", "result"]
 
 func close(reason = "Left the room."):
 	if phase == "idle": return
 	if link.open: link.send({t = "exit"})
 	link.stop()
+	if in_fight(): end_match(reason)
 	phase = "idle"
 	info = reason
-	sim = null
-	ribbon = null
-	clock_label = null
-	result = null
-	live = false
+	wanted = ""
+	if is_instance_valid(game): game.online(null)
 	closed.emit(reason)
 	changed.emit()
 
 func on_connect():
 	phase = "testing"
 	info = "Testing the connection…"
-	link.send({t = "hello", v = 5, card = card, id = game_id, build = build, alias = nickname, pick = pick, made = mine(), arena = arena, rules = rules})
+	link.send({t = "hello", v = VERSION, card = card, alias = nickname, games = games, at = here})
 	changed.emit()
 
-# The made fighter we are bringing, if we picked one.
-func mine():
-	return own[pick - CUSTOM] if pick >= CUSTOM else null
+# ---- Games -----------------------------------------------------------------
 
-func called(n: int, made) -> String:
-	if n >= CUSTOM and made is Dictionary and made.get("name") is String:
-		var clean = ""
-		for c in made.name.to_upper().left(10):
-			if c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -.'": clean += c
-		if clean.strip_edges() != "": return clean.strip_edges()
-	return PICKS[n]
+# Which games both sides can play together right now.
+func shared(id) -> bool:
+	return games.has(id) and peer_games.get(id) == games[id]
 
-func my_name() -> String: return called(pick, mine())
-func their_name() -> String: return called(opponent, guest)
+func offer(list):
+	if list == games: return
+	games = list
+	if link.open and met: link.send({t = "games", games = games})
 
-# Only the shape is checked here. The game checks every value before it
-# builds anything from it, and does so the same way on both sides.
-func valid_made(v, n := 0) -> bool:
-	return (v == null and n < CUSTOM) or (v is Dictionary and v.get("name") is String and v.name.length() <= 40 and v.get("look") is Array and v.look.size() <= 64)
+func read_games(v) -> Dictionary:
+	var out = {}
+	if v is Dictionary and v.size() <= 24:
+		for id in v:
+			if id is String and id.length() <= 40 and v[id] is String and v[id].length() <= 64: out[id] = v[id]
+	return out
 
-func choose(delta):
-	if confirmed or phase not in ["idle", "lobby"]: return
-	pick = posmod(pick + delta, fighters)
-	# Not the champion, and not an empty slot of our own.
-	while pick == 6 or (pick >= CUSTOM and mine() == null): pick = posmod(pick + signi(delta), fighters)
-	if link.open: link.send({t = "pick", value = pick, made = mine()})
-	changed.emit()
+# A game opened on this side. `opened` is null when it cannot be played online.
+func enter(id, opened, where):
+	here = id
+	game = opened
+	layer = where
+	if together(): meet()
 
-func confirm():
-	if phase != "lobby" or confirmed: return
-	confirmed = true
-	link.send({t = "confirmed"})
-	start_if_ready()
-	changed.emit()
+func meet():
+	link.send({t = "at", id = here})
+	if is_instance_valid(game): game.online(self)
 
-func start_if_ready():
-	if not confirmed or not other_ready or phase != "lobby": return
+func leave_game():
+	if in_fight(): stop_match("You left the fight.")
+	if is_instance_valid(game): game.online(null)
+	game = null
+	layer = null
+	here = ""
+	if together(): link.send({t = "at", id = ""})
+
+func same_game() -> bool:
+	return here != "" and here == there
+
+# For the game: a word to its other half.
+func tell(data: Dictionary):
+	if together(): link.send({t = "game", id = here, d = data})
+
+# ---- Matches ---------------------------------------------------------------
+
+# The creator starts a match when the game says both are ready.
+func go(setup: Dictionary) -> bool:
+	if phase != "room" or side != 0 or not same_game() or not shared(here): return false
+	number += 1
+	link.send({t = "go", m = number, setup = setup})
+	# Read it back from text, so both sides work from the same values.
+	return start(JSON.parse_string(JSON.stringify(setup)))
+
+func start(setup) -> bool:
+	clear_match()
 	phase = "loading"
-	info = "Loading both corners…"
-	launch_match.emit()
-
-func loaded(game, layer):
+	if not is_instance_valid(game) or not setup is Dictionary or not game.play_online(setup):
+		stop_match("The fight could not start. Try again.")
+		return false
 	sim = Simulation.new()
-	var corners = [pick, opponent] if side == 0 else [opponent, pick]
-	var brought = [mine(), guest] if side == 0 else [guest, mine()]
-	if "SEAT" in game.Roster:
-		for i in 2:
-			if corners[i] < CUSTOM: continue
-			# Both consoles stand the same two fighters in the same seats.
-			game.Roster.made[game.Roster.SEAT - CUSTOM + i] = null
-			game.Roster.seat(i, JSON.parse_string(JSON.stringify(brought[i])))
-			corners[i] = game.Roster.SEAT + i
-		game.circuit.arena = arena
-	game.circuit.picks = corners
-	game.circuit.speed = 100
-	game.menu.rules = rules
-	game.start_match(2, rules != 0)
 	sim.setup(game, side)
-	ribbon = Label.new()
-	ribbon.position = Vector2(0, 763)
-	ribbon.size = Vector2(1280, 37)
-	ribbon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ribbon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ribbon.add_theme_font_size_override("font_size", 16)
-	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	last_progress = Time.get_ticks_msec()
+	dress_stage()
+	link.send({t = "loaded", m = number})
+	begin_clock()
+	changed.emit()
+	return true
+
+func sign_box(at: Vector2, wide: Vector2, px: int) -> Label:
+	var l = Label.new()
+	l.position = at
+	l.size = wide
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", px)
 	var box = StyleBoxFlat.new()
 	box.bg_color = Color("0c1525")
-	ribbon.add_theme_stylebox_override("normal", box)
-	layer.add_child(ribbon)
-	clock_label = Label.new()
-	clock_label.position = Vector2(524, 690) if not "close" in game else Vector2(538, 84)
-	clock_label.size = Vector2(232, 28) if not "close" in game else Vector2(204, 26)
-	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_label.add_theme_font_size_override("font_size", 14)
+	l.add_theme_stylebox_override("normal", box)
+	layer.add_child(l)
+	return l
+
+func dress_stage():
+	ribbon = sign_box(Vector2(0, 763), Vector2(1280, 37), 16)
+	layer.move_child(ribbon, 0)
+	clock_label = sign_box(Vector2(538, 84), Vector2(204, 26), 14)
 	clock_label.add_theme_color_override("font_color", Color("ffca64"))
-	clock_label.add_theme_stylebox_override("normal", box)
-	layer.add_child(clock_label)
-	result = Label.new()
-	result.position = Vector2(210, 291)
-	result.size = Vector2(860, 180)
-	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	result.add_theme_font_size_override("font_size", 34)
-	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	result.add_theme_stylebox_override("normal", box)
-	layer.add_child(result)
+	result = sign_box(Vector2(210, 291), Vector2(860, 180), 34)
 	result.text = "WAITING FOR BOTH CORNERS"
-	link.send({t = "loaded"})
-	begin_clock()
 
 func begin_clock():
 	if phase == "loading" and host and sim and other_loaded and not go_at:
-		link.send({t = "start"})
+		link.send({t = "start", m = number})
 		go_at = Time.get_ticks_msec() + 3200 + mini(latency / 2, 300)
 
-func valid_pick(v):
-	return typeof(v) in [TYPE_INT, TYPE_FLOAT] and v >= 0 and v < fighters and v == int(v) and v != 6
+# Stops the match on both sides. The room stays open.
+func stop_match(why, theirs = ""):
+	if not in_fight(): return
+	link.send({t = "quit", m = number, why = theirs if theirs != "" else why})
+	end_match(why)
+
+func end_match(why = ""):
+	var was = sim
+	clear_match()
+	phase = "room"
+	info = "You’re connected."
+	if was: was.release()
+	if is_instance_valid(game): game.online_over(why)
+	changed.emit()
 
 func on_packet(m):
 	var now = Time.get_ticks_msec()
+	# Late news from a match that is over.
+	if m.has("m") and m.get("t") != "go" and (not m.m is float or int(m.m) != number or not in_fight()): return
 	match m.get("t"):
-		"exit": close("Your opponent left the room.")
+		"exit": close((peer_name if peer_name != "" else "Your opponent") + " left the room.")
 		"keep": pass
 		"hello":
-			if phase != "testing" or opponent >= 0: return
-			if m.get("id") != game_id or m.get("build") != build or m.get("v") != 5:
-				return close("Your versions don’t match. Update CR8V Games and Ringside on both devices.")
-			if not valid_pick(m.get("pick")) or not valid_made(m.get("made"), m.pick) or m.get("rules") not in [0.0, 1.0, 2.0] or not m.get("alias") is String:
-				return close("Invalid room settings.")
-			opponent = int(m.pick)
-			guest = m.get("made")
-			if not link.creator and m.get("arena") is float: arena = clampi(int(m.arena), 0, 7)
+			if phase != "testing" or met: return
+			if m.get("v") != float(VERSION): return close("Your versions don’t match. Update CR8V Games on both devices.")
+			if not m.get("alias") is String or m.alias.length() > 200: return close("Invalid room settings.")
+			met = true
+			peer_games = read_games(m.get("games"))
 			peer_name = m.alias.strip_edges().replace("\n", " ").replace("\r", " ").left(18)
-			if not link.creator: rules = int(m.rules)
+			if peer_name == "": peer_name = "Player"
+			if m.get("at") is String: there = m.at.left(40)
 			if m.get("card") is String and m.card.length() == 37: peer_card = m.card
+			elect()
 			changed.emit()
 		"say":
 			if m.get("text") is String: said.emit(m.text)
@@ -248,25 +288,34 @@ func on_packet(m):
 			if phase != "testing" or not m.get("value") is float: return
 			peer_score = clampi(int(m.value), 0, 9999)
 			elect()
-		"pick":
-			if phase in ["testing", "lobby"] and not other_ready and valid_pick(m.get("value")) and valid_made(m.get("made"), m.value):
-				opponent = int(m.value)
-				guest = m.get("made")
-				changed.emit()
-		"confirmed":
-			if phase != "lobby": return
-			other_ready = true
-			start_if_ready()
+		"games":
+			peer_games = read_games(m.get("games"))
 			changed.emit()
+		"at":
+			if not m.get("id") is String: return
+			there = m.id.left(40)
+			if in_fight() and there != here: end_match(peer_name + " left the game.")
+			if same_game(): arrived.emit()
+			elif there != "" and together(): launch_match.emit(there)
+			if there != here and is_instance_valid(game): heard.emit({})
+			changed.emit()
+		"game":
+			if together() and is_instance_valid(game) and m.get("id") == here and m.get("d") is Dictionary: heard.emit(m.d)
+		"go":
+			if phase != "room" or side != 1 or not m.get("m") is float or m.m <= number: return
+			number = int(m.m)
+			start(m.get("setup"))
 		"loaded":
 			if phase != "loading": return
 			other_loaded = true
 			begin_clock()
 		"start":
 			if phase == "loading" and not host and sim and not go_at: go_at = now + 3200
+		"quit":
+			end_match(str(m.get("why")).left(80) if m.get("why") is String else "The fight was stopped.")
 		"i":
 			if not sim or phase not in ["loading", "fight"]: return
-			if not take_inputs(m): return close("Input stream interrupted. Start a new room.")
+			if not take_inputs(m): return stop_match("The connection skipped. Fight stopped, no result.")
 			last_progress = now
 		"check":
 			if not sim or not m.get("n") is float or not m.get("value") is float: return
@@ -274,7 +323,7 @@ func on_packet(m):
 			if n < sim.tick - 180 or n > sim.tick + 60 or (n % 60 != 59 and m.get("end") != true): return
 			checks[n] = int(m.value)
 			if m.get("end") == true: final_peer = n
-			if checks.size() > 6: close("Too many unconfirmed results.")
+			if checks.size() > 6: stop_match("The two fights fell out of step. No result.")
 
 # Each packet carries every input we have not confirmed, so a lost one is
 # made up for by the next, a sixtieth of a second later.
@@ -295,7 +344,7 @@ func take_inputs(m) -> bool:
 func send_inputs():
 	var cmds = []
 	for n in range(confirmed_to + 1, sent + 1): cmds.append(outbox[n])
-	link.send_fast({t = "i", n = sent, a = sim.received, l = sim.tick - sim.received, f = int(Engine.get_frames_per_second()), c = cmds})
+	link.send_fast({t = "i", m = number, n = sent, a = sim.received, l = sim.tick - sim.received, f = int(Engine.get_frames_per_second()), c = cmds})
 
 # The side that started a moment earlier would guess more and wait more for
 # the whole fight. It gives up single ticks until both are level.
@@ -310,11 +359,15 @@ func say(text):
 	link.send({t = "say", text = text})
 
 func elect():
-	if score < 0 or peer_score < 0 or opponent < 0 or phase != "testing": return
+	if score < 0 or peer_score < 0 or not met or phase != "testing": return
 	host = score < peer_score or (score == peer_score and link.creator)
-	phase = "lobby"
-	info = "Both players must ready up. The connection check picked the match coordinator."
+	phase = "room"
+	info = "You’re connected."
 	changed.emit()
+	if here != "": meet()
+	elif there != "": launch_match.emit(there)
+	elif wanted != "" and side == 0 and shared(wanted): launch_match.emit(wanted)
+	wanted = ""
 
 func _process(_dt):
 	if not link.open: return
@@ -328,6 +381,10 @@ func _process(_dt):
 		score = int(ordered[4] + 2 * (ordered[8] - ordered[4])) + mini(stalls, 300) + mini(link.setup_ms / 10, 200)
 		link.send({t = "score", value = score})
 		elect()
+	if phase == "result":
+		if now >= over_at: return end_match()
+		send_inputs()
+	if phase == "loading" and not go_at and now - last_progress > 15000: return stop_match(peer_name + "’s game did not load.")
 	if phase == "loading" and go_at:
 		if now >= go_at:
 			phase = "fight"
@@ -339,7 +396,7 @@ func _process(_dt):
 			result.text = "BLUE   " + sim.r.names[0] + "     /     " + sim.r.names[1] + "   RED\n" + str(ceili((go_at - now) / 1000.0))
 	if is_instance_valid(ribbon):
 		clock_label.visible = live and not sim.r.rest_ticks and not sim.r.count_ticks and not sim.ended
-		clock_label.text = "NETPLAY" if sim.r.bare else "NETPLAY   /   RD " + str(sim.r.round_no) + " OF 3"
+		clock_label.text = "ONLINE" if sim.r.bare else "ONLINE   /   RD " + str(sim.r.round_no) + " OF 3"
 		var parts = [("BLUE" if side == 0 else "RED"), "NETWORK  " + str(latency) + " ms"]
 		if waiting_since and now - waiting_since > 120: parts.append("Waiting for " + peer_name + "…")
 		else:
@@ -369,7 +426,7 @@ func _physics_process(_dt):
 	link.drain()
 	if not live or not sim: return
 	sim.reconcile()
-	if now - last_progress > 8500 and not final_sent: return close("Opponent stopped sending inputs. Match cancelled.")
+	if now - last_progress > 8500 and not final_sent: return stop_match(peer_name + " stopped responding. Fight stopped.", "The connection dropped out. Fight stopped.")
 	if not sim.ended:
 		if not too_far_ahead():
 			if sent < sim.received + sim.WINDOW and sent < sim.tick + sim.WINDOW:
@@ -385,12 +442,12 @@ func _physics_process(_dt):
 	send_inputs()
 	for n in sim.hashes.keys():
 		if n > sim.received or n >= sim.tick: continue
-		if sim.tick - n > 180: return close("Opponent did not confirm the match state.")
+		if sim.tick - n > 180: return stop_match("The two fights fell out of step. No result.")
 		if not checked.has(n):
 			checked[n] = true
-			link.send({t = "check", n = n, value = sim.hashes[n], end = n == sim.final_tick})
+			link.send({t = "check", m = number, n = n, value = sim.hashes[n], end = n == sim.final_tick})
 		if checks.has(n):
-			if checks[n] != sim.hashes[n]: return close("The two fights fell out of sync. No result was awarded.")
+			if checks[n] != sim.hashes[n]: return stop_match("The two fights fell out of step. No result.")
 			sim.hashes.erase(n)
 			checks.erase(n)
 			checked.erase(n)
@@ -402,6 +459,8 @@ func _physics_process(_dt):
 			return
 		live = false
 		phase = "result"
-		var winner = sim.r.circuit.result
-		result.text = ("DRAW" if winner == 0 else ("YOU WIN" if winner == (1 if side == 0 else -1) else "YOU LOSE")) + "\n" + ("KNOCKOUT" if sim.r.circuit.knockout else "DECISION") + "    /    F10 TO RETURN"
-		result.show()
+		var winner = sim.r.circuit.result * (1 if side == 0 else -1)
+		if winner: wins[0 if winner > 0 else 1] += 1
+		# The other side may still need our last inputs and check.
+		send_inputs()
+		over_at = now + 700

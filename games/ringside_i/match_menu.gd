@@ -28,6 +28,7 @@ const ROWS = [
 ]
 const LEAVE := "BACK TO CR8V GAMES"
 const STORY := 3
+const ONLINE := 4
 # Pages: "" is the main or pause menu.
 var page:=""
 var help := false
@@ -36,7 +37,7 @@ var bare := false
 var choice := 0
 var sparring := 0            # open sparring or the defense drill
 var chapter:=0
-var roster_mode:=0           # the bout it leads to, or STORY
+var roster_mode:=0           # the bout it leads to, STORY or ONLINE
 var roster_side:=0           # whose pick is active
 var cursor:=[0,1]
 var notice := ""
@@ -44,6 +45,7 @@ var stick_ready := true
 var scene
 var guide=preload("stick_guide.gd").new()
 var locker=preload("locker.gd").new()
+var net=preload("lounge.gd").new()
 var spots:=[]
 var age:=0.0                 # seconds since this page opened
 var bar_y:=0.0               # the selection bar, sliding to its row
@@ -52,6 +54,8 @@ static var views:Texture2D   # one picture per arena
 
 func _ready():
 	scene=get_parent().get_parent()
+	net.menu=self
+	net.scene=scene
 	add_child(locker)
 	add_child(guide)
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -123,7 +127,8 @@ func rows() -> Array:
 	if scene.paused:
 		return [["resume","RESUME",null,"Back to the fight."],["restart","RESTART",null,"Start this bout again."],["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
 			["settings","SETTINGS",null,"Pace, punch control, triggers, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
-	return [
+	var friend:=[["online","ONLINE",net.friend(),"Fight %s. Pick fighters, rules and arena together."%net.friend()]] if net.room else []
+	return friend+[
 		["story","LAST BELL","%d / 6"%c.cleared,"Story. Six fights to save the gym that raised you. Take any fighter you like."],
 		["cpu","FIGHT",null,"You against the computer. Pick both fighters and the arena."],
 		["versus","VERSUS",null,"Two players, one screen. One controller plays red, two controllers play both corners, or share the keyboard."],
@@ -141,7 +146,7 @@ func top() -> int:
 	return 226
 
 func gap() -> int:
-	return 52 if rows().size()<9 else 48
+	return [52,48,44][clampi(rows().size()-8,0,2)]
 
 func row_y(i:int) -> int:
 	return top()+i*gap()
@@ -175,6 +180,7 @@ func choose():
 		"main": scene.main_menu()
 		"messages": scene.launcher.messages.call()
 		"leave": scene.launcher.home.call()
+		"online": net.enter()
 		"story": roster(STORY)
 		"cpu": roster(0)
 		"versus": roster(2)
@@ -256,6 +262,19 @@ func roster(which:int):
 	scene.fx.play_clip("guard",-20,1.2)
 
 func dress_up():
+	if online():
+		# The other corner is empty until they are here.
+		scene.circuit.picks=cursor.duplicate()
+		scene.dress_roster()
+		for i in 2:
+			var f=[scene.a,scene.b][i]
+			f.position=Vector3([-0.52,0.52][i],0,0)
+			f.rotation.y=[-0.62,PI+0.62][i]
+			f.visible=i==net.side() or net.their_here
+			f.get_child(0).plant(f)
+		scene.faces.want(cursor)
+		queue_redraw()
+		return
 	if roster_mode==STORY:
 		scene.circuit.hero=cursor[0]
 		scene.dress(mini(scene.circuit.cleared,5))
@@ -269,6 +288,9 @@ func dress_up():
 		f.visible=roster_mode!=STORY or i==0
 		f.get_child(0).plant(f)
 	queue_redraw()
+
+func online() -> bool:
+	return net.inside
 
 func roster_move(delta:int):
 	cursor[roster_side]=R.step(cursor[roster_side],delta,scene.circuit)
@@ -285,6 +307,7 @@ func roster_row():
 	roster_move(0)
 
 func roster_confirm():
+	if online(): return net.confirm()
 	scene.fx.play_clip("pick_rec" if scene.fx.has_clip("pick_rec") else "pick",-10,1.0)
 	pulse=1.0
 	if roster_mode==STORY:
@@ -329,6 +352,7 @@ func arena_move(delta:int):
 	queue_redraw()
 
 func arena_confirm():
+	if online(): return net.confirm()
 	scene.circuit.store_record()
 	scene.fx.play_clip("pick_rec" if scene.fx.has_clip("pick_rec") else "pick",-10,1.0)
 	ring_bell()
@@ -369,7 +393,8 @@ func advance_page():
 		"roster": roster_confirm()
 		"arena": arena_confirm()
 		"result":
-			if c.chapter>=0 and c.result==1:
+			if net.kept: net.enter()
+			elif c.chapter>=0 and c.result==1:
 				var next:int=c.chapter+1
 				scene.main_menu()
 				if next<6: story(next)
@@ -378,6 +403,8 @@ func advance_page():
 	queue_redraw()
 
 func back():
+	if online() and page in ["roster","arena"]: return net.back()
+	if page=="result" and net.kept: return net.enter()
 	match page:
 		"settings": leave_settings()
 		"roster": roster_back()
@@ -404,12 +431,20 @@ func point_at(i:int):
 	queue_redraw()
 
 func tap_tile(i:int):
+	if online():
+		if net.pick==i: net.confirm()
+		else: net.choose(i)
+		return
 	if cursor[roster_side]==i: roster_confirm()
 	else:
 		cursor[roster_side]=i
 		roster_move(0)
 
 func tap_arena(i:int):
+	if online():
+		if net.arena==i: net.confirm()
+		else: net.move(Vector2i(i-net.arena,0))
+		return
 	if scene.circuit.arena==i: arena_confirm()
 	else: arena_move(i-scene.circuit.arena)
 
@@ -458,7 +493,7 @@ func handle(e):
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or button==JOY_BUTTON_A:
 		if page in ["","settings"]: choose()
 		else: advance_page()
-	elif page=="result" and (key==KEY_R or button==JOY_BUTTON_BACK): scene.reset()
+	elif page=="result" and not net.kept and (key==KEY_R or button==JOY_BUTTON_BACK): scene.reset()
 	elif key in [KEY_LEFT,KEY_A] or button==JOY_BUTTON_DPAD_LEFT: move(Vector2i.LEFT)
 	elif key in [KEY_RIGHT,KEY_D] or button==JOY_BUTTON_DPAD_RIGHT: move(Vector2i.RIGHT)
 	elif key in [KEY_UP,KEY_W] or button==JOY_BUTTON_DPAD_UP: move(Vector2i.UP)
@@ -466,6 +501,7 @@ func handle(e):
 
 func move(way:Vector2i):
 	if help: return
+	if online() and page in ["roster","arena"]: return net.move(way)
 	if way.x!=0: adjust(way.x)
 	elif page in ["","settings"]: navigate(way.y)
 	elif page=="roster": roster_row()
@@ -579,6 +615,8 @@ func draw_roster():
 	U.veil(self,Rect2(0,420,1280,90),Color(NIGHT,0),Color(NIGHT,0.93))
 	draw_rect(Rect2(0,510,1280,290),Color(NIGHT,0.93))
 	var solo:=roster_mode==STORY
+	var far:=online()
+	if far: return draw_online(k)
 	U.text(self,56,50,"LAST BELL" if solo else ("VERSUS" if roster_mode==2 else "FIGHT"),19,GOLD,U.wide())
 	var ask:="WHO FIGHTS FOR WARD NINE?" if solo else ("CHOOSE YOUR FIGHTER" if roster_side==0 else ("PLAYER 2, CHOOSE" if roster_mode==2 else "CHOOSE THE OPPONENT"))
 	U.text(self,0,52,ask,26,Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
@@ -586,16 +624,21 @@ func draw_roster():
 	fighter_side(0,k)
 	if solo: bio_side(k)
 	else: fighter_side(1,k)
+	draw_grid(solo)
+	footer([["move","Choose"],["ok","Confirm"],["back","Back"]])
+
+func draw_grid(solo:=false):
+	var far:=online()
 	for i in R.COUNT:
 		var r:=Rect2(Vector2(64+(i%10)*116,512+(i/10)*102)+Vector2(0,(1.0-arrive(0.012*i))*30),TILE)
 		var card:=R.card(i)
 		var ink:=Color(card.ink)
-		var shut:=R.locked(i,scene.circuit)
+		var shut:bool=R.locked(i,scene.circuit) or (far and i==net.CHAMPION)
 		var here:bool=cursor[roster_side]==i
 		U.veil(self,r,Color("10161f") if shut else ink.darkened(0.45),Color("0a0e15") if shut else ink.darkened(0.8))
 		if shut:
 			U.text(self,r.position.x,r.position.y+52,"LOCKED",18,Color(1,1,1,0.5),U.bold(),HORIZONTAL_ALIGNMENT_CENTER,TILE.x)
-			U.text(self,r.position.x,r.position.y+72,"Win Last Bell",13,Color(1,1,1,0.4),U.medium(),HORIZONTAL_ALIGNMENT_CENTER,TILE.x)
+			U.text(self,r.position.x,r.position.y+72,"Not online" if far else "Win Last Bell",13,Color(1,1,1,0.4),U.medium(),HORIZONTAL_ALIGNMENT_CENTER,TILE.x)
 		else:
 			portrait(i,Rect2(r.position,Vector2(TILE.x,TILE.y)))
 			U.veil(self,Rect2(r.position+Vector2(0,TILE.y-34),Vector2(TILE.x,34)),Color(0,0,0,0),Color(0,0,0,0.85))
@@ -604,25 +647,65 @@ func draw_roster():
 			spot(r,tap_tile.bind(i))
 		if not here: draw_rect(r,Color(0,0,0,0.22))
 		for side in (1 if solo else 2):
-			if cursor[side]!=i or side>roster_side: continue
+			if cursor[side]!=i or (far and side!=net.side() and not net.their_here) or (not far and side>roster_side): continue
 			var corner:=U.BLUE if side==0 else U.RED
 			draw_rect(r.grow(2+3*side+3*pulse*float(side==roster_side)),corner,false,3.5)
-			var tag:=Rect2(r.position+Vector2(0 if side==0 else TILE.x-36,-3),Vector2(36,18))
+			var word:="P1" if side==0 else ("P2" if roster_mode==2 else "CPU")
+			if far: word="YOU" if side==net.side() else net.friend().left(6)
+			var wide:=maxf(36,U.width(word,13,U.bold())+12)
+			var tag:=Rect2(r.position+Vector2(0 if side==0 else TILE.x-wide,-3),Vector2(wide,18))
 			draw_rect(tag,corner)
-			U.text(self,tag.position.x,tag.position.y+14,"P1" if side==0 else ("P2" if roster_mode==2 else "CPU"),13,NIGHT,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,36)
-	footer([["move","Choose"],["ok","Confirm"],["back","Back"]])
+			U.text(self,tag.position.x,tag.position.y+14,word,13,NIGHT,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,wide)
+
+func say_notice():
+	if notice=="": return
+	U.slab(self,Rect2(340,72,600,40),Color("7d1420e8"))
+	U.text(self,340,99,notice,18,Color.WHITE,U.bold(),HORIZONTAL_ALIGNMENT_CENTER,600)
+
+# Both players choose at the same time, each on their own screen.
+func draw_online(k:float):
+	U.text(self,56,50,"ONLINE",19,GOLD,U.wide())
+	var ask:="CHOOSE YOUR FIGHTER"
+	if net.lock: ask=("%s IS CHOOSING" if net.their_here else "WAITING FOR %s")%net.friend()
+	U.text(self,0,52,ask,26,Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
+	U.text(self,820,50,net.tally(),19,PALE,U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,404)
+	for side in 2:
+		if side==net.side() or net.their_here: fighter_side(side,k)
+		else: empty_side(side,k)
+	draw_grid()
+	say_notice()
+	online_footer([["back","Change fighter"]] if net.lock else [["move","Choose"],["ok","Ready"],["back","Main menu"]])
+
+func empty_side(side:int,k:float):
+	var x:=56.0 if side==0 else 824.0
+	var edge:=HORIZONTAL_ALIGNMENT_LEFT if side==0 else HORIZONTAL_ALIGNMENT_RIGHT
+	U.text(self,x,122,"BLUE CORNER" if side==0 else "RED CORNER",17,Color(U.BLUE if side==0 else U.RED,k),U.wide(),edge,400)
+	U.title(self,x,196,net.friend(),64,Color(1,1,1,0.6*k),400,edge)
+	U.text(self,x,228,"Not at the ring yet",20,Color(PALE,k),U.medium(),edge,400)
+
+# The usual prompts, and one that opens the room's chat.
+func online_footer(prompts:Array):
+	var x:=U.footer(self,prompts)
+	if not scene.launcher: return
+	var end:=U.prompt(self,x,775,"share" if U.on_pad() else "tab","Chat")
+	spot(Rect2(x-10,745,end-x,50),scene.launcher.messages)
 
 func fighter_side(side:int,k:float):
 	var card:=R.card(cursor[side])
 	var corner:=U.BLUE if side==0 else U.RED
-	var on:=1.0 if side<=roster_side else 0.55
+	var far:=online()
+	var on:=1.0 if far or side<=roster_side else 0.55
+	var tag:="     READY" if not far and side<roster_side else ""
+	if far:
+		tag="     "+("YOU" if side==net.side() else net.friend())
+		if net.lock if side==net.side() else net.their_lock: tag+="  /  READY"
 	var w:=400.0
 	var x:=56.0-(1.0-k)*80 if side==0 else 1224.0-w+(1.0-k)*80
 	var edge:=HORIZONTAL_ALIGNMENT_LEFT if side==0 else HORIZONTAL_ALIGNMENT_RIGHT
 	var dark:=Color(NIGHT,0.86*k)
 	if side==0: U.scrim(self,Rect2(0,0,470,512),dark,Color(NIGHT,0))
 	else: U.scrim(self,Rect2(810,0,470,512),Color(NIGHT,0),dark)
-	U.text(self,x,122,("BLUE CORNER" if side==0 else "RED CORNER")+("     READY" if side<roster_side else ""),17,Color(corner,on),U.wide(),edge,w)
+	U.text(self,x,122,("BLUE CORNER" if side==0 else "RED CORNER")+tag,17,Color(corner,on),U.wide(),edge,w)
 	U.title(self,x,196,card.name,82,Color(1,1,1,on),w,edge)
 	U.text(self,x,226,card.full,20,Color(Color(card.ink).lightened(0.25),on),U.bold(),edge,w)
 	U.text(self,x,252,card.style+"   /   "+card.home,17,Color(PALE,on),U.medium(),edge,w)
@@ -652,11 +735,20 @@ func draw_arena():
 	U.veil(self,Rect2(0,0,1280,130),Color(NIGHT,0.85),Color(NIGHT,0))
 	U.veil(self,Rect2(0,430,1280,150),Color(NIGHT,0),Color(NIGHT,0.9))
 	draw_rect(Rect2(0,580,1280,220),Color(NIGHT,0.9))
-	U.text(self,56,50,"CHOOSE THE ARENA",19,GOLD,U.wide())
+	var far:=online()
+	var mine:bool=not far or net.creator()
+	U.text(self,56,50,"CHOOSE THE ARENA" if mine else net.friend()+" CHOOSES THE ARENA",19,GOLD,U.wide())
+	if far:
+		U.text(self,56,84,cursor_names(),24,Color.WHITE,U.display())
+		U.text(self,820,50,"RULES",16,PALE,U.wide(),HORIZONTAL_ALIGNMENT_RIGHT,404)
+		U.text(self,820,84,E.RULES[rules],30,Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_RIGHT,404)
+		if mine: spot(Rect2(940,24,300,80),net.move.bind(Vector2i(0,1)))
+		say_notice()
 	U.title(self,54-(1.0-k)*60,520,V.NAMES[at],88,Color(1,1,1,k))
 	var line:String=V.LINES[at]
 	for i in 2:
 		if R.card(cursor[i]).house==at: line=R.card(cursor[i]).name.capitalize()+"'s home ring. "+line
+	if far and bare: line="Bare knuckle is fought in the street, wherever you pick."
 	U.text(self,58,556,line,22,Color(PALE,k))
 	for i in V.NAMES.size():
 		var r:=Rect2(56+i*147,592+(1.0-arrive(0.02*i))*30,139,104)
@@ -667,7 +759,11 @@ func draw_arena():
 		U.text(self,r.position.x,r.end.y-9,V.NAMES[i],U.fit(V.NAMES[i],129,17,U.display()),Color.WHITE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,139)
 		if here: draw_rect(r.grow(2+3*pulse),GOLD,false,4)
 		spot(r,tap_arena.bind(i))
-	footer([["move","Choose"],["ok","Ring the bell"],["back","Back"]])
+	if far: online_footer(([["move","Arena and rules"],["ok","Ring the bell"]] if mine else [])+[["back","Change fighter"]])
+	else: footer([["move","Choose"],["ok","Ring the bell"],["back","Back"]])
+
+func cursor_names() -> String:
+	return R.card(cursor[0]).name+"  VS  "+R.card(cursor[1]).name
 
 func draw_story():
 	var c=scene.circuit
@@ -742,7 +838,8 @@ func draw_result():
 	if story_win and id==5: title="CITY CHAMPION   /   THE END"
 	U.text(self,760,478,title,18,GOLD,U.wide())
 	var blurb:String=C.AFTER[id] if story_win else C.TIP[id]
-	if scene.mode==2: blurb="Swap corners for a rematch, or go back to the menu to change fighters."
+	if net.kept: blurb="%s. Same fighters or new ones, the next round of picks is one button away."%net.tally()
+	elif scene.mode==2: blurb="Swap corners for a rematch, or go back to the menu to change fighters."
 	elif win and c.chapter<0: blurb="Your win is on the record. Run it back or pick somebody new."
 	U.paragraph(self,760,512,464,blurb,22)
 	if c.chapter>=0: U.text(self,760,650,("BONUS EARNED   /   " if c.medal else "BONUS MISSED   /   ")+C.GOAL[id],19,GOLD if c.medal else PALE,U.bold())
@@ -750,13 +847,14 @@ func draw_result():
 		var line:=""
 		for n in scene.round_scores.size(): line+="R%d  %d–%d       "%[n+1,scene.round_scores[n][0],scene.round_scores[n][1]]
 		U.text(self,760,650,line,19,PALE,U.bold())
-	var next:="REMATCH"
+	var next:="NEXT FIGHT" if net.kept else "REMATCH"
 	if story_win: next="FIGHT RECORD" if id==5 else "NEXT CHAPTER"
 	var go:=Rect2(758,672,330,46)
 	U.slab_fade(self,go,GOLD,U.HOT,0.3)
 	U.text(self,784,705,next,29,NIGHT,U.display())
 	spot(go,advance_page)
-	footer([["ok",next.capitalize()]]+([["share","Rematch"]] if next!="REMATCH" else [])+[["back","Main menu"]])
+	if net.kept: online_footer([["ok","Next fight"]])
+	else: footer([["ok",next.capitalize()]]+([["share","Rematch"]] if next!="REMATCH" else [])+[["back","Main menu"]])
 
 func draw_record():
 	var c=scene.circuit

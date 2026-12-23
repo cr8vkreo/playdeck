@@ -1,5 +1,14 @@
 # Ringside release notes
 
+## 0.9.7 (build 8)
+
+- Online play happens inside the game. Pick a game together in the launcher and you both land on the fighter select, where you see each other's choice as it happens. The player who opened the room picks rules and arena. After the scorecard you go straight back to the fighter select.
+- The room stays open between fights, and so does the chat. Stopping a fight, or going to the main menu for a story bout, no longer ends the connection. ONLINE in the main menu takes you back in.
+- The scorecard shows after online fights, with the running score between the two of you.
+- Male fighters have a smooth torso with the chest and stomach drawn as outlines. Women are unchanged.
+- Smooth faces: no more ridges at the cheeks and brow, and freckles lie flat.
+- Needs CR8V Games 0.6.0 on both devices.
+
 ## 0.9.6 (build 7)
 
 - Last Bell asks who fights. Take any fighter into the story, your own included. Every chapter has its own arena.

@@ -3,7 +3,7 @@ extends Control
 # towards the centre in 3D as they pass, titles fly by at a different speed,
 # and nothing ever sits completely still. Swipe, wheel, stick, D-pad and
 # arrow keys all scroll; down reaches the buttons, up the system bar with
-# Netplay, Friends, Updates, Wi-Fi and Settings; confirm opens;
+# Play together, Friends, Updates, Wi-Fi and Settings; confirm opens;
 # Triangle / Y (or Tab) shows options. Fills any screen shape.
 # The library fills `tiles` and answers the signals.
 signal activated(cat_key, item_key)
@@ -13,7 +13,7 @@ const WHITE := Color(1, 1, 1)
 const CARD := Vector2(288, 400)
 const REACH := 5
 # System bar: [icon, key, label]
-const BAR := [["play", "netplay", "Netplay"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"]]
+const BAR := [["play", "netplay", "Play together"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"]]
 
 # Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
 # badge, buttons: [[key, label]], news}

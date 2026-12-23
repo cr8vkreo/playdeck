@@ -13,7 +13,8 @@ var actions=[]
 var held:=0.0
 var mobile:=false
 var with_touch:=false
-var online:=false
+var duel                     # the room, see duel.gd
+var online:=false            # a fight against the other side is on
 var quiet:=false             # chat has the input
 var enabled:=true
 var show_keys:=false
@@ -58,6 +59,9 @@ func release_all():
 	queue_redraw()
 
 func _process(dt):
+	if online!=(duel!=null and duel.in_fight()):
+		online=not online
+		queue_redraw()
 	# Scenes are skipped with a tap anywhere, and the count only needs the stick.
 	var scene:bool=ring and "scenes" in game and game.scenes.visible
 	if counting!=(ring and "count_ticks" in game and game.count_ticks>0):
@@ -70,7 +74,9 @@ func _process(dt):
 	var pads=Input.get_connected_joypads()
 	if pads.size()>0 and Input.is_joy_button_pressed(pads[0],JOY_BUTTON_START):
 		held+=dt
-		if held>=1.2: leave.emit()
+		if held>=1.2:
+			held=0
+			leave.emit()
 	else: held=0
 
 func _input(e):

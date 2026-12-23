@@ -120,6 +120,7 @@ static func key_cap(on:CanvasItem,x:float,y:float,s:String) -> float:
 	return x+w+9
 
 # The strip along the bottom of every menu page.
-static func footer(on:CanvasItem,prompts:Array,x:=56.0):
+static func footer(on:CanvasItem,prompts:Array,x:=56.0) -> float:
 	veil(on,Rect2(0,716,1280,84),Color(NIGHT,0.0),Color(NIGHT,0.94))
 	for p in prompts: x=prompt(on,x,775,p[0],p[1])
+	return x
