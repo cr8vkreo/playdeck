@@ -64,7 +64,7 @@ func fill():
 	match name():
 		"main":
 			rows = [{key = "versus", name = "VERSUS", hint = "Stocks and a clock. Two to four fighters."}, {key = "train", name = "TRAINING", hint = "A dummy that does what you ask, the numbers of every hit, and frame by frame."},
-				{key = "tech", name = "TECHNIQUES", hint = "Wavedash, L-cancel, DI, power shield and the rest: how, and what for."}, {key = "moves", name = "MOVES", hint = "Every attack of every fighter, with its frames."},
+				{key = "tech", name = "TECHNIQUES", hint = "Wavedash, DI, power shield and the rest: how, and what for."}, {key = "moves", name = "MOVES", hint = "Every attack of every fighter, with its frames."},
 				{key = "keys", name = "CONTROLS"}, {key = "options", name = "OPTIONS"}, {key = "leave", name = "LEAVE THE GAME"}]
 		"versus":
 			rows = [{key = "fight", name = "FIGHT!"}]
@@ -76,7 +76,7 @@ func fill():
 			rows.append({key = "stage", name = "STAGE", value = World.STAGES[s.stage].name, turns = true, hint = World.STAGES[s.stage].line})
 			rows.append({key = "stocks", name = "STOCKS", value = str(s.stocks), turns = true})
 			rows.append({key = "minutes", name = "TIME", value = "%d MINUTES" % s.minutes if s.minutes else "NO LIMIT", turns = true})
-			rows.append({key = "level", name = "COMPUTER LEVEL", value = str(s.level), turns = true, hint = "1 barely moves, 9 L-cancels, techs and shields on time."})
+			rows.append({key = "level", name = "COMPUTER LEVEL", value = str(s.level), turns = true, hint = "1 barely moves, 9 techs and shields on time."})
 		"train":
 			rows = [{key = "train_go", name = "START"}, {key = "who0", name = "YOU", value = Moves.of(s.seats[0].who).name, turns = true, tint = ring.hud.SEATS[0], hint = Moves.of(s.seats[0].who).about},
 				{key = "who1", name = "THE OTHER ONE", value = Moves.of(s.seats[1].who).name, turns = true, tint = ring.hud.SEATS[1], hint = Moves.of(s.seats[1].who).about}, {key = "stage", name = "STAGE", value = World.STAGES[s.stage].name, turns = true, hint = World.STAGES[s.stage].line}]
@@ -101,7 +101,7 @@ func fill():
 		"options":
 			rows = [{key = "tap", name = "JUMP WITH THE STICK", value = onoff(s.tap), turns = true, hint = "Up on the stick jumps, as well as the buttons."},
 				{key = "buffer", name = "INPUT BUFFER", value = "%d FRAMES" % s.buffer if s.buffer else "NONE (STRICT)", turns = true, hint = "How early a press may come and still count. None is how the old games were."},
-				{key = "callouts", name = "NAME TECHNIQUES", value = onoff(s.callouts), turns = true, hint = "Says WAVEDASH, L-CANCEL and so on over whoever did it."},
+				{key = "callouts", name = "NAME TECHNIQUES", value = onoff(s.callouts), turns = true, hint = "Says WAVEDASH, TECH and so on over whoever did it."},
 				{key = "shake", name = "SCREEN SHAKE", value = onoff(s.shake), turns = true}, {key = "rumble", name = "RUMBLE", value = onoff(s.rumble), turns = true},
 				{key = "sound", name = "SOUND", value = "%d%%" % s.sound, turns = true}, {key = "music", name = "MUSIC", value = "%d%%" % s.music, turns = true}, {key = "low", name = "EFFECTS", value = "FEWER" if s.low else "ALL", turns = true, hint = "Fewer is easier on an older computer."}]
 	at = clampi(at, 0, maxi(0, rows.size() - 1))
@@ -114,7 +114,7 @@ func numbers(m: Dictionary) -> String:
 		out.append("Hits from frame %d to %d" % [m.hits[0].a, m.hits[-1].b])
 		out.append("up to %d%%" % int(most))
 	out.append("%d frames long" % m.len)
-	if m.get("land", 0) > 0 and m.has("auto"): out.append("landing %d, with an L-cancel %d" % [m.land, m.land / 2])
+	if m.get("land", 0) > 0 and m.has("auto"): out.append("landing %d" % int(m.land / 2.0))
 	return ".  ".join(out) + "."
 
 func move(d: int):

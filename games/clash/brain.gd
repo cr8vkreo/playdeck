@@ -165,7 +165,6 @@ func in_air(w, f, o, d: Vector2, way: float, far: float) -> Dictionary:
 	if f.state == Fighter.ATTACK:
 		# Towards the floor: fall fast, and cut the landing short.
 		if f.v.y <= 0 and not f.fast and f.t > 8 and w.frame % 6 == 0 and chance(skill()): stick.y = -1
-		if f.pos.y < 9 and f.v.y < 0 and w.frame % 5 == 0 and chance(0.25 + 0.7 * skill()): press |= Fighter.GUARD
 		return out()
 	if f.state != Fighter.AIR: return out()
 	if far < reach(f) + 4 and absf(d.y) < 18 and chance(0.10 + 0.3 * skill()):

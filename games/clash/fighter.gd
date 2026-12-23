@@ -59,7 +59,7 @@ var combo := 0
 var armor_hit := false
 var used_side := false
 var note := ""               # the last technique, for training
-var frame_lcancel := 99
+var guard_at := 99
 
 # Inputs
 var stick := Vector2.ZERO
@@ -117,8 +117,8 @@ func read(p: Dictionary):
 	hard = clampf(p.get("hard", 1.0), 0.3, 1.0)
 	for b in since: since[b] = 0 if held & b and not before & b else mini(since[b] + 1, 99)
 	if since[GUARD] == 0 or since[Z] == 0:
-		frame_lcancel = 0
-	elif hitlag == 0: frame_lcancel = mini(frame_lcancel + 1, 99)
+		guard_at = 0
+	elif hitlag == 0: guard_at = mini(guard_at + 1, 99)
 	if since[GUARD] == 0:
 		if tech_lock <= 0:
 			tech_at = 0
@@ -499,7 +499,7 @@ func take(d: float, q: Dictionary, way: int, lag_ := -1):
 	kb = strength(percent, d, kit.weight, q.base, q.grow, q.get("set", 0.0))
 	if crouched: kb *= 0.667; call_out("CROUCH CANCEL")
 	if wound: kb *= 1.2
-	if not ground and frame_lcancel <= 3 and since[GUARD] <= 3 and state != DODGE: kb *= 0.95; call_out("V-CANCEL")
+	if not ground and guard_at <= 3 and since[GUARD] <= 3 and state != DODGE: kb *= 0.95; call_out("V-CANCEL")
 	hitlag = lag_ if lag_ >= 0 else pause_of(d, q)
 	if crouched: hitlag = int(hitlag * 0.667)
 	var ang: float = q.ang
@@ -1196,9 +1196,8 @@ func touch_down():
 			elif move.has("land"):
 				var n: int = move.land
 				if move.has("auto") and (t < move.auto[0] or t > move.auto[1]): n = kit.land
-				elif frame_lcancel <= 7 and move.has("auto"):
-					n = int(n / 2.0)
-					call_out("L-CANCEL")
+				# Every aerial lands in half its time, with nothing to press.
+				elif move.has("auto"): n = int(n / 2.0)
 				enter(LAND, n)
 				say("land")
 			else: enter(LAND, kit.land)

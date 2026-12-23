@@ -170,15 +170,15 @@ func striking():
 	for m in [["nair", 0.0, 0.0], ["fair", 0.8, 0.0], ["bair", -0.8, 0.0], ["uair", 0.0, 0.5], ["dair", 0.0, -0.5]]:
 		fresh(); airborne(a, Vector2(0, 60)); go(1, m[1], m[2], F.A)
 		ok(m[0], a.key == m[0], a.key)
-	# Landing lag: whole, halved, and none before or after the hit.
+	# Landing lag: always halved, and none before or after the hit.
 	var length := func (press: int) -> int:
 		fresh("brick"); airborne(a, Vector2(0, 20)); go(1, 0.8, 0, F.A)
 		for i in 60:
 			if a.ground: break
 			go(1, 0, 0, F.GUARD if a.pos.y < press else 0)
 		return a.lag
-	ok("an aerial lands heavily", length.call(-1) == 32, a.lag)
-	ok("L-cancel halves it", length.call(8) == 16 and a.note == "L-CANCEL", a.lag)
+	ok("an aerial lands in half its time by itself", length.call(-1) == 16, a.lag)
+	ok("and a shield press changes nothing", length.call(8) == 16 and a.note == "", [a.lag, a.note])
 	fresh("brick"); airborne(a, Vector2(0, 2.5)); go(1, 0.8, 0, F.A); until(func (): return a.ground)
 	ok("auto-cancel", a.lag == a.kit.land, a.lag)
 	fresh("kite", "kite", "apex", 14); go(1, 0, 0, F.JUMP); go(1, 0, 1.0, F.JUMP | F.A)

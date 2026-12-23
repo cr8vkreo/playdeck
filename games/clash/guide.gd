@@ -16,7 +16,7 @@ const TECH := [
 	["Tilt and smash", "Tilt the stick with A, or snap it with A", "Hold A to charge a smash up to a second. The right stick smashes at once."],
 	["Jump cancelled grab", "Jump, then R1 before you leave the floor", "The standing grab, at full running speed."],
 	["Jump cancelled up smash", "Jump, then up and A before you leave the floor", "An up smash out of a run or a shield."],
-	["L-CANCEL", "Press L1, L2 or R2 up to 7 frames before landing an attack", "Halves the time an aerial costs you. Every time."],
+	["Quick landing", "Nothing to press", "Landing in the middle of an aerial is always the short one. There is no L-cancel to learn."],
 	["Auto-cancel", "Land very early or very late in an aerial", "Costs no more than an ordinary landing."],
 	["Edge cancel", "Slide off a platform while landing", "The rest of the landing never happens."],
 	["Tipper", "SABLE: hit with the very end of the sword", "Harder and further."],
@@ -47,7 +47,7 @@ const TECH := [
 	["Bench press", "BRICK: grab, then forward", "He carries you off."]]
 const CONTROLS := [
 	["Move", "Left stick", "W A S D  (Shift: gently)"], ["Attack", "A / Cross", "J"], ["Special", "B / Circle", "K"], ["Jump", "X or Y / Square or Triangle", "Space or I"],
-	["Shield, dodge, tech, L-cancel", "L1 / LB, or L2 / R2 lightly", "L"], ["Grab", "R1 / RB", "U"], ["Smash and aerials", "Right stick", "Arrow keys"], ["Taunt", "D-pad up or down", "T"],
+	["Shield, dodge, tech", "L1 / LB, or L2 / R2 lightly", "L"], ["Grab", "R1 / RB", "U"], ["Smash and aerials", "Right stick", "Arrow keys"], ["Taunt", "D-pad up or down", "T"],
 	["Pause", "Options / Menu", "Esc"], ["Training: freeze, next frame", "D-pad left, right", "F, G"], ["Training: start over", "D-pad right", "R"]]
 const MOVES := [["jab1", "A", "Jab"], ["ftilt", "Tilt + A", "Side tilt"], ["utilt", "Up + A", "Up tilt"], ["dtilt", "Down + A", "Down tilt"], ["dash", "Dash + A", "Dash attack"], ["fsmash", "Snap side + A", "Side smash"], ["usmash", "Snap up + A", "Up smash"], ["dsmash", "Snap down + A", "Down smash"],
 	["nair", "Air A", "Neutral air"], ["fair", "Air forward + A", "Forward air"], ["bair", "Air back + A", "Back air"], ["uair", "Air up + A", "Up air"], ["dair", "Air down + A", "Down air"], ["nb", "B", ""], ["sb", "Side + B", ""], ["ub", "Up + B", ""], ["db", "Down + B", ""]]
