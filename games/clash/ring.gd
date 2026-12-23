@@ -9,6 +9,7 @@ const Place = preload("place.gd")
 const Fx = preload("fx.gd")
 const Hud = preload("hud.gd")
 const Menu = preload("menu.gd")
+const Select = preload("select.gd")
 const Pads = preload("pads.gd")
 const Sounds = preload("sounds.gd")
 const Portraits = preload("portraits.gd")
@@ -18,7 +19,7 @@ const SAVE := "user://clash.cfg"
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
 var set_ := {seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}], stage = "terrace", stocks = 4, minutes = 8, level = 4,
 	dummy = 0, percent = -1, di = 0, techs = 0, boxes = false, tap = true, buffer = 2, callouts = true, shake = true, rumble = true, sound = 80, music = 40, low = false}
-var mode := "menu"           # title, menu, fight, pause, over
+var mode := "menu"           # title, menu, select, fight, pause, over
 var world
 var bodies: Array = []
 var bubbles: Array = []
@@ -29,6 +30,7 @@ var sounds := Sounds.new()
 var pads := Pads.new()
 var menu := Menu.new()
 var hud := Hud.new()
+var choice := Select.new()
 var cam := Camera3D.new()
 var faces := Portraits.new()
 var coats: Array = []
@@ -73,11 +75,14 @@ func _ready():
 	add_child(layer)
 	hud.ring = self
 	layer.add_child(hud)
+	choice.ring = self
+	layer.add_child(choice)
 	menu.ring = self
 	apply()
 	to_title()
 
 func _exit_tree():
+	get_viewport().disable_3d = false
 	get_viewport().msaa_3d = smooth_before
 	get_viewport().scaling_3d_scale = scale_before
 
@@ -88,7 +93,8 @@ func keep_load():
 		var v = c.get_value("set", k, set_[k])
 		if typeof(v) == typeof(set_[k]): set_[k] = v
 	# A file somebody edited must not stop the game.
-	if set_.seats.size() != 4 or set_.seats.any(func (q): return not q is Dictionary or not q.get("who") in Body.COATS or not q.get("type") in [0, 1, 2]): set_.seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}]
+	if set_.seats.size() != 4 or set_.seats.any(func (q): return not q is Dictionary or not q.get("who") in Body.COATS or not q.get("type") in [0, 1, 2] or not q.get("coat", 0) is int or not q.get("level", 1) is int): set_.seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}]
+	for q in set_.seats: q.level = clampi(q.get("level", set_.level), 1, 9)
 	if not World.STAGES.has(set_.stage): set_.stage = "terrace"
 	for r in [["stocks", 1, 10], ["minutes", 0, 10], ["level", 1, 9], ["dummy", 0, 5], ["di", 0, 3], ["techs", 0, 3], ["buffer", 0, 6], ["sound", 0, 100], ["music", 0, 100]]: set_[r[0]] = clampi(set_[r[0]], r[1], r[2])
 
@@ -111,7 +117,6 @@ func apply():
 func changed(key: String):
 	apply()
 	keep_save()
-	if mode == "menu" and (key.begins_with("who") or key.begins_with("type") or key == "stage"): show_room()
 
 func leave():
 	keep_save()
@@ -139,14 +144,11 @@ func build(who: Array, stage: String, training: bool, stocks: int, minutes: int)
 		place = Place.new()
 		add_child(place)
 		place.setup(world)
-	var seen := {}
+	coats = coats_of(who, func (_i): return 0)
 	for i in who.size():
 		var b := Body.new()
 		add_child(b)
-		var id: String = who[i].who
-		b.setup(world.fighters[i], seen.get(id, 0))
-		coats.append(seen.get(id, 0))
-		seen[id] = seen.get(id, 0) + 1
+		b.setup(world.fighters[i], coats[i])
 		place.light(b)
 		bodies.append(b)
 		var ball := MeshInstance3D.new()
@@ -163,7 +165,7 @@ func build(who: Array, stage: String, training: bool, stocks: int, minutes: int)
 		add_child(ball)
 		bubbles.append(ball)
 		var q := Brain.new()
-		q.setup(set_.level, luck.randi())
+		q.setup(int(who[i].get("level", set_.level)), luck.randi())
 		brains.append(q)
 		world.fighters[i].buffer = set_.buffer
 		world.fighters[i].tap_jump = set_.tap
@@ -171,7 +173,21 @@ func build(who: Array, stage: String, training: bool, stocks: int, minutes: int)
 func seats() -> Array:
 	var out: Array = []
 	for i in 4:
-		if set_.seats[i].type != 2: out.append({who = set_.seats[i].who, type = set_.seats[i].type, seat = i})
+		if set_.seats[i].type != 2: out.append({who = set_.seats[i].who, type = set_.seats[i].type, seat = i, coat = set_.seats[i].get("coat", 0), level = set_.seats[i].get("level", set_.level)})
+	return out
+
+# Which colours everybody wears. Two of the same never look the same.
+func coats_of(who: Array, kind: Callable) -> Array:
+	var out: Array = []
+	for i in who.size():
+		var c := posmod(int(who[i].get("coat", 0)), 4)
+		for _k in 4:
+			var taken := false
+			for j in i:
+				if who[j].who == who[i].who and kind.call(j) != 2 and out[j] == c: taken = true
+			if not taken: break
+			c = (c + 1) % 4
+		out.append(c)
 	return out
 
 # The fight behind the menu.
@@ -183,9 +199,8 @@ func show_room():
 
 func begin(training: bool):
 	var who := seats()
-	if training: who = [{who = set_.seats[0].who, type = 0, seat = 0}, {who = set_.seats[1].who, type = 1, seat = 1}]
+	if training: who = [0, 1].map(func (i): return {who = set_.seats[i].who, type = i, seat = i, coat = set_.seats[i].get("coat", 0), level = set_.level})
 	if who.size() < 2:
-		hud.shout("TWO AT LEAST")
 		sounds.play("tap")
 		return
 	build(who, set_.stage, training, set_.stocks, set_.minutes)
@@ -228,6 +243,14 @@ func to_menu(page: String):
 	menu.open("main")
 	if page != "main": menu.go(page)
 
+# The wall of portraits. placed: everybody keeps the fighter they had.
+func to_select(training: bool, placed := false):
+	mode = "select"
+	hud.banner = ""
+	if not world: show_room()
+	choice.has_met = placed
+	choice.open(training, placed)
+
 func pause():
 	if mode != "fight" or count > 0: return
 	mode = "pause"
@@ -238,15 +261,17 @@ func resume():
 	mode = "fight"
 	pads.people = 2 if world.training and set_.dummy == 5 else pads.people if not world.training else 1
 	apply()
-	for b in brains: b.level = set_.level
+	if world.training:
+		for b in brains: b.level = set_.level
 
 func tag(seat: int) -> String:
 	if mode == "menu" or seat >= playing.size(): return ""
 	if world.training: return "YOU" if seat == 0 else "P2" if set_.dummy == 5 else "DUMMY"
-	return "P%d" % (seat + 1) if playing[seat].type == 0 else "CPU %d" % set_.level
+	return "P%d" % (seat + 1) if playing[seat].type == 0 else "CPU %d" % int(playing[seat].get("level", set_.level))
 
 # ---- Input -----------------------------------------------------------------
 func _input(e):
+	if mode == "select": return choice.handle(e)
 	if not e.is_pressed() or e.is_echo(): 
 		if not e is InputEventMouseMotion: return
 	if e is InputEventMouseMotion or e is InputEventMouseButton or e is InputEventScreenTouch:
@@ -271,14 +296,12 @@ func _input(e):
 	if mode == "over":
 		if over_for > 130:
 			if yes or button == JOY_BUTTON_START: begin(false)
-			elif no: to_menu("versus")
+			elif no: to_select(false, true)
 		return
 	if yes: menu.choose()
 	elif no: sounds.pick(); menu.back()
 	elif button == JOY_BUTTON_START:
 		if mode == "pause": resume()
-		elif menu.name() == "versus": begin(false)
-		elif menu.name() == "train": begin(true)
 
 func mouse(e):
 	if mode == "title":
@@ -287,7 +310,7 @@ func mouse(e):
 	if mode == "fight" and count > FACES and not e is InputEventMouseMotion: count = FACES
 	if mode == "over":
 		if over_for > 130 and not e is InputEventMouseMotion:
-			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: to_menu("versus")
+			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: to_select(false, true)
 			else: begin(false)
 		return
 	if not mode in ["menu", "pause"]: return
@@ -295,6 +318,14 @@ func mouse(e):
 	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: return menu.move(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: return menu.back()
 	for h in hud.hits:
+		if h[1] < 0:
+			# A face on the page of moves.
+			if h[0].has_point(p) and not e is InputEventMouseMotion:
+				menu.study_of = -1 - h[1]
+				menu.fill()
+				sounds.pick(true)
+				return
+			continue
 		if h[0].has_point(p):
 			if menu.at != h[1]: menu.at = h[1]; sounds.pick()
 			if not e is InputEventMouseMotion:
@@ -346,6 +377,11 @@ func _process(dt: float):
 		tick()
 
 func tick():
+	# Nothing behind the portraits needs drawing, and the computer stays cool.
+	if get_viewport().disable_3d != (mode == "select"): get_viewport().disable_3d = mode == "select"
+	choice.visible = mode == "select"
+	hud.visible = not choice.visible
+	if mode == "select": return choice.tick()
 	if mode in ["menu", "pause"]: steer_menu()
 	match mode:
 		"title":

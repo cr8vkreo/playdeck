@@ -1,9 +1,7 @@
 extends RefCounted
 # The pages: what stands on them and what a press does. Drawn by hud.gd.
 const Moves = preload("moves.gd")
-const World = preload("world.gd")
 const Guide = preload("guide.gd")
-const TYPES := ["PLAYER", "COMPUTER", "OFF"]
 const DUMMY := ["STANDS", "CROUCHES", "SHIELDS", "JUMPS", "FIGHTS BACK", "PLAYER 2"]
 const DI := ["NONE", "TOWARD THE STAGE", "AWAY", "RANDOM"]
 const TECHS := ["NEVER", "ON THE SPOT", "ROLLS", "RANDOM"]
@@ -46,12 +44,10 @@ func first():
 func page() -> Dictionary:
 	match name():
 		"main": return {title = ""}
-		"versus": return {title = "VERSUS", sub = "Up to four, by hand or by computer", tall = 40.0, seats = 4}
-		"train": return {title = "TRAINING", sub = "Pick two and try things", seats = 2}
 		"pause": return {title = "PAUSED"}
 		"lab": return {title = "TRAINING", sub = "Paused"}
 		"tech": return {title = "TECHNIQUES", sub = "What to press and what it is for", tall = 36.0, card = true}
-		"moves": return {title = Moves.of(Moves.ORDER[study_of]).name, sub = "‹  another fighter  ›", tall = 36.0, card = true}
+		"moves": return {title = Moves.of(Moves.ORDER[study_of]).name, sub = Moves.of(Moves.ORDER[study_of]).line, faces = true, tall = 36.0, card = true}
 		"keys": return {title = "CONTROLS", wide = 760.0, tall = 44.0}
 		"options": return {title = "OPTIONS"}
 	return {title = ""}
@@ -66,20 +62,6 @@ func fill():
 			rows = [{key = "versus", name = "VERSUS", hint = "Stocks and a clock. Two to four fighters."}, {key = "train", name = "TRAINING", hint = "A dummy that does what you ask, the numbers of every hit, and frame by frame."},
 				{key = "tech", name = "TECHNIQUES", hint = "Wavedash, DI, power shield and the rest: how, and what for."}, {key = "moves", name = "MOVES", hint = "Every attack of every fighter, with its frames."},
 				{key = "keys", name = "CONTROLS"}, {key = "options", name = "OPTIONS"}, {key = "leave", name = "LEAVE THE GAME"}]
-		"versus":
-			rows = [{key = "fight", name = "FIGHT!"}]
-			for i in 4:
-				var q: Dictionary = s.seats[i]
-				var off: bool = q.type == 2
-				rows.append({key = "who%d" % i, name = "P%d" % (i + 1), value = "–" if off else Moves.of(q.who).name, turns = not off, tint = ring.hud.SEATS[i], dim = off, hint = "" if off else Moves.of(q.who).about})
-				rows.append({key = "type%d" % i, name = "      played by", value = TYPES[q.type], turns = true, dim = off, hint = "A second player uses the second controller, or the keyboard when there is only one."})
-			rows.append({key = "stage", name = "STAGE", value = World.STAGES[s.stage].name, turns = true, hint = World.STAGES[s.stage].line})
-			rows.append({key = "stocks", name = "STOCKS", value = str(s.stocks), turns = true})
-			rows.append({key = "minutes", name = "TIME", value = "%d MINUTES" % s.minutes if s.minutes else "NO LIMIT", turns = true})
-			rows.append({key = "level", name = "COMPUTER LEVEL", value = str(s.level), turns = true, hint = "1 barely moves, 9 techs and shields on time."})
-		"train":
-			rows = [{key = "train_go", name = "START"}, {key = "who0", name = "YOU", value = Moves.of(s.seats[0].who).name, turns = true, tint = ring.hud.SEATS[0], hint = Moves.of(s.seats[0].who).about},
-				{key = "who1", name = "THE OTHER ONE", value = Moves.of(s.seats[1].who).name, turns = true, tint = ring.hud.SEATS[1], hint = Moves.of(s.seats[1].who).about}, {key = "stage", name = "STAGE", value = World.STAGES[s.stage].name, turns = true, hint = World.STAGES[s.stage].line}]
 		"pause":
 			rows = [{key = "resume", name = "GO ON"}, {key = "tech", name = "TECHNIQUES"}, {key = "moves", name = "MOVES"}, {key = "keys", name = "CONTROLS"}, {key = "options", name = "OPTIONS"}, {key = "again", name = "START OVER"}, {key = "setup", name = "CHANGE FIGHTERS"}, {key = "leave", name = "BACK TO CR8V STATION" if ring.launcher else "LEAVE THE GAME"}]
 		"lab":
@@ -126,7 +108,7 @@ func move(d: int):
 
 func turn(d: int):
 	if name() == "moves":
-		study_of = posmod(study_of + d, 4)
+		study_of = posmod(study_of + d, Moves.ORDER.size())
 		fill()
 		return ring.sounds.pick()
 	if at >= rows.size() or not rows[at].get("turns", false): return
@@ -134,25 +116,17 @@ func turn(d: int):
 
 func change(key: String, d: int):
 	var s: Dictionary = ring.set_
-	if key.begins_with("who"):
-		var q: Dictionary = s.seats[int(key.right(1))]
-		q.who = Moves.ORDER[posmod(Moves.ORDER.find(q.who) + d, 4)]
-	elif key.begins_with("type"):
-		var i := int(key.right(1))
-		s.seats[i].type = posmod(s.seats[i].type + d, 3)
-	else:
-		match key:
-			"stage": var all := World.STAGES.keys(); s.stage = all[posmod(all.find(s.stage) + d, all.size())]
-			"stocks": s.stocks = wrapi(s.stocks + d, 1, 11)
-			"minutes": s.minutes = wrapi(s.minutes + d, 0, 11)
-			"level": s.level = wrapi(s.level + d, 1, 10)
-			"dummy": s.dummy = posmod(s.dummy + d, DUMMY.size())
-			"di": s.di = posmod(s.di + d, 4)
-			"techs": s.techs = posmod(s.techs + d, 4)
-			"percent": var steps := [-1, 0, 20, 40, 60, 80, 100, 120, 150]; s.percent = steps[posmod(steps.find(int(s.percent)) + d, steps.size())]
-			"buffer": s.buffer = wrapi(s.buffer + d, 0, 7)
-			"sound", "music": s[key] = clampi(s[key] + d * 10, 0, 100)
-			_: s[key] = not s[key]
+	match key:
+		"stocks": s.stocks = wrapi(s.stocks + d, 1, 11)
+		"minutes": s.minutes = wrapi(s.minutes + d, 0, 11)
+		"level": s.level = wrapi(s.level + d, 1, 10)
+		"dummy": s.dummy = posmod(s.dummy + d, DUMMY.size())
+		"di": s.di = posmod(s.di + d, 4)
+		"techs": s.techs = posmod(s.techs + d, 4)
+		"percent": var steps := [-1, 0, 20, 40, 60, 80, 100, 120, 150]; s.percent = steps[posmod(steps.find(int(s.percent)) + d, steps.size())]
+		"buffer": s.buffer = wrapi(s.buffer + d, 0, 7)
+		"sound", "music": s[key] = clampi(s[key] + d * 10, 0, 100)
+		_: s[key] = not s[key]
 	ring.sounds.pick()
 	ring.changed(key)
 	fill()
@@ -163,10 +137,10 @@ func choose():
 	if q.get("turns", false): return turn(1)
 	ring.sounds.pick(true)
 	match q.get("key", ""):
-		"versus", "train", "tech", "moves", "keys", "options": go(q.key)
+		"versus": ring.to_select(false)
+		"train": ring.to_select(true)
+		"tech", "moves", "keys", "options": go(q.key)
 		"leave": ring.leave()
-		"fight": ring.begin(false)
-		"train_go": ring.begin(true)
 		"resume": ring.resume()
 		"again": ring.begin(ring.world.training)
-		"setup": ring.to_menu("train" if ring.world.training else "versus")
+		"setup": ring.to_select(ring.world.training, true)

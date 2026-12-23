@@ -257,7 +257,6 @@ func menu():
 	var page: Dictionary = m.page()
 	if ring.mode == "pause": draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.55))
 	var wide: float = page.get("wide", 470.0)
-	if page.has("seats"): draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.45))
 	draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(wide + 120, 0), Vector2(wide + 10, size.y), Vector2(0, size.y)]), Color(INK, 0.80))
 	draw_colored_polygon(PackedVector2Array([Vector2(wide + 120, 0), Vector2(wide + 130, 0), Vector2(wide + 20, size.y), Vector2(wide + 10, size.y)]), HOT)
 	if page.title != "": text(Vector2(56, 108), page.title, 74 if page.title.length() < 13 else 54, PAPER, Kit.big())
@@ -293,7 +292,7 @@ func menu():
 	if hint != "" and not page.has("card"): draw_multiline_string(Kit.plain(), Vector2(60, size.y - 62), hint, HORIZONTAL_ALIGNMENT_LEFT, wide - 30, 17, 2, Color(PAPER, 0.8))
 	text(Vector2(60, size.y - 16), "✕ / Enter  choose      ○ / Esc  back      ‹ ›  change", 14, Color(PAPER, 0.5), Kit.plain())
 	if page.has("card") and m.at < rows.size(): card(rows[m.at], wide)
-	if page.has("seats"): cards(page.seats, rows, m.at)
+	if page.has("faces"): faces()
 	if page.title == "": logo(Vector2(300, 112), 0.52)
 
 func card(q: Dictionary, wide: float):
@@ -304,55 +303,20 @@ func card(q: Dictionary, wide: float):
 	draw_multiline_string(Kit.bold(), r.position + Vector2(26, 88), q.get("how", ""), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 50, 21, 4, PAPER)
 	draw_multiline_string(Kit.plain(), r.position + Vector2(26, 186), q.get("why", ""), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 50, 19, 5, Color(PAPER, 0.75))
 
-# Who fights, and where, as pictures. A click changes them.
-func cards(seats: int, rows: Array, at: int):
-	var key: String = rows[at].get("key", "") if at < rows.size() else ""
-	var left := 618.0
-	var room := size.x - left - 26.0
-	var gap := 12.0
-	var wide := (room - gap * (seats - 1)) / seats
-	var tall := size.y * 0.50
-	for i in seats:
-		var q: Dictionary = ring.set_.seats[i]
-		var off: bool = q.type == 2 and seats > 2
-		var r := Rect2(left + i * (wide + gap), 44, wide, tall)
-		var on: bool = key in ["who%d" % i, "type%d" % i]
-		var c: Color = SEATS[i]
-		if on: round_box(r.grow(5), HOT if fmod(t, 0.9) < 0.6 else PAPER, 16)
-		round_box(r, INK.lerp(c, 0.30 if not off else 0.05), 13)
-		draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + 1, r.position.y + tall * 0.62), Vector2(r.end.x - 1, r.position.y + tall * 0.36), Vector2(r.end.x - 1, r.end.y - 60), Vector2(r.position.x + 1, r.end.y - 60)]), Color(c, 0.55 if not off else 0.08))
-		if not off:
-			var same := 0
-			for k in i:
-				if ring.set_.seats[k].type != 2 and ring.set_.seats[k].who == q.who: same += 1
-			var pic: Texture2D = ring.faces.of(q.who, same)
-			var high := tall - 58.0
-			var part := minf(360.0, 440.0 * wide / high)
-			if pic: draw_texture_rect_region(pic, Rect2(r.position + Vector2(0, 0), Vector2(wide, high)), Rect2(180.0 - part * 0.5, 0, part, part * high / wide))
-			draw_rect(Rect2(r.position.x, r.end.y - 60, wide, 34), Color(INK, 0.92))
-			text(Vector2(r.position.x, r.end.y - 33), q.who.to_upper(), 27, PAPER, Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, wide)
-		text(Vector2(r.position.x, r.end.y - 8), ("P%d" % (i + 1) if q.type == 0 else "COMPUTER" if not off else "OFF") if seats > 2 else ["YOU", "THE OTHER ONE"][i], 16, c.lightened(0.25) if not off else Color(PAPER, 0.4), Kit.bold(), HORIZONTAL_ALIGNMENT_CENTER, wide)
-		var row := rows.find_custom(func (w): return w.get("key", "") == ("type%d" % i if off else "who%d" % i))
-		if off: text(Vector2(r.position.x, r.position.y + tall * 0.46), "+", 90, Color(PAPER, 0.16), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, wide)
-		if row >= 0: hits.append([r, row])
-	# The two stages.
-	var all: Array = ring.World.STAGES.keys()
-	var w2 := (room - gap) / 2.0
-	var top := 44 + tall + 44
+# Whose moves these are: everybody in a row.
+func faces():
+	var all: Array = ring.menu.Moves.ORDER
+	var gap := 8.0
+	var left := 640.0
+	var wide := minf(104.0, (size.x - left - 30.0 + gap) / all.size() - gap)
 	for i in all.size():
-		var r := Rect2(left + i * (w2 + gap), top, w2, minf(w2 * 0.56, size.y - top - 56))
-		var on: bool = ring.set_.stage == all[i]
-		if on: round_box(r.grow(5), HOT if key == "stage" and fmod(t, 0.9) < 0.6 else PAPER, 12)
-		var pic := Kit.picture("stage_" + all[i])
-		if pic:
-			var cut := pic.get_width() * r.size.y / r.size.x
-			draw_texture_rect_region(pic, r, Rect2(0, (pic.get_height() - cut) * 0.5, pic.get_width(), cut), Color.WHITE if on else Color(0.45, 0.45, 0.55))
-		else: draw_rect(r, INK)
-		draw_rect(Rect2(r.position.x, r.end.y - 32, w2, 32), Color(INK, 0.85))
-		text(Vector2(r.position.x, r.end.y - 9), ring.World.STAGES[all[i]].name, 20, PAPER if on else Color(PAPER, 0.6), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, w2)
-		var row := rows.find_custom(func (w): return w.get("key", "") == "stage")
-		if row >= 0 and not on: hits.append([r, row])
-	text(Vector2(left, top - 14), "STAGE", 17, HOT, Kit.big())
+		var r := Rect2(size.x - 30.0 - (all.size() - i) * (wide + gap) + gap, 34, wide, wide)
+		var on: bool = i == ring.menu.study_of
+		round_box(r.grow(4), HOT if on else Color(PAPER, 0.25), 13)
+		round_box(r, Color("39407a") if on else INK, 10)
+		var pic: Texture2D = ring.faces.of(all[i])
+		if pic: draw_texture_rect_region(pic, r, Rect2(30, 10, 300, 300), Color.WHITE if on else Color(0.55, 0.55, 0.65))
+		hits.append([r, -1 - i])
 
 func results():
 	var a := clampf((ring.over_for - 114) / 16.0, 0, 1)

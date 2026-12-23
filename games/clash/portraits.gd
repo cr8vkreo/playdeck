@@ -36,5 +36,20 @@ func of(id: String, coat := 0) -> Texture2D:
 	cam.position = at + Vector3(h * 0.35, h * 0.02, h * {kite = 1.95, brick = 2.3, sable = 1.95, juno = 2.05}[id])
 	cam.look_at(at)
 	cam.make_current()
-	made[tag] = room.get_texture()
-	return made[tag]
+	waiting.append([tag, room, 0])
+	return null
+
+# A finished picture is kept as a plain one; the little studio is taken down.
+var waiting: Array = []
+func _process(_dt):
+	if waiting.is_empty(): return
+	var q: Array = waiting[0]
+	q[2] += 1
+	if q[2] < 4: return
+	waiting.pop_front()
+	var img: Image = q[1].get_texture().get_image()
+	if img and not img.is_empty():
+		# Smaller ones too, so small faces stay smooth.
+		img.generate_mipmaps()
+		made[q[0]] = ImageTexture.create_from_image(img)
+	q[1].queue_free()
