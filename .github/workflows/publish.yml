@@ -128,7 +128,10 @@ jobs:
           tmp="$RUNNER_TEMP/webrtc"
           mkdir -p "$tmp/x"
           gh release download "$WEBRTC_VERSION" --repo godotengine/webrtc-native --pattern '*.zip' --dir "$tmp"
-          sha256sum "$tmp"/*.zip
+          (cd "$tmp" && sha256sum -c -) <<EOF
+          98e9446921740d995bd9ca1be48798dc3c2ceed51e044a25ce18b3cff11f56e5  godot-extension-webrtc_native.zip
+          933e821a0362ab0fc0688605116e2f88336d93298a377d8427b1f743f8891584  godot-gdnative-webrtc_native.zip
+          EOF
           # The release also carries a Godot 3 build with the same file names,
           # so unpack each archive on its own and take the Godot 4 one.
           i=0
