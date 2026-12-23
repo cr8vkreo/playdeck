@@ -16,7 +16,7 @@ const WHITE := Color(1, 1, 1)
 const CARD := Vector2(288, 400)
 const REACH := 5
 # System bar: [icon, key, label]
-const BAR := [["play", "netplay", "Play together"], ["party", "party", "Party"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
+const BAR := [["play", "netplay", "Play together"], ["party", "party", "Party"], ["clips", "clips", "Clips"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
 
 # Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
 # badge, buttons: [[key, label]], news}
@@ -29,7 +29,7 @@ var vel := 0.0
 var row := 0                 # -1 system bar, 0 cases, 1 buttons
 var button_index := 0
 var bar_index := 0
-var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var bar_open := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var hover := -1
 var badges := {}             # system bar key -> count
 var settings_for: Callable

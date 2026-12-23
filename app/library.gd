@@ -31,6 +31,13 @@ var room_edit: Control
 var room_draft = ""
 var friends = preload("friends.gd").new()
 var party = preload("party.gd").new()
+var clips = preload("clips.gd").new()
+var player = preload("clip_player.gd").new()
+var clip_page_at := 0
+var clip_out := ""           # the clip being taken elsewhere
+var clip_word := ""
+var clip_copy: Thread
+var clip_new := 0
 var ears = preload("ears.gd").new()
 var party_bar = preload("party_bar.gd").new()
 var alias_edit: LineEdit
@@ -125,6 +132,8 @@ func _ready():
 	top.layer = 120
 	add_child(top)
 	party_bar.party = party
+	top.add_child(player)
+	player.closed.connect(refresh)
 	top.add_child(party_bar)
 	top.add_child(chat)
 	chat.lines = chat_lines
@@ -145,7 +154,14 @@ func _ready():
 	nick_draft = friends.nickname
 	friends.changed.connect(friend_change)
 	add_child(party)
-	ears.wants = party_button
+	add_child(clips)
+	clips.setup(wifi.config, func (): Keep.save(wifi.config))
+	clips.saved.connect(clip_saved)
+	clips.failed.connect(func (why): chat.toast("Clips", why))
+	clips.changed.connect(on_change)
+	ears.wants = launcher_button
+	ears.clipping = func (): return playing and clips.running
+	ears.long_press.connect(clip_now)
 	add_child(ears)
 	party.setup(friends)
 	party.voice.volume = wifi.config.get_value("party", "volume", 1.0)
@@ -334,6 +350,7 @@ func _notification(what):
 	# The window was closed, perhaps in the middle of a game.
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_all()
+		clips.stop()
 		party.leave()
 
 # Settings, friends, messages, play time and the open game's own progress.
@@ -348,6 +365,7 @@ func save_all():
 # Leaving on purpose: save, fade out, close.
 func shut_down():
 	save_all()
+	clips.stop()
 	party.leave()
 	if DisplayServer.get_name() == "headless":
 		get_tree().quit()
@@ -375,9 +393,13 @@ func shut_down():
 	fade.tween_property(bye, "modulate:a", 0.0, 0.25)
 	fade.tween_callback(get_tree().quit)
 
-# The party's own buttons, before the game gets them.
-func party_button(e) -> bool:
+# The launcher's own buttons, before the game gets them.
+func launcher_button(e) -> bool:
+	if player.visible: return player.handle(e)
 	if not e.is_pressed() or e.is_echo(): return false
+	if playing and clips.running and ((e is InputEventKey and e.keycode == KEY_F8) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_MISC1)):
+		clip_now()
+		return true
 	if e is InputEventKey and e.keycode == KEY_F9 and party.live():
 		mute_mic()
 		return true
@@ -576,6 +598,7 @@ func refresh():
 		4: room_page()
 		5: personalize()
 		6: party_page()
+		7: clips_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -648,7 +671,7 @@ func library():
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
 		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
-	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), party = party.size() + int(not party.pending.is_empty()), friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
+	home.badges = {updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), party = party.size() + int(not party.pending.is_empty()), clips = clip_new, friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
 	var first_time = home.tiles.is_empty()
 	home.set_tiles(list)
 	if first_time and selected in ids: home.select_key("games", selected)
@@ -698,6 +721,7 @@ func home_activate(cat_key, item_key):
 		"updates": change(1)
 		"friends": change(3)
 		"party": change(6)
+		"clips": change(7)
 		"wifi": change(2)
 		"look": change(5)
 
@@ -742,6 +766,7 @@ func columns() -> Array:
 	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", exit = "Everything is saved first"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
 	settings[0].pic = friends.pic
+	settings.push_front({title = "Clips", sub = "Watch, copy and set up your clips", act = change.bind(7)})
 	var match_now = duel.together()
 	var together = [{title = "Your room" if match_now else "Open or join a room", sub = ("With " + duel.peer_name) if match_now else "Play a friend with a six letter code", act = home_activate.bind("netplay", "page")}]
 	var people = [{title = ("Party   ·   %d in" % party.size()) if party.live() else "Party", sub = "Talk together while you play", act = change.bind(6)}, {title = "Friend code and requests", sub = "Add someone, answer requests", act = change.bind(3)}]
@@ -1316,6 +1341,135 @@ func friend_note(m):
 	chat.update()
 	if not playing: refresh()
 
+# ---- Clips -----------------------------------------------------------------
+
+func clip_now():
+	if clips.saving: return
+	sound(go)
+	chat.toast("Clips", "Saving the last %s…" % span(clips.seconds))
+	clips.save()
+
+func span(n) -> String:
+	return "%d seconds" % n if n < 60 else ("%d minute%s" % [n / 60, "" if n == 60 else "s"] if n % 60 == 0 else "%d min %d s" % [n / 60, n % 60])
+
+func clip_saved(_path, long):
+	clip_new += 1
+	chat.toast("Clip saved", "%s. Find it under Clips on the home screen." % span(long))
+
+func clips_page():
+	clip_new = 0
+	if clip_out != "" and FileAccess.file_exists(clip_out): return clip_export_page()
+	clip_out = ""
+	heading(45, 94, 640, 65, "CLIPS", 42)
+	label(46, 158, 1190, 42, "Something good just happen? Hold Share / Back on the pad, or press F8, and the last %s are saved." % span(clips.seconds), 18, MUTED)
+	panel(45, 216, 760, 542, PANEL, 10)
+	var all = clips.list()
+	var pages = maxi(1, ceili(all.size() / 4.0))
+	clip_page_at = clampi(clip_page_at, 0, pages - 1)
+	badge(74, 238, "SAVED    /    %d" % all.size())
+	if all.is_empty(): label(74, 280, 680, 120, "No clips yet. Open a game, and save one when something good happens.", 21, TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	for n in mini(4, all.size() - clip_page_at * 4):
+		var path = all[clip_page_at * 4 + n]
+		var y = 266 + n * 108
+		panel(66, y, 718, 100, Color(1, 1, 1, 0.05), 8)
+		var small = Image.load_from_file(clips.thumb_path(path)) if FileAccess.file_exists(clips.thumb_path(path)) else null
+		if small: image_at(ImageTexture.create_from_image(small), 74, y + 8, 149, 84)
+		var words = path.get_file().get_basename()
+		var when = words.right(19)
+		label(238, y + 12, 260, 34, words.left(-20), 19, TEXT, true)
+		label(238, y + 40, 260, 26, when.left(16).replace("-", ".").replace(" ", "   ") if when.length() == 19 else "", 14, MUTED)
+		var f = FileAccess.open(path, FileAccess.READ)
+		label(238, y + 62, 260, 26, "%s   ·   %.1f MB" % [span(roundi(clips.duration(path))), (f.get_length() if f else 0) / 1048576.0], 14, MUTED)
+		var b = button(500, y + 28, 84, 44, "Play", watch.bind(path), true)
+		if n == 0: focus_target = b
+		button(590, y + 28, 84, 44, "Copy", take_out.bind(path))
+		button(680, y + 28, 96, 44, "Sure?" if confirm_id == path else "Delete", hold_spot.bind(680, y + 28, delete_clip.bind(path)))
+	if pages > 1: button(74, 704, 150, 42, "More  %d / %d" % [clip_page_at + 1, pages], func ():
+		clip_page_at = (clip_page_at + 1) % pages
+		refresh())
+	button(604, 704, 180, 42, "Open folder", open_clips)
+	# How they are made.
+	panel(823, 216, 412, 542, PANEL, 10)
+	badge(850, 238, "RECORDING")
+	if not clips.can(): label(850, 262, 360, 60, "Clips cannot be recorded on this system yet.", 16, MUTED, false, true)
+	else: button(850, 270, 358, 50, "Recording: " + ("On" if clips.on else "Off"), hold_spot.bind(850, 270, clips.set_option.bind("on", not clips.on)), clips.on)
+	label(850, 340, 160, 48, "Clip length", 18, TEXT, true)
+	button(850, 384, 56, 46, "–", hold_spot.bind(850, 384, clips.change_length.bind(-1)))
+	label(910, 384, 238, 46, span(clips.seconds), 20, TEXT, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button(1152, 384, 56, 46, "+", hold_spot.bind(1152, 384, clips.change_length.bind(1)))
+	label(850, 432, 358, 28, "About %d MB each" % clips.weight(), 15, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button(850, 476, 358, 46, "Picture: " + ("1080p" if clips.tall > 800 else "720p, easier on the computer"), hold_spot.bind(850, 476, clips.set_option.bind("tall", 720 if clips.tall > 800 else 1080)))
+	button(850, 536, 358, 46, "Friends’ voices: " + ("In" if clips.voices else "Left out"), hold_spot.bind(850, 536, clips.set_option.bind("voices", not clips.voices)))
+	var why = "Game sound is always in, your microphone never is. Ask your friends before you put their voices in a clip."
+	if clips.trouble != "": why = clips.trouble
+	label(850, 594, 358, 150, why + "\n\nClips stay on this device. Nothing is uploaded.", 15, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	if not focus_target and clips.can(): focus_target = button(74, 704, 200, 42, "Home", change.bind(0))
+
+func watch(path):
+	get_viewport().gui_release_focus()
+	player.open(path)
+
+func open_clips():
+	DirAccess.make_dir_recursive_absolute(clips.folder())
+	OS.shell_open(clips.folder())
+
+func delete_clip(path):
+	if confirm_id == path:
+		confirm_id = ""
+		clips.remove(path)
+	else: confirm_id = path
+
+func take_out(path):
+	clip_out = path
+	clip_word = ""
+	refresh()
+
+func clip_export_page():
+	heading(45, 94, 900, 65, "COPY A CLIP", 42)
+	label(46, 158, 1190, 42, clip_out.get_file(), 18, MUTED)
+	panel(45, 216, 1190, 470, PANEL, 10)
+	var working = clip_copy != null
+	badge(74, 238, "FLASH DRIVES")
+	var list = clips.drives()
+	if list.is_empty(): label(74, 262, 520, 60, "None found. Plug one in and press Look again.", 18, MUTED)
+	for i in mini(4, list.size()):
+		var b = button(74, 270 + i * 58, 520, 50, "Copy to " + str(list[i][0]).left(34), copy_clip.bind(list[i][1].path_join(clip_out.get_file())), i == 0)
+		b.disabled = working
+		if i == 0: focus_target = b
+	var again = button(74, 510, 250, 50, "Look again", refresh)
+	if list.is_empty(): focus_target = again
+	badge(660, 238, "ANYWHERE ELSE")
+	var pick_folder = button(660, 270, 520, 50, "Choose a folder…", choose_place)
+	pick_folder.disabled = working or not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE)
+	button(660, 328, 520, 50, "Google Drive", to_drive)
+	label(660, 382, 520, 110, "Opens Google Drive in your browser next to the folder with your clips: drag the clip across. CR8V Station never sees your Google account.", 15, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	button(660, 510, 520, 50, "Show the file", OS.shell_show_in_file_manager.bind(clip_out))
+	label(74, 600, 1110, 60, "Copying…" if working else clip_word, 19, TEXT, true)
+	button(45, 704, 250, 52, "Back to clips", func ():
+		clip_out = ""
+		refresh())
+
+func to_drive():
+	OS.shell_show_in_file_manager(clip_out)
+	OS.shell_open("https://drive.google.com/drive/my-drive")
+
+func choose_place():
+	DisplayServer.file_dialog_show("Copy clip", OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS), clip_out.get_file(), false, DisplayServer.FILE_DIALOG_MODE_SAVE_FILE, ["*.mp4 ; Video"],
+		func (ok, paths, _filter):
+			if ok and not paths.is_empty(): copy_clip(paths[0]))
+
+func copy_clip(to):
+	if clip_copy or clip_out == "": return
+	clip_copy = Thread.new()
+	clip_copy.start(clips.copy.bind(clip_out, to))
+	refresh()
+	while clip_copy.is_alive(): await get_tree().process_frame
+	var good = clip_copy.wait_to_finish()
+	clip_copy = null
+	clip_word = "Copied and checked. Eject the drive before you pull it out." if good else "That did not work. The drive may be full, or not open for writing."
+	sound(go if good else tap)
+	if not playing and tab == 7: refresh()
+
 # ---- Party -----------------------------------------------------------------
 
 func go_offline():
@@ -1788,6 +1942,7 @@ func start_game():
 		Keep.save(wifi.config)
 	overlay.add_child(pad)
 	started_at = Time.get_ticks_msec()
+	clips.start(vault.installed[selected].title)
 	duel.enter(selected, game if game.has_method("play_online") else null, overlay)
 	if straight and duel.together() and game.has_method("lobby"): game.lobby()
 	straight = false
@@ -1804,6 +1959,7 @@ func leave():
 	call_deferred("finish_game")
 
 func finish_game():
+	clips.stop()
 	count_time()
 	if chat.showing: chat.hide_panel()
 	overlay.free()

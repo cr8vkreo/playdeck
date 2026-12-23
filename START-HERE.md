@@ -37,6 +37,18 @@ Internet mode uses the public PeerJS service for introductions plus Google and C
 
 There is no TURN relay in this build. Some carrier networks, strict routers, firewalls and guest Wi-Fi networks block direct connections. Try a different network or Same Wi-Fi. Do not open inbound internet ports or disable your firewall. A VPN is optional and may interfere with discovery. The separate Friends list remains a LAN feature.
 
+## Clips
+
+While a game is open, the last stretch of it is kept ready. Hold **Share / Back** on the pad for half a second, or press **F8**, and it is saved. Open **Clips** on the home screen to watch, copy or delete what you saved, and to choose the length (15 seconds to 5 minutes), 1080p or 720p, and whether friends’ voices are in. Clips are MP4 files (H.264 and AAC) in your Videos folder, under CR8V Clips. Half a minute of 1080p is up to 17 MB.
+
+- The picture is as sharp as your screen, up to 1080p. A computer that cannot keep up gets 720p for that game.
+- Copy puts a clip on a flash drive or into any folder, and checks the copy. Google Drive opens in your browser next to your clips folder; CR8V Station never signs in to it.
+- Your microphone is never recorded. Friends’ voices are left out unless you turn them on: ask them first.
+- Nothing is uploaded. The pieces kept while you play are deleted when the game closes.
+- Works on Linux and Windows (64-bit). Turn Recording off on the Clips page to save power.
+
+Clips are made by a small build of FFmpeg (LGPL 2.1) with OpenH264 (BSD), without network code. The licences are in app/clipper, the source links and build script in tools/clipper/build.sh.
+
 ## Party chat
 
 Open **Party** on the home screen and press Invite next to a friend who is online, or start a party and invite people later. Up to eight people can talk and write. Everybody needs CR8V Station 0.8.0 or newer. The party belongs to CR8V Station, not to a game: it stays open while you play, change games or fight each other, and closes for you when you leave it or exit.

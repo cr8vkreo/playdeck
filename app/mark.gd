@@ -28,6 +28,10 @@ func _draw():
 			draw_arc(Vector2(12, 12), 8.5, PI, TAU, 24, ink, 2.1, true)
 			line([Vector2(20.5, 12), Vector2(20.5, 18), Vector2(14, 21)])
 			for x in [1.5, 18.0]: draw_rect(Rect2(x, 12, 4.5, 7), ink)
+		"clips":
+			line([Vector2(3, 6), Vector2(15, 6), Vector2(15, 18), Vector2(3, 18), Vector2(3, 6)])
+			draw_colored_polygon(PackedVector2Array([Vector2(16.5, 12), Vector2(22, 7.5), Vector2(22, 16.5)]), ink)
+			draw_circle(Vector2(9, 12), 2.4, ink)
 		"wifi":
 			for rad in [7, 12, 17]: draw_arc(Vector2(12, 21), rad, -2.32, -0.82, 20, ink, 2, true)
 			draw_circle(Vector2(12, 21), 1.8, ink)

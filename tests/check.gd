@@ -138,6 +138,7 @@ func run():
 	v.rollback("sample")
 	check(v.installed.sample.build==1,"rollback")
 	await parties()
+	await clip_checks()
 	saves()
 	print("FAILURES ",failures)
 	quit(failures)
@@ -149,6 +150,71 @@ func keep_pressing(key):
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 	await process_frame
+
+# Clips: the helper makes, reads and copies files here, and a long press on
+# Share is told apart from a short one.
+func clip_checks():
+	var C=lib.clips
+	lib.change(0)
+	lib.home_activate("clips","page")
+	check(lib.tab==7,"the home bar opens the clips page")
+	C.set_option("seconds",30)
+	C.change_length(1)
+	check(C.seconds==45 and lib.wifi.config.get_value("clips","seconds")==45,"clip length changes and is remembered")
+	C.set_option("seconds",30)
+	check(C.can() and C.helper()!="","the recorder can be set up")
+	var dir=C.folder()
+	DirAccess.make_dir_recursive_absolute(dir)
+	# A second of moving grey, wrapped by the recorder's own code.
+	C.size=Vector2i(320,200)
+	var film=C.head()
+	for i in 30:
+		var px=PackedByteArray()
+		px.resize(320*300)
+		px.fill(40+i*5)
+		film.append_array(C.cluster(1,i*33,px.size())+px)
+		var hush=PackedByteArray()
+		hush.resize(int(AudioServer.get_mix_rate()/30)*8)
+		film.append_array(C.cluster(2,i*33,hush.size())+hush)
+	var raw=FileAccess.open("user://test.mkv",FileAccess.WRITE)
+	raw.store_buffer(film)
+	raw.close()
+	var path=dir.path_join("Test -i 2026-12-01 10-00-00.mp4")
+	check(C.run(["-i",C.named("user://test.mkv"),"-c:v","libopenh264","-c:a","aac","-movflags","+faststart","-f","mp4",C.named(path)])==0,"a clip is made")
+	DirAccess.remove_absolute("user://test.mkv")
+	check(path in C.list() and absf(C.duration(path)-1.0)<0.15 and C.shape(path)==Vector2i(320,200),"it is listed with its length and shape")
+	check(C.thumb(path) and FileAccess.file_exists(C.thumb_path(path)),"it gets a picture")
+	check(C.run(["-i","http://127.0.0.1/x.mp4","-f","null","-"])!=0,"the helper cannot use the network")
+	var to=OS.get_user_data_dir().path_join("copied")
+	check(C.copy(path,to) and FileAccess.get_sha256(to+".mp4")==FileAccess.get_sha256(path) and not FileAccess.file_exists(to+".part"),"a copy is complete and checked")
+	DirAccess.remove_absolute(to+".mp4")
+	check(not C.copy(ProjectSettings.globalize_path("user://wifi.cfg"),to) and not FileAccess.file_exists(to+".mp4"),"only clips can be copied out")
+	C.remove(ProjectSettings.globalize_path("user://wifi.cfg"))
+	check(FileAccess.file_exists("user://wifi.cfg"),"only clips can be deleted")
+	lib.refresh()
+	lib.delete_clip(path)
+	check(path in C.list(),"deleting asks first")
+	lib.delete_clip(path)
+	check(not path in C.list(),"and then deletes")
+	# Share, held and tapped, while clips are running.
+	var was=lib.ears.clipping
+	var held=[0]
+	lib.ears.clipping=func(): return true
+	lib.ears.long_press.disconnect(lib.clip_now)
+	lib.ears.long_press.connect(func(): held[0]+=1)
+	var e=InputEventJoypadButton.new()
+	e.button_index=JOY_BUTTON_BACK
+	e.pressed=true
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	var t=Time.get_ticks_msec()
+	while Time.get_ticks_msec()-t<650: await process_frame
+	check(held[0]==1,"holding Share saves a clip once")
+	await tap(JOY_BUTTON_BACK)
+	await tap(JOY_BUTTON_BACK)
+	check(held[0]==1,"tapping it does not")
+	lib.ears.clipping=was
+	lib.change(0)
 
 # The party page, an invite on the home screen, and one in the middle of a game.
 func parties():

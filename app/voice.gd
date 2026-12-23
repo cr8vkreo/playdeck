@@ -248,6 +248,7 @@ func join(peer: String):
 	stream.mix_rate = RATE
 	stream.buffer_length = 0.5
 	speaker.stream = stream
+	speaker.bus = AudioServer.get_bus_name(preload("clips.gd").voice_bus())
 	add_child(speaker)
 	people[peer] = {speaker = speaker, out = null, room = 0, waiting = [], last = 0, going = false, since = 0, level = 0.0, off = false, heard = 0}
 
