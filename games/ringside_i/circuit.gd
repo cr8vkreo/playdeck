@@ -35,10 +35,11 @@ const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power
 const SAVE="user://last_bell_v1.cfg"
 # Story opponents start out beatable and grow into the final. Each row is
 # stamina recovery, punch power, chin, and the share of openings he lets go.
-const LEVEL=[[0.26,0.76,0.95,0.34],[0.48,0.82,0.97,0.28],[0.62,0.87,0.99,0.23],[0.67,0.90,1.0,0.18],[0.72,0.93,1.0,0.13],[0.78,0.96,1.03,0.09]]
+const LEVEL=[[0.26,0.76,0.95,0.34],[0.48,0.82,0.97,0.28],[0.62,0.84,0.99,0.23],[0.67,0.90,1.0,0.18],[0.68,0.85,0.98,0.17],[0.74,0.88,1.0,0.13]]
 # Brass gets his wind back a little quicker than he used to.
 const OWN_ENGINE:=1.2
 const CPU_ENGINE:=0.78
+const CPU_POWER:=0.82
 # A computer fighter out of breath drops his work rate until he has it back.
 const SPENT:=22.0
 const RESTED:=52.0

@@ -4,7 +4,7 @@ from sdf import *
 from body import HEAD
 
 # Dials for one face. Lengths in metres unless they are factors.
-FACE = dict(wide=1., jaw=1., chin=1., long=1., nose=1., bridge=1., tip=1., hook=0., brow=1., cheek=1., lip=1., ear=1., eye=1., flat=0., crooked=0., full=0., woman=0., mouth=1.)
+FACE = dict(wide=1., jaw=1., chin=1., long=1., nose=1., bridge=1., tip=1., hook=0., brow=1., cheek=1., lip=1., ear=1., eye=1., flat=0., crooked=0., full=0., woman=0., mouth=1., soft=0.)
 
 class Head:
     def __init__(s, **dials): s.__dict__.update({**FACE, **dials})
@@ -18,10 +18,11 @@ class Head:
         jaw = cone(q, (-.014, -.068, .074 * w * s.jaw), (.066, -.128 * long, .030 * s.chin * s.jaw), .025, .024)
         d = join(d, jaw, .050)
         d = join(d, egg(p, (.074, -.122 * long, 0), (.034, .030, .041 * s.chin)), .028)      # chin
+        if s.soft: d = join(d, egg(q, (.062, -.052, .040 * w), (.036, .040, .030)), .045)      # full, smooth cheeks
         if s.full: d = join(d, egg(q, (.045, -.075, .055 * w), (.040, .045, .034 * s.full)), .04)
         d = join(d, egg(q, (.066, -.026, .060 * w), (.030, .020, .030 * s.cheek)), .034)      # cheekbone
         # Eye sockets under a heavy brow.
-        d = cut(d, egg(q, (.122, -.001, .043), (.026, .019, .031), turn(ry=-18)), .026)
+        d = cut(d, egg(q, (.122, -.001, .043), (.026 - .006 * s.soft, .019, .031), turn(ry=-18)), .026)
         d = join(d, cone(q, (.103, .028, .014), (.080, .030, .072 * w), .0125 * s.brow, .010 * s.brow), .022)
         d = join(d, egg(p, (.074, .066, 0), (.036, .048, .066 * w)), .05)
         # Nose: bridge, tip, wings.

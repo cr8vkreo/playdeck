@@ -43,7 +43,7 @@ BROWS = {0: (.0052, .0030), 1: (.0072, .0042), 2: (.0100, .0052), 3: (.0072, .00
 def brow(face, kind, thick=1.0):
     """A raised, tapered brow that follows the bone."""
     h, deep = BROWS[kind]; g = face.h.woman; h *= 1 - .22 * g; T = np.linspace(0, 1, 9); rows = []
-    z = mix(.0135, .0730, T) * (.5 + .5 * face.h.wide); y = .0265 + .0165 * np.sin(np.pi * np.minimum(1, T * .78) * .9) - .004 * T ** 3 + .003 * g
+    z = mix(.0135, .0730, T) * (.5 + .5 * face.h.wide); y = .0265 + .0165 * np.sin(np.pi * np.minimum(1, T * .78) * .9) - .004 * T ** 3 + .003 * g + .0075 * face.h.soft * (1 - T) ** 1.5
     tall = h * np.interp(T, [0, .12, .55, 1], [.72, 1.05, .92, .16])
     for e, off in ((-1.0, -.0015), (-.72, .8), (0, 1), (.72, .8), (1.0, -.0015)):
         o = np.stack([np.full(9, -.02), y + e * tall, z * .25], 1).astype(F); aim = np.stack([np.full(9, .13), y + e * tall, z * 1.02], 1).astype(F) - o

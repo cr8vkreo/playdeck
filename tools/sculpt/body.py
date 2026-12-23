@@ -18,11 +18,13 @@ WOMEN = {
     'athletic': dict(m=.80, waist=.84, wide=-.02, chest=.88, belly=0., neck=.76, leg=.97, cutup=.65, woman=1.),
     'powerful': dict(m=.92, waist=.92, wide=-.008, chest=.95, belly=0., neck=.86, leg=1.06, cutup=.6, woman=1.),
     'heavy':    dict(m=.96, waist=1.08, wide=-.004, chest=1.0, belly=.6, neck=.92, leg=1.13, cutup=.3, woman=1.),
+    # The round card crew: small, with a dancer's waist, hips and legs.
+    'crew':     dict(m=.62, waist=.74, wide=-.036, chest=.84, belly=0., neck=.66, leg=1.02, cutup=.15, woman=1., hips=1.),
 }
 
 class Body:
-    def __init__(s, m=1, waist=1, wide=0, chest=1, belly=0, neck=1, leg=1, cutup=1, woman=0):
-        s.__dict__.update(m=m, waist=waist, wide=wide, chest=chest, belly=belly, neck=neck, leg_=leg, cutup=cutup, woman=woman)
+    def __init__(s, m=1, waist=1, wide=0, chest=1, belly=0, neck=1, leg=1, cutup=1, woman=0, hips=0):
+        s.__dict__.update(m=m, waist=waist, wide=wide, chest=chest, belly=belly, neck=neck, leg_=leg, cutup=cutup, woman=woman, hips=hips)
         s.sh = SHOULDER + v(0, 0, wide); s.el = ELBOW + v(0, 0, wide); s.ha = HAND + v(0, 0, wide)
 
     @staticmethod
@@ -36,6 +38,7 @@ class Body:
                   egg(p, (0, 1.03, 0), (.104 * w, .20, .132 * w)),
                   egg(p, (-.006, 1.215, 0), (.128 * c, .165, .172 * c)))
         d = join(d, egg(p, (-.012, 1.315, 0), (.100 * c, .092, .20 + g)), .07)
+        if s.hips: d = join(d, egg(q, (-.030, .850, .078), (.104, .098, .088)), .055)
         # Lats run from under the arm to the waist: the V.
         d = join(d, egg(q, (-.034, 1.215, .132 * c + g * .5), (.070 * m, .150, .062 * m), turn(rx=17)), .06)
         # Shoulder blades and the two columns beside the spine.
@@ -69,7 +72,7 @@ class Body:
     def neck_(s, p):
         n = s.neck; q = s.half(p)
         d = cone(p, (-.024, 1.36, 0), (.026, 1.56, 0), .078 * n, .073 * n)
-        return join(d, cone(q, (.066, 1.376, .018), (.010, 1.55, .060 * n), .012, .016), .035)   # the V at the throat
+        return join(d, cone(q, (.066, 1.376, .018), (.010, 1.55, .060 * n), .012 - .006 * s.hips, .016 - .008 * s.hips), .035 + .02 * s.hips)   # the V at the throat
 
     def arm(s, p):
         q = s.half(p); m = s.m; S, E, H = s.sh, s.el, s.ha; u = unit(E - S); L = float(np.linalg.norm(E - S))
@@ -95,6 +98,7 @@ class Body:
         d = join(d, egg(q, H + u * (kl * .80) + v(.020, 0, -.030) * l, (.034 * l, .058, .030 * l), U), .022)
         d = join(d, egg(q, H + u * (kl * .78) + v(.018, 0, .032) * l, (.032 * l, .066, .028 * l), U), .022)
         d = join(d, egg(q, H + u * (kl * .55) - v(.036, 0, 0) * l, (.050 * l, .155, .058 * l), U), .03)
+        if s.hips: d = join(d, egg(q, H + u * (kl * .26) + v(.006, 0, .012), (.092, .150, .086), U), .05)
         o = cone(q, K, A, .055 * l, .042)
         o = join(o, egg(q, K + v(.030, .004, 0), (.026, .036, .031)), .022)
         o = join(o, egg(q, K + f * (al * .30) - v(.027, 0, -.013) * l, (.050 * l, .098, .043 * l), V), .02)
@@ -103,5 +107,5 @@ class Body:
 
     def skin(s, p):
         d = join(s.torso(p), s.neck_(p), .035)
-        d = join(d, s.arm(p), .026)
+        d = join(d, s.arm(p), .026 + .030 * s.hips)
         return join(d, s.legs(p), .03)

@@ -32,6 +32,7 @@ uniform vec3 paint = vec3(-1.0);
 uniform vec3 freckles = vec3(-1.0);
 uniform float slit = 0.0;
 uniform float woman = 0.0;
+uniform float glam = 0.0;
 uniform vec3 eye_at;
 varying vec2 spot;
 
@@ -64,8 +65,9 @@ void fragment() {
 		c *= mix(vec3(0.44, 0.31, 0.29), vec3(1.0), max(smoothstep(0.15, 0.92, basic.r), smoothstep(-0.155, -0.185, here.y)));
 		if (kind > 1.5) {
 			// Lids: a dark edge for lashes, a little shadow above.
-			float edge = smoothstep(0.30, 0.12, spot.y);
+			float edge = smoothstep(0.30 + 0.12 * glam, 0.12 + 0.10 * glam, spot.y);
 			bool upper = here.y > eye_at.y;
+			c = mix(c, lin(lip_color) * 0.55 + c * 0.25, upper ? glam * 0.55 : 0.0);
 			c = mix(c * (upper ? 0.80 : 0.94), vec3(0.012, 0.008, 0.008), edge * (upper ? 1.0 : 0.35 + 0.35 * woman));
 		}
 		c = mix(c, lin(lip_color) * (0.86 + 0.3 * g.g), smoothstep(0.25, 0.75, basic.g) * 0.86);

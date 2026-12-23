@@ -5,8 +5,8 @@ extends RefCounted
 const W=preload("wardrobe.gd")
 const BUILDS:=["lean","athletic","powerful","heavy"]
 const JAWS:=["slim","natural","square","round"]
-const HAIR:=["","","","","short_afro","big_afro","big_curls","curly_top","high_top","cornrows","short_locs","long_locs","box_braids","top_knot","mohawk","ponytail","slicked","spikes","two_puffs","bob"]
-const SCALP:=["shadow","buzz","fade","waves","solid","solid","solid","fade","fade","rows","solid","solid","solid","solid","","solid","solid","fade","solid","solid"]
+const HAIR:=["","","","","short_afro","big_afro","big_curls","curly_top","high_top","cornrows","short_locs","long_locs","box_braids","top_knot","mohawk","ponytail","slicked","spikes","two_puffs","bob","long_straight","long_waves","sleek_tail"]
+const SCALP:=["shadow","buzz","fade","waves","solid","solid","solid","fade","fade","rows","solid","solid","solid","solid","","solid","solid","fade","solid","solid","solid","solid","solid"]
 const BEARD:=["","stubble","moustache","goatee","chin","strap","full","full"]
 const MARK:=["","brow_scar","cheek_scar","eye_black","war_paint","strip","star"]
 const MARK_COLOR:=["000000","6b2f2b","6b2f2b","0d0c10","f4f1ea","f4f1ea","f4f1ea"]
@@ -23,7 +23,7 @@ const BASE:={frame="m_athletic",face="man_natural",skin="b97a50",eyes="2a1710",b
 	freckles=0,mark="",mark_color="f4f1ea",tattoo=0,hat="",hat_color=WHITE,glasses="",stud=false,hoop=false,chain=false,top="",top_color=WHITE,top_trim=BLACK,
 	trunks=BLACK,trim=WHITE,accent=WHITE,design="plain",band=WHITE,plate=BLACK,plate_edge=GOLD,plate_text=WHITE,belt=false,
 	glove="cf2422",glove_trim=WHITE,glove_accent=BLACK,glove_kind="plain",metallic=false,wrap=WHITE,boot="cf2422",boot_panel=BLACK,boot_sole=WHITE,r_edge=GOLD,r_letter="cf2422",
-	tassel=false,sock=WHITE,knees="",legs="",robot=false}
+	tassel=false,sock=WHITE,knees="",legs="",crew="",lips="",robot=false}
 # The original sixteen, in roster order.
 const HOUSE:=[
 	{face="brass",skin="ad5f3d",hair="top_knot",scalp="solid",hair_color="18141b",beard="chin",stud=true,tattoo=1,trunks="141b2b",trim="1687d4",accent=WHITE,design="stripe",glove="1687d4",glove_trim=WHITE,glove_kind="striped",boot="1687d4",r_letter="1687d4"},
@@ -42,6 +42,12 @@ const HOUSE:=[
 	{frame="m_heavy",face="anvil",skin="67372a",brows=2,hair="mohawk",scalp="rows",hair_color="2b2529",beard="full",long_beard=true,trunks="2a0f10",trim="f35138",accent="f35138",design="plain",band="f35138",plate=BLACK,glove="f35138",glove_trim=BLACK,glove_kind="plain",wrap=BLACK,boot="f35138",r_letter="f35138",r_edge=WHITE,knees="pad"},
 	{face="ace",skin="c9834f",brows=2,hair="curly_top",scalp="waves",hair_color="2a190e",beard="stubble",hat="headband",hat_color=WHITE,trunks="1f5fe0",trim=WHITE,accent="55c9f3",design="stripe",band=WHITE,plate="123a94",glove="2f78f0",glove_trim=WHITE,glove_kind="plain",boot="1f5fe0",boot_panel="123a94",r_letter="55c9f3",r_edge=WHITE},
 	{frame="m_powerful",robot=true,trunks="1d4a1a",trim="6fdc4e",accent=WHITE,design="stripe",band="6fdc4e",plate="1f2630",glove="6fdc4e",glove_trim="1f2630",glove_kind="two_tone",wrap="1f2630"}]
+# The four who carry the round card. crew says what goes over the hips.
+const CREW:=[
+	{face="crew_a",skin="7f4b2f",eyes="2a1710",hair="long_waves",scalp="solid",hair_color="17110f",hoop=true,top="sports",top_color="d9b13c",trunks="d9b13c",trim="f4d58a",accent="d9b13c",crew="shorts",lips="8e2436",boot="f4f1ea",boot_panel="d9b13c",boot_sole=WHITE,sock=WHITE},
+	{face="crew_b",skin="c68a5c",eyes="4a2c18",hair="long_waves",scalp="solid",hair_color="4a2716",hoop=true,top="sports",top_color="d3262b",trunks="8f1520",trim="f0b53a",accent="d3262b",crew="skirt",lips="b3202f",boot="d3262b",boot_panel=WHITE,sock=WHITE},
+	{face="crew_c",skin="e6b48c",eyes="2a1710",hair="long_straight",scalp="solid",hair_color="100e13",stud=true,top="tank",top_color="1593bd",trunks="1593bd",trim="e9edf2",accent="1593bd",crew="shorts",legs="14161f",lips="c23a56",boot="e9edf2",boot_panel="1593bd",sock=WHITE},
+	{face="crew_d",skin="f0c3a0",eyes="3f78a8",hair="sleek_tail",scalp="solid",hair_color="d8ab5c",hoop=true,top="sports",top_color="f4f1ea",trunks="15161c",trim="ec5893",accent="f4f1ea",crew="skirt",lips="d2456a",boot="15161c",boot_panel="ec5893",sock=WHITE}]
 # The second corner in a mirror match wears another outfit altogether.
 #                   frame build skin freck mark tat jaw eye brow hair hc beard hat hc gls jwl top tc trk tc trim belt glv gc wrap boot bc sock knee guard plan pose home height reach
 const DARIUS_ALT:=[0,1,3,2,0,0,0,0,2,6,0,4,0,4,0,1,0,4,7,9,4,0,4,4,9,0,9,0,0,2,3,2,7,4,2]
@@ -56,6 +62,10 @@ static func dark(c:String) -> bool:
 # look is the numbered look of model.gd (-1 Brass, 0 and up the others).
 static func spec(look:int,data,alt:bool) -> Dictionary:
 	var s:=BASE.duplicate()
+	if data is int:
+		s.merge(CREW[data],true)
+		s.frame="w_crew"
+		return s
 	if data!=null:
 		var d:Array=data
 		if alt and d==W.DARIUS: d=DARIUS_ALT
@@ -109,7 +119,7 @@ static func from_wardrobe(d:Array) -> Dictionary:
 	# Hats sit on short hair; the big styles go under.
 	if hat in ["beanie","cap","durag"]:
 		out.scalp="solid" if out.hair!="" else out.scalp
-		if out.hair not in ["long_locs","box_braids","ponytail","bob"]: out.hair=""
+		if out.hair not in ["long_locs","box_braids","ponytail","bob","long_straight","long_waves"]: out.hair=""
 	elif hat=="crown" and out.hair in ["short_afro","big_afro","big_curls","curly_top","high_top","mohawk","top_knot","spikes","two_puffs"]:
 		out.hair=""
 		out.scalp="solid"

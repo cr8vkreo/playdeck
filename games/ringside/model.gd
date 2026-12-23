@@ -265,7 +265,7 @@ func bend(from:Vector3,to:Vector3,way:Vector3,limb:float,part:=0.5) -> Vector3:
 	return from.lerp(to,part)+way.slide(d).normalized()*sqrt(maxf(0.0004,limb-from.distance_squared_to(to)*0.25))
 
 func stroll(f):
-	var hip:=Vector3(0.01,0.862+0.016*cos(gait*2.0),0.022*sin(gait))
+	var hip:=Vector3(0.01,0.862+0.016*cos(gait*2.0),(0.022+0.016*carry)*sin(gait))
 	var chest:=hip+Vector3(0.045,0.462,-0.01*sin(gait))
 	joints[0]=joints[0].lerp(hip,walk)
 	joints[1]=joints[1].lerp(chest,walk)
@@ -274,7 +274,7 @@ func stroll(f):
 		var s:=1 if i else -1
 		var base:=3+6*i
 		var p:=gait+(PI if i else 0.0)
-		var foot:=Vector3(0.30*sin(p),0.076+0.10*maxf(0,cos(p)),s*0.088)
+		var foot:=Vector3(0.30*sin(p),0.076+0.10*maxf(0,cos(p)),s*(0.088-0.034*carry))
 		var thigh:=hip+Vector3(0.025*sin(p),0,s*0.098)
 		var shoulder:=chest+Vector3(-0.045*sin(p),0.033,s*(0.215 if blue else 0.234))
 		var g:=shoulder+Vector3(0.10-0.20*sin(p),-0.50+0.05*absf(sin(p)),s*0.075)
@@ -510,7 +510,7 @@ func show_mood(f):
 	var pain:=clampf(f.reaction()*(0.55+0.6*f.impact)+(0.55 if f.rocked>0 else 0.0)+(0.9 if fall else 0.0)*(1.0-0.6*raised),0,1)
 	var joy:=clampf(f.cheer*1.0,0,1)*(1.0-pain)
 	var push:float=clampf((f.extension()+0.5*f.load_up())*(1.0 if f.power else 0.55),0,1) if f.tick>=0 else 0.0
-	if carry>0: joy=0.75
+	if carry>0: joy=0.42
 	flesh.goal=[(0.62 if walk<0.5 else 0.25)*(1.0-pain)*(1.0-joy),push*(1.0-pain)*(1.0-joy)*0.8,pain,joy]
 
 func update_smear(f,g:Vector3):
@@ -531,29 +531,3 @@ func update_smear(f,g:Vector3):
 	smear.transform=Transform3D(Basis(side*width,-dir*length,up*width),g-dir*length*0.5)
 	smear_mat.set_shader_parameter("strength",clampf((speed-2.2)/4.0,0.2,1.0))
 	smear.visible=true
-
-func crowd(seed_value):
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value+17
-	var crowd_mesh := MultiMeshInstance3D.new()
-	var data := MultiMesh.new()
-	data.transform_format = MultiMesh.TRANSFORM_3D
-	data.use_colors = true
-	var m := SphereMesh.new()
-	m.radial_segments = 6
-	m.rings = 3
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("crowd.gdshader")
-	m.material = mat
-	data.mesh = m
-	data.instance_count = 240
-	for i in 120:
-		var row := floori(i/30.0)
-		var p := Vector3((i%30-15)*0.51+rng.randf_range(-0.07,0.07),0.62+rng.randf_range(-0.16,0.17)+row*0.34,-6-row)
-		data.set_instance_transform(i*2,Transform3D(Basis.from_scale(Vector3(0.51,0.69,0.38)),p))
-		data.set_instance_color(i*2,Color("090a11").lightened(rng.randf_range(0,0.044)))
-		data.set_instance_transform(i*2+1,Transform3D(Basis.from_scale(Vector3(0.21,0.26,0.22)),p+Vector3.UP*0.347))
-		data.set_instance_color(i*2+1,Color("161218").lightened(rng.randf_range(0,0.065)))
-	crowd_mesh.multimesh = data
-	add_child(crowd_mesh)
-	return crowd_mesh

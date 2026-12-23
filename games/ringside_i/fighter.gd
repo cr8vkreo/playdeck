@@ -89,11 +89,11 @@ func balance(steer:Vector2,computer:bool,sure:bool):
 # back: a clean hit takes hp and a smaller share of vital, and hp climbs back
 # up to vital when nobody lands for a while. Being stunned burns most of the
 # part that could still have come back.
-const HURT:=3.5           # health per point of punch damage, see hurt()
-const LASTING:=0.21       # share of a hit that never comes back
+const HURT:=7.8           # health per point of punch damage, see hurt()
+const LASTING:=0.30       # share of a hit that never comes back
 const MEND:=0.05          # health per tick once the rest starts
-const MEND_WAIT:=120      # ticks without being hit before it starts
-const STUN_TOLL:=7.0      # health a stun takes at once
+const MEND_WAIT:=105      # ticks without being hit before it starts
+const STUN_TOLL:=9.0      # health a stun takes at once
 const STUN_BURN:=0.65     # share of the recoverable part it takes for good
 const CEILING:=[78.0,58.0,40.0]  # most health after each knockdown
 var vital:=100.0
@@ -191,7 +191,7 @@ func track(foe):
 		if guard and low: rib=side_pose
 		if guard and not low: shield=side_pose
 	# Hands come up late on shaky legs.
-	if rocked>0: rate*=0.62
+	if rocked>0: rate*=0.5
 	var goal:=(-1.0 if low else 1.0) if guard else (1.0 if tick>=0 and release_ticks==0 else 0.0)
 	cover=move_toward(cover,goal,rate*1.35 if auto_cover else (0.33 if goal else 0.16))
 	guard_pose=move_toward(guard_pose,absf(goal),rate if auto_cover else (0.33 if goal else 0.16))
@@ -290,6 +290,11 @@ const CHAIN_TIME = 42
 const FINISH_DAMAGE = 17
 const OPENING = 20
 const ROLL_TIME = 26
+# What a stun takes out of a fighter for as long as it lasts.
+const WEAK_HIT := 0.58      # force and damage of their own punches
+const WEAK_HANDS := 8       # extra ticks on every punch, out and back
+const WEAK_ROLL := 0.68     # how far they still slip and duck
+const WEAK_GUARD := 0.40    # added odds of a shot coming through the gloves
 var bare := false
 # Roster attributes. 1.0 / 0 is the neutral baseline.
 var power_rating := 1.0
@@ -419,7 +424,7 @@ func begin_step(flags:int,attack:int):
 	hop_origin=position
 	hop_dir=basis*unit
 	hop_distance=0.23 if weave else (0.385 if unit.x>0 else 0.31)
-	if rocked: hop_distance*=0.68
+	if rocked: hop_distance*=0.55
 	hop=0
 	step_lock=20
 	if tick>=0: step_shot=roundi(unit.x)
@@ -507,7 +512,7 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	overextended = false
 	near_miss = false
 	roll_tick = 0
-	fatigue = ceili(maxf(0,30-gas)/10.0) + (3 if rocked else 0)
+	fatigue = ceili(maxf(0,30-gas)/10.0) + (WEAK_HANDS if rocked else 0)
 	# Let the first burst fly. The arm being worked loses snap on
 	# repeated efforts. The other arm continues recovering independently.
 	var hand:=kind%2
@@ -552,7 +557,8 @@ func defense(local: Vector3, flags: int) -> bool:
 		var t := float(roll_tick) / ROLL_TIME
 		var dip := sin(PI*t)
 		tilt = Vector3(0.116*dip, -0.398*dip, roll_side*0.24*sin(TAU*t))
-		roll_tick = (roll_tick + 1) % (ROLL_TIME+1)
+		# Two thirds of the speed on shaky legs.
+		if rocked==0 or clock%3!=0: roll_tick = (roll_tick + 1) % (ROLL_TIME+1)
 		planted = true
 	elif planted:
 		tilt = Vector3(local.x*0.32,-maxf(0,local.x)*0.29-absf(local.z)*0.085,local.z*0.355)
@@ -567,8 +573,10 @@ func defense(local: Vector3, flags: int) -> bool:
 			if not evading and lean.length()<0.11 and local.length()>0.4: evade_age=0
 	elif tick>=0:
 		tilt=slip_launch*(1.0-smoothstep(0.4,1.6,float(tick)/wind()))
+	if rocked>0 and (roll_tick>0 or evade_age<100): tilt*=WEAK_ROLL
 	evading = planted and tilt.length_squared()>0.019
 	var agility:=0.032+gas*0.00036+(0.005*base_reflex() if E.FIRST else 0.012)
+	if rocked>0: agility*=0.6
 	lean = lean.move_toward(tilt,agility)
 	return planted
 
@@ -705,7 +713,7 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 		var local := basis.inverse()*dir
 		var planted := defense(local,flags) or bool(flags&PLANTED_PUNCH) or (tick>=0 and bool(flags&LEAN))
 		var speed := 1.25 if local.x>0.3 else (0.98 if local.x < -0.3 else 1.08)
-		if rocked: speed *= 0.73
+		if rocked: speed *= 0.62
 		speed *= 1.0-0.09*ribs
 		if guard: speed *= (0.56 if low else 0.66) if E.FIRST else 0.78
 		if tick>=0: speed *= 0.13 if power else 0.32
@@ -1021,7 +1029,7 @@ func absorb(arm:int,heavy:bool,kind_in:int,body_in:bool,fresh:bool) -> bool:
 		elif block_run>=2 or decay>0.0:
 			odds=clampf(odds+decay*0.39+exposure(kind_in,body_in,heavy)+0.025*(3-base_reflex()),0.0,0.89)
 	# A stunned fighter still gets the gloves up, but shots come through.
-	if rocked>0: odds=clampf(odds+0.32,0.36,0.88)
+	if rocked>0: odds=clampf(odds+WEAK_GUARD,0.5,0.92)
 	arm_kick[arm]=minf(1,impact+0.35)
 	arm_load[arm]=minf(1,arm_load[arm]+(0.10 if fresh else 0.20+impact*0.31))
 	block_timer=49
@@ -1029,10 +1037,10 @@ func absorb(arm:int,heavy:bool,kind_in:int,body_in:bool,fresh:bool) -> bool:
 	return odds>0 and guard_roll.randf()<odds
 
 func check_stagger(other, counter:bool, caught:bool, leaked:bool):
-	var weight:=impact*(0.56 if folded else 1.0)
+	var weight:float=impact*(0.56 if folded else 1.0)*(1.0 if bare else other.power_rating)
 	if rocked>0:
 		follow_damage+=weight*(0.6 if leaked else 1.0)
-		if (not folded and not leaked and impact>=(0.91 if bare else 1.2)) or follow_damage>=(1.34 if bare else lerpf(1.5,2.9,hp/100.0)):
+		if (not folded and not leaked and impact>=(0.91 if bare else 1.05)) or follow_damage>=(1.34 if bare else lerpf(1.1,2.3,hp/100.0)):
 			if bare: other.finish="STOPPAGE"
 			elif falls>=MAX_FALLS: hp=0
 			else: buckled=true
@@ -1043,7 +1051,7 @@ func check_stagger(other, counter:bool, caught:bool, leaked:bool):
 	elif caught: exposure+=0.24
 	if other.power and not folded and (other.rising() or other.kind in [2,3,8,9]): exposure+=0.19
 	shock+=weight*exposure/chin
-	var limit:=1.28 if bare else lerpf(1.8,2.6,hp/100.0)
+	var limit:=1.28 if bare else lerpf(1.2,1.8,hp/100.0)
 	if shock>=limit and hp>0:
 		rock_total=roundi(lerpf(ROCK_SPENT,ROCK_FRESH,clampf(hp/100.0,0,1)))
 		rocked=rock_total
@@ -1080,7 +1088,7 @@ func take_hit(other):
 	force*=1.0-other.strain*0.32
 	if other.shot() in [4,5] and not other.body: force*=1.12
 	if other.step_shot>0: force*=1.09
-	if other.rocked>0: force*=0.77
+	if other.rocked>0: force*=WEAK_HIT
 	# Off balance and at full stretch. Now and then it is the one that hurts.
 	if other.wild: force*=0.62+0.38*other.fortune+(0.2 if other.fortune>0.9 else 0.0)
 	impact = clampf(force,0.17,1.32)
@@ -1091,7 +1099,7 @@ func take_hit(other):
 		if leaked:
 			blocked=false
 			strength=maxf(0,strength-8)
-			impact*=0.72
+			impact*=0.88 if rocked>0 else 0.72
 	if not blocked or parried:
 		block_run=0
 		block_timer=0
@@ -1132,7 +1140,7 @@ func take_hit(other):
 			catch_motion=0.85
 		elif not bare:
 			# What comes through the gloves heals. More of it does on shaky legs.
-			hurt(minf(maxf(0.0,hp-1.0),(0.9 if rocked>0 else 0.2)*impact),0.0)
+			hurt(minf(maxf(0.0,hp-1.0),(1.9 if rocked>0 else 0.35)*impact),0.0)
 		gas -= 2 if parried or fresh else 5
 		strength = maxf(0,strength-(4 if parried or fresh else 10+9*impact)*(1.6 if rocked>0 else 1.0))
 		if bare and other.power and not parried and not fresh:
@@ -1151,11 +1159,11 @@ func take_hit(other):
 		if other.bare: damage*=1.0-0.2*other.wounds[other.kind%2]
 		damage*=1.0-other.strain*0.32
 		if other.step_shot>0: damage*=1.10
-		if other.rocked>0: damage*=0.77
+		if other.rocked>0: damage*=WEAK_HIT
 		if other.wild: damage*=0.7+0.3*other.fortune
 		if leaked:
 			event="THROUGH GUARD"
-			damage*=0.66
+			damage*=0.85 if rocked>0 else 0.66
 		last_damage = roundi(damage)
 		if not bare:
 			# Accumulated wear is separate from the short-lived shock of a clean hit.

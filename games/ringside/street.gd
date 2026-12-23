@@ -35,27 +35,9 @@ func paint(x:float,y:float,seed_id:int):
 func crowd(side:int):
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=991+side
-	for i in 13:
-		var x:float=(i-6)*.69+rng.randf_range(-.045,.045)
-		var z:float=rng.randf_range(-4.73,-4.32)
-		var h:float=rng.randf_range(1.48,1.8)
-		var edge:="b84f26" if absf(x)>2.1 else "227493"
-		var base:="10121b" if i%3 else "1c1923"
-		var y:=h-0.33
-		for k in [-1,1]:
-			box(x+k*.105,.42,z,.15,.81,.2,"0b0e16")
-			box(x+k*.105,.057,z+.05,.16,.098,.28,base)
-			box(x+k*.202,y-.235,z,.114,.46,.19,base)
-		box(x,(y+.62)*.5,z,.394,y-.56,.265,base)
-		box(x,y+.035,z,.316,.114,.229,base)
-		box(x,y+.178,z,.219,.235,.217,"19151a")
-		box(x,y+.298,z,.239,.074,.236,base)
-		box(x-.112,y+.264,z+.116,.016,.099,.014,edge)
-		box(x-.2,y-.022,z+.105,.103,.018,.02,edge)
-		if i%4==0:
-			box(x+.167,y+.026,z+.213,.112,.32,.12,base)
-			box(x+.166,y+.17,z+.29,.073,.132,.014,"121622")
-			box(x+.166,y+.21,z+.303,.028,.028,.016,"c9e7ff")
+	var fans:=preload("fans.gd").new()
+	fans.rows(rng,2,-4.35,0.0,4.7,0.06,Color(0.62,0.50,0.46) if side%2 else Color(0.44,0.54,0.66),0.62,0.6)
+	facades[side].add_child(fans.node())
 	# Portable steel barrier on the spectator side of the painted line.
 	for i in 28:
 		box(-4.89+i*.36,.405,-4.06,.024,.81,.024,"252731")

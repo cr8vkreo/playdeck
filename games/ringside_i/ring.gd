@@ -41,7 +41,6 @@ var grade:=ColorRect.new()
 var lamps:=[]
 var keys:Array[DirectionalLight3D]=[]
 var intensity:=0.0
-var extras:=[]
 var menu = preload("match_menu.gd").new()
 var card = preload("card.gd").new()
 var replay = preload("replay.gd").new()
@@ -123,6 +122,8 @@ func _ready():
 	surface.shader=preload("canvas.gdshader")
 	surface.set_shader_parameter("wear",wear)
 	canvas_mat=surface
+	surface.set_shader_parameter("ink",Venue.Fans.picture("res://tex/canvas.jpg"))
+	arena.piece("apron",Vector3(0,-0.52,0),Vector3(7.12,0.8,7.12),Color("14161f"),true)
 	arena.piece("canvas",Vector3(0,-0.06,0),Vector3(7,0.12,7),Color("304767"),true).material_override=surface
 	var wall_mat:=ShaderMaterial.new()
 	wall_mat.shader=preload("foundry.gdshader")
@@ -150,7 +151,9 @@ func _ready():
 		walls.append(wall)
 		wall.piece("pad",Vector3(3.24,0.76,-3.24),Vector3(0.21,1.54,0.21),Color("541910") if i%2 else Color("14394a"),true)
 		for j in 4:
-			wall.piece(j,Vector3(0,0.41+j*0.31,-3.24),Vector3(6.48,0.036,0.036),[Color("302e2e"),Color("a69782"),Color("b6a994"),Color("ad3524")][j],true)
+			wall.piece(j,Vector3(0,0.41+j*0.31,-3.24),Vector3(6.48,0.052,0.052),[Color("302e2e"),Color("a69782"),Color("b6a994"),Color("ad3524")][j],true)
+		for j in 4: wall.parts[j].mesh=rounded(true)
+		wall.parts.pad.mesh=rounded(false)
 		var stand = Model.new()
 		pivot.add_child(stand)
 		stands.append(stand)
@@ -175,7 +178,6 @@ func _ready():
 			wall.piece(50+j,Vector3(3.18,0.71+j*0.31,-3.18),Vector3(0.31,0.23,0.31),Color("241e1e"),true)
 		for j in 4:
 			wall.piece(40+j,Vector3(-2.8+1.84*j,0.87,-3.24),Vector3(0.055,1.00,0.038),Color("141b2b"),true)
-		extras.append(stand.crowd(i))
 	for f in [a,b]:
 		add_child(f)
 		f.add_child(Model.new())
@@ -255,7 +257,6 @@ func set_reduced(value:bool):
 	reduced=value
 	get_viewport().scaling_3d_scale=0.74 if reduced else 1.0
 	for lamp in lamps: lamp.visible=not reduced
-	for crowd in extras: crowd.multimesh.visible_instance_count=120 if reduced else -1
 	grade.visible=not reduced
 	for soft in venue.haze: soft.visible=not reduced
 	var worn:=[]
@@ -272,16 +273,34 @@ func set_venue(id:int):
 	var look:Array=Venue.LOOKS[id]
 	canvas_mat.set_shader_parameter("base",Color(look[0][0]))
 	canvas_mat.set_shader_parameter("mark",Color(look[0][1]))
+	canvas_mat.set_shader_parameter("second",Color(look[1][3]))
+	canvas_mat.set_shader_parameter("lamp",Color(look[4]))
+	canvas_mat.set_shader_parameter("back",Color(look[5]))
 	for i in walls.size():
 		for j in 4: paint(walls[i].parts[j],look[1][j])
 		paint(walls[i].parts.pad,look[3] if i%2 else look[2])
 	for soft in venue.haze: soft.visible=not reduced
 	light_up()
 
+# A round bar one metre long: the ropes along x, the corner posts upright.
+static func rounded(along:bool) -> ArrayMesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		var q:=[]
+		for k in [i,i+1]:
+			var a:float=TAU*k/10.0
+			q.append(Vector3(0,cos(a),sin(a)) if along else Vector3(sin(a),0,cos(a)))
+		var way:=Vector3.RIGHT*0.5 if along else Vector3.UP*0.5
+		for v in [[q[0],-1],[q[1],1],[q[0],1],[q[0],-1],[q[1],-1],[q[1],1]]:
+			st.set_normal(v[0])
+			st.add_vertex(v[0]*0.5+way*v[1])
+	return st.commit()
+
 func paint(node:MeshInstance3D,color):
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color(color)
-	mat.roughness=0.55
+	mat.roughness=0.42
 	node.material_override=mat
 
 # The room's lamps, leaning a little toward the opponent's colours.
@@ -360,7 +379,9 @@ func dress_roster(vs_cpu:=false):
 	names=[Roster.card(picks[0]).name,Roster.card(picks[1]).name]
 	Roster.apply(a,picks[0])
 	Roster.apply(b,picks[1])
-	if vs_cpu: b.engine*=circuit.CPU_ENGINE
+	if vs_cpu:
+		b.engine*=circuit.CPU_ENGINE
+		b.power_rating*=circuit.CPU_POWER
 	var ink:=Color(Roster.card(picks[1]).ink)
 	accent=ink
 	light_up()

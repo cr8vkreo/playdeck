@@ -139,7 +139,7 @@ func crowd_suite():
 	fx.cheer(1.0)
 	check(fx.excitement>0.99,"Cheer")
 	fx.advance()
-	var mat:ShaderMaterial=ring.extras[0].multimesh.mesh.material
+	var mat:ShaderMaterial=preload("fans.gd").material()
 	check(mat.get_shader_parameter("excite")>0.9,"Crowd shader excitement")
 	for i in 600: fx.advance()
 	check(fx.excitement<0.2,"Crowd calms down")

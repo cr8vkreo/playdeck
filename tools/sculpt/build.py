@@ -33,7 +33,12 @@ FACES = {
     'woman_slim': dict(wide=.90, jaw=.80, chin=.74, long=.96, nose=.88, bridge=.76, tip=.90, brow=.5, lip=1.18, ear=.82, eye=1.10, cheek=1.2, woman=1.),
     'woman_natural': dict(wide=.93, jaw=.85, chin=.80, long=.95, nose=.95, bridge=.80, tip=.94, brow=.55, lip=1.22, ear=.85, eye=1.08, cheek=1.1, woman=1.),
     'woman_square': dict(wide=.97, jaw=1.0, chin=.92, long=.96, nose=1.0, bridge=.88, brow=.65, lip=1.10, ear=.88, eye=1.04, woman=1.),
-    'woman_round': dict(wide=.98, jaw=.90, chin=.84, long=.92, nose=1.05, bridge=.80, brow=.5, lip=1.28, ear=.85, eye=1.10, full=.7, woman=1.)}
+    'woman_round': dict(wide=.98, jaw=.90, chin=.84, long=.92, nose=1.05, bridge=.80, brow=.5, lip=1.28, ear=.85, eye=1.10, full=.7, woman=1.),
+    # The round card crew.
+    'crew_a': dict(wide=0.89, jaw=0.76, chin=0.72, long=0.97, nose=1.04, bridge=0.74, tip=0.92, brow=0.25, lip=1.36, ear=0.8, eye=1.1, cheek=1.0, mouth=0.92, soft=1., woman=1.),
+    'crew_b': dict(wide=0.88, jaw=0.78, chin=0.74, long=1.0, nose=0.9, bridge=0.82, tip=0.86, brow=0.3, lip=1.24, ear=0.8, eye=1.08, cheek=1.05, mouth=0.9, soft=1., woman=1.),
+    'crew_c': dict(wide=0.92, jaw=0.78, chin=0.72, long=0.95, nose=0.84, bridge=0.64, tip=0.88, brow=0.2, lip=1.14, ear=0.8, eye=1.06, cheek=1.0, mouth=0.88, soft=1., woman=1.),
+    'crew_d': dict(wide=0.87, jaw=0.75, chin=0.71, long=0.99, nose=0.82, bridge=0.78, tip=0.84, brow=0.25, lip=1.18, ear=0.8, eye=1.1, cheek=1.0, mouth=0.88, soft=1., woman=1.)}
 
 # ---- packing ------------------------------------------------------------------
 class Pack:
@@ -73,9 +78,9 @@ def half_body():
 def fit(B, p, rim):
     """The same points on another body: along with the bones first, then onto the skin."""
     A = FRAMES['m_athletic']; q = p.copy(); q[:, 2] += smooth(.05, .23, p[:, 2]) * (p[:, 1] > 1.0) * (B.wide - A.wide)
-    q = settle(B.skin, q, 10, .012); q[rim, 2] = 0
+    q = settle(B.skin, q, 10 if not B.hips else 16, .012); q[rim, 2] = 0
     # Nothing sticks out of the waistband.
-    a, b = kit.Trunks(B).band_at(0); x = q[:, 0] - .004 - B.belly * .012; r = np.sqrt((x / a) ** 2 + (q[:, 2] / b) ** 2); far = (p[:, 1] < 1.1) & (p[:, 1] > .80) & (np.abs(p[:, 2]) < .24); most = .93 + 3.2 * np.maximum(0, p[:, 1] - .985); k = np.where(far & (r > most), most / np.maximum(r, 1e-6), 1); q[:, 0] = x * k + .004 + B.belly * .012; q[:, 2] *= k
+    if not B.hips: a, b = kit.Trunks(B).band_at(0); x = q[:, 0] - .004 - B.belly * .012; r = np.sqrt((x / a) ** 2 + (q[:, 2] / b) ** 2); far = (p[:, 1] < 1.1) & (p[:, 1] > .80) & (np.abs(p[:, 2]) < .24); most = .93 + 3.2 * np.maximum(0, p[:, 1] - .985); k = np.where(far & (r > most), most / np.maximum(r, 1e-6), 1); q[:, 0] = x * k + .004 + B.belly * .012; q[:, 2] *= k
     # And the wrist goes inside the cuff of the glove, whatever the size of the forearm.
     u = unit(B.ha - B.el); d = q - B.ha; t = d @ u; off = d - t[:, None] * u; r = length(off); most = .043 + .55 * np.maximum(0, -t - .150); k = np.where((t > -.26) & (p[:, 2] > .3) & (r > most), most / np.maximum(r, 1e-6), 1); q = B.ha + t[:, None] * u + off * k[:, None]; q[rim, 2] = 0
     return q
@@ -160,7 +165,7 @@ def make_bot(n): return robot.make(n)
 KIND = {'skin': 0, 'ear': 1, 'upper': 2, 'lower': 2, 'eye': 3, 'brow': 4, 'dark': 5, 'teeth': 6, 'tongue': 7}
 
 def main(out):
-    pool = ProcessPoolExecutor(3); os.makedirs(out, exist_ok=True); K = Pack(); H = K.head; H['bones'] = rig.BONES; H['parts'] = {}
+    pool = ProcessPoolExecutor(4); os.makedirs(out, exist_ok=True); K = Pack(); H = K.head; H['bones'] = rig.BONES; H['parts'] = {}
     faces = pool.map(cached, [('whole_face', 'sdf body head face headparts facepaint hair paint', x) for x in FACES.items()]); hairs = pool.map(cached, [('bake_hair', 'sdf head hair paint tidy', x) for x in [(n, False) for n in hair.styles()] + [(n, True) for n in hair.hats()]])
     bots = pool.map(cached, [('make_bot', 'sdf body robot tidy paint', n) for n in robot.NAMES])
     # Bodies.
@@ -191,6 +196,11 @@ def main(out):
         P, t, uv = make(T); N = lit(P, t, P * v(0, 1, 0)); part(nm, P, N, t, uv, rig.solid(P, 'hip'), cell, flat); var = {}
         for name, B_ in FRAMES.items(): q = make(kit.Trunks(B_))[0]; nn = lit(q, t, q * v(0, 1, 0)); Tn, Tw = tangents(q, nn, uv, t); var[name] = [K.add(q, 'p'), K.add(nn, 'n'), K.add(np.c_[Tn, Tw], 'n')]
         H['parts'][nm]['var'] = var
+    # The crew's own clothes: fitted shorts, a pleated skirt and a gold belt.
+    G = FRAMES['w_crew']; hug = lambda p: np.maximum(np.maximum(join(G.torso(p), G.legs(p), .03) + .001 - .0100 * smooth(.600, .700, p[:, 1]), .585 - p[:, 1]), p[:, 1] - .985)
+    P, N, uv, idx = sculpted('shorts', hug, (-.24, .57, -.33), (.24, 1.01, .33), .0045, 2400); part('shorts', P, N, idx, uv, rig.skin(G, P), [.5, .875, .125], flat); Tn, Tw = tangents(P, N, uv, idx); c = Cell(P, N, uv, idx, (256, 256), Tn, Tw); e = lambda d: smooth(-.0022, .0022, d); hem = .715 - .10 * np.maximum(0, np.abs(c.p[:, 2]) - .05) * -1; paste(M, c.image(e(hem - c.p[:, 1]), line(c.p[:, 1] - hem - .010, .005), 0 * hem + 1), 1024, 1792)
+    waist = lambda p: join(G.torso(p), G.legs(p), .03); P, t, uv = shirts.around(waist, v(0, .925, 0), v(0, .990, 0), [(-.05, .002), (-.03, .0145), (.30, .0155), (.70, .0145), (.97, .0135), (1.0, .002)], 0, 32); part('sash', P, lit(P, t, P * v(0, 1, 0)), t, uv, rig.skin(G, P), blank, flat)
+    P, t, uv = kit.skirt(G); part('skirt', P, lit(P, t, P * v(0, 1, 0)), t, uv, rig.cloth(G, P + v(0, .075, 0)), blank, flat)
     # Hands: the left one as made, the right one mirrored. No weights: they hang on the wrist.
     def hands(name, P, N, idx, uv, cell, ncell):
         idx = outward(P, N, idx); Tn, Tw = tangents(P, N, uv, idx); a = both(P, N, Tn, Tw, idx); H['parts'][name] = {'n': len(P), 'uv': K.add(uv, 'u'), 'idx': K.add(idx, 'i'), 'idx1': K.add(a[4], 'i'), 'cell': cell, 'ncell': ncell, 'var': {'0': [K.add(P, 'p'), K.add(N, 'n'), K.add(np.c_[Tn, Tw], 'n')], '1': [K.add(a[0], 'p'), K.add(a[1], 'n'), K.add(np.c_[a[2], a[3]], 'n')]}}; return Tn, Tw
@@ -269,17 +279,17 @@ def main(out):
     t = words('RINGSIDE', 220, (256, 160), False, .12); yy, xx = np.mgrid[0:160, 0:256]; edge = np.minimum(np.minimum(xx, 255 - xx), np.minimum(yy, 159 - yy)); b = np.clip((15 - edge) / 2, 0, 1); paste(M, np.stack([b, t * (1 - b), np.ones_like(b)], -1) * 255, 1024, 1536)
     fat, let = emblem(); im = np.stack([np.clip(fat - let, 0, 1), let, 0 * let + 1], -1)[::2, ::2] * 255; paste(M, im, 1280, 1536)
     R[-8:, -8:] = (128, 128, 255)
-    BN = np.zeros((1024, 2048, 3), F)
+    BN = np.zeros(((len(FRAMES) + 3) // 4 * 512, 2048, 3), F); BN[:] = (128, 128, 255)
     for i, (name, img) in enumerate(baked): paste(BN, img, i % 4 * 512, i // 4 * 512)
     H['rest'] = {n: [[round(float(x), 5) for x in j] for j in [HIP, CHEST, HEAD] + [q * f for f in (v(1, 1, -1), v(1, 1, 1)) for q in (B_.sh, B_.el, B_.ha, THIGH, KNEE, FOOT)]] for n, B_ in FRAMES.items()}; H['order'] = [n for n, _ in ALL]; H['designs'] = DESIGNS
     jpg(out, 'kit', M, 86); jpg(out, 'kit_relief', R, 92, True); jpg(out, 'body_relief', BN, 91, True); jpg(out, 'body_marks', BM, 86); jpg(out, 'hair_relief', HN, 88, True); K.write(os.path.join(out, 'flesh.txt')); say('done', sum(os.path.getsize(os.path.join(out, x)) for x in os.listdir(out)))
 import robot
-HAIR_NAMES = ['sides', 'short_afro', 'big_afro', 'big_curls', 'curly_top', 'high_top', 'cornrows', 'short_locs', 'long_locs', 'box_braids', 'top_knot', 'mohawk', 'ponytail', 'slicked', 'spikes', 'two_puffs', 'bob']
+HAIR_NAMES = ['sides', 'short_afro', 'big_afro', 'big_curls', 'curly_top', 'high_top', 'cornrows', 'short_locs', 'long_locs', 'box_braids', 'top_knot', 'mohawk', 'ponytail', 'slicked', 'spikes', 'two_puffs', 'bob', 'long_straight', 'long_waves', 'sleek_tail']
 def necks(H, K, p):
     """The neck of the head, fitted to every build."""
     pick = np.where(p[:, 1] < -.118)[0]; q0 = p[pick]; on = smooth(-.145, -.185, q0[:, 1] + .25 * np.maximum(0, q0[:, 0] + .02)); H['necks'] = {'pick': K.add(pick, 'i')}
     for name, B in FRAMES.items():
-        f = lambda x: join(B.neck_(x), B.torso(x), .035); base = settle(lambda x: join(FRAMES['m_athletic'].neck_(x), FRAMES['m_athletic'].torso(x), .035), q0 + HEAD, 6, .008); q = settle(f, base, 10, .010); n = slope(f, q, .002); q = tuck(q, n, -(q0[:, 1]), .203, .224)
+        f = lambda x: join(B.neck_(x), B.torso(x), .035); base = settle(lambda x: join(FRAMES['m_athletic'].neck_(x), FRAMES['m_athletic'].torso(x), .035), q0 + HEAD, 6, .008); q = settle(f, base, 10 if not B.hips else 18, .010); n = slope(f, q, .002); q = tuck(q, n, -(q0[:, 1]) if not B.hips else HEAD[1] - q[:, 1], .203, .224)
         H['necks'][name] = [K.add(q - HEAD, 'p'), K.add(n, 'n'), K.add(on, 'n')]
 def headw(P): W = np.zeros((len(P), len(rig.BONES)), F); rig.spine(W, 1., P[:, 1] + HEAD[1]); front = smooth(-.18, -.13, P[:, 1] + .35 * np.clip(P[:, 0], 0, .1)) * smooth(-.02, .05, P[:, 0]); W *= (1 - front)[:, None]; W[:, rig.N['head']] += front; at = P + HEAD; low = smooth(1.47, 1.43, at[:, 1])[:, None]; B = FRAMES['m_athletic']; return W * (1 - low) + low * rig.skin(B, at, True)   # the skirt of the neck moves exactly like the shoulders under it
 def seam(P, N):

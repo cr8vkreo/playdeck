@@ -181,7 +181,8 @@ static func put_body(b:Batch,s:Dictionary):
 	b.a[2]=floats(v[2])
 	var uv:=vec2(part.uv)
 	var i:int=head.order.find(s.frame)
-	b.a[4]=in_cell(uv,[(i%4)*0.25,(i/4)*0.5,0.25,0.5])
+	var row:float=1.0/ceilf(head.order.size()/4.0)
+	b.a[4]=in_cell(uv,[(i%4)*0.25,(i/4)*row,0.25,row])
 	b.a[5]=uv
 	b.bones=ints(part.bones)
 	b.weights=floats(part.weights)
@@ -212,6 +213,16 @@ static func put_body(b:Batch,s:Dictionary):
 		for t in range(0,idx.size(),3):
 			if under[idx[t]]+under[idx[t+1]]+under[idx[t+2]]<2.9: keep.append_array([idx[t],idx[t+1],idx[t+2]])
 		idx=keep
+	if s.crew!="":
+		# The fitted shorts reach down the thigh and up to the waist.
+		var keep:=PackedInt32Array()
+		for t in range(0,idx.size(),3):
+			var all:=true
+			for q in 3:
+				var y:=(b.a[0][idx[t+q]] as Vector3).y
+				all=all and y>0.625 and y<0.955 and zone[idx[t+q]] in [0,3]
+			if not all: keep.append_array([idx[t],idx[t+1],idx[t+2]])
+		idx=keep
 	b.idx=idx
 
 const DESIGNS:=["plain","stripe","two_tone","flames","stars","checked","split","bolt"]
@@ -227,9 +238,16 @@ static func build(s:Dictionary) -> Dictionary:
 			if key.begins_with("bot_") and key not in ["bot_head","bot_fist"]: put(wear,key,"",paint(s.trim,METAL))
 	else: put_body(flesh,s)
 	var d:=maxi(0,DESIGNS.find(s.design))
-	put(wear,"trunks",f,paint(s.trunks,SATIN),s.trim,s.accent,[(d%4)*0.25,(d/4)*0.25,0.25])
-	put(wear,"band",f,paint(s.band,COTTON))
-	if s.belt: put(wear,"belt",f,paint("f0b53a",METAL))
+	if s.crew!="":
+		# Fitted shorts in one colour down to a hem, skin or tights below it.
+		put(wear,"shorts",f,paint(s.trunks,SATIN),s.legs if s.legs!="" else s.skin,s.trim)
+		put(wear,"sash",f,paint(s.trim,METAL))
+		if s.crew=="skirt": put(wear,"skirt",f,paint(s.accent,SATIN))
+	else:
+		put(wear,"trunks",f,paint(s.trunks,SATIN),s.trim,s.accent,[(d%4)*0.25,(d/4)*0.25,0.25])
+		put(wear,"band",f,paint(s.band,COTTON))
+	if s.crew!="": pass
+	elif s.belt: put(wear,"belt",f,paint("f0b53a",METAL))
 	else: put(wear,"plate",f,paint(s.plate,LEATHER),s.plate_edge,s.plate_text)
 	if not s.robot:
 		put(wear,"boot","",paint(s.boot,LEATHER),s.boot_panel,s.boot_sole)
@@ -352,8 +370,9 @@ static func face(s:Dictionary,kit:Dictionary) -> ArrayMesh:
 	look.set_shader_parameter("beard_color",Color(s.beard_color if s.beard_color!="" else s.hair_color))
 	look.set_shader_parameter("eye_color",Color(s.eyes))
 	look.set_shader_parameter("mark_color",Color(s.mark_color))
-	look.set_shader_parameter("lip_color",skin.lerp(Color("c2405a"),0.45) if girl else skin*Color(0.86,0.70,0.68))
+	look.set_shader_parameter("lip_color",Color(s.lips) if s.lips!="" else skin.lerp(Color("c2405a"),0.45) if girl else skin*Color(0.86,0.70,0.68))
 	look.set_shader_parameter("woman",1.0 if girl else 0.0)
+	look.set_shader_parameter("glam",1.0 if s.crew!="" else 0.0)
 	look.set_shader_parameter("slit",1.0 if s.brows==3 else 0.0)
 	var eye:Array=head.eyes[shape]
 	look.set_shader_parameter("eye_at",Vector3(eye[0],eye[1],eye[2]))

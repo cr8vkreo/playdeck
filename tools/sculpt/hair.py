@@ -102,6 +102,19 @@ def styles():
         d = np.maximum(d, -.128 - p[:, 1]); face = np.maximum(np.maximum(p[:, 1] - .074 + .5 * q, q - .083), .015 - p[:, 0]); d = cut(d, face, .012)
         return cut(d, egg(p, (.0, -.09, 0), (.105, .115, .098)), .008)
     S['bob'] = (bob, 1000)
+    # Long hair lies on the back, clear of the shoulders.
+    def mane(tips, wave, seed, r0=.0175, r1=.0110):
+        h = np.random.default_rng(seed); out = []
+        for i in range(tips):
+            u = (i + .5) / tips * 2 - 1; side = u * 2.02; root = on([v(-.02, .045, 0) + v(-np.cos(side) * .1, .062 - .034 * abs(u), np.sin(side) * .1)], -.004)[0]
+            end = v(-.205 + .085 * abs(u) ** 2.2, -.262 - .020 * h.random() + .040 * abs(u) ** 2, .112 * u); w = bent(root, end, v(-.085 + .055 * abs(u), -.045, .030 * u), 16); k = np.linspace(0, 1, 16)
+            w[:, 2] += (wave * np.sin(k * 15 + i * 1.3) * k).astype(F); w[:, 0] += (wave * .8 * np.cos(k * 15 + i * 1.3) * k).astype(F); out.append(w)
+        return Tubes(out, r0, r1, 0, .012)
+    part_ = lambda p: scalp(p, .013) + .006 * np.exp(-((p[:, 2] - .018) / .006) ** 2) * (p[:, 0] > -.06) - .0012 * np.sin(np.arctan2(p[:, 1] - .05, np.abs(p[:, 2]) + .02) * 46)
+    crown_ = lambda p: trim(part_(p), p, .010, y=.080, back=-.080)
+    S['long_straight'] = (both(crown_, mane(20, .0, 21)), 1500)
+    S['long_waves'] = (both(lambda p: trim(part_(p) - .004, p, .010, y=.080, back=-.080), mane(17, .013, 22, .0215, .0125)), 1700)
+    tie2 = v(-.105, .150, 0); S['sleek_tail'] = (both(cap(.007, groove=.0010), Tubes([bent(tie2 + v(.01, 0, z), v(-.215, -.235, z * 1.5), v(-.150, .060, 0), 16) for z in (-.018, 0, .018)], .024, .010, 0, .010), lambda p: ring(p, tie2, (1, -.9, 0), .021, .010)), 900)
     S['sides'] = (lambda p: cut(cap(.013, .084, -.075, .0012, .008)(p), np.minimum(.075 - np.abs(p[:, 2]) - .55 * np.maximum(0, .085 - p[:, 1]), 9.) * .8, .012), 420)
     return S
 
@@ -148,4 +161,4 @@ def hats():
     S['shades'] = (lambda p: specs(p, False), 420); S['glasses'] = (lambda p: specs(p, True), 700)
     return S
 # How far to look for each one.
-def bounds(name): return ((-.25, -.26, -.24), (.19, .36, .24))
+def bounds(name): return ((-.29, -.32 if name.startswith(('long_s', 'long_w', 'sleek')) else -.26, -.24), (.19, .36, .24))

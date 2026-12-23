@@ -25,6 +25,8 @@ const LOOKS := [
 	[["24449a","f4f6ff"],["f4f6ff","d3262b","f4f6ff","2456d6"],"1a48c8","c01f2a","ffffff","9cc8ff","ff9f8a","9fb4ee","04060f"],
 	[["3b2f63","ff8fd0"],["ff4fa8","35d7ff","ff4fa8","35d7ff"],"1c2f7a","7a1b6b","ffd9ee","59d6ff","ff5fa8","8a86dc","0a0920"],
 	[["191512","f2c45a"],["f2c45a","17130f","f2c45a","17130f"],"b98a2c","b98a2c","fff0cc","ffcf70","ff9d5c","c8aa86","090705"]]
+const Fans=preload("fans.gd")
+const DROP:=0.86     # the ring stands on a platform this high
 # Triangles waiting to become a mesh.
 class Pile:
 	var at:=PackedVector3Array()
@@ -46,6 +48,7 @@ var haze:=[]         # soft light around them, off on the light setting
 var batch:Pile
 var glow:Pile
 var soft:Pile
+var fans:Fans
 var rng:=RandomNumberGenerator.new()
 var corners:=PackedVector3Array()   # one box, only the faces the ring can see
 var tones:=PackedFloat32Array()
@@ -89,11 +92,13 @@ func build(which:int,wear:Texture2D):
 	for side in 4:
 		var node:=Node3D.new()
 		node.rotation.y=side*PI/2
+		node.position.y=-DROP
 		add_child(node)
 		sides.append(node)
 		batch=Pile.new()
 		glow=Pile.new()
 		soft=Pile.new()
+		fans=Fans.new()
 		rng.seed=which*97+side*13+5
 		match which:
 			GYM: gym(side,node)
@@ -104,7 +109,10 @@ func build(which:int,wear:Texture2D):
 			CIVIC: civic(side,node)
 			ROOF: roof(side,node)
 			GOLD: gold_room(side,node)
+		ringside(side,LOOKS[which][4])
+		if which not in [PIER,ROOF]: rig(LOOKS[which][4],LOOKS[which][5])
 		node.add_child(batch.node(paint))
+		node.add_child(fans.node())
 		node.add_child(glow.node(light))
 		haze.append(soft.node(light))
 		node.add_child(haze[side])
@@ -179,31 +187,46 @@ func floor_strip(near:float,far:float,wide:float,low,high):
 	var b:=Color(high)
 	quad(batch,Vector3(-wide,-0.02,-far),Vector3(wide,-0.02,-far),Vector3(near,-0.02,-near),Vector3(-near,-0.02,-near),b,b,a,a)
 
-# A flat shape facing the ring, lit from above: rim colour at its top edge.
-func cutout(pts:Array,at:Vector3,low:Color,high:Color,tall:float):
-	for i in range(1,pts.size()-1):
-		for p in [pts[0],pts[i],pts[i+1]]:
-			batch.at.append(at+Vector3(p.x,p.y,0))
-			batch.ink.append(low.lerp(high,clampf(p.y/tall,0,1)))
+# Rows of people with the room's light on them. y0 is where the front row's
+# shoulders used to be drawn; they stand 0.78 below that.
+func people(rows:int,z0:float,y0:float,span:float,step_y:float,rim,dense:=0.6,_body:=""):
+	fans.rows(rng,rows,z0,y0-0.78,span,step_y,Color(rim).lerp(Color.WHITE,0.5)*0.62,maxf(dense,0.54))
 
-const BUST:=[Vector2(0,-0.34),Vector2(-0.23,-0.34),Vector2(-0.235,0.0),Vector2(-0.19,0.1),Vector2(-0.07,0.155),Vector2(0.07,0.155),Vector2(0.19,0.1),Vector2(0.235,0.0),Vector2(0.23,-0.34)]
-const FACE:=[Vector2(0,-0.13),Vector2(-0.06,-0.11),Vector2(-0.092,-0.03),Vector2(-0.092,0.06),Vector2(-0.05,0.125),Vector2(0.05,0.125),Vector2(0.092,0.06),Vector2(0.092,-0.03),Vector2(0.06,-0.11)]
-# Rows of people, from the chest up, with the room's light on their shoulders.
-func people(rows:int,z0:float,y0:float,span:float,step_y:float,rim,dense:=0.5,body:="0b0d15"):
-	var edge:=Color(rim)
-	for row in range(rows-1,-1,-1):
-		var n:=int(span*2/dense)
-		for i in n:
-			if rng.randf()<0.07: continue
-			var at:=Vector3(-span+(i+0.5*(row%2))*dense+rng.randf_range(-0.06,0.06),y0+row*step_y+rng.randf_range(-0.05,0.06),z0-row*0.72)
-			var c:=Color(body).lightened(rng.randf()*0.09)
-			cutout(BUST,at,c.darkened(0.3),c.lerp(edge,0.23),0.16)
-			var skin:=Color("20161a").lightened(rng.randf()*0.12)
-			cutout(FACE,at+Vector3(rng.randf_range(-0.02,0.02),0.27,0.03),skin,skin.lerp(edge,0.31),0.125)
-			if rng.randf()<0.04: lit(at.x+0.17,at.y+0.34,at.z+0.1,0.06,0.1,"cfe8ff",0.8)
-			elif rng.randf()<0.1:
-				# An arm in the air.
-				cutout([Vector2(0.13,0),Vector2(0.21,0.46),Vector2(0.28,0.44),Vector2(0.23,0)],at+Vector3(0,0,0.02),c,c.lerp(edge,0.3),0.46)
+# What stands between the crowd and the canvas: photographers leaning in, the
+# officials' table and a lamp or two. The floor is DROP below the canvas.
+func ringside(side:int,rim):
+	var light:=Color(rim).lerp(Color.WHITE,0.6)*0.85
+	for i in 4:
+		var x:float=[-2.75,-1.15,1.3,2.9][i]+rng.randf_range(-0.2,0.2)
+		if side%2==0 and i in [1,2]: continue
+		fans.add(Vector3(x,-0.62,-4.12),[1,4,9,13,7,12,2,6][i+side%2*4],light,rng.randf(),1.0,rng.randf()<0.5)
+		box(x,0.93,-3.98,0.17,0.12,0.12,"0c0d12",1.5)
+		box(x,0.93,-3.90,0.09,0.09,0.12,"1c1f29",1.5)
+		box(x+0.02,1.02,-3.98,0.08,0.07,0.06,"d6dce6",1.0)
+	if side%2==0:
+		# Two at the officials' table, with their screens.
+		for k in [-0.55,0.55]:
+			fans.add(Vector3(k,-0.42,-4.62),[4,3,10,11][int(k>0)+side],light,rng.randf())
+			box(k*1.1,0.94,-4.2,0.42,0.27,0.05,"101219",1.3)
+			lit(k*1.1,0.94,-4.165,0.38,0.23,["5fc8ff","ffd27a"][int(k>0)],0.35)
+		box(0,0.74,-4.25,2.5,0.08,0.7,"3a3f4e",1.5)
+		box(0,0.36,-3.93,2.5,0.7,0.05,"141722",1.4)
+
+# Light falling through the haze from the rig over the ring. It sways: the
+# alpha of a soft colour says how much.
+func rig(c,cool):
+	for i in 4:
+		var x:float=[-3.3,-1.15,1.15,3.3][i]
+		var at:=soft.ink.size()
+		beam(x*0.72,6.4,0.35,-3.75,x*0.42,1.05,Color(c).lerp(Color(cool),float(i%2)),0.13)
+		for j in range(at,soft.ink.size()):
+			if soft.at[j].y<1.0: soft.ink[j].a=0.55
+	for y in [5.75,6.15]: box(0,y,-3.9,7.6,0.06,0.06,"3a4058",1.4)
+	for i in 14: box(-3.6+i*0.55,5.95,-3.9,0.045,0.4,0.045,"2c3148",1.4)
+	for x in [-2.4,-0.8,0.8,2.4]:
+		box(x,5.62,-3.88,0.36,0.26,0.3,"14161f",1.4)
+		lit(x,5.47,-3.71,0.28,0.09,c,1.0)
+		halo(x,5.45,-3.66,0.7,c,0.4)
 
 func rail(z:float,c,post,h:=0.85):
 	for i in 21: box(-5.0+i*0.5,h*0.5,z,0.035,h,0.035,post)
@@ -300,10 +323,10 @@ func pier(side:int,node:Node3D):
 		for i in 7: box(0,0.7+i*0.95,-11.5,1.5,0.1,0.14,"b4532a")
 		box(2.2,6.4,-11.5,8.6,0.26,0.3,"b4532a")
 		box(5.0,4.9,-11.5,0.05,3.0,0.05,"20232b")
-		box(0,2.42,-7.98,4.1,1.15,0.1,"0d2a3c")
-		for e in [-1,1]: box(0,2.42+e*0.6,-7.95,4.24,0.05,0.12,"cfe3ea")
-		board(node,"PIER 14",0,2.42,-7.88,0.95,"eaf3ff",Color("0a1c2a"))
-		halo(0,2.42,-7.85,2.9,"6fc4ff",0.2,0.6)
+		box(0,3.42,-7.98,4.1,1.15,0.1,"0d2a3c")
+		for e in [-1,1]: box(0,3.42+e*0.6,-7.95,4.24,0.05,0.12,"cfe3ea")
+		board(node,"PIER 14",0,3.42,-7.88,0.95,"eaf3ff",Color("0a1c2a"))
+		halo(0,3.42,-7.85,2.9,"6fc4ff",0.2,0.6)
 	else:
 		# The boat shed.
 		box(0,1.7,-8.9,9.5,3.4,0.3,"1d2b38")
@@ -346,6 +369,8 @@ func foundry(_side:int,_node:Node3D):
 	for i in 19: box(-9+i,4.7,-8.62,0.07,0.34,0.03,"50555f")
 	box(1.4,4.0,-8.4,0.1,1.2,0.1,"2a2c34")
 	box(1.4,3.3,-8.4,0.7,0.45,0.5,"6b4a1c")
+	rail(-4.75,"8a5a20","2a2c34",0.9)
+	people(4,-5.2,0.8,6.8,0.27,"ffb070",0.58)
 
 func hall(side:int,node:Node3D):
 	floor_strip(3.4,8.4,8.8,"4a1d20","1a0a0c")

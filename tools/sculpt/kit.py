@@ -45,6 +45,20 @@ def fist(p, fine=False):
     t = join(cone(p, (-.014, -.045, .038), (.022, -.014, .050), .0165, .0145), cone(p, (.022, -.014, .050), (.046, .006, .022), .0142, .0125), .008)
     return join(d, t, .008)
 
+# ---- the crew's skirt ---------------------------------------------------------
+def skirt(body, n=96):
+    """Short and pleated, standing off the hips."""
+    a = np.linspace(0, 2 * np.pi, n + 1); w = np.stack([np.cos(a), 0 * a, np.sin(a)], 1).astype(F); f = lambda p: join(body.torso(p), body.legs(p), .03); P = []; hold = 0; rows = np.linspace(0, 1, 7)
+    for i, k in enumerate(rows):
+        y = .965 - .285 * k; o = np.tile(v(0, y, 0), (n + 1, 1)); r = np.full(n + 1, .27, F)
+        for _ in range(60): r -= np.clip(f(o + w * r[:, None]), -.01, .02) * .8
+        r = np.convolve(np.r_[r[-9:-1], r, r[1:9]], np.ones(17) / 17, 'valid') if k > 0 else r; r = np.maximum(r + (.011 if i == 0 else .021) + .026 * k, hold + (.012 if i else 0)); hold = r
+        P.append(o + w * (r + .0085 * k * np.sign(np.sin(a * 24)) * np.abs(np.sin(a * 24)) ** .5)[:, None])
+    t = []; m = n + 1
+    for r in range(len(rows) - 1):
+        for c in range(n): i, j, x, y = r * m + c, r * m + c + 1, (r + 1) * m + c, (r + 1) * m + c + 1; t += [(i, j, x), (j, y, x)]
+    uv = np.stack([np.tile(a / 2 / np.pi, len(rows)), np.repeat(rows, m)], 1); return np.concatenate(P).astype(F), np.array(t, np.int32), uv.astype(F)
+
 # ---- trunks -----------------------------------------------------------------
 class Trunks:
     TOP = .912; HEM = .555

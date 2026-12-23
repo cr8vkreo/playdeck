@@ -27,10 +27,8 @@ const MOVES:=[
 	[[50,2,0],[76,3,4],[170,0,0],[188,1,0]],
 	[[46,0,0],[64,1,0],[84,2,0],[108,5,0],[190,4,4]],
 	[[58,5,4],[102,2,0],[176,0,0],[194,3,4]]]
-# Who carries the card: wardrobe looks, with leggings.
-const HOSTESSES:=[
-	[1,1,5,0,0,0,1,1,1,15,1,0,0,0,0,2,1,1,0,1,10,0,0,1,0,0,0,0,0,0,0,2,0,4,1,1],
-	[1,1,9,0,0,0,1,1,1,6,0,0,0,0,0,2,1,12,0,1,0,0,0,1,0,0,1,0,0,0,0,2,0,3,1,1]]
+# Four of them share the card (looks.gd CREW). Their heights, against six feet.
+const HEIGHTS:=[0.900,0.885,0.875,0.905]
 var scene
 var stage:=IDLE
 var shot:=0
@@ -122,7 +120,11 @@ func build_hall():
 		hall.add_child(stand)
 		stand.rotation.y=-s*PI/2
 		stand.position=Vector3(-s*3.1,-0.55,-3)
-		stand.crowd(3+s)
+		var fans:=preload("fans.gd").new()
+		var rng:=RandomNumberGenerator.new()
+		rng.seed=20+s
+		fans.rows(rng,4,-5.3,0.2,7.4,0.28,Color(0.50,0.52,0.62))
+		stand.add_child(fans.node())
 	neon(set_piece.piece("lintel",Vector3(0,2.9,3.1),Vector3(2.82,0.1,0.1),Color.GREEN,true))
 	for i in 5: neon(set_piece.piece("strip%d"%i,Vector3(0,0.008,1.6-i*2.2),Vector3(3.1,0.012,0.05),Color.CYAN,true))
 	flat(set_piece.piece("screen",Vector3(0,3.62,3.0),Vector3(5.6,1.15,0.12),dark,true),"03040a")
@@ -179,8 +181,9 @@ func carry(k:int,round_no:int):
 	prepare()
 	if card_round!=round_no:
 		card_round=round_no
-		var look:Array=HOSTESSES[(round_no+1)%2]
-		hostess.get_child(0).dress(0,false,look)
+		var who:int=(scene.a.style_id+scene.b.style_id+round_no)%4
+		hostess.get_child(0).dress(-2,false,who)
+		hostess.tall=HEIGHTS[who]
 		hostess.reset_state()
 		hostess.breath=0.0
 		hostess.bare=true
@@ -198,12 +201,12 @@ func carry(k:int,round_no:int):
 	model.carry=1.0
 	model.gait=far*PI/0.6
 	model.pose(hostess)
-	board.position=Vector3(0.02,2.21+0.014*cos(model.gait*2.0),0)
+	board.position=Vector3(0.02,2.21+0.014*cos(model.gait*2.0),0)*hostess.tall
 	board.rotation=Vector3(0,-0.62,0.04*sin(model.gait))
 	var at:=hostess.position
 	scene.cam.fov=36
-	scene.cam.global_position=Vector3(lerpf(at.x,0.2,0.4)+0.7,1.45,5.35)
-	scene.cam.look_at(Vector3(lerpf(at.x,0.1,0.3),1.43,0.6))
+	scene.cam.global_position=Vector3(lerpf(at.x,0.2,0.4)+0.7,1.35,4.95)
+	scene.cam.look_at(Vector3(lerpf(at.x,0.1,0.3),1.25,0.6))
 	shine(1.0)
 	scene.cull()
 

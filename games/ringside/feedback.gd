@@ -13,7 +13,7 @@ var kick := 0.0
 var roll := 0.0
 var enabled := true
 # Crowd reaction. Excitement drives the looping murmur, the spectators'
-# bounce and the photo flashes in crowd.gdshader.
+# bounce and the photo flashes in fans.gdshader.
 const CALM := 0.12
 var excitement := CALM
 var flash := 0.0
@@ -425,10 +425,9 @@ func advance():
 	# Music sits back during the fight and comes up in the menus.
 	if speaker.playing and (quiet or scene.active and scene.ending==0 and scene.rest_ticks==0 and scene.show_ticks==0): speaker.stop()
 	music.volume_db=move_toward(music.volume_db,-21.0 if speaker.playing else (-11.0 if quiet or scene.show_ticks>0 else -17.0),0.4)
-	for c in scene.extras:
-		var mat:ShaderMaterial=c.multimesh.mesh.material
-		mat.set_shader_parameter("excite",excitement)
-		mat.set_shader_parameter("flash",flash)
+	var people:ShaderMaterial=preload("fans.gd").material()
+	people.set_shader_parameter("excite",excitement)
+	people.set_shader_parameter("flash",flash)
 	jolt *= 0.69
 	kick *= 0.87
 	weight *= 0.86
