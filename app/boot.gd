@@ -1,12 +1,13 @@
 extends Control
-# Start-up intro, about three seconds: light gathers into the Playdeck mark
-# over white, with a soft chord. Any input skips it.
+# Start-up intro, about three seconds: light gathers into the CR8V mark
+# on a dark background, with a soft chord. Any input skips it.
 signal done
 const TEAL := Color("13bfb2")
 const LENGTH := 3.0
 var t := 0.0
 var font := FontVariation.new()
 var chord := AudioStreamPlayer.new()
+var logo: Texture2D = preload("logo.png")
 
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -54,24 +55,26 @@ func _process(delta: float):
 	queue_redraw()
 
 func _draw():
-	draw_rect(Rect2(0, 0, 1280, 800), Color("f7fafb"))
-	var c := Vector2(640, 380)
-	# Motes spiral in toward the centre.
+	var c := Vector2(640, 360)
+	quad_bg()
+	# Light spirals in toward the centre.
 	var gather := clampf(t/1.4, 0.0, 1.0)
 	for i in 40:
 		var ang := i*0.157*TAU + t*0.9
 		var r := lerpf(520.0, 6.0, ease(gather, 0.35)) + (i % 5)*8.0*(1.0-gather)
 		var p := c + Vector2(cos(ang), sin(ang)*0.6)*r
-		draw_circle(p, 3.0, Color(TEAL.r, TEAL.g, TEAL.b, 0.55*(1.0-gather*0.7)))
-	# The mark: a play triangle that grows out of the gathered light.
-	var grow := clampf((t-1.1)/0.6, 0.0, 1.0)
+		draw_circle(p, 2.6, Color(0.7, 0.88, 1.0, 0.6*(1.0-gather*0.7)))
+	# The CR8V mark blooms out of it.
+	var grow := clampf((t-1.1)/0.7, 0.0, 1.0)
 	if grow > 0.0:
-		var s := 46.0*ease(grow, 0.4)
 		for k in 3:
-			draw_circle(c, s*2.4 - k*s*0.5, Color(TEAL.r, TEAL.g, TEAL.b, 0.06*grow))
-		draw_colored_polygon(PackedVector2Array([c+Vector2(-s*0.6,-s*0.75), c+Vector2(s*0.85,0), c+Vector2(-s*0.6,s*0.75)]), TEAL)
-	# Wordmark.
-	var word := clampf((t-1.6)/0.5, 0.0, 1.0)
+			draw_circle(c, 150.0*grow - k*34.0, Color(0.6, 0.8, 1.0, 0.04*grow))
+		var w := 250.0*lerpf(0.85, 1.0, ease(grow, 0.4))
+		var h := w*logo.get_height()/logo.get_width()
+		draw_texture_rect(logo, Rect2(c - Vector2(w, h)/2, Vector2(w, h)), false, Color(1, 1, 1, grow))
+	var word := clampf((t-1.7)/0.5, 0.0, 1.0)
 	if word > 0.0:
-		draw_string(font, Vector2(0, 520 + (1.0-word)*10.0), "PLAYDECK", HORIZONTAL_ALIGNMENT_CENTER, 1280, 44, Color(0.08, 0.13, 0.17, word))
-		draw_rect(Rect2(640 - 80*word, 545, 160*word, 2), Color(TEAL.r, TEAL.g, TEAL.b, word))
+		draw_string(font, Vector2(0, 540 + (1.0-word)*10.0), "CR8V GAMES", HORIZONTAL_ALIGNMENT_CENTER, 1280, 40, Color(1, 1, 1, word))
+
+func quad_bg():
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 800), Vector2(0, 800)]), PackedColorArray([Color("10243a"), Color("10243a"), Color("03050a"), Color("03050a")]))

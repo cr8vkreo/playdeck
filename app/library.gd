@@ -1,12 +1,12 @@
 extends Control
 # White and turquoise home screen, in the spirit of a console dashboard.
 const MINT = Color("13bfb2")
-const INK = Color("ffffff")
-const TEXT = Color("15212c")
-const PANEL = Color(1, 1, 1, 0.82)
-const CARD = Color("e7eff2")
-const MUTED = Color("6b7d8c")
-const LINE = Color("d5e2e7")
+const INK = Color("10151c")
+const TEXT = Color("f3f6fa")
+const PANEL = Color(0.07, 0.09, 0.13, 0.78)
+const CARD = Color("1a2230")
+const MUTED = Color("9aa7b7")
+const LINE = Color("2c3747")
 const ART = {"ringside_i": preload("city.jpg"), "ringside": preload("dark.jpg"), "corner": preload("corner.jpg")}
 const ICON = preload("icon.svg")
 var vault = preload("vault.gd").new()
@@ -55,11 +55,10 @@ var click := AudioStreamPlayer.new()
 var tap: AudioStreamWAV
 var go: AudioStreamWAV
 var started_at := 0
-var hero: TextureRect
 var splash: Control
 var backdrop = preload("backdrop.gd").new()
+var home = preload("home.gd").new()
 var clock_label: Label
-var tile_focus := false
 
 
 func _ready():
@@ -69,8 +68,14 @@ func _ready():
 	title_font.variation_embolden = 1.08
 	title_font.variation_transform = Transform2D(Vector2(0.88, 0), Vector2(-0.1, 1), Vector2.ZERO)
 	add_child(backdrop)
+	add_child(home)
+	home.activated.connect(home_activate)
+	DisplayServer.window_set_title("CR8V Games")
+	home.option_chosen.connect(home_option)
+	home.options_for = home_options
 	add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(wifi)
 	wifi.setup(vault)
 	add_child(duel)
@@ -159,11 +164,15 @@ func _input(e):
 			get_viewport().set_input_as_handled()
 		return
 
-	var k = e.keycode if e is InputEventKey else -1
-	var b = e.button_index if e is InputEventJoypadButton else -1
-	if b == JOY_BUTTON_LEFT_SHOULDER or k == KEY_PAGEUP: change(TABS[posmod(TABS.find(tab) - 1, TABS.size())])
-	elif b == JOY_BUTTON_RIGHT_SHOULDER or k == KEY_PAGEDOWN: change(TABS[posmod(TABS.find(tab) + 1, TABS.size())])
-	elif e.is_action_pressed("ui_cancel"): change(0)
+	if tab == 0 and details:
+		if e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept"):
+			show_info()
+			get_viewport().set_input_as_handled()
+		return
+	if tab == 0:
+		if home.handle(e): get_viewport().set_input_as_handled()
+		return
+	if e.is_action_pressed("ui_cancel"): change(0)
 
 func box(c: Color, r := 13, edge := Color.TRANSPARENT, w := 0):
 	var b = StyleBoxFlat.new()
@@ -213,18 +222,15 @@ func button(x, y, w, h, s, fn, accent = false, subtle = false):
 	b.add_theme_font_size_override("font_size", 19)
 	var r = mini(int(h / 2), 30)
 	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var c = MINT if accent else (Color.TRANSPARENT if subtle else Color(1, 1, 1, 0.9))
-		if state == "hover" or state == "pressed": c = Color("2fd3c6") if accent else (Color(0.08, 0.75, 0.7, 0.10) if subtle else Color("f2fbfa"))
-		if state == "disabled": c = Color("b7c9cf") if accent else Color(1, 1, 1, 0.5)
-		var style = box(c, r) if state != "focus" else box(Color.TRANSPARENT, r, Color("0aa79b"), 3)
-		if state == "normal" and not subtle:
-			style.shadow_color = Color(0.05, 0.3, 0.33, 0.12)
-			style.shadow_size = 8
-			style.shadow_offset = Vector2(0, 3)
+		var c = Color(1, 1, 1, 0.95) if accent else (Color.TRANSPARENT if subtle else Color(1, 1, 1, 0.12))
+		if state == "hover" or state == "pressed": c = Color.WHITE if accent else Color(1, 1, 1, 0.22)
+		if state == "disabled": c = Color(1, 1, 1, 0.35) if accent else Color(1, 1, 1, 0.06)
+		var style = box(c, r) if state != "focus" else box(Color.TRANSPARENT, r, Color.WHITE, 3)
+		if state == "focus": style.expand_margin_left = 4; style.expand_margin_right = 4; style.expand_margin_top = 4; style.expand_margin_bottom = 4
 		b.add_theme_stylebox_override(state, style)
 	for role in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(role, INK if accent else TEXT)
-	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.9) if accent else MUTED)
+	b.add_theme_color_override("font_disabled_color", Color(0.06, 0.08, 0.1, 0.7) if accent else MUTED)
 	b.pressed.connect(fn)
 	ui.add_child(b)
 	return b
@@ -302,36 +308,16 @@ func refresh():
 		n.queue_free()
 	focus_target = null
 	clock_label = null
-	panel(0, 0, 1280, 80, Color(1, 1, 1, 0.55), 0)
-	panel(0, 79, 1280, 1, LINE, 0)
-	image_at(ICON, 28, 18, 44, 44)
-	heading(84, 12, 178, 56, "PLAYDECK", 28)
-	link(19, 10, 230, 60, change.bind(0))
-	var waiting = wifi.pending.keys()
-	for id in releases.offers:
-		if not waiting.has(id): waiting.append(id)
-	var total = waiting.size() + int(releases.latest != "")
-	var offset = 258
-	for id in TABS:
-		var w = [136, 150, 112, 140, 140][id]
-		var active = tab == id
-		var colour = MINT if active else MUTED
-		if active: panel(offset, 18, w - 10, 44, Color(0.07, 0.75, 0.70, 0.13), 22)
-		mark(["games", "download", "wifi", "friends", "play"][id], offset + 15, 30, 20, colour)
-		label(offset + 43, 18, w - 50, 44, ["Library", "Updates", "Wi-Fi", "Friends", "Netplay"][id], 17, colour if active else TEXT, true)
-		if (id == 1 and total) or (id == 3 and not friends.incoming.is_empty()):
-			panel(offset + w - 30, 14, 20, 20, MINT, 10)
-			label(offset + w - 30, 13, 20, 21, str(total) if id == 1 else "1", 12, INK, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		link(offset, 18, w - 10, 44, change.bind(id))
-		offset += w
-	panel(1000, 20, 40, 40, MINT, 20)
-	label(1000, 20, 40, 40, friends.nickname.left(1).to_upper(), 20, INK, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel(1030, 50, 11, 11, Color("2fe08a") if friends.active() else Color("b7c6ce"), 6)
-	label(1050, 16, 120, 26, friends.nickname, 16, TEXT, true)
-	label(1050, 40, 120, 22, "Online on LAN" if friends.active() else "Offline", 13, MUTED)
-	link(992, 12, 180, 56, change.bind(3))
-	clock_label = label(1170, 18, 86, 44, Time.get_time_string_from_system().left(5), 22, TEXT, true)
-	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	home.visible = tab == 0
+	backdrop.home = tab == 0
+	if tab != 0:
+		panel(0, 0, 1280, 80, Color(0, 0, 0, 0.3), 0)
+		image_at(preload("logo.png"), 46, 22, 58, 36)
+		heading(118, 12, 400, 56, {1: "Updates", 2: "Wi-Fi", 3: "Friends", 4: "Netplay"}[tab], 30)
+		var back = button(990, 18, 130, 44, "◯  Home", change.bind(0), false, true)
+		back.add_theme_font_size_override("font_size", 16)
+		clock_label = label(1130, 18, 116, 44, home.clock_text(), 22, TEXT, true)
+		clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	match tab:
 		0: library()
 		1: updates()
@@ -349,8 +335,8 @@ func change(id):
 	refresh()
 
 func select(id):
-	tile_focus = false
 	selected = id
+	home.select_key("games", id)
 	wifi.config.set_value("display", "last", id)
 	wifi.config.save("user://wifi.cfg")
 	details = false
@@ -367,120 +353,100 @@ func favorite():
 	refresh()
 
 func library():
-	if vault.installed.is_empty():
-		heading(63, 245, 950, 70, "YOUR LIBRARY IS EMPTY", 45)
-		label(65, 316, 1060, 55, "Check GitHub for signed game downloads or import a .deck file.", 21, MUTED)
-		focus_target = button(65, 400, 266, 59, "Open updates", change.bind(1), true)
-		return
-	if not vault.installed.has(selected): selected = vault.installed.keys()[0]
-	var d = vault.installed[selected]
 	var favorites = wifi.config.get_value("display", "favorites", [])
 	var ids = vault.installed.keys()
 	ids.sort_custom(func (a, b):
 		if (a in favorites) != (b in favorites): return a in favorites
 		return vault.installed[a].title.naturalnocasecmp_to(vault.installed[b].title) < 0)
-	# Game row: console-style tiles, the selected one larger with a glow.
-	var at = ids.find(selected)
-	var first = clampi(at - 3, 0, maxi(0, ids.size() - 7))
-	var x = 48
-	var tile_button
-	for i in range(first, mini(first + 7, ids.size())):
-		var id = ids[i]
-		var active = id == selected
-		var s = 150 if active else 112
-		var y = 100 if active else 119
-		if active:
-			panel(x - 6, y - 6, s + 12, s + 12, Color.WHITE, 26)
-			panel(x - 6, y - 6, s + 12, s + 12, Color.TRANSPARENT, 26).add_theme_stylebox_override("panel", box(Color.TRANSPARENT, 26, MINT, 3))
-		art(ART.get(id, ICON), x, y, s, s, 20 if active else 16)
-		if id in favorites: mark("filled", x + s - 26, y + 8, 18, Color("ffd36b"))
+	if not ids.is_empty() and not vault.installed.has(selected): selected = ids[0]
+	var list = []
+	for id in ids:
+		var d = vault.installed[id]
 		var pending = wifi.pending.has(id) or releases.offers.has(id)
-		if pending: panel(x + 8, y + 8, 12, 12, MINT, 6)
-		var hit = link(x - 4, y - 4, s + 8, s + 8, tile_pressed.bind(id))
-		hit.focus_entered.connect(tile_focused.bind(id))
-		if active: tile_button = hit
-		x += s + 22
-	label(x + 4, 140, 1232 - x, 40, d.title, 24, TEXT, true)
-	label(x + 4, 176, 1232 - x, 30, "Update ready" if wifi.pending.has(selected) or releases.offers.has(selected) else d.genre.capitalize() + "   ·   v" + d.version, 16, MINT if wifi.pending.has(selected) or releases.offers.has(selected) else MUTED)
-	if ids.size() > 7: label(48, 262, 400, 24, "%d games   ·   move left or right for more" % ids.size(), 14, MUTED)
-	# Hero card: art on the right fading into white glass on the left.
-	var card_y = 292
-	panel(48, card_y, 1184, 270, PANEL, 28)
-	var hero_art = art(ART.get(selected, ICON), 470, card_y, 762, 270, 28)
-	hero = hero_art
-	gradient(462, card_y, 430, 270, [Color(1, 1, 1, 1), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0)], [0, 0.4, 1])
-	var sub = {"ringside_i": "CITY GLOVES", "ringside": "AFTER DARK", "corner": "SPARRING CLUB"}.get(selected, d.genre)
-	panel(88, card_y + 40, 26, 3, MINT, 2)
-	label(124, card_y + 24, 330, 34, d.genre, 14, MINT, true)
-	var title = d.title.to_upper()
-	heading(84, card_y + 52, 520, 92, title, 70 if title.length() <= 11 else 46)
-	var spaced = FontVariation.new()
-	spaced.base_font = font
-	spaced.spacing_glyph = 5
-	label(88, card_y + 138, 400, 34, sub, 18, Color("0aa79b")).add_theme_font_override("font", spaced)
-	focus_target = button(88, card_y + 186, 190, 58, "    PLAY", launch, true)
-	focus_target.add_theme_font_size_override("font_size", 21)
-	mark("play", 124, card_y + 205, 19, INK)
-	var bx = 292
-	if selected in ["ringside", "ringside_i"]:
-		button(bx, card_y + 186, 132, 58, "Netplay", change.bind(4))
-		bx += 146
-	button(bx, card_y + 186, 132, 58, "Controls", show_info)
-	bx += 146
-	var star = button(bx, card_y + 186, 58, 58, "", favorite)
-	star.tooltip_text = "Remove from favorites" if selected in favorites else "Add to favorites"
-	mark("filled" if selected in favorites else "star", bx + 16, card_y + 202, 26, Color("f2b632") if selected in favorites else MUTED)
-	if tile_focus and tile_button:
-		focus_target = tile_button
-	# Activity cards.
-	var cy = 584
-	panel(48, cy, 600, 132, PANEL, 22)
-	label(76, cy + 14, 400, 34, "What’s new", 19, TEXT, true)
-	label(76, cy + 50, 548, 74, d.notes, 16, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	panel(664, cy, 250, 132, PANEL, 22)
-	mark("clock", 692, cy + 22, 18, MINT)
-	badge(720, cy + 18, "PLAY TIME", MUTED)
-	var st = stats(selected)
-	var mins = int(st.seconds / 60)
-	heading(690, cy + 50, 210, 48, ("%dh %02dm" % [mins / 60, mins % 60] if mins >= 60 else ("%d min" % mins if mins else ("< 1 min" if st.plays else "0 min"))), 34)
-	label(692, cy + 96, 210, 26, d.players.to_lower(), 15, MUTED)
-	panel(930, cy, 302, 132, PANEL, 22)
-	panel(958, cy + 29, 10, 10, MINT, 5)
-	label(978, cy + 16, 240, 34, "Installed   ·   v" + d.version + "   ·   Build " + str(d.build), 15, MUTED)
-	var waiting = wifi.pending.has(selected) or releases.offers.has(selected)
-	button(956, cy + 62, 250, 50, "Update available" if waiting else "Manage updates", change.bind(1), waiting)
-	# Status line.
-	mark("download", 50, 748, 18, MINT)
-	var status = note if note != "" else releases.info
-	if releases.restart_ready: status = "Restart Playdeck to finish updating."
-	elif releases.latest != "" and not releases.busy: status = "Playdeck " + releases.latest + " available. Open Updates to install."
-	progress_label = label(78, 734, 640, 46, status, 15, MUTED if note == "" else Color("c97a12"))
-	link(40, 736, 690, 42, change.bind(1))
-	button(780, 734, 200, 44, "Graphics   ·   " + ("Low" if low else "Auto"), toggle_low, false, true).add_theme_font_size_override("font_size", 15)
-	label(990, 734, 242, 44, "Playdeck v" + releases.installed + "   /   " + system_name(), 14, MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if details:
-		for n in ui.get_children():
-			if n is Button:
-				n.focus_mode = Control.FOCUS_NONE
-				n.mouse_filter = MOUSE_FILTER_IGNORE
-		panel(0, 0, 1280, 800, Color(0.93, 0.97, 0.97, 0.85), 0)
-		panel(223, 146, 834, 510, Color.WHITE, 28)
+		var sub = {"ringside_i": "City Gloves", "ringside": "After Dark", "corner": "Sparring Club"}.get(id, "")
+		var st = stats(id)
+		var mins = int(st.seconds / 60)
+		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
+		var buttons = [["play", "Play"]]
+		if id in ["ringside", "ringside_i"]: buttons.append(["netplay", "Netplay"])
+		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(id, ICON), badge = "update" if pending else "",
+			buttons = buttons, cards = [
+				{title = "WHAT'S NEW   ·   v" + d.version, body = d.notes},
+				{title = "PLAY TIME", body = played, big = true},
+				{title = "UPDATE READY" if pending else "INSTALLED", body = ("Open Updates to install" if pending else "Build " + str(d.build) + "   ·   " + d.players.to_lower())}]})
+	if list.is_empty():
+		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
+	var update_sub = releases.info if releases.info != "" else "Games and CR8V Games update automatically."
+	if releases.restart_ready: update_sub = "Restart CR8V Games to finish updating."
+	elif releases.latest != "": update_sub = "CR8V Games " + releases.latest + " is available."
+	var waiting = wifi.pending.size() + releases.offers.size() + int(releases.latest != "")
+	list.append({cat = "netplay", key = "page", title = "Netplay", sub = "Ringside online with a friend, by room code.", icon = "play", buttons = [["open", "Private match"]]})
+	list.append({cat = "updates", key = "page", title = "Updates", sub = update_sub, icon = "download", badge = "new" if waiting else "", buttons = [["restart", "Restart now"]] if releases.restart_ready else [["open", "Open Updates"], ["check", "Check now"]]})
+	list.append({cat = "friends", key = "page", title = "Friends", sub = ("Online as " + friends.nickname) if friends.active() else "Offline   ·   friends on the same Wi-Fi", icon = "friends", badge = "request" if not friends.incoming.is_empty() else "", buttons = [["open", "Open Friends"]]})
+	list.append({cat = "wifi", key = "page", title = "Wi-Fi Sharing", sub = "Share and receive games on your Wi-Fi.", icon = "wifi", buttons = [["open", "Open"]]})
+	list.append({cat = "settings", key = "graphics", title = "Settings", sub = "Graphics: " + ("Low, faster on small devices" if low else "Auto") + "   ·   CR8V Games v" + releases.installed + "   ·   " + system_name(), icon = "settings", buttons = [["graphics", "Graphics: " + ("Low" if low else "Auto")]]})
+	var first_time = home.tiles.is_empty()
+	home.set_tiles(list)
+	if first_time and selected in ids: home.select_key("games", selected)
+	home.profile = friends.nickname
+	home.online = friends.active()
+	var status = note if note != "" else ""
+	if releases.busy: status = releases.info
+	home.status = status
+	get_viewport().gui_release_focus()
+	if details and vault.installed.has(selected):
+		var d = vault.installed[selected]
+		panel(0, 0, 1280, 800, Color(0, 0, 0, 0.6), 0)
+		panel(223, 146, 834, 510, Color(0.09, 0.11, 0.15, 0.97), 24)
 		label(266, 176, 734, 64, d.title + "   /   Controls", 31, TEXT, true)
 		label(266, 244, 740, 192, d.controls, 21, TEXT, false, true)
 		label(266, 439, 734, 89, "Press F10, hold Options / Start or tap Library to return. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
-# Moving along the game row changes the selection, like a console home screen.
-func tile_focused(id):
-	if id == selected or playing: return
-	tile_focus = true
+func home_options(cat_key, item_key):
+	if cat_key != "games" or not vault.installed.has(item_key): return []
+	var favorites = wifi.config.get_value("display", "favorites", [])
+	var list = [["play", "Play"]]
+	if item_key in ["ringside", "ringside_i"]: list.append(["netplay", "Netplay"])
+	list.append(["controls", "Controls"])
+	list.append(["favorite", "Remove from favorites" if item_key in favorites else "Add to favorites"])
+	list.append(["updates", "Updates and version"])
+	return list
+
+func home_activate(cat_key, item_key):
+	match cat_key:
+		"games":
+			pick(item_key)
+			launch()
+		"netplay":
+			if selected not in ["ringside", "ringside_i"]:
+				for id in ["ringside", "ringside_i"]:
+					if vault.installed.has(id): pick(id)
+			change(4)
+		"updates": change(1)
+		"friends": change(3)
+		"wifi": change(2)
+		"settings": toggle_low()
+
+func home_option(cat_key, item_key, option):
+	if cat_key == "games": pick(item_key)
+	match option:
+		"play": launch()
+		"netplay":
+			home_activate("netplay", "page")
+		"controls": show_info()
+		"favorite": favorite()
+		"updates": change(1)
+		"check": releases.check()
+		"restart": releases.restart()
+		"graphics": toggle_low()
+
+# Highlighting a game on the home screen makes it the selected game.
+func pick(id):
+	if not vault.installed.has(id): return
 	selected = id
 	wifi.config.set_value("display", "last", id)
-	call_deferred("refresh")
-
-func tile_pressed(id):
-	if id == selected: launch()
-	else: select(id)
+	wifi.config.save("user://wifi.cfg")
 
 func show_info():
 	details = not details
@@ -506,11 +472,11 @@ func updates():
 	focus_target.disabled = releases.busy or releases.restart_ready
 	panel(45, 177, 1190, 148, PANEL, 9)
 	image_at(ICON, 66, 198, 56, 56)
-	label(142, 193, 670, 42, "Playdeck   ·   " + system_name() + "   ·   v" + releases.installed, 23, TEXT, true)
+	label(142, 193, 670, 42, "CR8V Games   ·   " + system_name() + "   ·   v" + releases.installed, 23, TEXT, true)
 	label(143, 231, 760, 34, "GitHub   /   " + releases.REPO + "   /   Signed updates", 16, MUTED)
 	progress_label = label(73, 268, 1127, 42, releases.info, 17, MINT)
 	if releases.restart_ready:
-		focus_target = button(930, 201, 279, 58, "Restart Playdeck", releases.restart, true)
+		focus_target = button(930, 201, 279, 58, "Restart CR8V Games", releases.restart, true)
 	elif releases.latest != "":
 		var word = "Install" if OS.get_name() in ["Android", "Linux"] else "Download"
 		button(930, 201, 279, 58, word + " v" + releases.latest, releases.download_launcher, true).disabled = releases.busy
@@ -611,7 +577,7 @@ func room_page():
 			badge(654, 264, "YOUR ROOM CODE")
 			heading(650, 312, 551, 81, formatted_code(), 53)
 			button(652, 407, 547, 55, "Copy code", copy_room)
-			label(653, 479, 530, 91, "Your friend opens " + match_game.title + " in Playdeck, selects " + direct + " and enters this code. Expires in five minutes.", 18, MUTED, false, true)
+			label(653, 479, 530, 91, "Your friend opens " + match_game.title + " in CR8V Games, selects " + direct + " and enters this code. Expires in five minutes.", 18, MUTED, false, true)
 		else:
 			heading(653, 299, 547, 73, "CONNECTING…", 40)
 			label(653, 388, 531, 107, "Keep this screen open while both devices establish a direct connection.", 19, MUTED, false, true)
@@ -696,7 +662,7 @@ func friends_page():
 		label(650, 280, 523, 55, "Waiting for " + friends.outgoing.ip + "…", 18, MUTED)
 		focus_target = button(650, 341, 233, 51, "Cancel request", friends.cancel)
 	else:
-		label(650, 281, 545, 37, "Enter the code from your friend’s Playdeck.", 17, MUTED)
+		label(650, 281, 545, 37, "Enter the code from your friend’s CR8V Games.", 17, MUTED)
 		code_edit = edit(650, 327, 316, "192.168.1.8-123456", code_draft, 22)
 		code_edit.text_submitted.connect(send_request)
 		var send = button(982, 328, 223, 62, "Send request", send_request, true)
@@ -776,10 +742,10 @@ func edit(x, y, w, placeholder, value, limit = 15):
 	e.text = value
 	if w < 200: e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	e.add_theme_font_size_override("font_size", 24)
-	e.add_theme_stylebox_override("normal", box(Color.WHITE, 14, LINE, 2))
-	e.add_theme_stylebox_override("focus", box(Color.WHITE, 14, MINT, 3))
+	e.add_theme_stylebox_override("normal", box(Color(0, 0, 0, 0.35), 14, LINE, 2))
+	e.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0.45), 14, Color.WHITE, 3))
 	e.add_theme_color_override("font_color", TEXT)
-	e.add_theme_color_override("font_placeholder_color", Color("9aabb6"))
+	e.add_theme_color_override("font_placeholder_color", Color("6f7c8c"))
 	e.add_theme_color_override("caret_color", MINT)
 	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui.add_child(e)
@@ -809,7 +775,7 @@ func network():
 	label(991, 493, 202, 66, wifi.host_code if live else "– – – – – –", 27, TEXT, true)
 	button(678, 603, 235, 63, "Stop sharing" if live else "Start sharing", wifi.share.bind(addr))
 	if not live and list.size() > 1: button(930, 603, 268, 63, "Switch address", switch_ip)
-	label(679, 682, 520, 50, "Keep the host awake and Playdeck open.", 17, MUTED)
+	label(679, 682, 520, 50, "Keep the host awake and CR8V Games open.", 17, MUTED)
 
 func switch_ip():
 	host_index += 1
@@ -848,7 +814,8 @@ func set_inbox(path: String):
 	wifi.notice("Watching for signed updates in " + path if path != "" else "Folder watching stopped.")
 
 func _process(_dt):
-	if is_instance_valid(clock_label): clock_label.text = Time.get_time_string_from_system().left(5)
+	if is_instance_valid(clock_label): clock_label.text = home.clock_text()
+	sync_home()
 	if not playing and releases.busy and is_instance_valid(progress_label):
 		var size = releases.client.get_body_size()
 		if size > 0 and releases.stage != "feed":
@@ -874,7 +841,7 @@ func browse():
 	picker = FileDialog.new()
 	picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	picker.access = FileDialog.ACCESS_FILESYSTEM
-	picker.add_filter("*.deck", "Playdeck game")
+	picker.add_filter("*.deck", "CR8V Games game")
 	picker.use_native_dialog = true
 	add_child(picker)
 	picker.file_selected.connect(func (f): dropped([f]))
@@ -982,3 +949,14 @@ func finish_game():
 	Engine.max_fps = 30
 	ui.show()
 	refresh()
+
+# Keeps the selected game, background art and download progress in step
+# with the highlighted home tile.
+func sync_home():
+	if tab != 0 or playing: return
+	var tile = home.current()
+	var on_game = tile.get("cat", "") == "games" and vault.installed.has(tile.get("key", ""))
+	if on_game and tile.key != selected: selected = tile.key
+	backdrop.art = ART.get(selected, ICON) if on_game else null
+	if releases.busy and releases.client and releases.client.get_body_size() > 0 and releases.stage != "feed":
+		home.status = releases.info + "    " + str(int(100.0 * releases.client.get_downloaded_bytes() / releases.client.get_body_size())) + "%"

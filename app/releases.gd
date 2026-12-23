@@ -92,7 +92,7 @@ func fetch(kind: String, url: String, limit: int, file := ""):
 	if client.request(url, ["User-Agent: Playdeck/" + installed]) != OK:
 		busy = false
 		stage = ""
-		info = "No connection. Playdeck will try again later."
+		info = "No connection. CR8V Games will try again later."
 
 func done(result: int, status: int, _headers, body: PackedByteArray):
 	busy = false
@@ -103,7 +103,7 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 		changed.emit()
 		return
 	if result != HTTPRequest.RESULT_SUCCESS or status != 200:
-		info = "No connection. Playdeck will try again later." if kind == "feed" else "Download interrupted. It will retry on the next check."
+		info = "No connection. CR8V Games will try again later." if kind == "feed" else "Download interrupted. It will retry on the next check."
 		changed.emit()
 		return
 	match kind:
@@ -140,7 +140,7 @@ func read_feed(text: String) -> bool:
 		latest = entry.version
 	var parts = []
 	if offers.size(): parts.append(str(offers.size()) + (" game update" if offers.size() == 1 else " game updates"))
-	if latest != "": parts.append("Playdeck " + latest)
+	if latest != "": parts.append("CR8V Games " + latest)
 	info = "Everything is up to date." if parts.is_empty() else "Available:   " + "   •   ".join(parts)
 	return true
 
@@ -186,7 +186,7 @@ func got_game(body: PackedByteArray):
 func download_launcher():
 	if busy or launcher.is_empty() or get_parent().playing or restart_ready: return
 	var name = FILES[platform]
-	info = "Downloading Playdeck " + launcher.version + "…"
+	info = "Downloading CR8V Games " + launcher.version + "…"
 	fetch("launcher", downloads + "v" + launcher.version + "/" + name, int(launcher.files[platform].size) + 1, "user://download/" + name)
 	changed.emit()
 
@@ -199,7 +199,7 @@ func got_launcher():
 	if f: f.close()
 	if not ok or FileAccess.get_sha256(path) != expected.sha256:
 		DirAccess.remove_absolute(path)
-		info = "The Playdeck download did not match its signature and was discarded."
+		info = "The CR8V Games download did not match its signature and was discarded."
 		return
 	match platform:
 		"Android":
@@ -208,11 +208,11 @@ func got_launcher():
 		"Linux":
 			if replace_linux(path):
 				restart_ready = true
-				info = "Playdeck " + launcher.version + " is installed. Restart to use it."
-			else: info = "Could not replace the Playdeck file. Download it from the update page instead."
+				info = "CR8V Games " + launcher.version + " is installed. Restart to use it."
+			else: info = "Could not replace the CR8V Games file. Download it from the update page instead."
 		_:
 			browse()
-			info = "Install the downloaded Playdeck over this one."
+			info = "Install the downloaded CR8V Games over this one."
 
 
 
@@ -235,7 +235,7 @@ func restart():
 	if OS.create_process(restart_path, []) > 0:
 		get_tree().quit()
 	else:
-		info = "Close Playdeck and open the updated executable to finish."
+		info = "Close CR8V Games and open the updated executable to finish."
 		changed.emit()
 
 func browse():
