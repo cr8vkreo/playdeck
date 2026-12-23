@@ -1,5 +1,34 @@
 # Ringside release notes
 
+## 0.9.16 (build 52)
+
+- Twenty-two fighters, twenty-two edges. Each one does something nobody else does, and each has an answer:
+  - **Brass, Second wind.** Badly hurt, all the breath comes back, once a fight. Make it come early.
+  - **Fuse, Short fuse.** Clean shots taken make the next ones harder. Land one, step out.
+  - **Kite, Wet dock.** Fast and hard off a step. Sore ribs take it away.
+  - **Ox, Rib work.** Body shots take the breath. A miss down there is slow to fix.
+  - **Vesper, Patience.** The longer the wait, the harder the first one. Any contact starts it again.
+  - **Switch, Last word.** Three different punches make the next one big. Block one.
+  - **Crown, Champion's heart.** Back from a stun sooner than anybody. Finish at once.
+  - **Banks, Shoulder roll.** A blocked head shot is answered fast. Go to the body.
+  - **Zip, Storm.** Fifteen quick seconds at the start of a round, slow hands after it.
+  - **Slate, Step inside.** Walks through jabs. Hooks stop him.
+  - **Ghost, Blind side.** A slipped punch leaves you open for longer. Show one, then go low.
+  - **Relay, Deep lungs.** Punches that land cost much less. Make them miss.
+  - **Jinx, The bait.** Every wild miss is a counter. Never reach.
+  - **Anvil, Timber.** Power goes through gloves. Slip it.
+  - **Ace, Ring general.** Better in the middle. Push him off it.
+  - **Dynamo, Warm up.** Better every minute. A knockdown cools it down.
+  - **Darius, Untouchable.** Never tired. The ribs are the soft spot.
+  - **Sharkiesha, Showtime.** A finished taunt is a big punch. Hit her while she talks.
+  - **Nova, Long memory.** The same punch twice hardly hurts. Mix it up.
+  - **Twostep, Off beat.** Early after a feint. Answer the show with a jab.
+  - **Harbor, Heavy cargo.** Hard to move, sends you far. Stay off the ropes.
+  - **Marisol, No way out.** Harder with you near the ropes. Go sideways.
+- Fighters you make get an edge from their fight plan.
+- The select page says what it does and how to beat it. In the ring a light over the health bar shows when it is on, and between rounds your corner tells you the answer.
+- Both players need the same version online.
+
 ## 0.9.15 (build 51)
 
 - New sound for the whole fight. A punch is one full hit now, skin, bone and weight together, and not a few thin sounds on top of each other. Jabs, crosses, heavy shots, body shots and blocks have six takes each, and the same one never plays twice in a row.

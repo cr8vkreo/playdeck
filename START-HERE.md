@@ -42,6 +42,10 @@ Connections go directly between you, encrypted. Everybody in a party may see you
 
 A game says in game.json how many it takes: `"seats": {"least": 2, "most": 10, "watch": false}`. If the whole party fits, everybody plays. Its root script gets the room through `online(room)` and opens its online pages in `lobby()`. app/crowd.gd describes the room for games of more than two, app/duel.gd the one for two.
 
+### The case turns over
+
+Stay on a game and its case turns to the back, with the game being played on it. The films are `app/play_one.ogv` and `app/play_two.ogv` (528 x 336, Theora, no sound, a few seconds), the words beside them are in `app/flipside.gd`. A game without a film simply does not turn.
+
 ### Quick play and lobbies (beta)
 
 In Ringside II everything is under **ONLINE** in the main menu, without leaving the game:

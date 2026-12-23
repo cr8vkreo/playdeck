@@ -17,6 +17,11 @@ that of a plain starter. Power, speed, chin and stamina come from the
 `full`, `home`, `style`, `bio`, `words` (said after a win), `facts` and
 `record` (wins, losses, knockouts) are optional.
 
+`edge` is what only they can do: one of the names in `edges.gd`, for example
+`"edge":"LONG MEMORY"`. Without it they get the one of their `FIGHT PLAN`. A new
+edge is a row in `LIST` there, what it does in `step`, `swing` or `landed`, and
+a test in `check_edges.gd`. Always write down how to beat it.
+
 `bash tests/ringside.sh check_roster` names every row it cannot read.
 
 **On one device.** The player makes them: MAKE A FIGHTER in the menu, or

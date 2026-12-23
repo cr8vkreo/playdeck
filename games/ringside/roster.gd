@@ -10,6 +10,7 @@ extends RefCounted
 # purpose: style and footwork decide fights, not stat gaps.
 const C = preload("circuit.gd")
 const W = preload("wardrobe.gd")
+const Edges = preload("edges.gd")
 const DARIUS := 16
 const SHARKIESHA := 17
 # 18 and 19 are the first two fighters made in the locker room, the others
@@ -77,7 +78,7 @@ const WORDS := [
 static func card(index:int) -> Dictionary:
 	if index<CUSTOM:
 		return {name=NAMES[index],full=FULL[index],style=STYLE[index],home=HOME[index],ink=INK[index],pips=PIPS[index],power=POWER[index],speed=SPEED[index],
-			chin=CHIN[index],engine=ENGINE[index],guard=GUARD[index],reflex=REFLEX[index],pose=POSE[index],bio=BIO[index],words=WORDS[index],house=HOUSE[index],gift=GIFT[index],soft=SOFT[index],look=wear(index)}
+			chin=CHIN[index],engine=ENGINE[index],guard=GUARD[index],reflex=REFLEX[index],pose=POSE[index],bio=BIO[index],words=WORDS[index],house=HOUSE[index],gift=GIFT[index],soft=SOFT[index],edge=Edges.of(index),look=wear(index)}
 	var who:Dictionary=custom(index)
 	var look:Array=who.look
 	var row:Dictionary=file_of(index)
@@ -91,12 +92,11 @@ static func card(index:int) -> Dictionary:
 	if ink.get_luminance()<0.12: ink=Color(W.COLORS[look[W.TRIM]])
 	var plan_name:String=W.word(W.PLAN,look[W.PLAN]).capitalize().replace("All Rounder","All-rounder")
 	return {name=who.name,full=row.get("full","YOUR FIGHTER" if mine(index) else "ONLINE FIGHTER"),style=row.get("style",plan_name),home=row.get("home",W.word(W.HOME,look[W.HOME])),ink=ink.to_html(false),pips=plan[0],power=plan[1],speed=plan[2],
-		chin=plan[3],engine=plan[4],guard=look[W.GUARD],reflex=plan[5],pose=look[W.POSE],bio=row.get("bio",PLAN_BIO[look[W.PLAN]]),words=row.get("words","Remember the name."),house=look[W.HOME],gift=look[W.BEST]-1,soft=look[W.SOFT],look=look}
+		chin=plan[3],engine=plan[4],guard=look[W.GUARD],reflex=plan[5],pose=look[W.POSE],bio=row.get("bio",PLAN_BIO[look[W.PLAN]]),words=row.get("words","Remember the name."),house=look[W.HOME],gift=look[W.BEST]-1,soft=look[W.SOFT],edge=Edges.of(index,look[W.PLAN],row.get("edge","")),look=look}
 
 # Best punch and soft spot, for the select page.
 static func known_for(data:Dictionary) -> String:
 	var out:=[]
-	if data.name==NAMES[DARIUS]: out.append("NEVER TIRED")
 	if data.gift>=0: out.append(["SHARP STRAIGHTS","HEAVY HOOKS","NASTY UPPERCUTS"][data.gift])
 	out.append(["SOFT CHIN","SOFT TEMPLES","SOFT RIBS"][data.soft])
 	return "   /   ".join(out)
@@ -250,7 +250,7 @@ static func take(row) -> bool:
 	for word in read[1]: problems.append("%s: %s"%[called,word])
 	if read[0].is_empty(): return false
 	var out:={name=called,look=read[0]}
-	for key in ["full","style","home","bio","words"]:
+	for key in ["full","style","home","bio","words","edge"]:
 		if row.get(key) is String and row[key]!="": out[key]=row[key].left(200)
 	var facts=row.get("facts")
 	out.facts=facts.filter(func(f): return f is String and f!="") if facts is Array else []
@@ -321,6 +321,7 @@ static func apply(f,index:int):
 	f.reflex=c.reflex
 	f.pose_id=c.pose
 	f.gift=c.gift
+	f.edge=c.edge
 	f.soft=c.soft
 	f.tireless=index==DARIUS
 	size_up(f,index)
@@ -335,6 +336,7 @@ static func neutral(f):
 	f.reflex=REFLEX[0]
 	f.pose_id=0
 	f.gift=-1
+	f.edge=-1
 	f.soft=0
 	f.tireless=false
 	f.tall=1.0

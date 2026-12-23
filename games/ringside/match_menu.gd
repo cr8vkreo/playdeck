@@ -2,6 +2,7 @@ extends Control
 # Every page outside the fight. State and input first, drawing after it.
 # While a page is drawn it lists what can be clicked or tapped in `spots`.
 const E=preload("edition.gd")
+const Edges=preload("edges.gd")
 const U=preload("ui.gd")
 const C=preload("circuit.gd")
 const R=preload("roster.gd")
@@ -940,10 +941,14 @@ func fighter_side(side:int,k:float):
 	var tale:=R.tale(cursor[side])
 	scene.scenes.tape(self,x,268,tale.tape,k*on,Color(card.ink),w,58)
 	stats(card,x if side==0 else x+w-306,344,on,28)
-	U.text(self,x,470,R.known_for(card),U.fit(R.known_for(card),w,15,U.wide()),Color(GOLD if card.name==R.NAMES[R.DARIUS] else PALE,on),U.wide(),edge,w)
-	# One thing about them, a new one every few seconds.
-	var fact:String=tale.facts[int(Time.get_ticks_msec()/5000)%tale.facts.size()]
-	U.text(self,x,498,fact,U.fit(fact,w,17,U.medium()),Color(1,1,1,0.9*on),U.medium(),edge,w)
+	# What only they can do, and in turn how to beat it, what they are good
+	# at and something about them.
+	var about:Array=Edges.LIST[card.edge]
+	U.text(self,x,472,about[0],22,Color(GOLD,on),U.display(),edge,w)
+	U.text(self,x,472,R.known_for(card),13,Color(PALE,on),U.wide(),HORIZONTAL_ALIGNMENT_RIGHT if side==0 else HORIZONTAL_ALIGNMENT_LEFT,w)
+	var turn:=int(Time.get_ticks_msec()/4500)
+	var said:String=[about[1],"Beat it: "+about[2],tale.facts[(turn/3)%tale.facts.size()]][turn%3]
+	U.text(self,x,498,said,U.fit(said,w,17,U.medium()),Color(1,1,1,0.92*on),U.medium(),edge,w)
 
 func stats(card:Dictionary,x:float,y:float,on:=1.0,gap:=36):
 	for i in 4:
@@ -956,10 +961,11 @@ func bio_side(k:float):
 	U.scrim(self,Rect2(700,0,580,512),Color(NIGHT,0),Color(NIGHT,0.88*k))
 	U.text(self,x,122,"THE FIGHTER",17,GOLD,U.wide())
 	U.paragraph(self,x,160,382,card.bio,23)
-	var tale:=R.tale(cursor[0])
-	for i in tale.facts.size():
+	var about:Array=Edges.LIST[card.edge]
+	for i in 2:
 		U.slab(self,Rect2(x,292+i*28,14,4),GOLD,0.4)
-		U.text(self,x+24,300+i*28,tale.facts[i],U.fit(tale.facts[i],360,17,U.medium()),Color(1,1,1,0.92),U.medium())
+		var said:String=about[0]+": "+about[1] if i==0 else "Beat it: "+about[2]
+		U.text(self,x+24,300+i*28,said,U.fit(said,372,17,U.medium()),Color(1,1,1,0.92),U.medium())
 	var next:int=mini(scene.circuit.cleared,5)
 	U.text(self,x,370,"NEXT OPPONENT" if scene.circuit.cleared<6 else "CITY CHAMPION",17,GOLD,U.wide())
 	U.title(self,x,424,C.NAMES[next],54)

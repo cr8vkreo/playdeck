@@ -5,6 +5,7 @@ const BLUE = Color("1976ee")
 const RED = Color("db2036")
 const Circuit=preload("circuit.gd")
 const Roster=preload("roster.gd")
+const Edges=preload("edges.gd")
 var names:=["BRASS","FUSE"]
 var circuit:=Circuit.new()
 const E=preload("edition.gd")
@@ -354,6 +355,7 @@ func dress(id:int):
 	names=[Roster.card(hero).name,Circuit.NAMES[id]]
 	Roster.apply(a,hero)
 	Roster.neutral(b)
+	b.edge=id+1
 	b.style_id=id+1
 	b.guard_style=Roster.GUARD[id+1]
 	b.reflex=Roster.REFLEX[id+1]
@@ -889,6 +891,7 @@ func next_round():
 		var cut:bool=f.bleeding
 		var tally:int=f.falls
 		var sore:Array=f.sore.map(func(v): return v*0.6)
+		var kept:float=f.edge_long
 		f.reset_state()
 		f.hp=health
 		f.vital=most
@@ -897,6 +900,7 @@ func next_round():
 		f.bleeding=cut
 		f.falls=tally
 		f.sore=sore
+		f.edge_long=kept
 		f.position=Vector3(-0.79 if f==a else 0.79,0,0)
 		f.basis=Basis(Vector3.UP,0.0 if f==a else PI)
 		f.get_child(0).plant(f)
@@ -1214,6 +1218,8 @@ func simulate(x,y):
 	b.step(a,y[0],y[1],y[2])
 	a.track(b)
 	b.track(a)
+	Edges.step(a,b)
+	Edges.step(b,a)
 	if a.tick==0:
 		circuit.thrown[0]+=1
 		if mode in [1,DRILL]: inputs.note(a)

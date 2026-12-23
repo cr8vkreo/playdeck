@@ -2,6 +2,7 @@ extends Node3D
 
 # Local X is forward. Distances are metres, durations are ticks at 60 Hz.
 const E=preload("edition.gd")
+const Edges=preload("edges.gd")
 var style_id:=0
 var grit:=false
 var drops:=0
@@ -99,6 +100,15 @@ var feel:=BOXING
 var work:=0.0
 # The kind of punch they are best at: 0 straights, 1 hooks, 2 uppercuts.
 var gift:=-1
+# What only this fighter has, see edges.gd.
+var edge:=-1
+var heat:=0.0
+var edge_age:=0
+var edge_long:=0.0
+var edge_last:=-1
+var lit:=false
+var hit:=1.0
+var fast:=0
 
 func talent() -> bool:
 	return gift>=0 and (shot()>>1)%3==gift
@@ -146,6 +156,7 @@ func go_down():
 	luck=guard_roll.randf()
 	got_up=0
 	rise=0.0
+	Edges.fell(self)
 	tip=Vector2.ZERO
 	tip_speed=Vector2.ZERO
 	if not bare:
@@ -599,10 +610,10 @@ func effort(punch:int,hard) -> float:
 
 func wind() -> int:
 	if double_jab: return maxi(4,6+fatigue+drag-hand_speed/2)
-	return maxi(4,-ahead-int(talent())+START[shot()] + (2 if E.FIRST and shot()>1 and not linked else 0) + (jab_wind if jabbing() else 0) - (3 if linked else (2 if chained and shot()>1 else 0)) + (2 if step_shot>0 else 0) + (6 if power else 0) + fatigue + drag - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
+	return maxi(4,-ahead-fast-int(talent())+START[shot()] + (2 if E.FIRST and shot()>1 and not linked else 0) + (jab_wind if jabbing() else 0) - (3 if linked else (2 if chained and shot()>1 else 0)) + (2 if step_shot>0 else 0) + (6 if power else 0) + fatigue + drag - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
 
 func recovery() -> int:
-	var duration:int = RECOVERY[kind] + (9 if power else 0) + fatigue
+	var duration:int = RECOVERY[kind] + (9 if power else 0) + fatigue + Edges.late(self)
 	# A connected punch can flow into the opposite hand during retraction.
 	if overextended: return duration + 12
 	var next:bool=not requests.is_empty()
@@ -671,6 +682,7 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	work+=(0.75 if kind==0 else (1.0 if kind==1 else 1.3))+(0.5 if power else 0.0)
 	gas -= effort(kind,power)
 	spent = false
+	Edges.swing(self)
 	tick = 0
 	glove_compression = 0
 	deflected = false
@@ -1108,7 +1120,7 @@ func escaped(foe) -> bool:
 		return false
 	if foe.guard and not foe.protecting(): return false
 	overextended = true
-	foe.opening = OPENING
+	foe.opening = OPENING+(12 if foe.edge==Edges.BLIND else 0)
 	return true
 
 # A clean miss that went by close enough to skim. Gloves in the way, a
@@ -1268,7 +1280,8 @@ func take_hit(other):
 	if other.shot() in [4,5] and not other.body: force*=1.12
 	if other.step_shot>0: force*=1.09
 	if other.rocked>0: force*=WEAK_HIT
-	force*=(1.0+0.17*other.charge)*(1.05 if other.talent() else 1.0)
+	var own:float=other.hit*Edges.taken(self,other)
+	force*=(1.0+0.17*other.charge)*(1.05 if other.talent() else 1.0)*own
 	# Off balance and at full stretch. Now and then it is the one that hurts.
 	if other.wild: force*=0.62+0.38*other.fortune+(0.2 if other.fortune>0.9 else 0.0)
 	impact = clampf(force,0.17,1.32)
@@ -1341,7 +1354,7 @@ func take_hit(other):
 		if other.step_shot>0: damage*=1.10
 		if other.rocked>0: damage*=WEAK_HIT
 		if other.wild: damage*=0.7+0.3*other.fortune
-		damage*=(1.0+0.17*other.charge)*(1.05 if other.talent() else 1.0)
+		damage*=(1.0+0.17*other.charge)*(1.05 if other.talent() else 1.0)*own
 		if leaked:
 			event="THROUGH GUARD"
 			damage*=0.85 if rocked>0 else 0.66
@@ -1373,17 +1386,19 @@ func take_hit(other):
 		if buckled:
 			hp=maxf(hp,1.0)
 			vital=maxf(vital,hp)
-		clear_requests()
-		interrupt_motion()
-		taunt=0
-		bait=0
-		stun = 4+roundi(impact*10) + (5 if other.timed_counter else 0)
-		opening = 0
-		roll_tick = 0
-		evading = false
-		evade_age = 100
-		tick = -1
-		guard = false
+		# Some walk through a jab with their own punch still on its way.
+		if not Edges.walks_through(self,other):
+			clear_requests()
+			interrupt_motion()
+			taunt=0
+			bait=0
+			stun = 4+roundi(impact*10) + (5 if other.timed_counter else 0)
+			opening = 0
+			roll_tick = 0
+			evading = false
+			evade_age = 100
+			tick = -1
+			guard = false
 		reaction_length = 11+roundi(impact*11)
 		twist = side*impact*(0.80 if hook else 0.13)
 		recoil = Vector3(-0.19,0.151 if upper else 0.026,side*(0.225 if hook else 0.03))*impact
@@ -1397,8 +1412,9 @@ func take_hit(other):
 		recoil*=1.35
 		twist*=1.2
 		reaction_length+=6
-		stun+=3
+		if stun>0: stun+=3
 		impulse*=1.16
+	Edges.landed(self,other,blocked,float(last_damage))
 
 # The last hit taken was a big one.
 func heavy() -> bool:
@@ -1419,6 +1435,13 @@ func reset_state():
 	cock=0.0
 	cock_kind=-1
 	cock_age=0
+	heat=0.0
+	edge_age=0
+	edge_long=0.0
+	edge_last=-1
+	lit=false
+	hit=1.0
+	fast=0
 	charge=0.0
 	ahead=0
 	taunt=0

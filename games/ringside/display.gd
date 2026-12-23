@@ -1,6 +1,7 @@
 extends Control
 
 const E=preload("edition.gd")
+const Edges=preload("edges.gd")
 const U=preload("ui.gd")
 const P=preload("portraits.gd")
 var scene
@@ -195,7 +196,7 @@ func draw_low(k:float):
 			draw_rect(Rect2(x,LOW-38,452,34),Color(Color("480c14"),0.93*k))
 			U.text(self,x,LOW-14,"STUNNED     WEAK GUARD" if f.guard else "STUNNED",20,Color(1,1,1,k),U.wide(),HORIZONTAL_ALIGNMENT_CENTER,452)
 			part_bar(x,LOW-8,452,4,float(f.rocked)/f.rock_total,i,Color(hurt,k))
-		elif f.tireless: U.text(self,x+4,LOW-9,"UNLIMITED STAMINA",13,Color(U.GOLD,0.9*k),U.wide(),edge,444)
+		elif f.edge>=0 and not (scene.bare and f.chain>0): edge_lamp(f,i,x,k)
 		U.text(self,x+24,LOW+25,scene.corner_name(i),24,Color(1,1,1,k),U.display(),edge,404)
 		U.text(self,x+24,LOW+24,status(f),16,Color(hurt,k),U.bold(),away,404)
 		var dim:=Color(1,1,1,0.13*k)
@@ -224,6 +225,20 @@ func draw_low(k:float):
 		part_bar(x+24,LOW+54,404,8,f.gas/100.0,i,Color(hurt,k))
 	draw_set_transform(Vector2.ZERO)
 
+# The fighter's edge above the box: dim until it is there, then lit.
+func edge_lamp(f,i:int,x:float,k:float):
+	var said:String=Edges.LIST[f.edge][0]
+	shine[i]=move_toward(shine[i],1.0 if f.lit else 0.0,0.12)
+	var on:float=shine[i]
+	var ink:=Color(1,1,1,0.42).lerp(U.GOLD,on)
+	ink.a*=k
+	var wide:float=U.wide().get_string_size(said,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+	var at:=x+4 if i==0 else x+448-wide
+	if on>0: draw_rect(Rect2(at-8,LOW-25,wide+16,21),Color(U.GOLD,0.16*on*k))
+	U.text(self,at,LOW-9,said,13,ink,U.wide())
+	if f.heat>0.02 and f.heat<1.0: draw_rect(Rect2(at if i==0 else at+wide*(1.0-f.heat),LOW-5,wide*f.heat,2),ink)
+var shine:=[0.0,0.0]
+
 # A small figure beside the box, facing you. It only shows up once something
 # hurts, and glows where it does.
 func sore_body(f,x:float,y:float,k:float):
@@ -251,6 +266,7 @@ func corner_talk(i:int) -> String:
 	var mine:float=me.sore.max()
 	if theirs>=0.3 and theirs>=mine: return "Their %s is hurting. Go back to it."%spot_words(foe.sore.find(theirs))
 	if mine>=0.3: return "They keep finding your %s. Cover it."%spot_words(me.sore.find(mine))
+	if foe.edge>=0 and scene.round_no%2==1: return Edges.LIST[foe.edge][2]
 	return ["Make them swing first.","Show the hook, throw the jab.","Go to the body, the head will follow."][(scene.round_no+i)%3]
 
 func spot_words(n:int) -> String:

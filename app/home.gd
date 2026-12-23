@@ -65,6 +65,14 @@ var hold_time := 0.0
 var pressed_at := Vector2.INF
 var dragging := false
 var t := 0.0
+# A case that stays chosen turns over and shows the game being played.
+const SETTLE := 1.7          # seconds before it turns
+const SHOWN := 26.0          # and how long until it turns back to rest
+var flips := true            # Personalize
+var idle := 0.0
+var flip := 0.0              # 0 the front, 1 the back
+var back: SubViewport
+var back_of := ""
 var cv: CanvasItem = self
 var layer := Control.new()
 
@@ -157,10 +165,51 @@ func enter():
 	zoom = 0.0
 	lively = 4.0
 
+# ---- The other side --------------------------------------------------------
+
+func turn_over(delta: float):
+	var tile := current()
+	var ready := flips and not light and not launching and not waiting and entrance >= 1.0 and tile.get("film") != null and row != -1 and menu.is_empty() and watching() and absf(target - pos) < 0.02
+	idle = idle + delta if ready else 0.0
+	var want := idle > SETTLE and idle < SETTLE + SHOWN
+	var id := str(tile.get("key", ""))
+	if want and back_of != id and flip <= 0.0: open_back(tile, id)
+	flip = move_toward(flip, 1.0 if want and back_of == id else 0.0, delta*(1.7 if want else 3.4))
+	var on := flip > 0.0
+	if back:
+		var mode := SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+		if back.render_target_update_mode != mode:
+			back.render_target_update_mode = mode
+			back.get_child(0).roll(on)
+	if on: lively = maxf(lively, 0.4 if flip < 1.0 else 0.0)
+
+func watching() -> bool:
+	return not get_window() or get_window().has_focus()
+
+func open_back(tile: Dictionary, id: String):
+	if back: back.queue_free()
+	back = SubViewport.new()
+	back.size = Vector2i(540, 750)
+	back.size_2d_override = Vector2i(364, 504)
+	back.size_2d_override_stretch = true
+	back.transparent_bg = true
+	back.disable_3d = true
+	back.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var side = preload("flipside.gd").new(tile, tile.film)
+	side.position = Vector2(2, 2)
+	back.add_child(side)
+	add_child(back)
+	back_of = id
+
+# How far round the case is, eased so it swings and settles.
+func half_turn() -> float:
+	return PI*(flip*flip*(3.0 - 2.0*flip))
+
 # ---- Input -----------------------------------------------------------------
 
 func moved():
 	lively = 4.0
+	idle = 0.0
 	if get_parent().has_method("sound"): get_parent().sound(get_parent().tap)
 
 func move(delta: int):
@@ -350,7 +399,13 @@ func tap(p: Vector2):
 # ---- Motion ----------------------------------------------------------------
 
 func _process(delta: float):
-	if not is_visible_in_tree(): return
+	if not is_visible_in_tree():
+		if back and back.render_target_update_mode != SubViewport.UPDATE_DISABLED:
+			back.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			back.get_child(0).roll(false)
+		flip = 0.0
+		idle = 0.0
+		return
 	delta = minf(delta, 0.05)
 	t += delta
 	lively = maxf(0.0, lively - delta)
@@ -375,6 +430,7 @@ func _process(delta: float):
 		bar_open[i] = lerpf(bar_open[i], 1.0 if (row == -1 and bar_index == i) or hover == i else 0.0, 1.0 - exp(-14.0*delta))
 	menu_open = move_toward(menu_open, 1.0 if not menu.is_empty() else 0.0, delta*6.0)
 	ticker += delta
+	turn_over(delta)
 	if launching:
 		zoom += delta/0.42
 		if zoom >= 1.0:
@@ -444,7 +500,7 @@ func draw_belt():
 			draw_texture_rect(halo, Rect2(c - g/2.0, g), false, Color(1, 1, 1, close*alpha))
 		if not light: draw_case(tiles[posmod(i, count)], c, s, turn, Color(fade, fade, fade, alpha), close, true)
 		draw_case(tiles[posmod(i, count)], c, s, turn, Color(fade, fade, fade, alpha), close)
-		var w := CARD.x*s*cos(turn)
+		var w := CARD.x*s*absf(cos(turn))
 		hits.append([Rect2(c.x - w/2.0, c.y - CARD.y*s/2.0, w, CARD.y*s), "tile", i])
 
 # One case, turned about its vertical axis. Cut into strips so the picture
@@ -452,6 +508,12 @@ func draw_belt():
 func draw_case(tile: Dictionary, c: Vector2, s: float, turn: float, col: Color, close: float, mirror := false):
 	var view = faces.get(tile.get("face", ""))
 	if not view or col.a <= 0.01: return
+	# Only the big one turns, never the small pictures in a list.
+	var behind := false
+	if flip > 0.0 and s > 0.5 and str(tile.get("key", "")) == back_of:
+		turn += half_turn()
+		behind = cos(turn) < 0.0
+		if behind: view = back
 	const CUTS := 14
 	var half := CARD*s/2.0
 	var pts := PackedVector2Array()
@@ -467,21 +529,22 @@ func draw_case(tile: Dictionary, c: Vector2, s: float, turn: float, col: Color, 
 		var a := (u - 0.5)*2.0
 		var p := 1.0/(1.0 + a*half.x*sin(turn)/620.0)
 		var x := c.x + a*half.x*cos(turn)*p
-		var lit := 1.0 - 0.28*absf(sin(turn))*(1.0 - u if turn < 0.0 else u)
+		var lit := 1.0 - 0.28*absf(sin(turn))*(1.0 - u if sin(turn) < 0.0 else u)
+		var v := 1.0 - u if behind else u
 		var tint := Color(col.r*lit, col.g*lit, col.b*lit, col.a)
 		if mirror:
 			var y := c.y + half.y*p + 8.0
 			pts.append(Vector2(x, y))
 			pts.append(Vector2(x, y + half.y*2.0*depth*p))
-			uvs.append(Vector2(u, 1.0))
-			uvs.append(Vector2(u, 1.0 - depth))
+			uvs.append(Vector2(v, 1.0))
+			uvs.append(Vector2(v, 1.0 - depth))
 			cols.append(Color(tint, col.a*0.32))
 			cols.append(Color(tint, 0.0))
 		else:
 			pts.append(Vector2(x, c.y - half.y*p))
 			pts.append(Vector2(x, c.y + half.y*p))
-			uvs.append(Vector2(u, 0.0))
-			uvs.append(Vector2(u, 1.0))
+			uvs.append(Vector2(v, 0.0))
+			uvs.append(Vector2(v, 1.0))
 			cols.append(tint)
 			cols.append(tint)
 			var rim := clampf(minf(u, 1.0 - u)*14.0, 0.0, 1.0)

@@ -17,6 +17,7 @@ var MUTED: Color:
 	get: return Look.muted
 var LINE: Color:
 	get: return Look.line
+const FILMS = {"ringside_i": preload("play_one.ogv"), "ringside": preload("play_two.ogv")}
 const ART = {"ringside_i": preload("cover_one.jpg"), "ringside": preload("cover_two.jpg")}
 const TINTS = {"ringside_i": Color("ff9d2e"), "ringside": Color("ff3fae")}   # the colour of each game
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
@@ -786,7 +787,7 @@ func library():
 		var played = ("%dh %02dm" % [mins / 60, mins % 60]) if mins >= 60 else (("%d min" % mins) if mins else ("< 1 min" if st.plays else "Not played"))
 		var buttons = [["play", "Play"]]
 		if party_games().has(id): buttons.append(["together", "Play with party" if party.live() else "Play with friends"])
-		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else ("update" if pending or id in wifi.config.get_value("display", "fresh", []) else ""),
+		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, base = base, film = FILMS.get(base), cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else ("update" if pending or id in wifi.config.get_value("display", "fresh", []) else ""),
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	if list.is_empty():
 		list.append({cat = "updates", key = "page", title = "No games yet", sub = "Download games or import a .deck file.", icon = "download", buttons = [["open", "Open Updates"]]})
@@ -795,6 +796,7 @@ func library():
 	home.set_tiles(list)
 	if first_time and selected in ids: home.select_key("games", selected)
 	home.profile = friends.nickname
+	home.flips = wifi.config.get_value("look", "flips", true)
 	home.picture = friends.pic
 	home.online = friends.active()
 	var status = note if note != "" else ""
@@ -2008,8 +2010,9 @@ func personalize():
 		if i == 0: focus_target = b
 	if not OS.has_feature("mobile"): button(186, 578, 172, 52, "Your own…", choose_picture).add_theme_font_size_override("font_size", 17)
 	label(66, 640, 352, 58, "Your own picture is made small on this device and only sent to friends you accepted.", 15, MUTED, false, true)
-	button(66, 700, 124, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 16)
-	button(198, 700, 220, 46, "Start-up: " + startup_word(), next_startup).add_theme_font_size_override("font_size", 16)
+	button(62, 700, 104, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 15)
+	button(172, 700, 92, 46, "Flip: " + ("On" if wifi.config.get_value("look", "flips", true) else "Off"), flip_look.bind("flips")).add_theme_font_size_override("font_size", 15)
+	button(270, 700, 156, 46, "Start-up: " + startup_word(), next_startup).add_theme_font_size_override("font_size", 14)
 	# What it looks like.
 	badge(462, 169, "THEME")
 	for i in Look.THEMES.size():

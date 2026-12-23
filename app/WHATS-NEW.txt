@@ -1,1 +1,1 @@
-Lobbies: open one and anybody searching can join, or search and pick one. Together with Quick play and invites that now happens inside Ringside II, under ONLINE. Add a friend from anywhere: a window for their code opens over any game, from the quick bar or the menu on your picture, and works with a controller. The program also starts more reliably on Linux.
+Stay on a game for a moment and its case turns over: the game being played, right on the back of the box. It works in every theme, stays off with Low graphics, and Personalize has a switch for it.
