@@ -54,6 +54,7 @@ func run():
 			await process_frame
 			if lib.game: break
 		check(lib.playing and lib.game!=null,id+" started")
+		check(not lib.home.visible and not lib.backdrop.visible,"launcher does not cover the game")
 		if id=="ringside":
 			lib.game.start_match(0,false)
 			check(lib.game.reduced,"low preset active")
@@ -72,6 +73,18 @@ func run():
 		lib.leave()
 		await process_frame
 		check(not lib.playing and lib.ui.visible,"library restored")
+		check(lib.home.visible and lib.backdrop.visible,"home screen restored")
+	var belt=lib.home
+	belt.select_key("games","ringside")
+	var start=belt.index
+	for i in belt.tiles.size(): belt.move(1)
+	check(belt.index==start and belt.target==start+belt.tiles.size(),"home belt loops")
+	belt.pos=belt.target-1.2
+	belt.vel=0.0
+	belt.settle()
+	check(belt.index==posmod(start-1,belt.tiles.size()),"swipe locks to a case")
+	belt.select_key("games","corner")
+	check(belt.current().key=="corner" and is_equal_approx(belt.pos,belt.target),"home highlights a chosen game")
 	w.pair("127.0.0.1","000000")
 	await wait_feed()
 	check(w.pending.is_empty() and "code" in w.status,"incorrect code denied")

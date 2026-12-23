@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Playdeck"
-config/version="0.5.3"
+config/version="0.5.4"
 config/icon="res://icon.svg"
 run/main_scene="res://Library.tscn"
 config/quit_on_go_back=false
@@ -9,6 +9,7 @@ config/quit_on_go_back=false
 window/size/viewport_width=1280
 window/size/viewport_height=800
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/handheld/orientation=0
 window/energy_saving/keep_screen_on=true
 [rendering]

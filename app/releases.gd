@@ -109,7 +109,7 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 	match kind:
 		"feed":
 			if read_feed(body.get_string_from_utf8()):
-				checked = Time.get_time_string_from_system().left(5)
+				checked = preload("home.gd").clock_text()
 				install_next()
 		"game": got_game(body)
 		"launcher": got_launcher()

@@ -1,13 +1,13 @@
 extends Control
 # Start-up intro, about three seconds: light gathers into the CR8V mark
-# on a dark background, with a soft chord. Any input skips it.
+# on the moving blue background, with a soft chord. Any input skips it.
 signal done
-const TEAL := Color("13bfb2")
 const LENGTH := 3.0
 var t := 0.0
+var told := false
 var font := FontVariation.new()
 var chord := AudioStreamPlayer.new()
-var logo: Texture2D = preload("logo.png")
+var logo: Texture2D = preload("logo_white.png")
 
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -47,34 +47,30 @@ func _input(e):
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float):
-	t += delta
+	t += minf(delta, 0.05)
 	modulate.a = clampf((LENGTH - t)/0.35, 0.0, 1.0)
-	if t >= LENGTH:
+	if t >= LENGTH - 0.35 and not told:
+		told = true
 		done.emit()
-		queue_free()
+	if t >= LENGTH: queue_free()
 	queue_redraw()
 
+# The background itself is the launcher's; the home screen waits off-stage.
 func _draw():
-	var c := Vector2(640, 360)
-	quad_bg()
-	# Light spirals in toward the centre.
+	var c := size/2.0 - Vector2(0, 40)
 	var gather := clampf(t/1.4, 0.0, 1.0)
-	for i in 40:
-		var ang := i*0.157*TAU + t*0.9
-		var r := lerpf(520.0, 6.0, ease(gather, 0.35)) + (i % 5)*8.0*(1.0-gather)
+	for i in 60:
+		var ang := i*0.157*TAU + t*1.3
+		var r := lerpf(size.x*0.6, 0.0, ease(gather, 0.4)) + (i % 5)*14.0*(1.0 - gather)
 		var p := c + Vector2(cos(ang), sin(ang)*0.6)*r
-		draw_circle(p, 2.6, Color(0.7, 0.88, 1.0, 0.6*(1.0-gather*0.7)))
-	# The CR8V mark blooms out of it.
-	var grow := clampf((t-1.1)/0.7, 0.0, 1.0)
+		draw_circle(p, 1.5 + (i % 3), Color(0.85, 0.96, 1.0, 0.75*(1.0 - gather)), true, -1.0, true)
+	var grow := clampf((t - 1.0)/0.7, 0.0, 1.0)
 	if grow > 0.0:
-		for k in 3:
-			draw_circle(c, 150.0*grow - k*34.0, Color(0.6, 0.8, 1.0, 0.04*grow))
-		var w := 250.0*lerpf(0.85, 1.0, ease(grow, 0.4))
+		# A ring of light races outward as the mark lands.
+		draw_circle(c, 90.0 + 700.0*ease(clampf((t - 1.0)/1.1, 0, 1), 0.5), Color(1, 1, 1, 0.35*(1.0 - clampf((t - 1.0)/1.1, 0, 1))), false, 3.0, true)
+		var w := 250.0*lerpf(1.7, 1.0, ease(grow, 0.25)) + 8.0*sin(t*2.0)
 		var h := w*logo.get_height()/logo.get_width()
 		draw_texture_rect(logo, Rect2(c - Vector2(w, h)/2, Vector2(w, h)), false, Color(1, 1, 1, grow))
-	var word := clampf((t-1.7)/0.5, 0.0, 1.0)
+	var word := clampf((t - 1.6)/0.5, 0.0, 1.0)
 	if word > 0.0:
-		draw_string(font, Vector2(0, 540 + (1.0-word)*10.0), "CR8V GAMES", HORIZONTAL_ALIGNMENT_CENTER, 1280, 40, Color(1, 1, 1, word))
-
-func quad_bg():
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, 800), Vector2(0, 800)]), PackedColorArray([Color("10243a"), Color("10243a"), Color("03050a"), Color("03050a")]))
+		draw_string(font, Vector2((1.0 - ease(word, 0.3))*160.0, c.y + 180), "CR8V GAMES", HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(1, 1, 1, word))

@@ -1,40 +1,54 @@
 extends Control
-# Console-style home screen. A row of tiles along the top (games first, then
-# system tiles); the highlighted tile's art fills the screen behind a big
-# title, a Play button and info cards. Left/right moves along the row, down
-# reaches the buttons, confirm opens, Triangle / Y (or Tab) shows options.
+# Side-scrolling home screen. Game cases ride an endless belt: they swing
+# towards the centre in 3D as they pass, titles fly by at a different speed,
+# and nothing ever sits completely still. Swipe, wheel, stick, D-pad and
+# arrow keys all scroll; down reaches the buttons; confirm opens;
+# Triangle / Y (or Tab) shows options. Fills any screen shape.
 # The library fills `tiles` and answers the signals.
 signal activated(cat_key, item_key)
 signal option_chosen(cat_key, item_key, option_key)
 
 const WHITE := Color(1, 1, 1)
-const TILE := 104.0
-const BIG := 156.0
-const GAP := 14.0
-const ROW_Y := 96.0
+const CARD := Vector2(288, 400)
+const REACH := 5
 
-# Each tile: {cat, key, title, sub, cover (Texture2D) or icon (mark id),
-# badge, buttons: [[key, label]], cards: [{title, body, big}]}
+# Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
+# badge, buttons: [[key, label]], news}
 var tiles := []
 var options_for: Callable
 var index := 0
-var row := 0                 # 0 tiles, 1 buttons
+var target := 0              # unwrapped, so the belt can loop for ever
+var pos := 0.0
+var vel := 0.0
+var row := 0                 # 0 cases, 1 buttons
 var button_index := 0
-var fx := 0.0
-var grow := []
 var menu := []
 var menu_row := 0
 var menu_open := 0.0
 var status := ""
 var profile := ""
 var online := false
+var light := false
+var entrance := 0.0          # cases fly in from the right
+var waiting := false         # held back while the start-up intro plays
+var zoom := 0.0              # the chosen case rushes the camera
+var launching := false
+var lively := 4.0            # seconds left at the full frame rate
+var ticker := 0.0
+var row_glow := 0.0
 var font := FontVariation.new()
 var bold := FontVariation.new()
 var display := FontVariation.new()
-var logo: Texture2D = preload("logo.png")
-var logo_white: Texture2D = preload("logo_white.png")
+var logo: Texture2D = preload("logo_white.png")
+var halo := GradientTexture2D.new()
+var faces := {}
 var marks := []
 var hits := []
+var held := {}
+var hold_dir := 0
+var hold_time := 0.0
+var pressed_at := Vector2.INF
+var dragging := false
 var t := 0.0
 var cv: CanvasItem = self
 var layer := Control.new()
@@ -47,6 +61,14 @@ func _ready():
 	bold.variation_embolden = 0.8
 	display.base_font = preload("Display.ttf")
 	display.spacing_glyph = 1
+	halo.gradient = Gradient.new()
+	halo.gradient.colors = PackedColorArray([Color(0.55, 0.85, 1, 0.75), Color(0.3, 0.7, 1, 0.25), Color(0.2, 0.6, 1, 0)])
+	halo.gradient.offsets = PackedFloat32Array([0, 0.5, 1])
+	halo.fill = GradientTexture2D.FILL_RADIAL
+	halo.fill_from = Vector2(0.5, 0.5)
+	halo.fill_to = Vector2(1.0, 0.5)
+	halo.width = 128
+	halo.height = 128
 	layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	layer.mouse_filter = MOUSE_FILTER_IGNORE
 	layer.draw.connect(func ():
@@ -55,110 +77,122 @@ func _ready():
 		cv = self)
 	add_child(layer)
 
+# ---- Tiles -----------------------------------------------------------------
+
 func set_tiles(list: Array):
 	var key = current().get("key", "")
 	var cat = current().get("cat", "")
+	var count = tiles.size()
 	tiles = list
-	var found = -1
+	var found = clampi(index, 0, maxi(0, tiles.size() - 1))
 	for i in tiles.size():
 		if tiles[i].key == key and tiles[i].cat == cat: found = i
-	if found >= 0: index = found
-	index = clampi(index, 0, maxi(0, tiles.size() - 1))
-	grow.resize(tiles.size())
-	for i in grow.size():
-		if grow[i] == null: grow[i] = 1.0 if i == index else 0.0
-	button_index = clampi(button_index, 0, maxi(0, current().get("buttons", []).size()))
-	if menu_open > 0.5 and current().is_empty(): close_menu()
-	queue_redraw()
+	if tiles.size() != count or found != index: jump(found)
+	button_index = clampi(button_index, 0, current().get("buttons", []).size())
+	bake()
+
+func jump(i: int):
+	index = i
+	target = i
+	pos = float(i)
+	vel = 0.0
 
 func select_key(cat: String, key: String):
 	for i in tiles.size():
-		if tiles[i].cat == cat and tiles[i].key == key:
-			index = i
-			fx = float(i)
-			grow.resize(tiles.size())
-			for k in grow.size(): grow[k] = 1.0 if k == i else 0.0
+		if tiles[i].cat == cat and tiles[i].key == key and i != index: jump(i)
 
 func current() -> Dictionary:
 	return tiles[index] if index < tiles.size() else {}
 
+# Draw each case face once; reuse it until its text or art changes.
+func bake():
+	var keep := {}
+	for tile in tiles:
+		var id = str([tile.cat, tile.key, tile.title, tile.get("badge", "")])
+		tile.face = id
+		keep[id] = true
+		if faces.has(id): continue
+		var view := SubViewport.new()
+		view.size = Vector2i(540, 750)
+		view.size_2d_override = Vector2i(364, 504)
+		view.size_2d_override_stretch = true
+		view.transparent_bg = true
+		view.disable_3d = true
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		# A clear margin round the face lets filtering smooth its edges.
+		var face = preload("case.gd").new(tile)
+		face.position = Vector2(2, 2)
+		view.add_child(face)
+		add_child(view)
+		faces[id] = view
+	for id in faces.keys():
+		if keep.has(id): continue
+		faces[id].queue_free()
+		faces.erase(id)
+
+func enter():
+	entrance = 0.0
+	waiting = false
+	launching = false
+	zoom = 0.0
+	lively = 4.0
+
+# ---- Input -----------------------------------------------------------------
+
 func moved():
+	lively = 4.0
 	if get_parent().has_method("sound"): get_parent().sound(get_parent().tap)
-	queue_redraw()
 
 func move(delta: int):
 	if row == 0:
-		var i = clampi(index + delta, 0, tiles.size() - 1)
-		if i == index: return
-		index = i
+		if tiles.size() < 2: return
+		target += delta
+		index = posmod(target, tiles.size())
 		button_index = 0
+		ticker = 0.0
 	else:
-		var count = current().get("buttons", []).size() + 1
-		var b = clampi(button_index + delta, 0, count - 1)
+		var b = clampi(button_index + delta, 0, button_count() - 1)
 		if b == button_index: return
 		button_index = b
 	moved()
 
+func button_count() -> int:
+	return current().get("buttons", []).size() + int(has_options())
+
+func has_options() -> bool:
+	var tile = current()
+	return options_for.is_valid() and not tile.is_empty() and not options_for.call(tile.cat, tile.key).is_empty()
+
 func activate():
 	var tile = current()
-	if tile.is_empty(): return
+	if tile.is_empty() or launching: return
+	# A case with only settings on it hands over to its buttons.
+	if row == 0 and tile.cat == "settings":
+		row = 1
+		moved()
+		return
+	var choice = "open"
 	if row == 1:
 		var buttons = tile.get("buttons", [])
 		if button_index >= buttons.size():
 			open_menu()
 			return
-		var choice = buttons[button_index][0]
-		if choice != "open":
-			option_chosen.emit(tile.cat, tile.key, choice)
-			return
-	activated.emit(tile.cat, tile.key)
+		choice = buttons[button_index][0]
+	if tile.cat == "games" and choice in ["open", "play"]:
+		launching = true
+		lively = 4.0
+	elif choice == "open": activated.emit(tile.cat, tile.key)
+	else: option_chosen.emit(tile.cat, tile.key, choice)
 
 func open_menu():
-	var tile = current()
-	if tile.is_empty() or not options_for.is_valid(): return
-	menu = options_for.call(tile.cat, tile.key)
-	if menu.is_empty(): return
+	if not has_options(): return
+	menu = options_for.call(current().cat, current().key)
 	menu_row = 0
-	menu_open = max(menu_open, 0.01)
+	menu_open = maxf(menu_open, 0.01)
 	moved()
 
 func close_menu():
 	menu = []
-	queue_redraw()
-
-# Returns true when the event was used.
-func handle(e: InputEvent) -> bool:
-	if not e.is_pressed(): return false
-	var key = e.keycode if e is InputEventKey else -1
-	var pad_button = e.button_index if e is InputEventJoypadButton else -1
-	var options = pad_button == JOY_BUTTON_Y or key == KEY_TAB
-	if not menu.is_empty():
-		if e.is_action_pressed("ui_up", true): menu_row = posmod(menu_row - 1, menu.size()); moved()
-		elif e.is_action_pressed("ui_down", true): menu_row = posmod(menu_row + 1, menu.size()); moved()
-		elif e.is_action_pressed("ui_accept"): choose(menu_row)
-		elif e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_left") or options: close_menu()
-		else: return false
-		return true
-	if e.is_action_pressed("ui_left", true): move(-1)
-	elif e.is_action_pressed("ui_right", true): move(1)
-	elif e.is_action_pressed("ui_down", true):
-		if row == 0 and not current().is_empty():
-			row = 1
-			button_index = 0
-			moved()
-	elif e.is_action_pressed("ui_up", true):
-		if row == 1:
-			row = 0
-			moved()
-	elif e.is_action_pressed("ui_cancel"):
-		if row == 1:
-			row = 0
-			moved()
-		else: return false
-	elif e.is_action_pressed("ui_accept"): activate()
-	elif options: open_menu()
-	else: return false
-	return true
 
 func choose(i: int):
 	var choice = menu[i][0]
@@ -166,51 +200,139 @@ func choose(i: int):
 	close_menu()
 	option_chosen.emit(tile.cat, tile.key, choice)
 
+# A stick reports many events while it is pushed; count the push once.
+func pushed(e: InputEvent, action: String, echo := false) -> bool:
+	if not e.is_action_pressed(action, echo): return false
+	if e is InputEventJoypadMotion:
+		if held.has(action): return false
+		held[action] = true
+	return true
+
+# Returns true when the event was used.
+func handle(e: InputEvent) -> bool:
+	if launching or waiting: return true
+	if not e.is_pressed() and not e is InputEventJoypadMotion: return false
+	var options = (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_Y) or (e is InputEventKey and e.keycode == KEY_TAB)
+	if not menu.is_empty():
+		if pushed(e, "ui_up", true): menu_row = posmod(menu_row - 1, menu.size()); moved()
+		elif pushed(e, "ui_down", true): menu_row = posmod(menu_row + 1, menu.size()); moved()
+		elif e.is_action_pressed("ui_accept"): choose(menu_row)
+		elif e.is_action_pressed("ui_cancel") or pushed(e, "ui_left") or options: close_menu()
+		else: return false
+		return true
+	if pushed(e, "ui_left"): hold(-1)
+	elif pushed(e, "ui_right"): hold(1)
+	elif pushed(e, "ui_down"):
+		if row == 0 and button_count() > 0:
+			row = 1
+			button_index = 0
+			moved()
+	elif pushed(e, "ui_up") or (row == 1 and e.is_action_pressed("ui_cancel")):
+		if row == 1:
+			row = 0
+			moved()
+	elif e.is_action_pressed("ui_accept"): activate()
+	elif options: open_menu()
+	else: return false
+	return true
+
+func hold(dir: int):
+	move(dir)
+	hold_dir = dir
+	hold_time = 0.38
+
 func _gui_input(e):
-	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
+	if launching or waiting: return
+	if e is InputEventMouseButton:
+		lively = 4.0
+		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT]: row = 0; move(-1)
+		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT]: row = 0; move(1)
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed: pressed_at = e.position
+			else:
+				if dragging: settle()
+				elif pressed_at != Vector2.INF: tap(e.position)
+				pressed_at = Vector2.INF
+				dragging = false
+		accept_event()
+	elif e is InputEventMouseMotion and pressed_at != Vector2.INF and menu.is_empty() and tiles.size() > 1:
+		if not dragging and absf(e.position.x - pressed_at.x) > 14: dragging = true
+		if dragging:
+			lively = 4.0
+			row = 0
+			pos -= e.relative.x/260.0
+			vel = lerpf(vel, -e.velocity.x/260.0, 0.5)
+
+# Let go of a swipe: carry on in the same direction, then lock to a case.
+func settle():
+	target = roundi(pos + clampf(vel*0.16, -3.0, 3.0))
+	var was = index
+	index = posmod(target, tiles.size())
+	button_index = 0
+	ticker = 0.0
+	if index != was: moved()
+
+func tap(p: Vector2):
 	for i in range(hits.size() - 1, -1, -1):
 		var h = hits[i]
-		if not h[0].has_point(e.position): continue
+		if not h[0].has_point(p): continue
 		match h[1]:
 			"tile":
 				row = 0
-				if h[2] == index: activate()
-				else:
-					index = h[2]
-					button_index = 0
-					moved()
+				if h[2] == target: activate()
+				else: move(h[2] - target)
 			"button":
 				row = 1
 				button_index = h[2]
 				activate()
-			"menu":
-				choose(h[2])
-			"top":
-				activated.emit(h[2], "page")
-		accept_event()
+			"menu": choose(h[2])
+			"top": activated.emit(h[2], "page")
 		return
-	if not menu.is_empty():
-		close_menu()
-		accept_event()
+	if not menu.is_empty(): close_menu()
+
+# ---- Motion ----------------------------------------------------------------
 
 func _process(delta: float):
 	if not is_visible_in_tree(): return
+	delta = minf(delta, 0.05)
 	t += delta
-	var k = 1.0 - pow(0.0002, delta)
-	fx = lerpf(fx, float(index), k)
-	for i in grow.size():
-		grow[i] = lerpf(grow[i], 1.0 if i == index and row == 0 else (0.72 if i == index else 0.0), k)
-	menu_open = move_toward(menu_open, 1.0 if not menu.is_empty() else 0.0, delta * 6.0)
+	lively = maxf(0.0, lively - delta)
+	for action in held.keys():
+		if not Input.is_action_pressed(action): held.erase(action)
+	if hold_dir != 0:
+		if menu.is_empty() and Input.is_action_pressed("ui_right" if hold_dir > 0 else "ui_left"):
+			hold_time -= delta
+			if hold_time <= 0.0:
+				move(hold_dir)
+				hold_time = 0.13
+		else: hold_dir = 0
+	# A spring pulls the belt to the chosen case, with a slight overshoot.
+	if not dragging:
+		var steps := 4
+		for i in steps:
+			vel += ((target - pos)*120.0 - vel*17.0)*delta/steps
+			pos += vel*delta/steps
+	if not waiting: entrance = minf(1.0, entrance + delta/0.9)
+	row_glow = move_toward(row_glow, float(row), delta*6.0)
+	menu_open = move_toward(menu_open, 1.0 if not menu.is_empty() else 0.0, delta*6.0)
+	ticker += delta
+	if launching:
+		zoom += delta/0.42
+		if zoom >= 1.0:
+			var tile = current()
+			enter()
+			activated.emit(tile.cat, tile.key)
 	queue_redraw()
 	layer.queue_redraw()
 	if layer.get_index() != get_child_count() - 1: move_child(layer, -1)
 
-# Mark icons are child nodes; reuse a small pool each frame.
+# ---- Drawing ---------------------------------------------------------------
+
 func icon(id: String, r: Rect2, col: Color, n: int) -> int:
 	while marks.size() <= n:
-		var m = preload("mark.gd").new("games", WHITE)
-		add_child(m)
-		marks.append(m)
+		var fresh = preload("mark.gd").new("games", WHITE)
+		add_child(fresh)
+		marks.append(fresh)
 	var m = marks[n]
 	m.symbol = id
 	m.position = r.position
@@ -222,202 +344,219 @@ func icon(id: String, r: Rect2, col: Color, n: int) -> int:
 
 func _draw():
 	hits.clear()
-	var n = 0
-	n = draw_top(n)
-	if tiles.is_empty():
-		for i in range(n, marks.size()): marks[i].visible = false
-		return
-	# Tile row: the highlighted tile sits near the left and grows.
-	var x = 64.0 - (fx - floorf(fx)) * (TILE + GAP)
-	var first = int(floorf(fx))
-	for i in range(maxi(0, first - 1), tiles.size()):
-		var g: float = grow[i] if i < grow.size() else 0.0
-		var s = lerpf(TILE, BIG, g)
-		var px = x + (i - first) * (TILE + GAP) + extra_before(i, first)
-		if px > 1290: break
-		if px + s < -20: continue
-		var r = Rect2(px, ROW_Y + (BIG - s) * 0.18, s, s)
-		n = draw_tile(tiles[i], r, i == index, g, n)
-		hits.append([r, "tile", i])
-	n = draw_hero(n)
+	var n = draw_top()
 	for i in range(n, marks.size()): marks[i].visible = false
+	if tiles.is_empty(): return
+	draw_belt()
+	draw_titles()
+	draw_buttons()
+	draw_ticker()
 
-func extra_before(i: int, first: int) -> float:
-	var e = 0.0
-	for j in range(first, i):
-		if j < grow.size(): e += (BIG - TILE) * grow[j]
-	return e
+func draw_belt():
+	var count := tiles.size()
+	var near := roundi(pos)
+	var reach := mini(REACH, maxi(0, (count - 1)/2)) if count > 2 else count - 1
+	var order := []
+	for i in range(near - reach, near + reach + 1):
+		if count < 3 and (i < 0 or i >= count): continue
+		order.append(i)
+	order.sort_custom(func (a, b): return absf(a - pos) > absf(b - pos))
+	var come := 1.0 - pow(1.0 - entrance, 3.0)
+	for i in order:
+		var d := float(i) - pos
+		var away := absf(d)
+		var close := 1.0 - clampf(away, 0.0, 1.0)
+		var c := Vector2(size.x/2.0, size.y*0.355)
+		c.x += signf(d)*(262.0*minf(away, 1.0) + 208.0*maxf(away - 1.0, 0.0))
+		c.x += (1.0 - come)*(size.x*0.75 + (d + reach)*170.0)
+		c.y += sin(t*1.25 + i*1.3)*(5.0 + 3.0*close) + 14.0*(1.0 - close)
+		var s := lerpf(0.72, 1.0, close*close*(3.0 - 2.0*close))*(1.0 - 0.04*row_glow*close)
+		var turn := -clampf(d, -1.0, 1.0)*0.72 + sin(t*0.85 + i)*0.09*(0.4 + close) + clampf(vel*0.035, -0.35, 0.35)
+		var alpha := clampf(reach + 0.6 - away, 0.0, 1.0)*come
+		var fade := lerpf(0.62, 1.0, close)
+		if launching:
+			if i == target:
+				s *= 1.0 + 1.6*zoom*zoom
+				turn *= 1.0 - zoom
+				alpha *= 1.0 - clampf((zoom - 0.6)/0.4, 0.0, 1.0)*0.6
+			else: alpha *= 1.0 - zoom
+		if close > 0.02:
+			var g := CARD*s*(1.75 + 0.07*sin(t*2.1))
+			draw_texture_rect(halo, Rect2(c - g/2.0, g), false, Color(1, 1, 1, close*alpha))
+		if not light: draw_case(tiles[posmod(i, count)], c, s, turn, Color(fade, fade, fade, alpha), close, true)
+		draw_case(tiles[posmod(i, count)], c, s, turn, Color(fade, fade, fade, alpha), close)
+		var w := CARD.x*s*cos(turn)
+		hits.append([Rect2(c.x - w/2.0, c.y - CARD.y*s/2.0, w, CARD.y*s), "tile", i])
+
+# One case, turned about its vertical axis. Cut into strips so the picture
+# keeps correct perspective without a 3D scene. `mirror` draws the reflection.
+func draw_case(tile: Dictionary, c: Vector2, s: float, turn: float, col: Color, close: float, mirror := false):
+	var view = faces.get(tile.get("face", ""))
+	if not view or col.a <= 0.01: return
+	const CUTS := 14
+	var half := CARD*s/2.0
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	var shine := PackedColorArray()
+	var glint := PackedVector2Array()
+	var ids := PackedInt32Array()
+	var depth := lerpf(0.23, 0.09, close)
+	var sweep := fposmod(t*0.32, 1.9) - 0.4
+	for k in CUTS + 1:
+		var u := float(k)/CUTS
+		var a := (u - 0.5)*2.0
+		var p := 1.0/(1.0 + a*half.x*sin(turn)/620.0)
+		var x := c.x + a*half.x*cos(turn)*p
+		var lit := 1.0 - 0.28*absf(sin(turn))*(1.0 - u if turn < 0.0 else u)
+		var tint := Color(col.r*lit, col.g*lit, col.b*lit, col.a)
+		if mirror:
+			var y := c.y + half.y*p + 8.0
+			pts.append(Vector2(x, y))
+			pts.append(Vector2(x, y + half.y*2.0*depth*p))
+			uvs.append(Vector2(u, 1.0))
+			uvs.append(Vector2(u, 1.0 - depth))
+			cols.append(Color(tint, col.a*0.32))
+			cols.append(Color(tint, 0.0))
+		else:
+			pts.append(Vector2(x, c.y - half.y*p))
+			pts.append(Vector2(x, c.y + half.y*p))
+			uvs.append(Vector2(u, 0.0))
+			uvs.append(Vector2(u, 1.0))
+			cols.append(tint)
+			cols.append(tint)
+			var rim := clampf(minf(u, 1.0 - u)*14.0, 0.0, 1.0)
+			glint.append(Vector2(x, c.y - half.y*p + 3.0))
+			glint.append(Vector2(x, c.y + half.y*p - 3.0))
+			for e in 2:
+				var gap := (u + e*0.25 - sweep)/0.11
+				shine.append(Color(1, 1, 1, 0.34*exp(-gap*gap)*close*rim*col.a))
+		if k < CUTS:
+			var b := k*2
+			ids.append_array([b, b + 2, b + 1, b + 1, b + 2, b + 3])
+	var rid := get_canvas_item()
+	RenderingServer.canvas_item_add_triangle_array(rid, ids, pts, cols, uvs, PackedInt32Array(), PackedFloat32Array(), view.get_texture().get_rid())
+	if not mirror and close > 0.05: RenderingServer.canvas_item_add_triangle_array(rid, ids, glint, shine)
+
+# Titles live on a faster belt than the cases, so they rush past.
+func draw_titles():
+	var count := tiles.size()
+	var y := size.y*0.355 + 296.0
+	for i in [floori(pos), floori(pos) + 1]:
+		if count < 2 and i != 0: continue
+		var tile = tiles[posmod(i, count)]
+		var d := float(i) - pos
+		var a := clampf(1.0 - absf(d)*1.9, 0.0, 1.0)*entrance*(1.0 - zoom)
+		if a <= 0.0: continue
+		var line = str(tile.get("tag", "")) if tile.get("tag", "") != "" else str(tile.get("sub", ""))
+		text(Vector2(d*980.0, y), str(tile.title).to_upper(), 58, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, display)
+		text(Vector2(d*1250.0, y + 29), line, 17, Color(0.82, 0.93, 1, a), HORIZONTAL_ALIGNMENT_CENTER, size.x, font)
+
+func draw_buttons():
+	var buttons = current().get("buttons", [])
+	var widths := []
+	var total := 0.0
+	for b in buttons:
+		var w := maxf(150.0, bold.get_string_size(b[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 60.0)
+		widths.append(w)
+		total += w + 14.0
+	var more := has_options()
+	if more: total += 54.0 + 14.0
+	total -= 14.0
+	# They rise into place once the belt slows down.
+	var calm := clampf(1.0 - absf(target - pos)*2.2, 0.0, 1.0)*entrance*(1.0 - zoom)
+	var x := (size.x - total)/2.0
+	var y := size.y*0.355 + 346.0 + (1.0 - calm)*26.0
+	for i in buttons.size():
+		var r := Rect2(x, y, widths[i], 54)
+		var focused: bool = row == 1 and button_index == i
+		pill(r, Color(1, 1, 1, (0.97 if i == 0 else 0.17)*calm), focused, calm)
+		text(Vector2(x, y + 35), buttons[i][1], 20, Color(Color("003a9e") if i == 0 else WHITE, calm), HORIZONTAL_ALIGNMENT_CENTER, widths[i], bold, i != 0)
+		if calm > 0.5: hits.append([r, "button", i])
+		x += widths[i] + 14.0
+	if more:
+		var r := Rect2(x, y, 54, 54)
+		pill(r, Color(1, 1, 1, 0.17*calm), row == 1 and button_index == buttons.size(), calm)
+		for k in 3: draw_circle(Vector2(x + 16 + k*11, y + 27), 3, Color(1, 1, 1, calm), true, -1.0, true)
+		if calm > 0.5: hits.append([r, "button", buttons.size()])
+
+# A news line that keeps rolling along the bottom.
+func draw_ticker():
+	var y := size.y - 62.0
+	var line: String = status if status != "" else str(current().get("news", ""))
+	var x := 56.0
+	var room := size.x - 112.0
+	var a := entrance*(1.0 - zoom)
+	if line != "":
+		draw_rect(Rect2(0, y - 25, size.x, 38), Color(0, 0.05, 0.25, 0.28*a))
+		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 90.0
+		if status != "":
+			text(Vector2(0, y), line, 16, Color(1, 1, 1, 0.95*a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		else:
+			var at := -fposmod(ticker*62.0, w)
+			while at < size.x:
+				text(Vector2(at + x, y), line, 16, Color(0.88, 0.95, 1, 0.95*a))
+				at += w
+	text(Vector2(x, size.y - 17), "✕ Select     △ Options     ◯ Back", 14, Color(1, 1, 1, 0.65*a), HORIZONTAL_ALIGNMENT_CENTER, room)
+
+func draw_top() -> int:
+	var a := entrance*(1.0 - zoom)
+	var n := 0
+	var lh := 38.0
+	draw_texture_rect(logo, Rect2(52, 26, lh*logo.get_width()/logo.get_height(), lh), false, Color(1, 1, 1, a))
+	text(Vector2(128, 56), "CR8V GAMES", 27, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, -1, display)
+	var right := size.x - 56.0
+	var clock := clock_text()
+	var cw := bold.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	text(Vector2(right - cw, 54), clock, 22, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, -1, bold)
+	var px := right - cw - 58.0
+	draw_circle(Vector2(px + 18, 46), 18, Color(1, 1, 1, a), true, -1.0, true)
+	text(Vector2(px, 53), profile.left(1).to_upper(), 19, Color(Color("0047b3"), a), HORIZONTAL_ALIGNMENT_CENTER, 36, bold, false)
+	draw_circle(Vector2(px + 32, 60), 6, Color(Color("3dffa0") if online else Color("8fb2dd"), a), true, -1.0, true)
+	hits.append([Rect2(px - 4, 24, 44, 44), "top", "friends"])
+	var ix := px - 60.0
+	for item in [["wifi", "wifi"], ["friends", "friends"], ["download", "updates"]]:
+		n = icon(item[0], Rect2(ix, 34, 24, 24), Color(1, 1, 1, 0.92*a), n)
+		hits.append([Rect2(ix - 10, 24, 44, 44), "top", item[1]])
+		ix -= 52.0
+	return n
 
 func rounded(r: Rect2, rad: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
-	var corners = [[r.end - Vector2(rad, rad), 0.0], [Vector2(r.position.x + rad, r.end.y - rad), PI / 2], [r.position + Vector2(rad, rad), PI], [Vector2(r.end.x - rad, r.position.y + rad), PI * 1.5]]
+	var corners = [[r.end - Vector2(rad, rad), 0.0], [Vector2(r.position.x + rad, r.end.y - rad), PI/2], [r.position + Vector2(rad, rad), PI], [Vector2(r.end.x - rad, r.position.y + rad), PI*1.5]]
 	for c in corners:
-		for k in 7:
-			var a = c[1] + k * (PI / 2) / 6.0
-			pts.append(c[0] + Vector2(cos(a), sin(a)) * rad)
+		for k in 9:
+			var a = c[1] + k*(PI/2)/8.0
+			pts.append(c[0] + Vector2(cos(a), sin(a))*rad)
 	return pts
 
-func draw_cover(tex: Texture2D, r: Rect2, rad: float, a := 1.0):
-	var pts = rounded(r, rad)
-	var ts = tex.get_size()
-	var src: Rect2
-	if ts.x / ts.y > r.size.x / r.size.y: src = Rect2((ts.x - ts.y * r.size.x / r.size.y) / 2, 0, ts.y * r.size.x / r.size.y, ts.y)
-	else: src = Rect2(0, (ts.y - ts.x * r.size.y / r.size.x) / 2, ts.x, ts.x * r.size.y / r.size.x)
-	var uvs := PackedVector2Array()
-	for p in pts:
-		var u = (p - r.position) / r.size
-		uvs.append((src.position + u * src.size) / ts)
-	draw_colored_polygon(pts, Color(1, 1, 1, a), uvs, tex)
-
-func draw_tile(tile: Dictionary, r: Rect2, sel: bool, g: float, n: int) -> int:
-	var rad = 10.0
-	draw_colored_polygon(rounded(Rect2(r.position + Vector2(0, 6), r.size), rad), Color(0, 0, 0, 0.35))
-	if tile.get("cover"):
-		draw_cover(tile.cover, r, rad)
-		# Early-2000s case look: a black brand band across the top.
-		var band = r.size.y * 0.13
-		var top = rounded(Rect2(r.position, Vector2(r.size.x, band + rad)), rad)
-		var clipped := PackedVector2Array()
-		for p in top: clipped.append(Vector2(p.x, minf(p.y, r.position.y + band)))
-		draw_colored_polygon(clipped, Color(0.03, 0.03, 0.05, 0.92))
-		draw_rect(Rect2(r.position.x, r.position.y + band, r.size.x, maxf(1.0, band * 0.1)), Color(1, 1, 1, 0.55))
-		var lh = band * 0.66
-		draw_texture_rect(logo_white, Rect2(r.position + Vector2(band * 0.3, band * 0.17), Vector2(lh * logo_white.get_width() / logo_white.get_height(), lh)), false)
-		draw_string(display, Vector2(r.end.x - band * 0.3 - 60, r.position.y + band * 0.76), "CR8V GAMES", HORIZONTAL_ALIGNMENT_RIGHT, 60, maxi(6, int(band * 0.42)), Color(1, 1, 1, 0.8))
-	else:
-		var pts = rounded(r, rad)
-		var cols := PackedColorArray()
-		for p in pts:
-			var v = (p.y - r.position.y) / r.size.y
-			cols.append(Color(0.16, 0.2, 0.28, 0.9).lerp(Color(0.07, 0.09, 0.14, 0.9), v))
-		draw_polygon(pts, cols)
-		var s = r.size.x * 0.42
-		n = icon(tile.get("icon", "games"), Rect2(r.get_center() - Vector2(s, s) / 2, Vector2(s, s)), WHITE, n)
-	if tile.get("badge", "") != "":
-		draw_circle(r.position + Vector2(r.size.x - 12, r.size.y - 12), 7, Color("2fe0c8"))
-	if sel and g > 0.4:
-		var pulse = 0.75 + 0.25 * sin(t * 3.2)
-		var ring = rounded(r.grow(4), rad + 4)
-		ring.append(ring[0])
-		draw_polyline(ring, Color(1, 1, 1, pulse * g), 3.0, true)
-	return n
-
-func draw_top(n: int) -> int:
-	var lh = 34.0
-	draw_texture_rect(logo, Rect2(56, 30, lh * logo.get_width() / logo.get_height(), lh), false)
-	text(Vector2(132, 58), "Games", 22, WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, bold)
-	draw_rect(Rect2(132, 66, 62, 3), WHITE)
-	# Right side: system shortcuts, profile and clock.
-	var clock = clock_text()
-	var cw = bold.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	text(Vector2(1224 - cw, 58), clock, 22, WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, bold)
-	var px = 1224 - cw - 58
-	draw_circle(Vector2(px + 18, 50), 18, Color("13bfb2"))
-	text(Vector2(px, 58), profile.left(1).to_upper(), 19, WHITE, HORIZONTAL_ALIGNMENT_CENTER, 36, bold)
-	draw_circle(Vector2(px + 32, 64), 6, Color("2fe08a") if online else Color("7d8794"))
-	hits.append([Rect2(px - 4, 28, 44, 44), "top", "friends"])
-	var ix = px - 60
-	for item in [["settings", "settings"], ["wifi", "wifi"], ["friends", "friends"], ["download", "updates"]]:
-		n = icon(item[0], Rect2(ix, 38, 24, 24), Color(1, 1, 1, 0.9), n)
-		hits.append([Rect2(ix - 10, 28, 44, 44), "top", item[1]])
-		ix -= 52
-	return n
-
-func draw_hero(n: int) -> int:
-	var tile = current()
-	var fade = 1.0 - clampf(absf(fx - index) * 1.5, 0, 1)
-	var a = 0.25 + 0.75 * fade
-	var y = 330.0
-	if tile.get("tag", "") != "":
-		text(Vector2(64, y), str(tile.tag).to_upper(), 15, Color(1, 1, 1, 0.75 * a), HORIZONTAL_ALIGNMENT_LEFT, -1, bold)
-	var title = str(tile.title)
-	var size = 74 if title.length() <= 12 else 52
-	text(Vector2(60, y + 74), title.to_upper() if tile.get("cover") else title, size, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, 900, display)
-	if tile.get("sub", "") != "":
-		text(Vector2(64, y + 110), tile.sub, 19, Color(1, 1, 1, 0.82 * a), HORIZONTAL_ALIGNMENT_LEFT, 900)
-	# Buttons: the main action as a white pill, then a round options button.
-	var bx = 64.0
-	var by = y + 140
-	var buttons = tile.get("buttons", [])
-	for i in buttons.size():
-		var label = buttons[i][1]
-		var w = maxf(200.0 if i == 0 else 140.0, bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 64)
-		var r = Rect2(bx, by, w, 56)
-		var focused = row == 1 and button_index == i
-		draw_style(r, Color(1, 1, 1, 0.96 if i == 0 else 0.16), focused)
-		var ink = Color("10151c") if i == 0 else WHITE
-		text(Vector2(bx, by + 36), label, 20, ink, HORIZONTAL_ALIGNMENT_CENTER, w, bold, i != 0)
-		hits.append([r, "button", i])
-		bx += w + 16
-	if options_for.is_valid() and not options_for.call(tile.cat, tile.key).is_empty():
-		var r = Rect2(bx, by, 56, 56)
-		draw_style(r, Color(1, 1, 1, 0.16), row == 1 and button_index == buttons.size())
-		for k in 3: draw_circle(Vector2(bx + 17 + k * 11, by + 28), 3, WHITE)
-		hits.append([r, "button", buttons.size()])
-	# Info cards.
-	var cards = tile.get("cards", [])
-	var cx = 64.0
-	var widths = [520.0, 300.0, 300.0]
-	for i in cards.size():
-		var w = widths[i] if i < widths.size() else 300.0
-		var r = Rect2(cx, 590, w, 140)
-		draw_colored_polygon(rounded(r, 14), Color(0.06, 0.08, 0.12, 0.62 * a + 0.1))
-		text(Vector2(cx + 24, 624), cards[i].title, 15, Color(1, 1, 1, 0.7 * a), HORIZONTAL_ALIGNMENT_LEFT, w - 48, bold)
-		if cards[i].get("big", false):
-			text(Vector2(cx + 24, 680), cards[i].body, 38, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_LEFT, w - 48, display)
-		else:
-			paragraph(Vector2(cx + 24, 656), cards[i].body, 16, Color(1, 1, 1, 0.9 * a), w - 48, 3)
-		cx += w + 16
-	if status != "":
-		text(Vector2(64, 770), status, 15, Color(1, 1, 1, 0.78), HORIZONTAL_ALIGNMENT_LEFT, 900)
-	text(Vector2(700, 770), "✕ Select    △ Options    ◯ Back", 15, Color(1, 1, 1, 0.65), HORIZONTAL_ALIGNMENT_RIGHT, 520)
-	return n
-
-func draw_style(r: Rect2, fill: Color, focused: bool):
-	var pts = rounded(r, r.size.y / 2)
-	draw_colored_polygon(pts, fill)
+func pill(r: Rect2, fill: Color, focused: bool, a: float):
+	draw_colored_polygon(rounded(r, r.size.y/2 - 0.5), fill)
 	if focused:
-		var ring = rounded(r.grow(4), r.size.y / 2 + 4)
+		var ring = rounded(r.grow(5), r.size.y/2 + 4.5)
 		ring.append(ring[0])
-		draw_polyline(ring, Color(1, 1, 1, 0.75 + 0.25 * sin(t * 3.2)), 3.0, true)
+		draw_polyline(ring, Color(1, 1, 1, (0.7 + 0.3*sin(t*4.0))*a), 3.0, true)
 
 func draw_menu():
 	if menu_open <= 0.0: return
-	cv.draw_rect(Rect2(0, 0, 1280, 800), Color(0, 0, 0, 0.45 * menu_open))
-	var w = 420.0
-	var x = 1280.0 - w * ease(menu_open, 0.4)
-	cv.draw_rect(Rect2(x, 0, w + 4, 800), Color(0.09, 0.11, 0.15, 0.97))
-	text(Vector2(x + 40, 210), str(current().get("title", "")), 26, WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 80, bold)
+	cv.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0.03, 0.15, 0.5*menu_open))
+	var w := 420.0
+	var x := size.x - w*ease(menu_open, 0.4)
+	cv.draw_rect(Rect2(x, 0, w + 4, size.y), Color(0.0, 0.13, 0.42, 0.97))
+	cv.draw_rect(Rect2(x, 0, 3, size.y), Color("35b6ff"))
+	var top := size.y/2.0 - 190.0
+	text(Vector2(x + 40, top), str(current().get("title", "")), 28, WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 80, bold)
 	for i in menu.size():
-		var y = 250.0 + i * 64.0
-		var sel = i == menu_row
-		var r = Rect2(x + 24, y, w - 48, 54)
-		if sel: cv.draw_colored_polygon(rounded(r, 10), Color(1, 1, 1, 0.14))
-		text(Vector2(x + 48, y + 35), menu[i][1], 20, Color(1, 1, 1, 1.0 if sel else 0.8), HORIZONTAL_ALIGNMENT_LEFT, w - 96, bold if sel else font)
+		var r := Rect2(x + 24, top + 36 + i*64, w - 48, 54)
+		var sel := i == menu_row
+		if sel: cv.draw_colored_polygon(rounded(r, 12), Color(1, 1, 1, 0.16 + 0.05*sin(t*4.0)))
+		text(Vector2(x + (54 if sel else 48), r.position.y + 35), menu[i][1], 20, Color(1, 1, 1, 1.0 if sel else 0.8), HORIZONTAL_ALIGNMENT_LEFT, w - 96, bold if sel else font)
 		hits.append([r, "menu", i])
 
-func paragraph(p: Vector2, s: String, size: int, col: Color, width: float, lines: int):
-	var words = s.split(" ")
-	var line = ""
-	var y = p.y
-	var count = 0
-	for word in words:
-		var test = word if line == "" else line + " " + word
-		if font.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and line != "":
-			count += 1
-			if count == lines:
-				text(Vector2(p.x, y), line + "…", size, col, HORIZONTAL_ALIGNMENT_LEFT, width)
-				return
-			text(Vector2(p.x, y), line, size, col, HORIZONTAL_ALIGNMENT_LEFT, width)
-			y += size * 1.45
-			line = word
-		else: line = test
-	if line != "": text(Vector2(p.x, y), line, size, col, HORIZONTAL_ALIGNMENT_LEFT, width)
-
-func text(p: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, f: Font = null, shadow := true):
+func text(p: Vector2, s: String, px: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, f: Font = null, shadow := true):
 	var use = f if f else font
-	if shadow: cv.draw_string(use, p + Vector2(0, 2), s, align, width, size, Color(0, 0, 0, 0.45 * col.a))
-	cv.draw_string(use, p, s, align, width, size, col)
+	if shadow: cv.draw_string(use, p + Vector2(0, 2), s, align, width, px, Color(0, 0.03, 0.2, 0.4*col.a))
+	cv.draw_string(use, p, s, align, width, px, col)
 
 static func clock_text() -> String:
 	var now = Time.get_datetime_dict_from_system()

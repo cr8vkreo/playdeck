@@ -9,7 +9,7 @@ Playdeck 0.5.0 includes Ringside I City Gloves, Ringside II After Dark and Corne
 - **macOS** — Unzip and move Playdeck.app to Applications. The universal app targets Intel Macs on macOS 11+ and Apple silicon Macs on macOS 13+. It is ad hoc signed and has not been notarized.
 - **Ubuntu** — Extract the archive and run `./Playdeck.x86_64` from the Ubuntu folder. Keep the WebRTC .so file next to it: online matches need it.
 
-Use touch or a mouse, keyboard or controller. On a pad use the D-pad to select a game, Cross or A to confirm and shoulder buttons to switch tabs. Hold Options / Start for 1.2 seconds, press F10 or tap Library to leave a game. Android Back returns to the library. Game progress is stored locally and separately from the standalone Ringside app. Exiting a bout loses that unfinished bout.
+Use touch or a mouse, keyboard or controller. Swipe, or use the stick or D-pad, to scroll through the games and settings. Down reaches the buttons, Cross or A confirms, Triangle or Y shows options and Circle or B goes back. Hold Options / Start for 1.2 seconds, press F10 or tap Library to leave a game. Android Back returns to the library. Game progress is stored locally and separately from the standalone Ringside app. Exiting a bout loses that unfinished bout.
 
 On Android, touch buttons appear during fights when no controller is connected. Use a controller for full analog controls. Low graphics is the default on mobile. It reduces 3D resolution, spectators and effects in Ringside. Use Graphics on the library screen to change it. Corner is a 2D game.
 
@@ -82,3 +82,7 @@ Use a trusted private network only. Sharing is off by default. The host uses TCP
 The app checks a publisher signature and content hash before installing. Packages contain executable Godot scripts, run with the same permissions as the launcher and are intended for trusted playtests. Only publisher-signed packages are accepted. Keep the signing keys private.
 
 Powered by Godot Engine. See [Godot licensing](https://godotengine.org/license/) and the included license notices.
+
+## Screen
+
+CR8V Games fills the monitor it opens on. Press **F11** or use **Settings → Screen** to switch to a window sized to that monitor. **Settings → Quit** closes it. Games keep their 16:10 picture, with thin bars at the sides on wider screens.

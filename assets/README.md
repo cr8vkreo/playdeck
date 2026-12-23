@@ -20,6 +20,14 @@ Ringside's RETRO graphics setting is built from `shaders/psx/` (see
 
 Sounds are OGG Vorbis, converted from the originals where needed, with each pack's licence in its folder.
 
+## Templates
+
+- `templates/multiplayer_3d/` — Godot 3D Multiplayer Template 2.0.0 by Carlos
+  Moreira. Code is MIT. Models and textures are CC0, except the hats (CC-BY 3.0,
+  credit required): see the ATTRIBUTIONS.md files inside. Hosts up to 10 players
+  or runs as a headless server: `./run_headless_server.sh`, UDP port 8080. Not
+  used by any game yet.
+
 ## Tools, not stored here
 
 - **Godot MCP servers** let an AI assistant open the Godot editor and run
