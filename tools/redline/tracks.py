@@ -23,6 +23,7 @@ class Track:
     def __init__(t, name, pts, half, heights, scale=1.0, start=0.0, sm=5.0, tight=1.0):
         t.name, t.half = name, half; P = even(fillet(pts, scale, tight), 4000)[0]; P = gaussian_filter1d(P, sm * 4000 / 4000 * 2.4, axis=0, mode="wrap"); P, _ = even(P); P = np.roll(P, -int(start * len(P)), axis=0); P, t.len = even(P); n = t.n = len(P); t.ds = t.len / n
         hs = np.array(heights, float); y = PchipInterpolator(np.concatenate([hs[:, 0] - 1, hs[:, 0], hs[:, 0] + 1]), np.tile(hs[:, 1], 3))(np.arange(n) / n); y = gaussian_filter1d(y, 9, mode="wrap"); t.P = np.stack([P[:, 0], y, P[:, 1]], 1); t.frame()
+    keep = (); lanes = ()
     def frame(t):
         T = np.roll(t.P, -1, 0) - np.roll(t.P, 1, 0); t.T = T / np.linalg.norm(T, axis=1)[:, None]; flat = np.stack([-t.T[:, 2], np.zeros(t.n), t.T[:, 0]], 1); t.R = flat / np.linalg.norm(flat, axis=1)[:, None]; t.k = gaussian_filter1d(((np.roll(t.T, -1, 0) - np.roll(t.T, 1, 0)) * t.R).sum(1) / (2 * t.ds), 2, mode="wrap"); t.bank = gaussian_filter1d(np.clip(t.k * 14, -0.16, 0.16), 6, mode="wrap"); t.kd = cKDTree(t.P[:, [0, 2]])
     def at(t, s, d, h=0.0):
@@ -42,19 +43,80 @@ class Track:
         # Land: is the sun hidden behind higher land, and how deep does a place lie. Road: rays towards the sun through everything that stands there.
         sun = np.array(sun) / np.linalg.norm(sun); X, Z = np.meshgrid(t.gx, t.gz); vis = np.ones(X.shape); st = np.concatenate([np.arange(8, 60, 8), np.arange(60, 600, 24)]); h = math.hypot(sun[0], sun[2])
         for d in st: q = map_coordinates(t.H, [(Z + sun[2] / h * d - t.gz[0]) / t.cell, (X + sun[0] / h * d - t.gx[0]) / t.cell], order=1, mode="nearest") - (t.H + sun[1] / h * d + 0.8); vis = np.minimum(vis, 1 - np.clip(q / (0.6 + d * 0.03), 0, 1))
-        t.vis = gaussian_filter(vis, 0.5); t.ao = np.clip(0.75 + (t.H - gaussian_filter(t.H, 4)) / 26, 0.25, 1.0); parts = {n: g for n, g, *_ in props.all_parts()}; V, F, n = [], [], 0; r, c = t.H.shape; gv, gf = S.grid(np.stack([X, t.H - 0.4, Z], 2)); keep = ~getattr(t, "hole", np.zeros((r - 1) * (c - 1), bool)); gf = gf[np.tile(keep, 2)]; V.append(gv); F.append(gf); n = len(gv)
+        t.vis = gaussian_filter(vis, 0.5); t.ao = np.clip(0.75 + (t.H - gaussian_filter(t.H, 4)) / 26, 0.25, 1.0); parts = {n: g for n, g, *_ in props.all_parts()}; import green; leafy = {n: (v, f, None) for n, v, f in green.shadows()}; V, F, n = [], [], 0; r, c = t.H.shape; gv, gf = S.grid(np.stack([X, t.H - 0.4, Z], 2)); keep = ~getattr(t, "hole", np.zeros((r - 1) * (c - 1), bool)); gf = gf[np.tile(keep, 2)]; V.append(gv); F.append(gf); n = len(gv)
         for o in objects:
+            if o[0] in ("rails", "tuft", "dry", "scrub"): continue
+            if o[0] in leafy: v, f, _ = leafy[o[0]]; v = S.turn(v * np.array(o[5:8]), o[4]) + np.array(o[1:4]); V.append(v); F.append(f + n); n += len(v)
             if o[0] not in parts: continue
             v, f, _ = parts[o[0]]; v = S.turn(v * np.array(o[5:8]), o[4]) + np.array(o[1:4]); V.append(v); F.append(f + n); n += len(v)
         tr = S.tree(np.vstack(V), np.vstack(F)); ns = int(t.len / res[0]); w = t.half + 2.5; nd = int(2 * w / res[1]); s = (np.arange(ns) + 0.5) * t.len / ns; d = (np.arange(nd) + 0.5) / nd * 2 * w - w; SS, DD = np.meshgrid(s, d); p = t.at(SS.ravel(), DD.ravel(), 0.15); out = np.zeros(len(p)); rr = np.random.default_rng(1); J = [Vector(sun + rr.normal(size=3) * soft) for _ in range(3)]
         for i, q in enumerate(p): v = Vector(q); a = [tr.ray_cast(v, j, 900)[0] is None for j in J]; out[i] = sum(a) / 3
+        for l in getattr(t, "lanes", []):
+            p = np.concatenate([l.P + l.R * d for d in (-l.half * 0.6, 0, l.half * 0.6)]) + [0, 0.15, 0]; g = np.array([sum(tr.ray_cast(Vector(q), j, 900)[0] is None for j in J) / 3 for q in p]).reshape(3, l.n); l.light = gaussian_filter(g, (0.3, 0.5))
         return gaussian_filter(out.reshape(SS.shape), (0.5, 0.35)), w
+class Lane:
+    # A short cut. It leaves the road at s0 on one side, runs across the inside of a corner and comes back at s1. Each of its points belongs to a point of
+    # the road, so progress is told the same way on both; it is only that a metre of road is less than a metre here.
+    def __init__(l, t, s0, s1, side, half, soil, lift=0.0):
+        l.t, l.side, l.half, l.soil = t, side, half, soil; l.i0, l.i1 = int(round(s0 / t.ds)), int(round(s1 / t.ds)); n = l.n = l.i1 - l.i0 + 1; g = l.g = int(round((78 if soil == "alley" else 100) / t.ds)); far = t.half + half + 3.7; near = t.half - half - 0.2; u = smooth(0, g, np.arange(n)) ; w = smooth(0, g, np.arange(n)[::-1]); off = near + (far - near) * np.minimum(u, w); I = (l.i0 + np.arange(n)) % t.n
+        Q = t.P[I] + t.R[I] * (off * side)[:, None]; Q[:, 1] -= off * side * np.tan(t.bank[I]); a, b = g, n - 1 - g; A, B = Q[a], Q[b]; Ta, Tb = A - Q[a - 1], B - Q[b + 1]; h = np.linalg.norm(A - B) * 0.42; Ta, Tb = Ta / np.linalg.norm(Ta) * h, Tb / np.linalg.norm(Tb) * h; v = np.linspace(0, 1, 400)[:, None]; C = (1 - v) ** 3 * A + 3 * v * (1 - v) ** 2 * (A + Ta) + 3 * v ** 2 * (1 - v) * (B + Tb) + v ** 3 * B
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]); m = b - a + 1; l.len = d[-1]; s = np.linspace(0, d[-1], m); Q[a:b + 1] = np.stack([np.interp(s, d, C[:, k]) for k in range(3)], 1); mid = Q[:, 1].copy(); mid[a:b + 1] += lift * np.sin(np.linspace(0, math.pi, m)) ** 2; Q[:, 1] = gaussian_filter1d(mid, 2, mode="nearest"); l.P = Q
+        T = np.gradient(Q, axis=0); l.step = np.linalg.norm(T, axis=1); l.T = T / l.step[:, None]; f = np.stack([-l.T[:, 2], np.zeros(n), l.T[:, 0]], 1); l.R = f / np.linalg.norm(f, axis=1)[:, None]; l.k = gaussian_filter1d((np.gradient(l.T, axis=0) * l.R).sum(1) / l.step, 2, mode="nearest"); l.mps = l.step / t.ds; l.off = off; l.kd = cKDTree(l.P[:, [0, 2]])
+        print("   lane at", round(s0), "road", round((b - a) * t.ds), "m, lane", round(l.len), "m, tightest", round(1 / np.abs(l.k[a:b]).max()), "m, steepest", round(float(np.abs(np.gradient(Q[:, 1]) / l.step).max()), 3))
+    def carve(l):
+        t = l.t; X, Z = np.meshgrid(t.gx, t.gz); d, i = l.kd.query(np.stack([X.ravel(), Z.ravel()], 1)); d, i = d.reshape(X.shape), i.reshape(X.shape); y = l.P[i, 1] - 0.9; w = smooth(l.half + 9, l.half + 34, d) if l.soil != "alley" else smooth(l.half + 12, l.half + 50, d); keep = t.dist < t.half + 9; t.H = np.where(keep, np.minimum(t.H, np.where(d < l.half + 9, y, 1e9)), y * (1 - w) + t.H * w)
+    def free(l, o): r = {"build": 0.62 * max(o[5], o[7]) if o[0] == "build" else 0, "arch": 0}.get(o[0], 1.6 + 1.3 * (o[5] if o[0].startswith("rock") else 0.4)); return o[0] == "arch" or l.kd.query([o[1], o[3]])[0] > l.half + 2.4 + r
+# ---- places for what people have built: a flat bit of ground, and nothing else growing on it
+def pad(t, x, z, r, y, soft=16): X, Z = np.meshgrid(t.gx, t.gz); d = np.hypot(X - x, Z - z); w = 1 - smooth(r, r + soft, d); t.H = np.where(t.dist < t.half + 8, t.H, t.H * (1 - w) + y * w)
+def shut(t, s): i = int(s / t.ds) % t.n; return bool(getattr(t, "kind", np.zeros(t.n))[i])
+def spare(t, x, z, r): return t.kd.query([x, z])[0] > t.half + min(r, 5.5) and all(l.kd.query([x, z])[0] > l.half + 2.5 + r for l in getattr(t, "lanes", [])) and all(math.hypot(x - a, z - b) > r + c for a, b, c in t.keep)
+def house(t, O, name, s, side, off, r, up=0.0, turn=0.0, size=1.0, ground=True):
+    i = int(s / t.ds) % t.n; q = t.P[i] + t.R[i] * side * (t.half + off); 
+    if shut(t, s) or not spare(t, q[0], q[2], r): print("   no room for", name, s); return
+    a = -t.R[i] * side; y = t.P[i, 1] + up; 
+    if ground: pad(t, q[0], q[2], r, y)
+    t.keep.append((q[0], q[2], r)); O.append([name, q[0], y, q[2], math.atan2(a[2], -a[0]) + turn, size, size, size])
+def posts(t, O, info, spec):          # where the police stand: level ground beside a straight bit, wide enough for two cars, a building behind them
+    info["posts"] = []; ev = [e["s"] for e in info["events"]] + [q[0] + 20 for q in info["ramps"]]
+    for s0, side, kind in spec:
+        best = None
+        for ds in sorted(range(-260, 264, 4), key=abs):
+            s = (s0 + ds) % t.len; i = int(s / t.ds) % t.n; J = np.arange(i - 6, i + 16) % t.n; q = t.P[i] + t.R[i] * side * (t.half + 12)
+            if s < 90 or s > t.len - 60 or np.abs(t.k[J]).max() > 1 / 125 or np.asarray(getattr(t, "kind", np.zeros(t.n)))[J].any() or any(abs(s - e) < 75 for e in ev) or any(abs(s - p['s']) < 330 for p in info['posts']) or t.kd.query([q[0], q[2]])[0] < t.half + 11.5 or any(math.hypot(q[0] - a, q[2] - b) < 16 + c for a, b, c in t.keep) or any(l.kd.query([q[0], q[2]])[0] < l.half + 22 for l in t.lanes) or any(l.side == side and l.i0 - 8 < i < l.i0 + l.n + 4 for l in t.lanes): continue
+            best = (s, i); break
+        if best is None: print("   no room for the police at", s0); continue
+        s, i = best; m = s + 4; j = int(m / t.ds) % t.n; flat = lambda o: t.P[j] + t.R[j] * side * (t.half + o); y = t.P[j, 1] - side * (t.half + 3) * math.tan(t.bank[j]) - 0.02; q = flat(12); pad(t, q[0], q[2], 17, y - 0.12, 20); t.keep += [(q[0], q[2], 15), (*flat(4)[[0, 2]], 9)]; a = -t.R[j] * side; w = math.atan2(a[2], -a[0])
+        info["posts"].append(dict(s=round(float(s), 1), side=int(side), kind=kind, y=round(float(y), 3)))
+        if kind == "station": q = t.P[i] + t.R[i] * side * (t.half + 20); O.append(["precinct", q[0], y, q[2], w, 1, 1, 1])
+        q = t.at(np.array(s - 6.5), np.array(side * (t.half + 3.6))); O.append(["beacon", q[0], y, q[2], t.yaw(s) - math.pi / 2, 1, 1, 1])
+    print("   police at", [(p["s"], p["side"], p["kind"]) for p in info["posts"]])
+def by(t, O, name, s, side, off, turn=0.0, size=1.0, tint=None, dy=0.0, floor=None):          # something small beside the road
+    if shut(t, s): return
+    i = int(s / t.ds) % t.n; q = t.P[i] + t.R[i] * side * (t.half + off); 
+    if any(l.kd.query([q[0], q[2]])[0] < l.half + 2.2 for l in t.lanes) or any(math.hypot(q[0] - a, q[2] - b) < c for a, b, c in t.keep): return
+    x, y, z, w = beside(t, s, side, off, dy); y = y if floor is None else t.P[i, 1] + floor; O.append([name, x, y, z, w + turn, size, size, size] + ([tint] if tint else []))
+def line(t, info, O, s0, s1, side, off, step=38):          # poles with wires from one to the next
+    got = []
+    for s in np.arange(s0, s1, step):
+        n = len(O); by(t, O, "pole", s, side, off, 0)
+        if len(O) > n: o = O[-1]; got.append([round(float(v), 2) for v in (o[1], o[2], o[3], o[4])])
+        else: info["wires"].append(got); got = []
+    info["wires"].append(got)
+def cross(t, O, s, reach=36, mouths=True):          # rails over the road, and a hole in the hill at each end
+    i = int(s / t.ds) % t.n; X, Z = np.meshgrid(t.gx, t.gz); p = t.P[i]; u = (X - p[0]) * t.R[i, 0] + (Z - p[2]) * t.R[i, 2]; v = (X - p[0]) * t.T[i, 0] + (Z - p[2]) * t.T[i, 2]; w = (1 - smooth(9, 20, np.abs(v))) * (np.abs(u) < reach + 12) * (t.dist > t.half + 2); t.H = t.H * (1 - w) + np.minimum(t.H, p[1] - 0.4) * w; O.append(["rails", p[0], p[1], p[2], math.atan2(-t.R[i, 2], t.R[i, 0]), 1, 1, 1])
+    for k in np.linspace(-reach, reach, 9): q = p + t.R[i] * k; t.keep.append((q[0], q[2], 8))
+    for side in (-1, 1): q = p + t.R[i] * side * reach; a = -t.R[i] * side; O.append(["portal", q[0], p[1] - 0.2, q[2], math.atan2(a[2], -a[0]), 1, 1, 1]) if mouths else None
+def verge(t, O, r, names, step, sides=(-1, 1), lo=3.0, hi=8.0, size=(0.7, 1.4)):          # what grows along the edge
+    for side in sides:
+        for s in np.arange(4, t.len, step):
+            if r.random() < 0.72: by(t, O, names[r.integers(len(names))], s + r.uniform(0, step), side, r.uniform(lo, hi), r.uniform(0, 6.28), r.uniform(*size))
+def lanes(t, *spec): t.lanes = [Lane(t, *q) for q in spec]; [l.carve() for l in t.lanes]
 def save(t, info, objects, light, glow=None, tcol=None):
-    blob = []; at = 0; head = dict(info=info, objects=[[o[0]] + [round(float(x), 3) for x in o[1:]] for o in objects]); 
+    blob = []; at = 0; head = dict(info=info, objects=[[o[0]] + [x if isinstance(x, str) else round(float(x), 3) for x in o[1:]] for o in objects]); 
     def put(k, a, ty):
         nonlocal at
         a = np.ascontiguousarray(np.asarray(a).astype(ty)); head[k] = [at, int(a.size)]; blob.append(a.tobytes()); at += a.nbytes
-    info.update(n=t.n, len=round(t.len, 3), half=t.half, gx=[float(t.gx[0]), len(t.gx)], gz=[float(t.gz[0]), len(t.gz)], cell=t.cell, hlo=float(t.H.min()), hhi=float(t.H.max()), lw=t.lw); put("path", np.hstack([t.P, t.bank[:, None], t.k[:, None], t.d[:, None], t.v[:, None]]), "<f4"); put("land", (t.H - t.H.min()) / (t.H.max() - t.H.min()) * 65535, "<u2"); put("shade", np.stack([t.vis, t.ao, tcol if tcol is not None else t.vis * 0], 2) * 255, "u1"); put("hole", getattr(t, "hole", np.zeros((len(t.gz) - 1) * (len(t.gx) - 1))), "u1"); put("kind", getattr(t, "kind", np.zeros(t.n)), "u1")
+    info.update(n=t.n, len=round(t.len, 3), half=t.half, gx=[float(t.gx[0]), len(t.gx)], gz=[float(t.gz[0]), len(t.gz)], cell=t.cell, hlo=float(t.H.min()), hhi=float(t.H.max()), lw=t.lw); put("path", np.hstack([t.P, t.bank[:, None], t.k[:, None], t.d[:, None], t.v[:, None]]), "<f4"); info["lanes"] = [dict(i0=l.i0, n=l.n, g=l.g, side=l.side, half=l.half, soil=l.soil) for l in getattr(t, "lanes", [])]; put("lanes", np.concatenate([np.hstack([l.P, l.k[:, None], l.mps[:, None], l.off[:, None], l.light.T]) for l in t.lanes]) if getattr(t, "lanes", []) else np.zeros((0, 9)), "<f4"); put("land", (t.H - t.H.min()) / (t.H.max() - t.H.min()) * 65535, "<u2"); put("shade", np.stack([t.vis, t.ao, tcol if tcol is not None else t.vis * 0], 2) * 255, "u1"); put("hole", getattr(t, "hole", np.zeros((len(t.gz) - 1) * (len(t.gx) - 1))), "u1"); put("kind", getattr(t, "kind", np.zeros(t.n)), "u1")
     data = b"".join(blob); open(OUT + t.name + ".txt", "w").write(json.dumps(head, separators=(",", ":")) + "\n" + str(len(data)) + "\n" + base64.b64encode(zlib.compress(data, 9)).decode() + "\n"); L = light if light.ndim == 3 else np.repeat(light[:, :, None], 3, 2); Image.fromarray((np.clip(L, 0, 1) * 255).astype(np.uint8)).save(OUT + t.name + "_light.jpg", quality=93, subsampling=0)
     if glow is not None: Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8)).save(OUT + t.name + "_glow.jpg", quality=92, subsampling=0)
     print(t.name, "length", round(t.len), "samples", t.n, "land", t.H.shape, "objects", len(objects), "lap about", round(float((t.ds / t.v).sum()), 1), "s, slowest", round(float(t.v.min() * 3.6)), "km/h")
@@ -74,54 +136,82 @@ def track(f): ALL[f.__name__] = f; return f
 def coast():
     t = Track("coast", [(-500, -150, 200), (-150, -330, 160), (150, -180, 120), (480, -330, 180), (760, -80, 220), (640, 250, 120), (800, 480, 120), (520, 700, 160), (250, 480, 110), (20, 620, 130), (-280, 520, 180), (-250, 250, 90), (-560, 180, 130)], 7.5, [(0.0, 9), (0.10, 8), (0.22, 22), (0.33, 34), (0.45, 20), (0.55, 9), (0.66, 26), (0.78, 40), (0.88, 18)], 1.0, 0.03, 4.0, 0.56).line(); r = np.random.default_rng(4); ins = -1.0 if t.k.sum() < 0 else 1.0; t.kind = np.zeros(t.n); 
     def nat(X, Z, dist, sd, i, sh): e = dist * np.sign(sd) * ins; f = fbm(sh, 26, 3, 5); inn = t.P[i, 1] + 6 + 95 * smooth(10, 330, e) + f * (6 + 30 * smooth(20, 200, e)) + 14 * smooth(6, 34, e); out = t.P[i, 1] * (1 - smooth(4, 42, -e)) - 9 * smooth(10, 60, -e) + f * 7 * smooth(4, 20, -e) * smooth(95, 40, -e) + np.maximum(0, fbm(sh, 14, 9, 3) - 0.75) * 34 * smooth(20, 60, -e) * smooth(230, 120, -e); return np.where(e > 0, inn, out)
-    t.land(nat, soft=34, near=4); info = dict(name="Cape Solano", theme="coast", sun=[-0.62, 0.30, -0.45], inside=ins, laps=2)
+    t.land(nat, soft=34, near=4); lanes(t, (2303 - 200, 2303 + 200, 1, 3.6, "dirt", 1.5), (3734 - 200, 3734 + 200, 1, 3.6, "dirt", 1.0)); info = dict(name="Cape Solano", theme="coast", sun=[-0.62, 0.30, -0.45], inside=ins, laps=2)
     # the tunnel: land closes over the road, with a clean hole for the tube
     a, b = 0.345, 0.405; i0, i1 = int(a * t.n), int(b * t.n); t.kind[i0:i1] = 1; pre = (t.dist < 60) & (t.idx > i0 + 1) & (t.idx < i1 - 1); w = np.clip(1 - t.dist / 60, 0, 1) ** 0.4; t.H = np.where(pre, np.maximum(t.H, t.P[t.idx, 1] + 13 + 14 * w), t.H); cx, cz = np.meshgrid(t.gx[:-1] + 5, t.gz[:-1] + 5); dd, ii, _ = t.side(np.stack([cx.ravel(), cz.ravel()], 1)); t.hole = (dd < t.half + 13) & (ii >= i0 - 2) & (ii <= i1 + 1); info["tunnels"] = [[i0 * t.ds, i1 * t.ds]]
-    O = []
+    O = []; t.keep = []; info["wires"] = []; info["ramps"] = [[0.255 * t.len, 0, 0]]; info["events"] = [dict(kind="wave", s=150, side=int(-ins)), dict(kind="rocks", s=505, side=int(ins)), dict(kind="wave", s=838, side=int(-ins)), dict(kind="rocks", s=1800, side=int(ins)), dict(kind="wave", s=2100, side=int(-ins)), dict(kind="rocks", s=3040, side=int(ins)), dict(kind="swing", s=3330, side=int(ins))]
+    posts(t, O, info, ((330, ins, "station"), (1290, ins, "bay"), (2440, -ins, "bay"), (2740, ins, "station"), (3560, -ins, "bay"), (3900, -ins, "bay")))
+    p = t.P[int(3330 / t.ds)] + t.R[int(3330 / t.ds)] * ins * (t.half + 6.5); pad(t, p[0], p[2], 7, p[1]); t.keep.append((p[0], p[2], 6)); house(t, O, "lighthouse", 1975, -ins, 26, 7, 1.0)
+    for s, name, off, up, turn, size in ((90, "villa", 19, 3.0, 0, 1), (210, "cottage", 14, 2.0, 0.2, 1), (395, "villa", 21, 4.5, 0.1, 1.05), (420, "cottage", 40, 13, -0.3, 1), (700, "cottage", 13, 1.6, 0, 1.1), (735, "villa", 22, 3.5, -0.15, 1), (775, "villa", 40, 14, 0.2, 1), (905, "cottage", 15, 2.5, 0.1, 1), (1130, "villa", 20, 4, 0, 1), (1180, "cottage", 38, 15, 0.4, 1), (1240, "cottage", 14, 2.4, -0.1, 1), (1880, "villa", 21, 4, 0.1, 1), (2560, "villa", 20, 3, 0, 1), (2720, "cottage", 14, 2, 0, 1), (2760, "villa", 21, 4, 0.1, 1), (2805, "cottage", 40, 15, -0.2, 1), (3110, "villa", 22, 4, 0, 1), (3480, "villa", 22, 4, 0, 1), (3990, "cottage", 14, 2, 0, 1), (4060, "villa", 20, 3, 0.1, 1)):
+        house(t, O, name, s, ins, off, 9 if name == "villa" else 6.5, up, turn, size)
+        if t.keep and t.keep[-1][2] in (9, 6.5):
+            for q in (-13, 12): by(t, O, "cypress", s + q, ins, off - 4 + r.uniform(-1, 1), 0, r.uniform(0.8, 1.15))
+            by(t, O, "bloom", s + 7, ins, 4.2, 0.2, 1.2)
+    for s, side in ((640, ins), (2850, ins), (3960, -ins)): by(t, O, "stop", s, side, 4.0, 0, 1, None, 0.0, 0.0); by(t, O, "bench", s + 6, side, 3.4, 0, 1, None, 0, 0.0)
+    line(t, info, O, 330, 1390, ins, 4.6); line(t, info, O, 1700, 2090, ins, 4.6); line(t, info, O, 2540, 3300, ins, 4.6)
+    for s in np.arange(1700, 1960, 6.6): by(t, O, "hedge", s, ins, 3.4, math.pi / 2, 1.0)
+    for s in np.arange(690, 930, 6.6): by(t, O, "hedge", s, ins, 3.2, math.pi / 2, 1.0)
+    verge(t, O, r, ["tuft", "tuft", "dry", "agave", "bush"], 5.5); verge(t, O, r, ["tuft", "dry"], 4.0, (-1, 1), 2.6, 4.0, (0.6, 1.1))
     for s in np.arange(20, t.len, 21):
         if t.kind[int(s / t.ds) % t.n]: continue
         if fbmd(s, 300, 1) > -0.1: x, y, z, w = beside(t, s, -ins, 4.2 + r.uniform(0, 1.2)); O.append(["palm", x, y - 0.2, z, r.uniform(0, 6.28), *([r.uniform(0.85, 1.25)] * 3)]) if y > 2 else None
         if fbmd(s, 260, 7) > 0.0: x, y, z, w = beside(t, s + 9, ins, 4.6 + r.uniform(0, 2)); O.append(["palm", x, y - 0.2, z, r.uniform(0, 6.28), *([r.uniform(0.8, 1.2)] * 3)])
-    scatter(t, O, r, 520, lambda x, z, d, e, y: e * ins > 9 and y > 4 and d < 330, [("pine", 0.8, 1.9, 5), ("bush", 1.0, 2.6, 4), ("rock", 0.6, 2.2, 2)], "9a8468"); scatter(t, O, r, 90, lambda x, z, d, e, y: e * ins < -8 and -3 < y < 12 and d < 190, [("rock", 1.0, 3.6, 1), ("rock2", 0.8, 2.6, 1)], "8d7a62")
+    scatter(t, O, r, 520, lambda x, z, d, e, y: e * ins > 9 and y > 4 and d < 330, [("pine", 0.75, 1.35, 5), ("cypress", 0.7, 1.3, 2), ("bush", 1.0, 2.2, 4), ("scrub", 1.0, 2.0, 3), ("rock", 0.6, 2.2, 2)], "9a8468"); scatter(t, O, r, 90, lambda x, z, d, e, y: e * ins < -8 and -3 < y < 12 and d < 190, [("rock", 1.0, 3.6, 1), ("rock2", 0.8, 2.6, 1)], "8d7a62")
     for _ in range(400):
         x, z = r.uniform(t.gx[0] + 60, t.gx[-1] - 60), r.uniform(t.gz[0] + 60, t.gz[-1] - 60); d, i, e = t.side(np.array([[x, z]]))
         if e[0] * ins < 0 and 90 < d[0] < 260 and t.height(x, z)[0] < -5 and sum(o[0] == "yacht" for o in O) < 9: O.append(["yacht", x, 0, z, r.uniform(0, 6.28), *([r.uniform(0.9, 1.7)] * 3)])
-    info["ramps"] = [[0.255 * t.len, 0, 0]]; info["events"] = [dict(kind="tanker", s=round(0.115 * t.len), side=int(ins)), dict(kind="tower", s=round(0.505 * t.len), side=int(ins)), dict(kind="lift", s=round(0.615 * t.len), side=0), dict(kind="drop", s=round(0.86 * t.len), side=int(ins))]; dressing(t, O, info, r); L, t.lw = t.light(info["sun"], O); L[:, [j for j in range(L.shape[1]) if t.kind[int(j / L.shape[1] * t.n)]]] = 0; green = smooth(0.0, 0.5, fbm(t.H.shape, 9, 30, 3) * 0.6 + 0.35) * smooth(3, 8, t.H); save(t, info, O, L, None, green); return t, info, O
+    for _ in range(600):
+        x, z = r.uniform(t.gx[0] + 60, t.gx[-1] - 60), r.uniform(t.gz[0] + 60, t.gz[-1] - 60); d, i, e = t.side(np.array([[x, z]]))
+        if e[0] * ins < 0 and 60 < d[0] < 330 and t.height(x, z)[0] < -4 and sum(o[0] == "sail" for o in O) < 22: O.append(["sail", x, 0, z, r.uniform(0, 6.28), *([r.uniform(0.9, 1.5)] * 3)])
+    dressing(t, O, info, r); O[:] = [o for o in O if o[0] in ("cushion", "way") or all(l.free(o) for l in t.lanes)]; info["boards"] = [b for b in info["boards"] if all(l.kd.query([b[0], b[2]])[0] > l.half + 9 for l in t.lanes)]; L, t.lw = t.light(info["sun"], O); L[:, [j for j in range(L.shape[1]) if t.kind[int(j / L.shape[1] * t.n)]]] = 0; green = smooth(0.0, 0.5, fbm(t.H.shape, 9, 30, 3) * 0.6 + 0.35) * smooth(3, 8, t.H); save(t, info, O, L, None, green); return t, info, O
 def fbmd(s, cell, seed): r = np.random.default_rng(seed); g = r.normal(size=64); x = s / cell; i = int(x) % 64; f = x - int(x); f = f * f * (3 - 2 * f); return g[i] * (1 - f) + g[(i + 1) % 64] * f
 def scatter(t, O, r, n, ok, kinds, rockcol):
     w = np.array([k[3] for k in kinds], float); w /= w.sum(); got = 0; tries = 0
     while got < n and tries < 60:
         tries += 1; X = np.stack([r.uniform(t.gx[1], t.gx[-2], 400), r.uniform(t.gz[1], t.gz[-2], 400)], 1); d, i, e = t.side(X); Y = t.height(X[:, 0], X[:, 1]); near = r.random(400) < np.exp(-np.maximum(d - 40, 0) / 70)
         for (x, z), dd, ee, y, q in zip(X, d, e, Y, near):
-            if q and got < n and dd > t.half + 5 and ok(x, z, dd, ee, y): k = kinds[r.choice(len(kinds), p=w)]; g = r.uniform(k[1], k[2]); 
+            if q and got < n and dd > t.half + 5 and ok(x, z, dd, ee, y) and all((x - a) ** 2 + (z - b) ** 2 > (c + 1.5) ** 2 for a, b, c in t.keep): k = kinds[r.choice(len(kinds), p=w)]; g = r.uniform(k[1], k[2]); 
             else: continue
             if k[0].startswith("rock") and dd < t.half + 4 + 2.6 * g: continue
             O.append([k[0], x, y - 0.15 * g, z, r.uniform(0, 6.28), g, g * r.uniform(0.8, 1.2), g]); got += 1
 def dressing(t, O, info, r):
     # arrows outside the corners, tyre stacks, boards on the straights, the start
+    for l in t.lanes:          # where a short cut begins and ends
+        for k, a in ((l.g, 0), (l.n - 1 - l.g, math.pi)): m = (l.P[k] + l.R[k] * -l.side * (l.half + 1.85)); O.append(["cushion", m[0], m[1] - 0.05, m[2], math.atan2(l.T[k, 0], l.T[k, 2]) * 1.0 + a, 1, 1, 1])
+        k = max(l.g - 9, 1); m = l.P[k] + l.R[k] * l.side * (l.half + 2.4); O.append(["way", m[0], m[1] - 0.2, m[2], math.atan2(l.T[k, 0], l.T[k, 2]) , -l.side, 1, 1])
     s = 0.0
     while s < t.len:
         i = int(s / t.ds) % t.n
-        if abs(t.k[i]) > 1 / 190 and t.v[(i - 3) % t.n] < 66 and not getattr(t, "kind", np.zeros(t.n))[i]: x, y, z, w = beside(t, s, -np.sign(t.k[i]), 2.6); p = t.at(np.array(s), np.array(-np.sign(t.k[i]) * (t.half + 2.6))); O.append(["chevron", p[0], p[1] - 0.3, p[2], t.yaw(s) + math.pi, 1.0 * (1 if t.k[i] > 0 else -1), 1, 1]); s += 26
+        if abs(t.k[i]) > 1 / 190 and t.v[(i - 3) % t.n] < 66 and not getattr(t, "kind", np.zeros(t.n))[i] and spare(t, *t.at(np.array(s), np.array(-np.sign(t.k[i]) * (t.half + 2.6)))[[0, 2]], 0.5): x, y, z, w = beside(t, s, -np.sign(t.k[i]), 2.6); p = t.at(np.array(s), np.array(-np.sign(t.k[i]) * (t.half + 2.6))); O.append(["chevron", p[0], p[1] - 0.3, p[2], t.yaw(s) + math.pi, 1.0 * (1 if t.k[i] > 0 else -1), 1, 1]); s += 26
         else: s += 8
     p = t.P[0]; O.append(["gantry", p[0], p[1], p[2], t.yaw(0), (t.half + 2.6) / 13.4, 1, 1]); last = -999; info["boards"] = []; k = 0
     for s in np.arange(60, t.len - 60, 12):
         i = int(s / t.ds) % t.n
-        if s - last > 230 and np.abs(np.take(t.k, range(i - 2, i + 6), mode="wrap")).max() < 1 / 420 and not getattr(t, "kind", np.zeros(t.n))[i] and all(abs(s - e["s"]) > 45 for e in info["events"]):
+        if s - last > 230 and np.abs(np.take(t.k, range(i - 2, i + 6), mode="wrap")).max() < 1 / 420 and not getattr(t, "kind", np.zeros(t.n))[i] and all(abs(s - e["s"]) > 60 for e in info["events"]):
             side = 1 if k % 2 else -1; x, y, z, w = beside(t, s, side, 10.5)
-            if clear(t, x, z, 8) and abs(y - t.P[i, 1]) < 9: O.append(["boardframe", x, y - 0.3, z, t.yaw(s) + math.pi - side * 0.5, 1, 1, 1]); info["boards"].append([round(v, 2) for v in (x, y - 0.3, z, t.yaw(s) + math.pi - side * 0.5)] + [k % 6]); last = s; k += 1
+            if clear(t, x, z, 8) and spare(t, x, z, 6) and abs(y - t.P[i, 1]) < 9: O.append(["boardframe", x, y - 0.3, z, t.yaw(s) + math.pi - side * 0.5, 1, 1, 1]); info["boards"].append([round(v, 2) for v in (x, y - 0.3, z, t.yaw(s) + math.pi - side * 0.5)] + [k % 6]); last = s; k += 1
 @track
 def canyon():
     t = Track("canyon", [(-400, 0, 160), (200, -60, 200), (560, -200, 150), (860, 60, 180), (700, 360, 110), (420, 260, 110), (260, 480, 120), (480, 760, 150), (120, 900, 170), (-180, 640, 130), (-420, 800, 140), (-700, 520, 180), (-500, 260, 110), (-720, 60, 120)], 8.5, [(0.0, 20), (0.12, 14), (0.24, 34), (0.36, 48), (0.47, 24), (0.58, 12), (0.70, 30), (0.82, 44), (0.92, 26)], 0.86, 0.02, 4.0, 0.62).line(); r = np.random.default_rng(8); t.kind = np.zeros(t.n)
     def nat(X, Z, dist, sd, i, sh): f = fbm(sh, 34, 21, 5); g = fbm(sh, 13, 40, 4); wall = smooth(14, 48, dist + g * 14); hill = 24 + f * 20 + 44 * wall * smooth(-0.9, 0.35, f + 0.25 * g); st = 15.0; q = hill / st; fl = np.floor(q); fr = q - fl; return (fl + smooth(0.62, 0.98, fr) * 0.9 + fr * 0.1) * st * 0.72 + t.P[i, 1] * 0.55 * smooth(400, 40, dist)
-    t.land(nat, soft=30, near=6); info = dict(name="Red Mesa Run", theme="canyon", sun=[0.55, 0.42, -0.45], inside=1, laps=2, tunnels=[]); O = []
-    scatter(t, O, r, 420, lambda x, z, d, e, y: d < 300, [("cactus", 0.7, 1.4, 3), ("bush", 0.5, 1.3, 4), ("rock", 0.5, 2.4, 4), ("rock2", 0.6, 2.4, 2)], "b06a44")
+    t.land(nat, soft=30, near=6); lanes(t, (1367 - 180, 1367 + 180, 1, 3.8, "dirt", 0.0), (2383 - 200, 2383 + 200, 1, 3.8, "dirt", 2.0)); info = dict(name="Red Mesa Run", theme="canyon", sun=[0.55, 0.42, -0.45], inside=1, laps=2, tunnels=[]); O = []; t.keep = []; info["wires"] = []; info["ramps"] = [[0.065 * t.len, 0, 0], [0.425 * t.len, 2.5, 0], [0.735 * t.len, -2.0, 0]]; info["events"] = [dict(kind="rocks", s=585, side=1), dict(kind="twister", s=930, side=-1), dict(kind="twister", s=1960, side=1), dict(kind="rocks", s=2560 + 260, side=-1), dict(kind="train", s=3384, side=1), dict(kind="rocks", s=3860, side=-1)]
+    cross(t, O, 3384); posts(t, O, info, ((420, 1, "bay"), (800, -1, "station"), (1330, -1, "bay"), (2230, -1, "bay"), (2600, -1, "station"), (3090, 1, "bay")))
+    for name, s, side, off, rr, up, turn in (("fuel", 1010, -1, 19, 21, 0.2, 0), ("motel", 1755, 1, 19, 15, 0.3, 0), ("shack", 110, 1, 15, 7, 1, 0.1), ("shack", 165, 1, 17, 7, 1.5, -0.2), ("shack", 2640, -1, 15, 7, 1, 0.2), ("shack", 3090, 1, 14, 7, 1, 0), ("shack", 3320, -1, 16, 7, 0.6, 0.3), ("shack", 3625, 1, 15, 7, 1, 0)): house(t, O, name, s, side, off, rr, up, turn)
+    for s, side, off in ((190, -1, 16), (1130, -1, 15), (2115, -1, 17), (3150, 1, 16)): by(t, O, "windpump", s, side, off, 0.6)
+    house(t, O, "tower", 850, 1, 24, 8, 1.0)
+    for s, side, off, c in ((1003, -1, 15.5, "c9b48a"), (1016, -1, 19.5, "7fa3b4"), (1743, 1, 11.5, "b5523c"), (1751, 1, 11.5, "e2ddd0"), (1766, 1, 11.5, "4f6d6a"), (120, 1, 8.5, "8a7a5a"), (3095, 1, 7.5, "a8b8b0"), (3330, -1, 8.5, "c0653c")): i = int(s / t.ds); q = t.P[i] + t.R[i] * side * (t.half + off); O.append(["van", q[0], float(t.height(q[0], q[2])[0]) + 0.02, q[2], t.yaw(s) + r.uniform(-0.2, 0.2) + (0 if s > 500 else 1.2), 1, 1, 1, c])
+    line(t, info, O, 20, 820, -1, 5.0, 44); line(t, info, O, 1560, 2170, 1, 5.0, 44); line(t, info, O, 2590, 3340, 1, 5.0, 44)
+    for s0, s1, side in ((60, 420, 1), (1640, 1900, -1), (2600, 2900, 1), (3040, 3280, -1)): [by(t, O, "fence", s, side, 4.2, 0) for s in np.arange(s0, s1, 6.6)]
+    for s, side in ((104, 1), (1000, -1), (3086, 1), (2634, -1)): [by(t, O, "barrel", s + r.uniform(-4, 4), side, r.uniform(5, 7.5), 0, 1.0, c) for c in ("a8432e", "3f6b7a", "8d8a80")]; by(t, O, "crates", s + 6, side, 6.5, r.uniform(0, 3))
+    verge(t, O, r, ["dry", "dry", "scrub", "agave", "tuft"], 5.5); verge(t, O, r, ["dry", "scrub"], 5.0, (-1, 1), 2.6, 4.4, (0.6, 1.1)); scatter(t, O, r, 760, lambda x, z, d, e, y: d < 300, [("cactus", 0.7, 1.4, 3), ("scrub", 0.8, 1.9, 6), ("agave", 0.9, 1.9, 3), ("dry", 1.0, 1.8, 4), ("rock", 0.5, 2.4, 4), ("rock2", 0.6, 2.4, 2)], "b06a44")
     for q in (0.17, 0.655): s = q * t.len; p = t.P[int(q * t.n)]; O.append(["arch", p[0], p[1] - 3, p[2], t.yaw(s), 1, 1, 1])
-    info["ramps"] = [[0.065 * t.len, 0, 0], [0.425 * t.len, 2.5, 0], [0.735 * t.len, -2.0, 0]]; info["events"] = [dict(kind="spire", s=round(0.135 * t.len), side=1), dict(kind="tanker", s=round(0.31 * t.len), side=-1), dict(kind="lift", s=round(0.535 * t.len), side=0), dict(kind="tower", s=round(0.80 * t.len), side=1), dict(kind="spire", s=round(0.93 * t.len), side=-1)]; dressing(t, O, info, r); L, t.lw = t.light(info["sun"], O); save(t, info, O, L, None, smooth(-0.2, 0.9, fbm(t.H.shape, 12, 60, 3))); return t, info, O
+    dressing(t, O, info, r); O[:] = [o for o in O if o[0] in ("cushion", "way") or all(l.free(o) for l in t.lanes)]; info["boards"] = [b for b in info["boards"] if all(l.kd.query([b[0], b[2]])[0] > l.half + 9 for l in t.lanes)]; L, t.lw = t.light(info["sun"], O); save(t, info, O, L, None, smooth(-0.2, 0.9, fbm(t.H.shape, 12, 60, 3))); return t, info, O
 @track
 def neon():
     t = Track("neon", [(-300, 0, 90), (420, 0, 75), (420, 260, 60), (640, 260, 70), (640, 600, 110), (200, 660, 90), (60, 420, 70), (-150, 420, 62), (-150, 640, 75), (-430, 600, 110), (-480, 200, 130)], 8.5, [(0.0, 3), (0.15, 3), (0.27, 7), (0.40, 3), (0.52, 9), (0.64, 4), (0.76, 3), (0.88, 6)], 1.06, 0.045, 4.0, 0.85).line(); r = np.random.default_rng(12); t.kind = np.zeros(t.n)
-    t.land(lambda X, Z, dist, sd, i, sh: t.P[i, 1] * smooth(200, 60, dist) + 2.0 - 9 * smooth(110, 130, Z - 640 * 1.06 - 30), soft=90, near=10, drop=0.9); info = dict(name="Neon Quay", theme="neon", sun=[0.3, 0.8, 0.4], inside=1, laps=2, tunnels=[]); O = []; B = []; W = 2048; Hh = 40; glow = np.zeros((2 * Hh, W, 3)); nl = int(t.len / 2); lw = t.lw = t.half + 2.5; nd = int(2 * lw); lit = np.zeros((nd, nl, 3)); ds, dd = np.arange(nl) * t.len / nl, (np.arange(nd) + 0.5) - lw
+    t.land(lambda X, Z, dist, sd, i, sh: t.P[i, 1] * smooth(200, 60, dist) + 2.0 - 9 * smooth(110, 130, Z - 640 * 1.06 - 30), soft=90, near=10, drop=0.9); lanes(t, (1071 - 152, 1071 + 158, 1, 3.6, "alley", 0.0), (2551 - 152, 2551 + 158, 1, 3.6, "alley", 0.0)); info = dict(name="Neon Quay", theme="neon", sun=[0.3, 0.8, 0.4], inside=1, laps=2, tunnels=[]); O = []; B = []; t.keep = []; info["wires"] = []; info["ramps"] = [[0.105 * t.len, -3.0, 0], [0.80 * t.len, 0, 0]]; info["events"] = [dict(kind="burst", s=185, side=1), dict(kind="swing", s=735, side=1), dict(kind="tram", s=1290, side=1), dict(kind="burst", s=1660, side=-1), dict(kind="burst", s=2000, side=1), dict(kind="tram", s=3085, side=-1), dict(kind="burst", s=3360, side=1)]; cross(t, O, 1290, 33); cross(t, O, 3085, 33); posts(t, O, info, ((520, -1, 'station'), (980, -1, 'bay'), (1520, 1, 'bay'), (2240, -1, 'station'), (2900, -1, 'bay'), (3480, -1, 'bay'))); p = t.P[int(735 / t.ds)] + t.R[int(735 / t.ds)] * (t.half + 9.5); t.keep.append((p[0], p[2], 6)); 
+    for l in t.lanes: l.light = np.full((3, l.n), 0.5)
+    tram_ = [(t.P[int(s / t.ds)], t.R[int(s / t.ds)], t.T[int(s / t.ds)]) for s in (1290, 3085)]; open_ = lambda q: all(abs((q - a) @ c) > 9.0 or abs((q - a) @ b) > 62 for a, b, c in tram_) and all(math.hypot(q[0] - a, q[2] - b) > c + (3 if c == 6 else 1) for a, b, c in t.keep if c in (6, 15, 9)); W = 2048; Hh = 40; glow = np.zeros((2 * Hh, W, 3)); nl = int(t.len / 2); lw = t.lw = t.half + 2.5; nd = int(2 * lw); lit = np.zeros((nd, nl, 3)); ds, dd = np.arange(nl) * t.len / nl, (np.arange(nd) + 0.5) - lw
     def hex3(c): return np.array([int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.0
     def shine(s, d, col, a, ss, sd): q = (ds - s + t.len / 2) % t.len - t.len / 2; lit[:] += (np.exp(-(q / ss) ** 2)[None, :] * np.exp(-((dd - d) / sd) ** 2)[:, None])[:, :, None] * np.array(col) * a
     def mirror(s, side, h0, h1, wide, col, a):
@@ -132,7 +222,7 @@ def neon():
         s = 6.0
         while s < t.len - 8:
             w = r.uniform(17, 34); dep = r.uniform(18, 30); h = r.choice([18, 26, 36, 52, 74, 100], p=[.15, .25, .22, .18, .12, .08]) * r.uniform(0.85, 1.15); c = s + w / 2; i = int(c / t.ds) % t.n; set_ = 6.5; p = t.P[i] + t.R[i] * side * (t.half + set_ + dep / 2); X, Z = t.T[i], t.R[i]; cs = [p + X * a * w / 2 + Z * b * dep / 2 for a in (-1, 0, 1) for b in (-1, 0, 1)]
-            if all(t.kd.query([q[0], q[2]])[0] > t.half + set_ - 1.6 for q in cs) and all(abs(p[0] - b[1]) + abs(p[2] - b[3]) > 14 for b in B) and not (p[2] > 640 * 1.06 + 40):
+            if all(t.kd.query([q[0], q[2]])[0] > t.half + set_ - 1.6 for q in cs) and all(l.kd.query([q[0], q[2]])[0] > l.half + 3.4 for q in cs for l in t.lanes) and all(open_(q) for q in cs) and all(abs(p[0] - b[1]) + abs(p[2] - b[3]) > 14 for b in B) and not (p[2] > 640 * 1.06 + 40):
                 seed = r.random(); y = float(t.height(p[0], p[2])[0]); B.append(["build", p[0], y - 1.0, p[2], t.yaw(c) + (math.pi / 2 if side > 0 else -math.pi / 2), w - 0.6, h, dep, seed, side]); mirror(c, side, 0, 4.4, w - 1.5, hex3(["ffd9a0", "ff9ac0", "9fe8ff", "fff0c8"][int(seed * 40) % 4]), 0.75); mirror(c, side, 6, min(h, 40), w - 2, hex3(["ffcf8a", "a9c8ff", "ffe6c0"][int(seed * 90) % 3]), 0.10); shine(c, side * (t.half + 2), hex3(["ffd9a0", "ff9ac0", "9fe8ff", "fff0c8"][int(seed * 40) % 4]), 0.16, w * 0.4, 5)
                 for slot in r.permutation(3)[:r.integers(1, 4)]:
                     col = NEON[r.integers(8)]; kind = r.integers(12); q = c + (slot - 1) * w / 3; j = int(q / t.ds) % t.n; tall = r.random() < 0.55; hh = r.uniform(7, 12) if tall else r.uniform(5.2, 7.5); sz = (2.0, 7.0) if tall else (min(7.5, w / 3 - 0.6), min(7.5, w / 3 - 0.6) * 0.3); base = t.P[j] + t.R[j] * side * (t.half + set_ - (1.3 if tall else 0.25)); signs.append([round(float(v), 2) for v in (base[0], t.P[j, 1] + hh, base[2])] + [round(t.yaw(q) + (math.pi if tall else (math.pi / 2 if side > 0 else -math.pi / 2)), 3), sz[0], sz[1], int(kind), col, int(tall)]); mirror(q, side, hh - sz[1] / 2, hh + sz[1] / 2, 1.2 if tall else sz[0], hex3(col), 1.0); shine(q, side * (t.half + 1), hex3(col), 0.22, 7, 6)
@@ -140,10 +230,28 @@ def neon():
             else: s += 7
     for _ in range(1500):
         x, z = r.uniform(t.gx[4], t.gx[-5]), r.uniform(t.gz[4], 640 * 1.06 + 20); d = t.kd.query([x, z])[0]
-        if d < t.half + 48 or d > 300 or len(B) > 330 or min(abs(x - b[1]) + abs(z - b[3]) for b in B) < 46: continue
+        if d < t.half + 48 or d > 300 or len(B) > 330 or min(abs(x - b[1]) + abs(z - b[3]) for b in B) < 46 or not all(open_(np.array([x + a, 0, z + b])) for a in (-20, 0, 20) for b in (-20, 0, 20)) or any(l.kd.query([x, z])[0] < 32 for l in t.lanes): continue
         B.append(["build", x, float(t.height(x, z)[0]) - 1, z, r.integers(4) * math.pi / 2, r.uniform(24, 40), r.uniform(50, 190), r.uniform(24, 40), r.random(), 0])
     for j, s in enumerate(np.arange(14, t.len, 34)):
-        side = 1 if j % 2 else -1; p = t.at(np.array(s), np.array(side * (t.half + 2.1))); O.append(["lamp", p[0], p[1] - 0.1, p[2], t.yaw(s) + (0 if side < 0 else math.pi), 1, 1, 1]); warm = np.array([1.0, 0.72, 0.42]); shine(s, side * (t.half - 1.0), warm, 0.62, 8.5, 6.0); mirror(s, side, 8.6, 10.4, 2.2, warm, 1.0)
-    info["ramps"] = [[0.105 * t.len, -3.0, 0], [0.80 * t.len, 0, 0]]; info["events"] = [dict(kind="drop", s=round(0.165 * t.len), side=1), dict(kind="tanker", s=round(0.33 * t.len), side=-1), dict(kind="drop", s=round(0.455 * t.len), side=1), dict(kind="lift", s=round(0.585 * t.len), side=0), dict(kind="tower", s=round(0.90 * t.len), side=1)]; info["signs"] = signs; dressing(t, O, info, r); O = [o for o in O if o[0] != "boardframe"]; info["boards"] = []; t.vis = np.ones(t.H.shape); t.ao = np.ones(t.H.shape); save(t, info, O + B, np.sqrt(np.clip(lit + 0.03, 0, 1)), np.sqrt(np.clip(gaussian_filter(glow, (0.5, 0.6, 0)), 0, 1))); return t, info, O + B
+        side = 1 if j % 2 else -1; p = t.at(np.array(s), np.array(side * (t.half + 2.1))); side_ = side; near = any(-7 < s - q['s'] < 16 and q['side'] == side for q in info['posts'])
+        if near: continue
+        O.append(["lamp", p[0], p[1] - 0.1, p[2], t.yaw(s) + (0 if side < 0 else math.pi), 1, 1, 1]); warm = np.array([1.0, 0.72, 0.42]); shine(s, side * (t.half - 1.0), warm, 0.62, 8.5, 6.0); mirror(s, side, 8.6, 10.4, 2.2, warm, 1.0)
+    # life on the pavement: 5 m of it between the wall and the houses
+    COATS = ["8a2f3c", "2f4a6e", "d8c9a8", "3c5a48", "b0762c", "56406e", "c4ccd4", "22262e"]; dy = 0.14
+    for side in (-1, 1):
+        s = 10.0
+        while s < t.len - 6:
+            q = r.random(); near_ = lambda k: abs((s - 17 * (side > 0) - 14 + k) % 34 - 17) 
+            if q < 0.30: by(t, O, "tree", s, side, 3.3, r.uniform(0, 6), r.uniform(0.85, 1.1), None, 0, dy)
+            elif q < 0.42: [by(t, O, "vending", s + k * 1.15, side, 5.6, 0, 1, c, 0, dy) for k, c in zip(range(r.integers(1, 4)), ("ffffff", "ff9a9a", "9ac8ff"))]
+            elif q < 0.52: by(t, O, "stall", s, side, 4.6, 0, 1, None, 0, dy); [by(t, O, "folk%d" % r.integers(1, 4), s + k, side, 2.75, math.pi + r.uniform(-0.4, 0.4), r.uniform(0.94, 1.06), COATS[r.integers(8)], 0, dy) for k in (-0.8, 0.6)]
+            elif q < 0.58: by(t, O, "stop", s, side, 4.0, 0, 1, None, 0, dy); by(t, O, "folk2", s + 0.6, side, 3.5, r.uniform(-0.5, 0.5), 1, COATS[r.integers(8)], 0, dy)
+            elif q < 0.64: by(t, O, "bench", s, side, 3.6, 0, 1, None, 0, dy)
+            for _ in range(r.integers(0, 4)): by(t, O, "folk%d" % r.integers(1, 4), s + r.uniform(3, 9), side, r.uniform(2.6, 5.0), r.uniform(-0.7, 0.7) if r.random() < 0.75 else r.uniform(0, 6.28), r.uniform(0.92, 1.07), COATS[r.integers(8)], 0, dy)
+            s += r.uniform(9, 15)
+    for s, side in ((560, -1), (560, 1), (820, -1), (1330, -1), (1430, 1), (1810, -1), (2090, 1), (2760, -1), (3180, 1), (3450, 1)): by(t, O, "lights", s, side, 2.0, 0, 1, None, 0, dy)
+    info["strings"] = [[s, 8.2 + 0.6 * (k % 2)] for a, b in ((60, 340), (1700, 1790), (2140, 2330), (2780, 2880)) for k, s in enumerate(np.arange(a, b, 22).tolist())]; info["mono"] = [3215.0, 560.0, -1, 3.9, 9.4]
+    info["signs"] = signs; dressing(t, O, info, r); O = [o for o in O if o[0] != "boardframe" and (o[0] in ("cushion", "way") or all(l.free(o) for l in t.lanes))]; info["boards"] = [];
+    t.vis = np.ones(t.H.shape); t.ao = np.ones(t.H.shape); save(t, info, O + B, np.sqrt(np.clip(lit + 0.03, 0, 1)), np.sqrt(np.clip(gaussian_filter(glow, (0.5, 0.6, 0)), 0, 1))); return t, info, O + B
 for k, f in ALL.items():
     if not ONLY or k in ONLY: plot(*f())

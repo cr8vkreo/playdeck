@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.2.0",
-  "build": 4,
-  "title": "CR8V Redline",
-  "genre": "DRIVING SIM",
+  "version": "0.3.0",
+  "build": 5,
+  "title": "Redline",
+  "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "Rebuilt from the tyres up. Every car now has real weight, horsepower, gears and four tyres that let go when you ask too much: brakes push the nose down, gas squats the back, wet roads are slippery. Cars and walls are solid: a tap on the back corner turns a car round, a side hit pushes it over, and the walls scrape. New: Circuit Race (clean racing, three laps), Driving School (six tests with bronze, silver and gold), a ghost of your best lap in Time Trial, a rev counter, manual gears, hand brake, reverse, and driving helps you can switch off one by one. Street Race and Pursuit keep the nitro, the traffic and the police. Three new trophies.",
-  "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B hand brake, A or R1 nitro on the street, X sets off what is marked ahead, right stick down looks back, Y changes the view, hold Back to be put on the road, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro, X and Z shift, E sets off, Q looks back, R back on the road, C view, Esc pauses."
+  "notes": "New main mode: The Run. One road after another with no finish line. Every kilometre repairs a little of your car, and behind it there is more traffic, cars that come towards you, more police, and now and then somebody who wants to race you to the next gate. It ends when the car is done or the police hold you. Crashes are new: cars bend where they are hit, glass breaks, doors, bonnets and wheels come off, wrecks roll and hit other cars, and if you land on your wheels you drive on. The police now wait at stations and lay-bys that you can see, pull out from there, and build their roadblocks out of those cars. You no longer set anything off yourself: rocks, waves, cranes and trains move on their own, with red lamps as a warning. Six short cuts to find. Five new car bodies, fuller roadsides, and a new menu with one guide and one settings page. Street races, circuit races, time trial and the driving school are under Races.",
+  "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro, right stick down looks back, Y changes the view, hold Back to be put on the road, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro, X and Z shift, Q looks back, R back on the road, C view, Esc pauses."
 }

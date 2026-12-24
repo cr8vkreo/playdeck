@@ -1,7 +1,7 @@
 extends Node
 # What it sounds like: engines that turn with the speed, tyres, wind, sirens, crashes and the music. Everything in sfx/ was made for this game.
-const ONE := ["thump", "knock", "crunch", "smash", "metal", "boom", "whoosh", "light", "shift", "pop", "beep", "go", "pick", "yes", "no", "gain", "felled", "warn", "radio", "yelp"]; const LOOPS := ["low", "high", "vee", "squeal", "wind", "scrape", "burn", "siren", "rain"]; const SONGS := ["song_race", "song_chase", "song_menu"]
-const DB := {thump = -6.0, knock = -8.0, crunch = -5.0, smash = -2.0, metal = -2.0, boom = 0.0, whoosh = -11.0, light = -8.0, shift = -15.0, pop = -14.0, beep = -8.0, go = -6.0, gain = -10.0, felled = -3.0, warn = -11.0, radio = -16.0, yelp = -14.0}
+const ONE := ["thump", "knock", "crunch", "smash", "metal", "boom", "whoosh", "light", "shift", "pop", "beep", "go", "pick", "yes", "no", "gain", "felled", "warn", "radio", "yelp", "glass", "crush", "roll", "rumble", "rock", "horn", "bell", "creak", "splash", "gust", "gate"]; const LOOPS := ["low", "high", "vee", "squeal", "wind", "scrape", "burn", "siren", "rain"]; const SONGS := ["song_race", "song_chase", "song_menu"]
+const DB := {thump = -6.0, knock = -8.0, crunch = -5.0, smash = -2.0, metal = -2.0, boom = 0.0, whoosh = -11.0, light = -8.0, shift = -15.0, pop = -14.0, beep = -8.0, go = -6.0, gain = -10.0, felled = -3.0, warn = -11.0, radio = -16.0, yelp = -14.0, glass = -9.0, crush = -2.0, roll = -4.0, rumble = -5.0, rock = -4.0, horn = -8.0, bell = -11.0, creak = -11.0, splash = -7.0, gust = -9.0, gate = -9.0}
 var clips := {}; var pool: Array = []; var turn := 0; var luck := RandomNumberGenerator.new(); var loud := 0.9; var song := 0.5; var music := AudioStreamPlayer.new(); var now := ""; var duck := 0.0; var run := {}; var gear := 1; var rpm := 0.3; var cut := 0.0
 func _ready() -> void:
 	luck.randomize(); for f: String in ONE + LOOPS + SONGS: take(f)

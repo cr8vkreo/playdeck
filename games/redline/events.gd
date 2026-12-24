@@ -1,69 +1,106 @@
 extends Node3D
-# The set pieces: things beside the road that can be brought down on whoever is under them. Also the ramps.
+# What moves beside the road by itself: rocks that come down, a sea that breaks over the wall, a crane at work, a train, a burst pipe, a dust devil. Nobody
+# sets it off. Sometimes it happens just before you get there, sometimes not. Two lamps blink a good while before; whoever watches the road gets through.
 const Shade := preload("shade.gd")
-const TOLD := {drop = "CRANE DROP", tanker = "TANKER", tower = "TOPPLE", spire = "ROCKFALL", lift = "LAUNCH RAMP"}
-var race: Node3D; var road: RefCounted; var ramps: Array = []; var spots: Array = []; var mat: ShaderMaterial; var rocky: ShaderMaterial
-func piece(what: String, m: ShaderMaterial, t: Transform3D) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = race.world.props[what]; i.material_override = m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.transform = t; add_child(i); return i
+const WHY := {rocks = "Into a rock", swing = "Under a crane", train = "Hit by a train", tram = "Hit by a tram"}
+const NEED := {rocks = 3.4, wave = 1.6, swing = 4.2, train = 3.9, tram = 3.7, burst = 2.4, twister = 5.0}          # how long before you are there it has to begin
+var race: Node3D; var road: RefCounted; var ramps: Array = []; var spots: Array = []; var mat: ShaderMaterial; var odds := 0.55; var clock := 0.0; var last := -20.0
+func piece(what: String, t: Transform3D, m: ShaderMaterial = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = race.world.props[what]; i.material_override = mat if m == null else m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.transform = t; add_child(i); return i
+func tinted(what: String, c: Color) -> MultiMeshInstance3D: var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true; m.mesh = race.world.props[what]; m.instance_count = 1; m.set_instance_transform(0, Transform3D()); m.set_instance_color(0, c); var i := MultiMeshInstance3D.new(); i.multimesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = AABB(Vector3.ONE * -9.0, Vector3.ONE * 18.0); add_child(i); return i
 func build(r: Node3D) -> void:
-	race = r; road = r.road; var P: Dictionary = r.world.props; mat = r.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3}); rocky = r.world.shade.mat(Shade.PROP + "", ", cull_disabled", {lift = 0.2, bright = 0.0}); assert(P.has("crane"))
-	for q: Array in road.info.ramps: var n := piece("ramp", mat, Transform3D(road.frame(q[0]), road.at(q[0], q[1], 0.02))); ramps.append({s = float(q[0]), d = float(q[1]), up = 1.0, node = n})
+	race = r; road = r.road; mat = r.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3}); var H: float = road.half
+	for q: Array in road.info.ramps: var n := piece("ramp", Transform3D(road.frame(q[0]), road.at(q[0], q[1], 0.02))); ramps.append({s = float(q[0]), d = float(q[1]), up = 1.0, node = n})
 	for e: Dictionary in road.info.events:
-		var o := {kind = e.kind, s = float(e.s), side = float(e.side), t = -1.0, wait = 0.0, by = null, parts = [], hit = false}; var f: Basis = road.frame(o.s); var H: float = road.half
+		var o := {kind = String(e.kind), s = float(e.s), side = float(e.side), state = "quiet", t = 0.0, asked = false, parts = [], hz = [], lamp = r.world.shade.mat(Shade.PROP, "", {bright = 0.0}), foot = Vector3.ZERO, extra = [], sum = 0.0}; var f: Basis = road.frame(o.s)
+		for at: float in [-62.0, -7.0]: for q: float in [-1.0, 1.0]:
+			var s: float = road.lap(o.s + at); var t := Transform3D(Basis(Vector3.UP, atan2(road.vec(road.T, s).x, road.vec(road.T, s).z)), road.at(s, q * (H + 2.35), -0.1)); piece("signal", t); piece("flash", t, o.lamp)
 		match o.kind:
-			"drop":
-				var turn := Basis(Vector3.UP, PI) if o.side < 0.0 else Basis(); var c := piece("crane", mat, Transform3D(f * (turn if o.side < 0.0 else Basis(Vector3.UP, 0.0)) * Basis.from_scale(Vector3(1, 1, 1)), road.at(o.s, o.side * (H + 6.0), -0.5))); if o.side > 0.0: c.basis = f * Basis(Vector3.UP, PI)
-				else: c.basis = f
-				o.over = -o.side * 1.0; o.parts = [c, tinted("container", Color("d8421e"))]; place_box(o, 26.0, 0.0)
-			"tanker": o.parts = [piece("tanker", mat, Transform3D(f, road.at(o.s, o.side * (H + 4.3), -0.3)))]
-			"tower", "spire": o.foot = Vector3(road.at(o.s, o.side * (H + 9.0)).x, 0, road.at(o.s, o.side * (H + 9.0)).z); o.foot.y = minf(road.ground(o.foot.x, o.foot.z), road.at(o.s, 0).y + 1.0) - 0.3; o.parts = [piece("tower", mat, Transform3D(f, o.foot)) if o.kind == "tower" else tinted("spire", Color("b0643c"))]; o.parts[0].transform = Transform3D(f, o.foot)
-			"lift": var n := piece("ramp", mat, Transform3D(f, road.at(o.s, 0, -3.0))); n.visible = false; o.ramp = {s = o.s, d = 0.0, up = 0.0, node = n}; o.parts = [n]; ramps.append(o.ramp)
+			"swing":
+				var out := H + (6.5 if road.id == "coast" else 9.5); o.out = out; o.foot = road.at(o.s, o.side * (H + 2.0), -0.3) + road.vec(road.R, o.s) * o.side * (out - H - 2.0); var b := f * Basis(Vector3.UP, 0.0 if o.side < 0.0 else PI); piece("mast", Transform3D(f, o.foot)); o.parts = [piece("jib", Transform3D(b, o.foot)), piece("girder", Transform3D(f, o.foot)), rope()]; crane(o, 1.45)
+			"train", "tram":
+				var g: Array = ["loco", "wagon"] if o.kind == "train" else ["tram"]; for n: String in g: o.parts.append(tinted(n, Color("8a4a2e") if n == "wagon" else Color.WHITE))
+				for q: float in [-1.0, 1.0]: o.extra.append(piece("gate", Transform3D(f, road.at(o.s - 2.0, q * (H + 1.55), -0.1))))
+				for p: Node3D in o.parts: p.visible = false
+			"rocks": for i in 3: var n := tinted("rock" if i < 2 else "rock2", {coast = Color("9a8468"), canyon = Color("b0643c")}.get(road.id, Color.GRAY)); n.visible = false; o.parts.append(n)
 		spots.append(o)
-func tinted(what: String, c: Color) -> MultiMeshInstance3D: var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true; m.mesh = race.world.props[what]; m.instance_count = 1; m.set_instance_transform(0, Transform3D()); m.set_instance_color(0, c); var i := MultiMeshInstance3D.new(); i.multimesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(i); return i
-func place_box(o: Dictionary, h: float, tilt: float) -> void: o.parts[1].transform = Transform3D(road.frame(o.s) * Basis(Vector3.UP, 0.22 + tilt), road.at(o.s, o.over, h))
+func rope() -> MeshInstance3D: var i := MeshInstance3D.new(); var c := BoxMesh.new(); c.size = Vector3(0.07, 1.0, 0.07); i.mesh = c; i.material_override = race.world.shade.mat(Shade.SHADOW + "", ", cull_disabled", {}); var m := StandardMaterial3D.new(); m.albedo_color = Color("16181c"); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; i.material_override = m; add_child(i); return i
 func lift(s: float, d: float) -> float:
 	var h := 0.0
 	for r: Dictionary in ramps: if r.up > 0.0 and absf(d - r.d) < 3.9: var u: float = road.gap(r.s, s); if u >= 0.0 and u <= 14.0: h = maxf(h, 2.7 * pow(u / 14.0, 1.5) * r.up)
 	return h
 func busy_at(s: float) -> bool: return spots.any(func(o: Dictionary) -> bool: return absf(road.gap(o.s, s)) < 60.0) or ramps.any(func(r: Dictionary) -> bool: return absf(road.gap(r.s, s)) < 110.0)
-# What you could set off right now: ahead of you, and somebody near it.
-func chance(me: RefCounted) -> Dictionary:
-	if not race.street or me == null or me.charge < 1.0 or me.wrecked > 0.0 or me.done: return {}
-	for o: Dictionary in spots:
-		if o.t >= 0.0 or o.wait > 0.0: continue
-		var g: float = road.gap(me.s, o.s); if g < 45.0 or g > 270.0: continue
-		if o.kind == "lift": return o
-		for c: RefCounted in race.racers + race.cops: if c != me and c.wrecked <= 0.0 and not c.done: var lead: float = road.gap(c.s, o.s); if lead > c.v * 0.35 and lead < c.v * 1.7 or absf(lead) < 12.0: return o
-	return {}
-func fire(o: Dictionary, by: RefCounted) -> void: o.t = 0.0; o.by = by; o.hit = false; by.charge = maxf(0.0, by.charge - 1.0); race.told.emit("event", [o, by])
-func ruin(o: Dictionary, reach: float, d0: float, d1: float, why: String, high := 3.0) -> void:
-	for c: RefCounted in race.racers + race.cops: if c != o.by and c.wrecked <= 0.0 and absf(road.gap(c.s, o.s)) < reach and c.d > d0 and c.d < d1 and c.y < road.at(o.s, c.d).y + high: c.wreck(Vector3(0, 9, 0), why, o.by)
+func begin(o: Dictionary) -> void: o.state = "warn"; o.t = 0.0; o.sum = 0.0; race.told.emit("signal", road.at(o.s, 0.0, 1.0))
+func hazard(o: Dictionary, long: float, d0: float, d1: float, v := 0.0, high := 4.0) -> Dictionary: var h := {s = o.s, long = long, d0 = d0, d1 = d1, high = high, v = v, why = WHY[o.kind], mover = true}; race.hazards.append(h); o.hz.append(h); return h
+func clear(o: Dictionary) -> void:
+	for h: Dictionary in o.hz: race.hazards.erase(h)
+	o.hz.clear()
 func step(dt: float) -> void:
-	if race.kind == "race" and race.me != null and not race.me.done and race.clock > 12.0:       # rivals use them too, now and then
-		for o: Dictionary in spots: if o.t < 0.0 and o.wait <= 0.0 and o.kind != "lift": var g: float = road.gap(race.me.s, o.s); if g > race.me.v * 1.0 and g < race.me.v * 1.5 and randf() < dt * (0.10 + 0.08 * race.level): for c: RefCounted in race.racers: if c != race.me and c.wrecked <= 0.0 and road.gap(o.s, c.s) > 15.0 and road.gap(o.s, c.s) < 160.0: c.charge = 1.0; fire(o, c); break
+	clock += dt; var me: RefCounted = race.me; var on := fmod(clock * 1.7, 1.0) < 0.5
 	for o: Dictionary in spots:
-		o.wait = maxf(0.0, o.wait - dt); if o.t < 0.0: continue
-		var was: float = o.t; o.t += dt; var t: float = o.t; var H: float = road.half; var f: Basis = road.frame(o.s); var fx: Node3D = race.fx
-		match o.kind:
-			"drop":
-				var h := maxf(0.05, 26.0 - 32.0 * t * t); place_box(o, h, minf(t, 0.9) * 0.35)
-				if h <= 0.06 and not o.hit: o.hit = true; ruin(o, 8.0, o.over - 2.7, o.over + 2.7, "Under a container"); race.hazards.append({s = o.s, long = 12.0, d0 = o.over - 2.0, d1 = o.over + 2.0, high = 2.5, until = race.clock + 13.0, by = o.by, why = "Into a container"}); fx.dust(road.at(o.s, o.over), 14, 6.0); fx.sparks(road.at(o.s, o.over, 0.4), Vector3.UP * 4.0, 26, 12.0); race.told.emit("crash", road.at(o.s, o.over))
-			"tanker":
-				if t > 0.55 and not o.hit:
-					o.hit = true; var p: Vector3 = road.at(o.s, o.side * (H + 3.0), 2.0); fx.boom(p, 2.2); fx.debris(p, Vector3.UP * 16.0, 26, 0); ruin(o, 15.0, -99.0, 99.0, "Caught in the blast", 9.0); race.told.emit("blast", p); for c: RefCounted in race.racers + race.cops: var g: float = absf(road.gap(c.s, o.s)); if g < 34.0 and c.wrecked <= 0.0: c.take(0.0, -o.side * (34.0 - g) * 0.22, randf_range(-0.6, 0.6), 0.0); c.tell_(); c.bodyv.y += 3.0
-					race.hazards.append({s = o.s + 2.0, long = 9.0, d0 = o.side * H - 3.6, d1 = o.side * H + 3.6, high = 2.5, until = race.clock + 13.0, by = o.by, why = "Burning wreck"})
-				if o.hit: var k := minf((t - 0.55) / 0.7, 1.0); o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, o.side * 1.0 * k) * Basis(Vector3(0, 0, 1), o.side * 1.5 * k), road.at(o.s, o.side * (H + 4.3 - 4.6 * k), 0.8 * k + 5.0 * sin(k * PI))); if t < 9.0: fx.burn(road.at(o.s, o.side * (H - 0.5), 1.5), dt)
-			"tower", "spire":
-				var fall := minf(1.0, pow(t / 1.35, 2.4)); o.parts[0].transform = Transform3D(f * Basis(Vector3(0, 0, 1), -o.side * fall * 1.50 * -1.0), o.foot + Vector3(0, fall * 0.8, 0)); if t < 1.3 and randf() < dt * 20.0: fx.dust(o.foot, 2, 4.0)
-				if fall >= 1.0 and not o.hit:
-					o.hit = true; var lo := -H + 5.2 if o.side > 0.0 else -99.0; var hi := H - 5.2 if o.side < 0.0 else 99.0; ruin(o, 6.5, lo, hi, "Under the tower" if o.kind == "tower" else "Under the rocks", 5.0); race.hazards.append({s = o.s, long = 7.0, d0 = maxf(lo, -H - 2.0), d1 = minf(hi, H + 2.0), high = 4.0, until = race.clock + 13.0, by = o.by, why = "Into the wreckage"}); for i in 5: fx.dust(road.at(o.s, o.side * (H - i * 3.2)), 8, 7.0)
-					fx.debris(road.at(o.s, 0, 1.0), Vector3.UP * 7.0, 20, 2); race.told.emit("crash", road.at(o.s, 0))
-			"lift":
-				o.parts[0].visible = true; o.ramp.up = minf(1.0, t / 0.5); o.parts[0].transform = Transform3D(f, road.at(o.s, 0, 0.02 - 2.9 * (1.0 - o.ramp.up)))
-				if not o.hit: o.hit = true; race.told.emit("crash", road.at(o.s, 0)); fx.dust(road.at(o.s + 8.0, 0), 10, 5.0)
-		if t > 15.0:
-			o.t = -1.0; o.wait = 6.0
-			match o.kind:
-				"drop": place_box(o, 26.0, 0.0)
-				"tanker": o.parts[0].transform = Transform3D(f, road.at(o.s, o.side * (H + 4.3), -0.3))
-				"tower", "spire": o.parts[0].transform = Transform3D(f, o.foot)
-				"lift": o.ramp.up = 0.0; o.parts[0].visible = false
+		var g: float = road.gap(me.s, o.s); var eta: float = g / maxf(me.v, 16.0) if g > 0.0 else 99.0; var live: bool = o.state != "quiet"; o.lamp.set_shader_parameter("bright", (5.0 if on else 0.15) if live and o.state != "over" else 0.0)
+		match o.state:
+			"quiet":
+				if g < -40.0 or g > 700.0: o.asked = false
+				elif not o.asked and me.d < 500.0 and not me.done and race.go > 0.0 and eta < NEED[o.kind] + 2.8 and eta > NEED[o.kind] + 1.0: o.asked = true; if randf() < odds and clock - last > 5.0: last = clock; begin(o)
+			"warn": o.t += dt; if eta < NEED[o.kind] or g < 0.0 or o.t > 7.0: o.state = "go"; o.t = 0.0; start(o)
+			"go": o.t += dt; run(o, dt)
+			"over":
+				if g < -90.0 or g > 330.0: rest(o)
+func start(o: Dictionary) -> void:
+	var H: float = road.half
+	match o.kind:
+		"rocks":
+			var stop := [o.side * (H - 0.6), o.side * H * 0.42, -o.side * H * 0.10]; o.rock = []; for i in 3: o.rock.append({d = o.side * (H + 9.0 + i * 2.0), y = 9.0 + i * 2.5, v = randf_range(5.6, 7.0) + i * 1.4, vy = 0.0, to = stop[i] + randf_range(-0.4, 0.4), at = randf_range(-5.0, 5.0), r = [1.3, 1.1, 1.0][i], roll = randf() * 6.0, wait = i * 0.28, h = null, slid = 0.0}); o.parts[i].visible = true
+			race.told.emit("rumble", road.at(o.s, o.side * H, 3.0))
+		"train", "tram": race.told.emit("horn", [road.at(o.s, 0.0, 2.0), o.kind == "tram"]); for p: Node3D in o.parts: p.visible = true
+		"swing": race.told.emit("creak", road.at(o.s, 0.0, 4.0))
+		"wave": race.told.emit("swell", road.at(o.s, o.side * H, 1.0))
+		"burst": race.told.emit("burst", road.at(o.s, o.side * (H - 2.4), 0.5))
+		"twister": o.x = o.side * (H + 16.0); race.told.emit("gust", road.at(o.s, 0.0, 2.0))
+func run(o: Dictionary, dt: float) -> void:
+	var H: float = road.half; var t: float = o.t; var f: Basis = road.frame(o.s); var fx: Node3D = race.fx; var R: Vector3 = road.vec(road.R, o.s)
+	match o.kind:
+		"rocks":
+			var busy := false
+			for i in 3:
+				var r: Dictionary = o.rock[i]; var node: Node3D = o.parts[i]; if t < r.wait: busy = true
+				elif absf(r.d - r.to) > 0.05 or r.y > 0.02:
+					busy = true; var left: float = absf(r.to - r.d); var fast: float = minf(r.v, 0.4 + left * 1.5); r.d = move_toward(r.d, r.to, fast * dt); r.roll += fast * dt / r.r; var floor_y: float = maxf(0.0, (absf(r.d) - H - 1.5) * 0.95) if signf(r.d) == o.side else 0.0; r.vy -= 16.0 * dt; r.y += r.vy * dt
+					if r.y <= floor_y:
+						r.y = floor_y; if r.vy < -3.0: fx.dust(road.at(o.s + r.at, r.d), 3, 2.5); race.told.emit("rock", road.at(o.s + r.at, r.d))
+						r.vy = -r.vy * 0.36 if r.vy < -2.5 else 0.0
+					if absf(r.d) < H + 1.5:
+						if r.h == null: r.h = hazard(o, r.r * 2.0, 0.0, 0.0); r.h.s = road.lap(o.s + r.at)
+						r.h.d0 = r.d - r.r; r.h.d1 = r.d + r.r; r.h.v = signf(r.to - r.d) * fast; r.h.high = r.y + r.r * 1.6
+				elif r.h: r.h.v = 0.0
+				node.transform = Transform3D(f * Basis(Vector3(0, 0, 1), -r.roll * -o.side * -1.0) * Basis.from_scale(Vector3.ONE * r.r * (0.62 if i < 2 else 0.46)), road.at(o.s + r.at, clampf(r.d, -H - 2.0, H + 2.0), r.y + r.r * 0.75) + R * (r.d - clampf(r.d, -H - 2.0, H + 2.0)))
+			if not busy: o.state = "over"
+		"wave":
+			var k := t / 2.4; var d0: float = o.side * (H + 1.8); if t < 1.3 and not fx.low or t < 1.3 and randf() < 0.5: for i in 4: fx.puff(road.at(o.s + randf_range(-13, 13), d0, randf_range(0.2, 1.0)), -R * o.side * randf_range(1.5, 7.0) + Vector3(0, randf_range(7, 15) * (1.0 - k * 0.6), 0), 0.9, 3.4, randf_range(0.7, 1.4), Color(0.86, 0.90, 0.94), 0.62)
+			for c: RefCounted in race.racers + race.cops: if c.wrecked <= 0.0 and c.d < 500.0 and absf(road.gap(c.s, o.s)) < 14.0 and c.d * o.side > H - 5.0 and t > 0.25 and t < 1.9: c.take(-c.v * 0.10 * dt, -o.side * 7.0 * dt, 0.8, 0.0); c.tell_(); if c == race.me and not o.has("wet"): o.wet = true; race.told.emit("splash", 0)
+			if t > 2.4: o.erase("wet"); o.state = "over"
+		"swing":
+			var a := 1.45; var u := clampf(t / 9.0, 0.0, 1.0); a = lerpf(1.45, 0.10, smoothstep(0.0, 0.36, u)) if u < 0.6 else lerpf(0.10, 1.45, smoothstep(0.62, 1.0, u)); var was: float = o.get("x", 99.0); crane(o, a); if o.hz.is_empty(): hazard(o, 11.0, 0.0, 0.0, 0.0, 2.3)
+			var h: Dictionary = o.hz[0]; h.s = road.lap(o.s + o.z); h.d0 = o.x - 0.75; h.d1 = o.x + 0.75; h.v = clampf((o.x - was) / maxf(dt, 0.001), -12.0, 12.0); if u >= 1.0: clear(o); o.state = "over"
+		"train", "tram":
+			var fast := 21.0; var dir: float = -o.side; var x := -44.0 + fast * t; var len_ := 27.0 if o.kind == "train" else 24.0; var b := Basis(R * dir, Vector3.UP, (R * dir).cross(Vector3.UP)); var y: Vector3 = road.at(o.s, 0.0, 0.02)
+			for i in o.parts.size(): var q: float = x - [7.0, 20.6][i] if o.kind == "train" else x - 12.0; o.parts[i].transform = Transform3D(b, y + R * dir * q); o.parts[i].visible = absf(q) < 50.0
+			for q: Node3D in o.extra: q.position.y = lerpf(q.position.y, road.at(o.s - 2.0, 0.0).y - (1.5 if t < 5.0 else 0.1), 1.0 - exp(-dt * 6.0))
+			var on: bool = x > -H - 2.0 and x - len_ < H + 2.0; if o.hz.is_empty() and x < H: hazard(o, 3.0, 0.0, 0.0, dir * fast, 4.0); o.hz[0].free = race.clock + (H + 2.0 + len_ - x) / fast
+			if not o.hz.is_empty(): var h: Dictionary = o.hz[0]; var e0: float = dir * x; var e1: float = dir * (x - len_); h.d0 = clampf(minf(e0, e1), -H - 2.0, H + 2.0); h.d1 = clampf(maxf(e0, e1), -H - 2.0, H + 2.0); if not on and x > 0.0: clear(o)
+			if t > 6.0: clear(o); o.state = "over"; for p: Node3D in o.parts: p.visible = false
+		"burst":
+			var d0: float = o.side * (H - 2.4); if t < 6.0: for i in (1 if fx.low else 2): fx.puff(road.at(o.s + randf_range(-0.5, 0.5), d0 + randf_range(-0.5, 0.5), 0.3), Vector3(randf_range(-1.6, 1.6), randf_range(11, 16), randf_range(-1.6, 1.6)), 0.5, 2.6, randf_range(0.6, 1.1), Color(0.42, 0.50, 0.62), 0.5)
+			for c: RefCounted in race.racers + race.cops: if c.wrecked <= 0.0 and t < 6.0 and absf(road.gap(c.s, o.s)) < 3.6 and absf(c.d - d0) < 2.4: c.take(-c.v * 0.5 * dt, signf(c.d - d0 + 0.01) * 22.0 * dt, 0.9, 0.0); c.bodyv.y += 14.0 * dt; c.tell_(); if c == race.me and not o.has("wet"): o.wet = true; race.told.emit("splash", 0)
+			if t > 6.5: o.erase("wet"); o.state = "over"
+		"twister":
+			o.x += -o.side * dt * 3.6; var c0: Vector3 = road.at(o.s + sin(t * 0.7) * 9.0, clampf(o.x, -H - 2.0, H + 2.0)) + R * (o.x - clampf(o.x, -H - 2.0, H + 2.0)); for i in (2 if fx.low else 4): var h := randf() * 13.0; var a := randf() * TAU; var r := 0.7 + h * 0.24; fx.puff(c0 + Vector3(cos(a) * r, h * 0.8, sin(a) * r), Vector3(-sin(a), 0.35, cos(a)) * (6.0 + h * 0.3) - R * o.side * 3.6, 0.8 + h * 0.08, 1.6, randf_range(0.4, 0.8), Color(0.62, 0.40, 0.26), 0.34)
+			for c: RefCounted in race.racers + race.cops: if c.wrecked <= 0.0 and c.d < 500.0: var q: float = road.gap(c.s, o.s + sin(t * 0.7) * 9.0); var e: float = o.x - c.d; if absf(q) < 7.0 and absf(e) < 6.0: c.take(0.0, (e * 2.0 + signf(q) * 11.0) * dt, 0.5, 0.0); c.tell_(); c.bodyv += Vector3(randf_range(-1, 1), 1.0, randf_range(-2, 2)) * dt * 9.0; if c == race.me and not o.has("wet"): o.wet = true; race.told.emit("splash", 1)
+			if absf(o.x) > H + 17.0 and signf(o.x) != o.side: o.erase("wet"); o.state = "over"
+func crane(o: Dictionary, a: float) -> void:          # a = 0: the arm is square over the road
+	var f: Basis = road.frame(o.s); var top: Vector3 = o.foot + Vector3(0, 19.8, 0); var reach := 13.0 if road.id == "coast" else 15.5; var side: float = o.side; var arm: Vector3 = (-road.vec(road.R, o.s) * side * cos(a) - road.vec(road.T, o.s) * sin(a)).normalized(); o.parts[0].transform = Transform3D(Basis(-arm, Vector3.UP, (-arm).cross(Vector3.UP)), top); o.x = side * (o.out - reach * cos(a)); o.z = -reach * sin(a)
+	var low := lerpf(0.75, 6.0, smoothstep(0.75, 1.35, a)); var p: Vector3 = o.foot + arm * reach; p.y = road.at(road.lap(o.s + o.z), clampf(o.x, -road.half, road.half)).y + low; o.parts[1].transform = Transform3D(f, p); var up: float = top.y + 1.5 - p.y - 1.0; o.parts[2].transform = Transform3D(Basis.from_scale(Vector3(1, up, 1)), p + Vector3(0, 1.0 + up * 0.5, 0))
+func rest(o: Dictionary) -> void:
+	clear(o); o.state = "quiet"; o.t = 0.0
+	if o.kind == "rocks": for p: Node3D in o.parts: p.visible = false
+	if o.kind == "swing": crane(o, 1.45)

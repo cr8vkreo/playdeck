@@ -1,4 +1,5 @@
 extends Node3D
+const Body := preload("body.gd")
 # Smoke, sparks, fire, bits of car and rubber on the road. Fixed pools, so a big crash costs no more than a small one.
 const Shade := preload("shade.gd")
 const SMOKE := """
@@ -18,7 +19,29 @@ func pool(n: String, mesh: Mesh, mat: Material, size: int, custom: bool, order: 
 func add(n: String, d: Dictionary) -> void: var p: Dictionary = pools[n]; p.a[p.at] = d; p.at = (p.at + 1) % p.a.size()
 func puff(p: Vector3, v: Vector3, size: float, grow: float, life: float, c: Color, a: float, n := "smoke") -> void: add(n, {p = p, v = v, s = size, g = grow, t = 0.0, life = life, c = c, a = a, r = randf(), f = randf()})
 func sparks(p: Vector3, v: Vector3, n: int, wild: float) -> void: for i in (n if not low else n / 2): add("spark", {p = p, v = v + Vector3(randf_range(-1, 1), randf_range(0.1, 1.2), randf_range(-1, 1)) * wild, t = 0.0, life = randf_range(0.2, 0.6)})
-func debris(p: Vector3, v: Vector3, n: int, paint: int) -> void: var c := Color(race.Car.PAINTS[paint]); for i in n: add("bit", {p = p + Vector3(randf_range(-1, 1), randf_range(0.2, 1.2), randf_range(-1, 1)), v = v + Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 8.0, t = 0.0, life = randf_range(1.6, 3.2), c = c if i % 3 else Color("1a1c20"), s = Vector3(randf_range(0.1, 0.7), randf_range(0.03, 0.12), randf_range(0.1, 0.5)), b = Basis(), w = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), g = p.y - 1.0})
+func debris(p: Vector3, v: Vector3, n: int, paint: int) -> void: var c := Color(race.Car.PAINTS[paint]); for i in n * 2: add("bit", {p = p + Vector3(randf_range(-1, 1), randf_range(0.2, 1.2), randf_range(-1, 1)), v = v + Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 8.0, t = 0.0, life = randf_range(1.6, 3.2), c = c if i % 3 else Color("1a1c20"), s = Vector3(randf_range(0.04, 0.20), randf_range(0.012, 0.03), randf_range(0.03, 0.14)), b = Basis(Vector3(randf(), randf(), randf()).normalized(), randf() * 6.0), w = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)), g = p.y - 1.0})
+func shards(p: Vector3, v: Vector3, n: int) -> void: for i in (n if not low else n / 2): add("bit", {p = p + Vector3(randf_range(-0.4, 0.4), randf_range(-0.1, 0.4), randf_range(-0.4, 0.4)), v = v + Vector3(randf_range(-1, 1), randf_range(0.1, 1), randf_range(-1, 1)) * 5.0, t = 0.0, life = randf_range(1.2, 2.6), c = Color(0.62, 0.74, 0.76) if i % 4 else Color(0.9, 0.96, 1.0), s = Vector3(randf_range(0.03, 0.09), 0.012, randf_range(0.03, 0.08)), b = Basis(Vector3(randf(), randf(), randf()).normalized(), randf() * 6.0), w = Vector3(randf_range(-14, 14), randf_range(-14, 14), randf_range(-14, 14)), g = p.y - 0.7})
+func steam(p: Vector3, v: Vector3, bad: float, dt: float) -> void:          # white from a broken radiator, black when it gets worse, a flame at the very end
+	if randf() < dt * (10.0 if low else 20.0): var black := smoothstep(0.6, 0.95, bad); puff(p + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)), v * 0.55 + Vector3(randf_range(-0.4, 0.4), 1.6, randf_range(-0.4, 0.4)), 0.35, 1.9 + bad, randf_range(0.6, 1.3), Color(0.72, 0.73, 0.75).lerp(Color(0.05, 0.05, 0.055), black) * (0.35 if race.world.look.night > 0.5 else 1.0), 0.20 + 0.35 * bad)
+	if bad > 0.97 and randf() < dt * 16.0: puff(p + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.2, 0.2)), v * 0.8 + Vector3(0, 2.2, 0), 0.4, 0.6, 0.35, Color(2.2, 0.85, 0.22), 0.8, "fire")
+# a piece of the car that came off: a bonnet, a door, a wheel
+var loose: Array = []
+func throw(car: Node3D, n: String, t: Transform3D, v: Vector3, w: Vector3) -> void:
+	var m: MeshInstance3D = car.piece(n); if m == null: return
+	if loose.size() >= (7 if low else 14): var o: Dictionary = loose.pop_front(); o.node.queue_free()
+	add_child(m); var q := Body.new() as RefCounted; q.fine = 1.0 / 60.0; q.bounce = 0.35; q.rub = 0.5; q.fence = false; var place := t; var mid := Vector3.ZERO; var size := Vector3.ONE
+	if n.begins_with("wheel"):
+		var i := int(n.right(1)); var r: float = car.info.rim[0 if i < 2 else 1]; var wide: float = car.info.tyre[0 if i < 2 else 1]; var x := 1.0 if i % 2 == 0 else -1.0; place = t * Transform3D(Basis(), Vector3(x * car.info.track[0 if i < 2 else 1], r, car.info.axles[0 if i < 2 else 1])); size = Vector3(x * wide * 1.05, r, r); q.kg = 22.0; for k in 8: for e: float in [-0.5, 0.5]: q.pts.append(Vector3(e * wide, sin(k * PI / 4.0) * r, cos(k * PI / 4.0) * r))
+		q.inv = Body.turning(Vector3(wide * 0.5, r, r)); q.bounce = 0.55; q.rub = 0.8
+	else: var a: AABB = m.mesh.get_aabb(); mid = a.get_center(); q.box((a.size * 0.5).max(Vector3.ONE * 0.05), 25.0); q.heart = mid
+	q.place(race.road, race.road.lap(q_s), q_d, place); q.v = v; q.w = w; loose.append({node = m, q = q, t = 0.0, size = size}); fly_pieces(0.0)
+var q_s := 0.0; var q_d := 0.0
+func fly_pieces(dt: float) -> void:
+	var i := loose.size() - 1
+	while i >= 0:
+		var o: Dictionary = loose[i]; var q: RefCounted = o.q; o.t += dt; if dt > 0.0: q.step(dt); for n: Array in q.news: if n[2] > 5.0 and randf() < 0.5: sparks(n[3], q.v * 0.6, 3, 2.5)
+		q.news.clear(); o.node.global_transform = q.where() * Transform3D(Basis.from_scale(o.size), Vector3.ZERO); if o.t > 14.0 or absf(race.road.gap(race.me.s, race.road.lap(q.s))) > 220.0: o.node.queue_free(); loose.remove_at(i)
+		i -= 1
 func boom(p: Vector3, k: float) -> void:
 	for i in int(12 * k + 6): var v := Vector3(randf_range(-1, 1), randf_range(0.0, 1.2), randf_range(-1, 1)) * 11.0 * sqrt(k); puff(p, v, 1.6 * k + 0.6, 5.0 * k + 2.0, randf_range(0.35, 0.8), Color(2.6, 1.05, 0.28), 0.95, "fire")
 	for i in int(8 * k + 4): puff(p + Vector3.UP, Vector3(randf_range(-3, 3), randf_range(3, 8), randf_range(-3, 3)) * k, 2.0 * k + 0.6, 4.0 * k + 1.0, randf_range(1.2, 2.6), Color(0.05, 0.048, 0.05), 0.8)
@@ -45,14 +68,14 @@ func follow(c: RefCounted, l: Dictionary, t: Transform3D, dt: float, far: float)
 			elif p.distance_to(last) > 0.9:
 				var z: Vector3 = p - last; var up: Vector3 = t.basis.y; var x: Vector3 = up.cross(z.normalized()); if z.length() < 6.0: add("skid", {b = Transform3D(Basis(x * 0.34, up, z * 1.06), (p + last) * 0.5 + up * (0.012 + randf() * 0.01)), a = (0.62 if wet < 0.5 else 0.25) * clampf(c.skid * 1.6, 0.35, 1.0), t = 0.0})
 				l.skid[i] = p
-			if l.smoke > 1.0 and i == int(l.smoke * 7.0) % 2: var night: float = race.world.look.night; var col := Color(0.62, 0.60, 0.60) if night < 0.5 else Color(0.30, 0.27, 0.36); puff(p + Vector3(randf_range(-0.2, 0.2), 0.25, randf_range(-0.2, 0.2)), race.road.vec(race.road.T, c.s) * c.v * 0.28 + Vector3(randf_range(-1, 1), randf_range(0.5, 1.6), randf_range(-1, 1)) - t.basis.x * signf(c.slip) * 1.0, 0.7, 3.4, randf_range(0.6, 1.25), col, 0.42)
+			if l.smoke > 1.0 and i == int(l.smoke * 7.0) % 2: var night: float = race.world.look.night; var col := Color(0.62, 0.60, 0.60) if night < 0.5 else Color(0.30, 0.27, 0.36); puff(p + Vector3(randf_range(-0.2, 0.2), 0.25, randf_range(-0.2, 0.2)), race.road.along(c.s, c.d) * c.v * 0.28 + Vector3(randf_range(-1, 1), randf_range(0.5, 1.6), randf_range(-1, 1)) - t.basis.x * signf(c.slip) * 1.0, 0.7, 3.4, randf_range(0.6, 1.25), col, 0.42)
 		else: l.skid[i] = null
 	if l.smoke > 1.0: l.smoke -= 1.0
-	if wet > 0.5 and c.v > 30.0 and not c.air and c.wrecked <= 0.0 and far < 90.0 and randf() < dt * c.v * 0.32: puff(t * Vector3(randf_range(-0.9, 0.9), 0.2, -2.2), race.road.vec(race.road.T, c.s) * c.v * 0.55 + Vector3(0, 1.6, 0), 0.5, 2.6, 0.5, Color(0.26, 0.25, 0.32), 0.20)
-	if c.scrape > 0.4 and c.v > 12.0 and randf() < dt * 40.0: sparks(t * Vector3(-signf(c.d) * 1.0, 0.45, randf_range(-1.6, 1.8)), race.road.vec(race.road.T, c.s) * c.v * 0.75 - race.road.vec(race.road.R, c.s) * signf(c.d) * 2.0, 2, 3.0)
-	if c.flat > 0.0 and randf() < dt * 30.0: sparks(t * Vector3([-0.9, 0.9][randi() % 2], 0.08, info.axles[randi() % 2]), race.road.vec(race.road.T, c.s) * c.v * 0.6, 2, 3.0)
+	if wet > 0.5 and c.v > 30.0 and not c.air and c.wrecked <= 0.0 and far < 90.0 and randf() < dt * c.v * 0.32: puff(t * Vector3(randf_range(-0.9, 0.9), 0.2, -2.2), race.road.along(c.s, c.d) * c.v * 0.55 + Vector3(0, 1.6, 0), 0.5, 2.6, 0.5, Color(0.26, 0.25, 0.32), 0.20)
+	if c.scrape > 0.4 and c.v > 12.0 and randf() < dt * 40.0: sparks(t * Vector3(-signf(race.road.off(c.d)) * 1.0, 0.45, randf_range(-1.6, 1.8)), race.road.along(c.s, c.d) * c.v * 0.75 - race.road.across(c.s, c.d) * signf(race.road.off(c.d)) * 2.0, 2, 3.0)
+	if c.flat > 0.0 and randf() < dt * 30.0: sparks(t * Vector3([-0.9, 0.9][randi() % 2], 0.08, info.axles[randi() % 2]), race.road.along(c.s, c.d) * c.v * 0.6, 2, 3.0)
 func step(dt: float) -> void:
-	time += dt
+	time += dt; fly_pieces(dt)
 	for n: String in ["smoke", "fire"]:
 		var p: Dictionary = pools[n]; var m: MultiMesh = p.m
 		for i in p.a.size():

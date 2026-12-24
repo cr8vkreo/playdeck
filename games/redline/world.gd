@@ -2,19 +2,21 @@ extends Node3D
 # Builds a course and all that stands round it.
 const Car := preload("car.gd"); const Shade := preload("shade.gd")
 const LOOK := {
-	coast = {sun = Vector3(2.5, 1.45, 0.80), amb = Vector3(0.62, 0.56, 0.66), hazecol = Vector3(0.80, 0.50, 0.34), haze = 0.00085, night = 0.0, tone = Vector3(0.128, 0.122, 0.124), kerb = Vector3(0.55, 0.05, 0.03), wet = 0.0, gain = 1.25, shade = 1.0},
+	coast = {sun = Vector3(2.5, 1.45, 0.80), amb = Vector3(0.84, 0.76, 0.86), hazecol = Vector3(0.80, 0.50, 0.34), haze = 0.00085, night = 0.0, tone = Vector3(0.128, 0.122, 0.124), kerb = Vector3(0.55, 0.05, 0.03), wet = 0.0, gain = 1.25, shade = 1.0},
 	canyon = {sun = Vector3(2.0, 1.70, 1.28), amb = Vector3(0.46, 0.50, 0.62), hazecol = Vector3(0.62, 0.56, 0.54), haze = 0.0007, night = 0.0, tone = Vector3(0.118, 0.106, 0.098), kerb = Vector3(0.55, 0.05, 0.03), wet = 0.0, gain = 1.2, shade = 1.0},
 	neon = {sun = Vector3(0.0, 0.0, 0.0), amb = Vector3(0.10, 0.08, 0.15), hazecol = Vector3(0.070, 0.036, 0.075), haze = 0.0021, night = 1.0, tone = Vector3(0.040, 0.041, 0.047), kerb = Vector3(0.05, 0.35, 0.45), wet = 1.0, gain = 2.2, shade = 0.0}}
 const STRIP := 24
-var road: RefCounted; var shade: RefCounted; var look := {}; var props: Dictionary; var line: ShaderMaterial; var road_mat: ShaderMaterial; var clocked: Array = []; var time := 0.0; var env := Environment.new()
+var road: RefCounted; var shade: RefCounted; var look := {}; var props: Dictionary; var green: Dictionary; var leaf: ShaderMaterial; var mono: Array = []; var mono_at := 0.0; var line: ShaderMaterial; var road_mat: ShaderMaterial; var clocked: Array = []; var time := 0.0; var env := Environment.new()
 func build(r: RefCounted) -> Node3D:
-	road = r; shade = Shade.new(); look = LOOK[r.info.theme]; props = Car.read("../world/props"); var s: Array = r.info.sun; var sky := Shade.pic("art/sky_" + r.info.theme); shade.share({sky = sky, sun_dir = Vector3(s[0], s[1], s[2]).normalized(), sun = look.sun, amb = look.amb, hazecol = look.hazecol, haze = look.haze, night = look.night})
+	road = r; shade = Shade.new(); look = LOOK[r.info.theme]; props = Car.read("../world/props"); green = Car.read("../world/green"); var s: Array = r.info.sun; var sky := Shade.pic("art/sky_" + r.info.theme); shade.share({sky = sky, sun_dir = Vector3(s[0], s[1], s[2]).normalized(), sun = look.sun, amb = look.amb, hazecol = look.hazecol, haze = look.haze, night = look.night, course = r.len, edge = {coast = Vector3(0.075, 0.075, 0.035), canyon = Vector3(0.27, 0.12, 0.065), neon = Vector3(0.02, 0.02, 0.03)}[r.info.theme], ground = Shade.pic("art/ground"), floor_ = look.tone * (look.amb * 0.7 + look.sun * 0.35)})
+	if r.info.theme == "neon": shade.share({glow = Shade.pic("world/neon_glow")})
 	var sh := Shader.new(); sh.code = "shader_type sky; uniform sampler2D pic : source_color, filter_linear, repeat_enable; void sky() { COLOR = textureLod(pic, vec2(atan(EYEDIR.x, EYEDIR.z) * 0.15915494 + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) * 0.31830989), 0.0).rgb; }"
 	var sm := ShaderMaterial.new(); sm.shader = sh; sm.set_shader_parameter("pic", sky); env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); env.sky.sky_material = sm; env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.glow_enabled = true; env.glow_hdr_threshold = 1.0; env.glow_intensity = 0.55; env.glow_bloom = 0.0; env.glow_strength = 1.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	ribbon(); sides(); fields(); things(); if r.info.theme != "canyon": sea()
 	if r.info.theme == "neon": town()
-	boards(); racing_line(); for t: Array in r.info.tunnels: tunnel(int(t[0] / r.ds), int(t[1] / r.ds))
+	lanes(); aprons(); wires(); if r.info.has("strings"): over_street()
+	birds(); boards(); racing_line(); for t: Array in r.info.tunnels: tunnel(int(t[0] / r.ds), int(t[1] / r.ds))
 	return self
 func show_mesh(m: Mesh, mat: Material, order := 0) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if order: i.sorting_offset = order
@@ -39,7 +41,7 @@ func ribbon() -> void:
 		show_mesh(pack(p, nn, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: u2, Mesh.ARRAY_COLOR: c, Mesh.ARRAY_TANGENT: tg}), road_mat)
 # what runs along both sides: verge or pavement, and the wall that keeps you in
 func sides() -> void:
-	var theme: String = road.info.theme; var ins: float = road.info.inside; var ground: ShaderMaterial = shade.mat(Shade.LAND, ", cull_disabled", {ground = Shade.pic("art/ground"), rock = Shade.pic("art/rock"), kind = ["coast", "canyon", "neon"].find(theme)}); var wall: ShaderMaterial = shade.mat(Shade.WALL, ", cull_disabled", {light = Shade.pic("world/%s_light" % road.id, false), len = road.len}); var H: float = road.half
+	var theme: String = road.info.theme; var ins: float = road.info.inside; var ground: ShaderMaterial = shade.mat(Shade.LAND, ", cull_disabled", {ground = Shade.pic("art/ground"), rock = Shade.pic("art/rock"), kind = ["coast", "canyon", "neon"].find(theme)}); var wall: ShaderMaterial = shade.mat(Shade.WALL, ", cull_disabled", {light = Shade.pic("world/%s_light" % road.id, false), len = road.len})
 	var rail := [[1.65, 0.42, "b9bec4", 0], [1.58, 0.50, "b9bec4", 0], [1.66, 0.60, "aab0b6", 0], [1.58, 0.72, "b9bec4", 0], [1.65, 0.80, "b9bec4", 0], [1.72, 0.80, "80868c", 0], [1.72, 0.42, "80868c", 0]]
 	var stone := [[1.6, -0.1, "c9b79c", 0], [1.62, 0.75, "d3c2a8", 0], [1.56, 0.76, "ddcfb8", 0], [1.56, 0.90, "e3d6c1", 0], [2.10, 0.90, "e3d6c1", 0], [2.10, -0.3, "b9a78c", 0]]
 	var block := [[1.45, -0.1, "b7ada4", 0], [1.50, 0.22, "b7ada4", 0], [1.68, 0.50, "c8bfb5", 0], [1.72, 0.62, "c23a24", 0], [1.74, 0.98, "c23a24", 0], [1.98, 0.98, "8f2a1a", 0], [2.24, -0.2, "8a817a", 0]]
@@ -48,25 +50,110 @@ func sides() -> void:
 		var prof: Array = city if theme == "neon" else (block if theme == "canyon" else (rail if side != ins else stone))
 		for a in range(0, road.n, STRIP):
 			var p := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var u2 := PackedVector2Array(); var c := PackedColorArray(); var idx := PackedInt32Array(); var gp := PackedVector3Array(); var gn := PackedVector3Array(); var gc := PackedColorArray(); var gi := PackedInt32Array(); var last := mini(a + STRIP, road.n); var m := prof.size()
+			var cuts := PackedInt32Array(); var row := 0
 			for i in range(a, last + 1):
-				var s: float = i * road.ds; var out: Vector3 = road.vec(road.R, s) * side
+				var s: float = i * road.ds; var out: Vector3 = road.vec(road.R, s) * side; var H: float = edge_at(s, side); var broad: float = verge_at(s, side); if step_at(i, side): cuts.append(row)
+				row += 1
 				for j in m:
 					var q: Array = prof[j]; var e: Array = prof[mini(j + 1, m - 1)]; var b: Array = prof[maxi(j - 1, 0)]; var dir := Vector2(e[0] - b[0], e[1] - b[1]).normalized(); p.append(road.at(s, side * (H + q[0]), q[1])); nn.append((-out * dir.y + Vector3.UP * dir.x).normalized()); uv.append(Vector2(s, 0.5 + side * 0.44)); u2.append(Vector2(road.kind[i % road.n], 0)); var col := Color(q[2]); col.a = 1.0 - q[3]; c.append(col)
 				var tun: bool = road.kind[i % road.n] == 1; var y0: float = road.at(s, side * (H + 1.6)).y
 				for j in 4:
-					var off: float = [1.55, 3.0, 7.0, 13.5][j]; var w: Vector3 = road.at(s, side * (H + off)); var l: float = road.ground(w.x, w.z)
+					var off: float = lerpf(1.55, broad, [0.0, 0.12, 0.456, 1.0][j]); var w: Vector3 = road.at(s, side * (H + off)); var l: float = road.ground(w.x, w.z)
 					if theme == "neon": w.y = y0 + (0.0 if j == 0 else 0.14)
-					else: w.y = [y0 - 0.02, y0 - 0.12, lerpf(y0 - 0.5, l, 0.75), l - 1.2][j] if not tun else y0 - 0.1
+					else: w.y = ([y0 - 0.02, y0 - 0.12, lerpf(y0 - 0.5, l, 0.75), l - 1.2][j] if broad > 13.0 else [y0 - 0.02, y0 - 0.06, y0 - 0.12, y0 - 0.9][j]) if not tun else y0 - 0.1
 					gp.append(w); gn.append(Vector3.UP); var li: float = road.light(s, side * (H + 1.5)).r; gc.append(Color(li, 0.95, 0.4))
 			var k := p.size() / m
-			for i in k - 1: for j in m - 1: var o := i * m + j; idx.append_array([o, o + 1, o + m, o + 1, o + m + 1, o + m])
-			for i in k - 1: for j in 3: var o := i * 4 + j; gi.append_array([o, o + 1, o + 4, o + 1, o + 5, o + 4])
+			for i in k - 1: if not cuts.has(i): for j in m - 1: if not barred((a + i) * road.ds, side): var o := i * m + j; idx.append_array([o, o + 1, o + m, o + 1, o + m + 1, o + m])
+			for i in k - 1: if not cuts.has(i): for j in 3: var o := i * 4 + j; gi.append_array([o, o + 1, o + 4, o + 1, o + 5, o + 4])
 			for i in k: for j in 4:
 				var o := i * 4 + j; var x := gp[mini(o + 1, i * 4 + 3)] - gp[maxi(o - 1, i * 4)]; var z := gp[mini(i + 1, k - 1) * 4 + j] - gp[maxi(i - 1, 0) * 4 + j]; var g := x.cross(z).normalized(); gn[o] = g if g.y > 0 else -g
 			show_mesh(pack(p, nn, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_TEX_UV2: u2, Mesh.ARRAY_COLOR: c}), wall); show_mesh(pack(gp, gn, gi, {Mesh.ARRAY_COLOR: gc}), ground)
 	if theme == "coast":       # posts of the rail
-		var t: Array[Transform3D] = []; for i in road.n: if road.kind[i] == 0: t.append(Transform3D(road.frame(i * road.ds), road.at(i * road.ds, -ins * (H + 1.76), 0.35)))
+		var t: Array[Transform3D] = []; for i in road.n: if road.kind[i] == 0 and not barred(i * road.ds, -ins): t.append(Transform3D(road.frame(i * road.ds), road.at(i * road.ds, -ins * (edge_at(i * road.ds, -ins) + 1.76), 0.35)))
 		var bm := BoxMesh.new(); bm.size = Vector3(0.1, 0.9, 0.14); crowd(bm, t, [], shade.mat(Shade.PROP, "", {}), Color("9aa0a6"))
+# where the edge of the way is on that side, how much ground there is behind it, and where the wall jumps from one line to another
+func edge_at(s: float, side: float) -> float: var q: Vector2 = road.room(s, 0.0); return q.y if side > 0.0 else -q.x
+func verge_at(s: float, side: float) -> float: var l: Dictionary = road.lane_at(s); return 13.5 if l.is_empty() or l.side != side or road.gap(l.sg, s) < 0.0 or road.gap(s, l.sm) < 0.0 else 2.6
+func step_at(i: int, side: float) -> bool:
+	return absf(edge_at(i * road.ds, side) - edge_at((i + 1) * road.ds, side)) > 3.0
+func barred(s: float, side := 0.0) -> bool: return road.info.posts.any(func(e: Dictionary) -> bool: return e.side == side and road.gap(float(e.s), s) > -5.5 and road.gap(float(e.s), s) < 12.0) or road.info.events.any(func(e: Dictionary) -> bool: return e.kind in ["train", "tram"] and road.gap(float(e.s), s) > -5.5 and road.gap(float(e.s), s) < 1.5)
+# the short cuts: loose ground or an alley between two low walls
+func lanes() -> void:
+	var th: int = ["coast", "canyon", "neon"].find(road.info.theme); var ways: ShaderMaterial = shade.mat(Shade.WAY, ", cull_disabled", {grain = Shade.pic("art/asphalt"), ground = Shade.pic("art/ground"), kind = th}); var ground: ShaderMaterial = shade.mat(Shade.LAND, ", cull_disabled", {ground = Shade.pic("art/ground"), rock = Shade.pic("art/rock"), kind = th}); var wood: ShaderMaterial = shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.2})
+	for l: Dictionary in road.lanes:
+		var p := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var idx := PackedInt32Array(); var h: float = l.half
+		for i: int in l.n:          # from its inner edge, or from the edge of the road while the two still touch
+			var o: float = l.off[i]; var in_: float = maxf(o - h - 1.6, road.half - 0.02) - o; var out_: float = h + 1.6; var u: Vector3 = l.R[i]; var on := smoothstep(0.0, 7.0, float(i)) * smoothstep(0.0, 7.0, float(l.n - 1 - i))
+			for k in 7: var q: float = lerpf(in_, maxf(in_, out_), k / 6.0); var v: Vector3 = l.P[i] + u * q * l.side + Vector3.UP * (0.015 - 0.05 * smoothstep(h, h + 1.6, absf(q))); p.append(v); nn.append(Vector3.UP); uv.append(Vector2(i * road.ds * l.mps[i], q)); c.append(Color(l.light[i], on, 0.0))
+		for i: int in l.n - 1: for k in 6: var o := i * 7 + k; idx.append_array([o, o + 7, o + 1, o + 1, o + 7, o + 8])
+		ways.set_shader_parameter("half_", h); show_mesh(pack(p, nn, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_COLOR: c}), ways)
+		for side: float in [-1.0, 1.0]:          # low walls, and the ground behind them until it meets the land
+			var wp := PackedVector3Array(); var wn := PackedVector3Array(); var wc := PackedColorArray(); var wi := PackedInt32Array(); var gp := PackedVector3Array(); var gc := PackedColorArray(); var gn := PackedVector3Array(); var gi := PackedInt32Array(); var n := 0
+			var prof: Array = [[1.45, -0.2], [1.47, 0.72], [1.85, 0.72], [1.90, -0.4]] if th != 2 else [[1.45, -0.1], [1.50, 0.22], [1.66, 0.95], [1.85, 0.95], [1.95, -0.2]]; var shades: Array = [["b9a78c", "cdbca0", "d8c9ae", "a8967c"], ["8a5a3c", "a06a46", "a8744e", "7a4e34"], ["7c808a", "8a8f9a", "9aa0ac", "6a6e78", "50545c"]][th]; var a: int = l.g; var b: int = l.n - 1 - l.g
+			for i in range(a, b + 1):
+				var r: Vector3 = l.R[i] * side; var e: Vector3 = l.P[i] + r * h; var gap_ := 13.5
+				if side != l.side: var m := (l.P[i] as Vector3); var best := 1e9; for j in range(-14, 15): best = minf(best, Vector2(m.x, m.z).distance_to(Vector2(road.P[(l.i0 + i + j * 2 + road.n) % road.n].x, road.P[(l.i0 + i + j * 2 + road.n) % road.n].z))); gap_ = clampf((best - h - road.half) * 0.5, 1.95, 13.5)
+				for j in prof.size(): var q: Array = prof[j]; wp.append(e + r * q[0] + Vector3.UP * q[1]); wn.append((-r if j < 2 else (Vector3.UP if j < 3 else r)).normalized()); wc.append(Color(shades[j]) * Color(0.55 + 0.45 * l.light[i], 0.55 + 0.45 * l.light[i], 0.55 + 0.45 * l.light[i], 1.0))
+				for j in 4: var w: Vector3 = e + r * lerpf(1.5, maxf(1.95, gap_), j / 3.0); var y0: float = l.P[i].y; var land: float = road.ground(w.x, w.z); w.y = [y0 - 0.05, y0 - 0.12, lerpf(y0 - 0.3, land, 0.6), land - 0.9 if gap_ > 5.0 else y0 - 0.9][j]; gp.append(w); gn.append(Vector3.UP); gc.append(Color(l.light[i], 0.95, 0.4))
+				n += 1
+			var m_ := prof.size()
+			for i in n - 1:
+				for j in m_ - 1: var o := i * m_ + j; wi.append_array([o, o + 1, o + m_, o + 1, o + m_ + 1, o + m_])
+				for j in 3: var o := i * 4 + j; gi.append_array([o, o + 1, o + 4, o + 1, o + 5, o + 4])
+			show_mesh(pack(wp, wn, wi, {Mesh.ARRAY_COLOR: wc}), wood); show_mesh(pack(gp, gn, gi, {Mesh.ARRAY_COLOR: gc}), ground)
+# where the police stand: a paved apron from the edge of the road to their door
+func aprons() -> void:
+	if road.info.posts.is_empty(): return
+	var mat: ShaderMaterial = shade.mat(Shade.WAY, ", cull_disabled", {grain = Shade.pic("art/asphalt"), ground = Shade.pic("art/ground"), kind = 2, half_ = 60.0})
+	for q: Dictionary in road.info.posts:
+		var p := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var idx := PackedInt32Array(); var H: float = road.half
+		for i in 13:
+			var x: float = -9.0 + i * 2.25; var s: float = road.lap(q.s + x)
+			for d: float in [H + 1.4, H + 3.0, H + 8.0, H + 16.6]: var w: Vector3 = road.at(s, q.side * minf(d, H + 3.0), 0.012) + road.vec(road.R, s) * q.side * maxf(0.0, d - H - 3.0); p.append(w); nn.append(Vector3.UP); uv.append(Vector2(x, d)); c.append(Color(road.light(s, q.side * (H + 1.0)).r, (1.0 if i > 0 and i < 12 else 0.7), 0.0))
+		for i in 12: for k in 3: var o := i * 4 + k; idx.append_array([o, o + 4, o + 1, o + 1, o + 4, o + 5])
+		show_mesh(pack(p, nn, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_COLOR: c}), mat)
+# wires from pole to pole
+func rope(p: PackedVector3Array, idx: PackedInt32Array, a: Vector3, b: Vector3, sag: float, r := 0.022) -> void:
+	var d := (b - a).normalized(); var u := d.cross(Vector3.UP).normalized() * r
+	for k in 8:
+		var t := k / 7.0; var q := a.lerp(b, t) - Vector3.UP * sag * 4.0 * t * (1.0 - t); p.append_array([q - u, q + u, q + Vector3.UP * r * 1.6])
+		if k > 0: var o := p.size() - 6; for j in 3: idx.append_array([o + j, o + 3 + j, o + (j + 1) % 3, o + (j + 1) % 3, o + 3 + j, o + 3 + (j + 1) % 3])
+func string_mesh(p: PackedVector3Array, idx: PackedInt32Array, c: Color) -> void:
+	if p.is_empty(): return
+	var n := PackedVector3Array(); n.resize(p.size()); n.fill(Vector3.UP); var col := PackedColorArray(); col.resize(p.size()); col.fill(c); show_mesh(pack(p, n, idx, {Mesh.ARRAY_COLOR: col}), shade.mat(Shade.PROP, ", cull_disabled", {}))
+func wires() -> void:
+	for run: Array in road.info.wires:
+		var p := PackedVector3Array(); var idx := PackedInt32Array()
+		for i in run.size() - 1:
+			var a := Transform3D(Basis(Vector3.UP, run[i][3]), Vector3(run[i][0], run[i][1], run[i][2])); var b := Transform3D(Basis(Vector3.UP, run[i + 1][3]), Vector3(run[i + 1][0], run[i + 1][1], run[i + 1][2]))
+			for q: Vector3 in [Vector3(-1.1, 8.9, 0), Vector3(0, 8.9, 0), Vector3(1.1, 8.9, 0), Vector3(-0.8, 8.1, 0), Vector3(0.8, 8.1, 0)]: rope(p, idx, a * q, b * q, 0.9)
+		string_mesh(p, idx, Color(0.10, 0.10, 0.11))
+# lanterns over the street, and the train on its beam above the pavement
+func over_street() -> void:
+	var p := PackedVector3Array(); var idx := PackedInt32Array(); var l := []; var tint := []; var hues := [Color.WHITE, Color(1.0, 0.8, 0.45), Color(1.0, 0.55, 0.75)]
+	for q: Array in road.info.strings:
+		var a: Vector3 = road.at(q[0], -road.half - 6.3, q[1]); var b: Vector3 = road.at(q[0], road.half + 6.3, q[1]); rope(p, idx, a, b, 1.1, 0.02)
+		for k in range(1, 12): var t := k / 12.0; l.append(Transform3D(Basis(), a.lerp(b, t) - Vector3.UP * 4.4 * t * (1.0 - t))); tint.append(hues[(k + int(q[0])) % 3])
+	string_mesh(p, idx, Color(0.1, 0.1, 0.11)); crowd(props.lantern, l, tint, shade.mat(Shade.PROP, "", {bright = 3.2}), Color.WHITE, [], 260.0)
+	var m: Array = road.info.mono; var s: float = m[0]; var end: float = m[0] + fposmod(m[1] - m[0], road.len); var bp := PackedVector3Array(); var bn := PackedVector3Array(); var bc := PackedColorArray(); var bi := PackedInt32Array(); var d: float = float(m[2]) * (road.half + float(m[3])); var h: float = m[4]; var legs := []; var n := 0
+	while s <= end:
+		var f: Vector3 = road.vec(road.R, s); var c: Vector3 = road.at(s, d, h)
+		for k in 5: var e: Array = [[-0.55, 0.0], [-0.55, -1.2], [0.55, -1.2], [0.55, 0.0], [-0.55, 0.0]][k]; bp.append(c + f * e[0] + Vector3.UP * e[1]); bn.append([-f, -Vector3.UP, f, Vector3.UP, -f][k]); bc.append(Color("6f747e"))
+		if n % 7 == 0: legs.append(Transform3D(Basis(Vector3.UP, atan2(f.x, f.z)) * Basis.from_scale(Vector3(0.8, h - 1.1, 1.0)), road.at(s, d, (h - 1.1) * 0.5)))
+		n += 1; s += 4.0
+	for i in n - 1: for k in 4: var o := i * 5 + k; bi.append_array([o, o + 1, o + 5, o + 1, o + 6, o + 5])
+	show_mesh(pack(bp, bn, bi, {Mesh.ARRAY_COLOR: bc}), shade.mat(Shade.PROP, ", cull_disabled", {})); var bx := BoxMesh.new(); bx.size = Vector3.ONE; crowd(bx, legs, [], shade.mat(Shade.PROP, "", {}), Color("6f747e"))
+	for i in 4: var c := show_mesh(props.mono, shade.mat(Shade.PROP, "", {bright = 2.4})); mono.append(c)
+func overhead(dt: float) -> void:
+	var m: Array = road.info.mono; var all: float = fposmod(m[1] - m[0], road.len) - 62.0; mono_at = fposmod(mono_at + dt * 24.0, all * 1.6)
+	for i in 4: var at: float = m[0] + mono_at + i * 14.6; var c: MeshInstance3D = mono[i]; c.visible = mono_at < all; if c.visible: c.transform = Transform3D(road.frame(at), road.at(at, float(m[2]) * (road.half + float(m[3])), m[4]))
+# gulls over the sea, big slow ones over the desert: they circle by themselves
+func birds() -> void:
+	if road.info.theme == "neon": return
+	var p := PackedVector3Array([Vector3(0, 0, 0.32), Vector3(0, 0, -0.30), Vector3(0.5, 0, 0.16), Vector3(0.5, 0, -0.12), Vector3(1.15, 0, -0.14), Vector3(-0.5, 0, 0.16), Vector3(-0.5, 0, -0.12), Vector3(-1.15, 0, -0.14)]); var n := PackedVector3Array(); n.resize(8); n.fill(Vector3.UP); var gulls: bool = road.info.theme == "coast"
+	var mesh := pack(p, n, PackedInt32Array([0, 1, 2, 2, 1, 3, 2, 3, 4, 0, 5, 1, 5, 6, 1, 5, 7, 6])); var at := []; var cu := []; var r := RandomNumberGenerator.new(); r.seed = 9
+	for i in (90 if gulls else 24): var s: float = r.randf() * road.len; var side: float = (-road.info.inside if gulls else (1.0 if r.randf() < 0.5 else -1.0)); at.append(Transform3D(Basis.from_scale(Vector3.ONE * (1.0 if gulls else 1.7)), road.at(s, side * r.randf_range(20.0, 60.0), r.randf_range(9.0, 24.0) if gulls else r.randf_range(38.0, 60.0)))); cu.append(Color(r.randf() * 6.28, r.randf_range(8.0, 22.0), r.randf_range(0.7, 1.2), 1.0 if gulls else 0.0))
+	var m: ShaderMaterial = shade.mat(Shade.BIRD, ", cull_disabled", {}); clocked.append(m); crowd(mesh, at, [], m, Color.WHITE, cu, 420.0)
 func fields() -> void:
 	var w := int(road.gx[1]); var h := int(road.gz[1]); var mat: ShaderMaterial = shade.mat(Shade.LAND, "", {ground = Shade.pic("art/ground"), rock = Shade.pic("art/rock"), kind = ["coast", "canyon", "neon"].find(road.info.theme)}); var c: float = road.cell
 	for bz in range(0, h - 1, 24): for bx in range(0, w - 1, 24):
@@ -77,7 +164,7 @@ func fields() -> void:
 		for j in ez - bz: for i in ex - bx:
 			if road.hole[(bz + j) * (w - 1) + bx + i] == 0: var o := j * m + i; idx.append_array([o, o + 1, o + m, o + 1, o + m + 1, o + m])
 		if idx.size() > 0: show_mesh(pack(p, nn, idx, {Mesh.ARRAY_COLOR: col}), mat)
-	if road.info.theme == "canyon": var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); var e := show_mesh(pm, shade.mat(Shade.PROP)); e.position = Vector3(road.P[0].x, 6.0, road.P[0].z)
+	if road.info.theme == "canyon": var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); var e := show_mesh(pm, shade.mat(Shade.LAND, "", {ground = Shade.pic("art/ground"), rock = Shade.pic("art/rock"), kind = 1})); e.position = Vector3(road.P[0].x, 6.0, road.P[0].z)
 func sea() -> void: var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); var m: ShaderMaterial = shade.mat(Shade.SEA, "", {waves = Shade.pic("art/water")}); clocked.append(m); var e := show_mesh(pm, m); e.position = Vector3(road.P[0].x, -0.4 if road.info.theme == "coast" else -3.0, road.P[0].z)
 # many of the same thing, in patches so that what lies behind you is not drawn
 func crowd(mesh: Mesh, places: Array, tints: Array, mat: Material, tint := Color.WHITE, custom: Array = [], reach := 0.0) -> void:
@@ -97,9 +184,13 @@ func things() -> void:
 		if not by.has(o[0]): by[o[0]] = []; tint[o[0]] = []
 		by[o[0]].append(Transform3D(Basis(Vector3.UP, o[4]) * Basis.from_scale(Vector3(o[5], o[6], o[7])), Vector3(o[1], o[2], o[3]))); var c := Color.WHITE
 		if o[0] in ["rock", "rock2", "arch"]: c = rockcol[road.info.theme].lerp(Color.WHITE, rng.randf() * 0.12)
-		elif o[0] in ["pine", "palm", "bush", "cactus"]: c = Color(rng.randf_range(0.8, 1.1), rng.randf_range(0.85, 1.05), rng.randf_range(0.75, 1.0))
-		tint[o[0]].append(c)
-	for k: String in by: crowd(props[k], by[k], tint[k], shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.75 if k in ["palm", "pine", "bush"] else 0.2}), Color.WHITE, [], {bush = 260.0, cactus = 420.0, chevron = 420.0}.get(k, 0.0))
+		elif o[0] in ["cactus", "villa", "cottage"] or green.has(o[0]): c = Color(rng.randf_range(0.8, 1.1), rng.randf_range(0.85, 1.05), rng.randf_range(0.75, 1.0))
+		tint[o[0]].append(c if o.size() < 9 else Color(o[8]))
+	leaf = shade.mat(Shade.LEAF, ", cull_disabled", {leaves = Shade.pic("world/leaves")}); clocked.append(leaf); var solid: ShaderMaterial = shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.2})
+	for k: String in by:
+		var far: float = {tuft = 90.0, dry = 90.0, scrub = 200.0, agave = 180.0, bush = 260.0, cactus = 420.0, chevron = 420.0, fence = 260.0, barrel = 160.0, crates = 160.0, folk1 = 150.0, folk2 = 150.0, folk3 = 150.0, vending = 220.0, stall = 240.0, bench = 130.0, stop = 260.0, lights = 300.0, tree = 260.0, hedge = 260.0, bloom = 220.0, van = 260.0, pole = 420.0}.get(k, 0.0); far *= Shade.reach
+		if props.has(k): crowd(props[k], by[k], tint[k] if not green.has(k) else [], solid, Color.WHITE, [], far)
+		if green.has(k): crowd(green[k], by[k], [], leaf, Color.WHITE, tint[k], far)
 	var q: Transform3D = by.gantry[0]; var gm := QuadMesh.new(); gm.size = Vector2(9.4, 2.4); var m := show_mesh(gm, shade.mat(Shade.SIGN, ", cull_disabled", {words = Shade.pic("art/boards"), cells = Vector2(2, 3), neon = 0.0})); m.transform = Transform3D(Basis(Vector3.UP, road.info.get("turn", 0.0) + q.basis.get_euler().y + PI), q.origin + Vector3(0, 8.6, 0) - q.basis.z.normalized() * 0.8)
 func boards() -> void:
 	var t := []; var cu := []; for b: Array in road.info.boards: var bs := Basis(Vector3.UP, b[3]); t.append(Transform3D(bs, Vector3(b[0], b[1] + 7.6, b[2]) + bs.z * 0.22)); cu.append(Color(b[4], 0, 0, 0))
@@ -135,4 +226,6 @@ func tunnel(a: int, b: int) -> void:
 			fc.append_array([Color("efe6d4"), Color("efe6d4"), Color("b9a78e"), Color("a8967c")])
 		for j in m - 1: for k: int in [0, 2]: var o := j * 4 + k; fi.append_array([o, o + 1, o + 4, o + 1, o + 5, o + 4])
 		show_mesh(pack(fp, fn, fi, {Mesh.ARRAY_TEX_UV: u, Mesh.ARRAY_TEX_UV2: uz, Mesh.ARRAY_COLOR: fc}), wall)
-func tick(dt: float) -> void: time += dt; for m: ShaderMaterial in clocked: m.set_shader_parameter("clock", time)
+func tick(dt: float) -> void:
+	time += dt; if not mono.is_empty(): overhead(dt)
+	for m: ShaderMaterial in clocked: m.set_shader_parameter("clock", time)

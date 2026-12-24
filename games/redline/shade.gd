@@ -22,11 +22,11 @@ void fragment() {
 	vec3 base = tone * (0.66 + 0.5 * mix(0.5, g.r, crisp) + 0.42 * (big.g - 0.5)); float worn = exp(-pow((abs(UV2.x) - 0.85) / 0.42, 2.0)) * UV2.y; base *= 1.0 - 0.42 * worn * (0.7 + 0.6 * big.g); base = mix(base, base * 0.55, step(0.965, fract(UV.x / 37.0 + 0.3 * floor(d / 4.0))) * 0.5);
 	float aa = max(fwidth(d), 0.01); float line = smoothstep(0.09 + aa, 0.09, abs(a - half_ + 0.45)); line = max(line, smoothstep(0.07 + aa, 0.07, abs(d)) * step(fract(UV.x / 12.0), 0.42) * (1.0 - COLOR.r)); base = mix(base, vec3(0.55, 0.54, 0.50) * (0.75 + 0.4 * g.r), line * (0.72 + 0.3 * big.b)); float smooth_ = line * 0.3;
 	if (a > half_ - 0.05) { float k = step(0.5, fract(UV.x / 3.0)); vec3 kc = mix(vec3(0.62), kerb, k) * (0.8 + 0.3 * g.r); base = mix(base * 0.9, kc, COLOR.r * smoothstep(half_ - 0.05, half_, a) * step(a, half_ + 0.95)); }
-	vec3 N = normalize(wn); vec3 n2 = texture(relief, UV * 0.33).rgb * 2.0 - 1.0; float puddle = wet * smoothstep(0.44, 0.60, big.b + 0.10 * (texture(grain, UV * 0.05).b - 0.5) - 0.16 * worn); vec3 Nb = normalize(N + (tf * n2.x + tr * n2.y) * mix(0.55, 0.10, max(puddle, wet * 0.62)) * crisp);
+	vec3 N = normalize(wn); vec3 n2 = (texture(relief, UV * 0.33).rgb + texture(relief, UV.yx * 0.91).rgb) - 1.0; float puddle = wet * smoothstep(0.44, 0.60, big.b + 0.10 * (texture(grain, UV * 0.05).b - 0.5) - 0.16 * worn); vec3 Nb = normalize(N + (tf * n2.x + tr * n2.y) * mix(0.17, 0.10, max(puddle, wet * 0.62)) * crisp);
 	vec3 lm = textureLod(light, vec2(UV.x / len, clamp((d + lw) / (2.0 * lw), 0.02, 0.98)), 0.0).rgb; float nl = max(dot(Nb, sun_dir), 0.0); vec3 R = reflect(-V, Nb); R.y = abs(R.y); float nv = max(dot(Nb, V), 0.0); vec3 c;
 	float dry = 1.0 - wet * 0.35 - puddle * 0.25; float F = 0.03 + 0.97 * pow(1.0 - nv, 5.0);
 	if (night > 0.5) { c = base * dry * (amb + lm * 3.4); float m = mix(0.30, 1.0, puddle) * wet; vec3 Rs = reflect(-V, normalize(mix(N, Nb, 0.55))); vec3 z = mirror(Rs, mix(3.2, 1.2, puddle), UV); c += (min(z, vec3(0.75)) * 0.95 + env(Rs, 3.0)) * m * (0.09 + 0.80 * pow(1.0 - nv, 2.8)); }
-	else { c = base * (amb * (0.55 + 0.45 * lm.r) + sun * nl * lm.r); c += env(R, 4.0) * F * (0.38 + smooth_) * (0.35 + 0.65 * lm.r); vec3 H = normalize(V + sun_dir); c += sun * pow(max(dot(Nb, H), 0.0), 60.0) * (0.10 + 1.4 * F) * lm.r; }
+	else { c = base * (amb * (0.95 + 0.05 * lm.r) + sun * nl * lm.r); c += env(R, 4.0) * F * (0.38 + smooth_) * (0.35 + 0.65 * lm.r); vec3 H = normalize(V + sun_dir); c += sun * pow(max(dot(Nb, H), 0.0), 60.0) * (0.10 + 1.4 * F) * lm.r; }
 	if (COLOR.g > 0.01) { float q = fract(UV.x / 14.0); float p = exp(-pow((q - 0.5) * 3.4, 2.0)); vec3 t = base * vec3(1.0, 0.82, 0.55) * (0.5 + 2.2 * p) + vec3(1.0, 0.80, 0.5) * F * 1.0 * smoothstep(0.7, 1.0, p) * exp(-pow((d - 2.0 * sign(d) * 1.6) * 0.5, 2.0)); c = mix(c, t, COLOR.g); }
 	for (int i = 0; i < 4; i++) { if (cops[i].w != 0.0) { vec3 q = wp - cops[i].xyz; float f = 1.0 / (1.0 + dot(q, q) * 0.055); c += (cops[i].w > 0.0 ? vec3(0.9, 0.04, 0.05) : vec3(0.05, 0.16, 1.0)) * abs(cops[i].w) * f * (base * 3.6 + 0.012 + wet * 0.10); } }
 	if (lampcar.w > 0.0) { vec3 q = wp - lampcar.xyz; float f = dot(q, lampdir); float s = length(q - lampdir * f); c += base * vec3(1.0, 0.95, 0.85) * lampcar.w * smoothstep(0.0, 9.0, f) * exp(-f * 0.045) * exp(-pow(s / (1.6 + f * 0.22), 2.0)); }
@@ -41,13 +41,19 @@ void fragment() {
 	if (kind == 0) { vec3 grass = mix(vec3(0.155, 0.125, 0.050), vec3(0.072, 0.092, 0.030), clamp(bio * 1.1 + g2.g - 0.5, 0.0, 1.0)) * (0.55 + 0.9 * g.g); vec3 sand = vec3(0.42, 0.31, 0.20) * (0.8 + 0.4 * g.r); c = mix(sand, grass, smoothstep(2.2, 5.0, wp.y + g2.r * 2.0)); vec3 st = mix(vec3(0.23, 0.17, 0.125), vec3(0.33, 0.27, 0.21), r2.b) * (0.35 + 1.1 * r.r); c = mix(c, st, steep); c = mix(c, c * vec3(0.35, 0.40, 0.45), smoothstep(0.9, -0.4, wp.y)); }
 	else if (kind == 1) { float y = wp.y + (r2.b - 0.5) * 5.0; float s = fract(y / 7.3); float s2 = fract(y / 2.1 + 0.3); vec3 st = mix(vec3(0.36, 0.115, 0.050), vec3(0.50, 0.235, 0.115), smoothstep(0.2, 0.5, s) - smoothstep(0.75, 0.95, s)); st = mix(st, vec3(0.62, 0.40, 0.25), step(0.86, s2) * 0.45); st *= 0.38 + 1.05 * r.r; vec3 sand = mix(vec3(0.42, 0.185, 0.085), vec3(0.52, 0.29, 0.15), g2.r) * (0.72 + 0.5 * g.r); sand = mix(sand, vec3(0.16, 0.15, 0.06), smoothstep(0.55, 0.75, bio * g.g * 1.6) * 0.5); c = mix(sand, st, steep); }
 	else { c = vec3(0.020, 0.021, 0.025) * (0.7 + 0.6 * g.r); vec2 q = abs(fract(wp.xz / 1.2) - 0.5); c *= 1.0 - 0.35 * step(0.47, max(q.x, q.y)) * exp(-dist * 0.03); }
-	float nl = max(dot(N, sun_dir), 0.0); vec3 o = c * (amb * ao * (0.72 + 0.35 * N.y) + sun * nl * vis); if (night > 0.5) o = c * (amb * 2.0 + vec3(0.5, 0.32, 0.22) * 0.25) + env(reflect(normalize(wp - cam), N), 4.0) * 0.10; ALBEDO = far(o, wp, cam); }
+	float nl = max(dot(N, sun_dir), 0.0); vec3 o = c * (amb * mix(ao, 1.0, 0.25) * (kind == 0 ? 1.45 : 1.12) * (0.72 + 0.35 * N.y) + sun * nl * vis); if (night > 0.5) o = c * (amb * 2.0 + vec3(0.5, 0.32, 0.22) * 0.25) + env(reflect(normalize(wp - cam), N), 4.0) * 0.10; ALBEDO = far(o, wp, cam); }
 """
 const PROP := """
 varying vec4 col; varying float shine;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * NORMAL; col = COLOR; }
-uniform vec3 lampcol = vec3(1.0, 0.62, 0.38); uniform float lift = 0.25; uniform float bright = 2.2;
-void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); if (!FRONT_FACING) N = -N; vec3 c = col.rgb * col.rgb; float nl = dot(N, sun_dir); vec3 o = c * (amb * (0.75 + 0.3 * N.y) + sun * mix(max(nl, 0.0), clamp(nl * 0.5 + 0.5, 0.0, 1.0), lift)); if (night > 0.5) o = c * (amb * 1.6 + lampcol * (0.10 + 0.22 * max(N.y, 0.0))); o += c * (1.0 - col.a) * bright; ALBEDO = far(o, wp, cam); }
+uniform vec3 lampcol = vec3(1.0, 0.62, 0.38); uniform float lift = 0.25; uniform float bright = 2.2; uniform sampler2D ground : filter_linear_mipmap, repeat_enable;
+void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); if (!FRONT_FACING) N = -N; vec3 c = col.rgb * col.rgb; vec2 w = abs(N.y) > 0.7 ? wp.xz : (abs(N.x) > abs(N.z) ? wp.zy : wp.xy); vec3 g = texture(ground, w * 0.31).rgb; vec3 g2 = texture(ground, w * 0.047).rgb; c *= mix(1.0, (0.70 + 0.6 * g.g) * (0.78 + 0.44 * g2.r), col.a); float nl = dot(N, sun_dir); vec3 o = c * (amb * (0.75 + 0.3 * N.y) + sun * mix(max(nl, 0.0), clamp(nl * 0.5 + 0.5, 0.0, 1.0), lift)); if (night > 0.5) o = c * (amb * 1.6 + lampcol * (0.10 + 0.22 * max(N.y, 0.0))); o += c * (1.0 - col.a) * bright; ALBEDO = far(o, wp, cam); }
+"""
+# somebody's van or lorry: like any thing, but it can be dented and its lamps are on
+const VAN := """
+varying vec4 col; varying float worn; varying vec3 obj; uniform vec4 dents[6]; uniform vec4 shoves[6]; uniform int hurt = 0; uniform float lamps = 1.0; uniform vec3 lampcol = vec3(1.0, 0.62, 0.38); uniform float lift = 0.25; uniform float bright = 2.2;
+void vertex() { obj = VERTEX; worn = 0.0; vec3 v = VERTEX; vec3 nn = NORMAL; for (int i = 0; i < hurt; i++) { vec3 q = VERTEX - dents[i].xyz; float r2 = dents[i].w * dents[i].w; float f = exp(-dot(q, q) / r2) * shoves[i].w; v += shoves[i].xyz * f * (0.7 + 0.6 * abs(fract(dot(VERTEX, vec3(1.9, 2.7, 2.3))) - 0.5) * 2.0); nn += q * (2.0 * f * dot(shoves[i].xyz, NORMAL) / r2); worn += f; } VERTEX = v; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * nn; col = COLOR; }
+void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); if (!FRONT_FACING) N = -N; vec3 V = normalize(cam - wp); float bad = smoothstep(0.02, 0.2, worn); vec3 k = floor(obj * 6.0); N = normalize(N + (vec3(h21(k.xy + k.z), h21(k.yz + k.x + 3.0), h21(k.zx + k.y + 7.0)) - 0.5) * bad * 1.2); vec3 c = col.rgb * col.rgb; c = mix(c, vec3(0.16), bad * step(0.6, h21(floor(obj.xy * 21.0) + floor(obj.z * 21.0)))); float nl = dot(N, sun_dir); vec3 o = c * (amb * (0.75 + 0.3 * N.y) + sun * mix(max(nl, 0.0), clamp(nl * 0.5 + 0.5, 0.0, 1.0), lift)); if (night > 0.5) o = c * (amb * 1.6 + lampcol * (0.10 + 0.22 * max(N.y, 0.0))); o += env(reflect(-V, N), 2.0) * (0.03 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 4.0)) * step(0.5, col.a); o += c * (1.0 - col.a) * bright * lamps; ALBEDO = far(o, wp, cam); }
 """
 const WALL := """
 uniform float clock = 0.0; uniform sampler2D light : source_color, filter_linear, repeat_disable; uniform float len = 1000.0; uniform float along = 0.0;
@@ -85,16 +91,57 @@ uniform float speed = 0.0; uniform float me = 0.0; uniform float len = 1000.0; u
 varying float v; void vertex() { v = COLOR.r * 100.0; }
 void fragment() { float a = mod(UV.x - me + len, len); float over = speed - v; vec3 go = vec3(0.10, 0.95, 0.35); vec3 slow = vec3(1.0, 0.78, 0.05); vec3 stop = vec3(1.0, 0.08, 0.04); vec3 c = over < 0.0 ? mix(go, slow, smoothstep(-7.0, 0.0, over)) : mix(slow, stop, smoothstep(0.0, 9.0, over)); float y = abs(UV.y); float ch = fract((UV.x + y * 1.4) / 3.2); float m = smoothstep(0.0, 0.06, ch) * smoothstep(0.60, 0.54, ch) * smoothstep(1.0, 0.9, y); float need = mix(1.0, smoothstep(-9.0, -3.0, over), only); ALBEDO = c * 1.25; ALPHA = m * 0.80 * smoothstep(3.0, 14.0, a) * smoothstep(reach, reach * 0.45, a) * need; }
 """
+# leaves: flat pieces of one picture, black where there is nothing. Their place in it comes in the colour of the corners.
+const LEAF := """
+uniform sampler2D leaves : filter_linear_mipmap_anisotropic, repeat_disable; uniform float clock = 0.0; varying vec2 at; varying float dim; varying flat vec3 tint;
+void vertex() { at = COLOR.rg; dim = COLOR.b; tint = INSTANCE_CUSTOM.rgb; vec3 o = MODEL_MATRIX[3].xyz; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float sway = clamp(VERTEX.y * 0.05, 0.0, 0.5) * 0.16 + 0.012 * dim; wp.xz += vec2(sin(clock * 1.7 + o.x * 0.21 + VERTEX.y * 0.5), cos(clock * 1.3 + o.z * 0.19 + VERTEX.x * 0.8)) * sway; VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * NORMAL; }
+void fragment() { vec3 cam = CAMERA_POSITION_WORLD; float dist = length(cam - wp); vec3 t = texture(leaves, at).rgb; float k = max(t.r, max(t.g, t.b)); if (k < mix(0.17, 0.075, smoothstep(10.0, 120.0, dist))) discard; t = mix(t, t / max(k, 0.12) * 0.42, smoothstep(0.42, 0.10, k) * 0.7); vec3 c = t * t; c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.80) * tint; vec3 N = normalize(wn); float nl = dot(N, sun_dir); vec3 V = normalize(cam - wp); float through = pow(max(dot(-V, sun_dir), 0.0), 4.0);
+	vec3 o = c * (amb * (0.55 + 0.45 * N.y) * (0.35 + 0.75 * dim) + sun * (clamp(nl * 0.65 + 0.35, 0.0, 1.0) * (0.30 + 0.75 * dim) * 0.85 + through * 0.6 * vec3(1.0, 1.05, 0.5))); if (night > 0.5) o = c * (amb * 1.6 + vec3(1.0, 0.62, 0.38) * (0.16 + 0.20 * (1.0 - dim))); ALBEDO = far(o, wp, cam); }
+"""
+const BIRD := """
+uniform float clock = 0.0; varying flat float pale; void vertex() { float a = clock * INSTANCE_CUSTOM.b * 0.5 + INSTANCE_CUSTOM.r; float r = INSTANCE_CUSTOM.g; float flap = sin(clock * 9.0 * INSTANCE_CUSTOM.b + INSTANCE_CUSTOM.r * 5.0) * smoothstep(-0.3, 0.6, sin(clock * 0.7 + INSTANCE_CUSTOM.r * 3.0)) * mix(0.35, 1.0, INSTANCE_CUSTOM.a); vec3 q = VERTEX; q.y += pow(abs(q.x), 1.4) * (0.22 + 0.45 * flap); float bank = 0.35; q.xy = vec2(q.x * cos(bank) - q.y * sin(bank), q.x * sin(bank) + q.y * cos(bank)); q = vec3(q.x * cos(a) + q.z * sin(a), q.y, -q.x * sin(a) + q.z * cos(a)); VERTEX = q + vec3(cos(a) * r, sin(a * 1.7) * 1.4, -sin(a) * r) * 1.0; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; pale = INSTANCE_CUSTOM.a; }
+void fragment() { ALBEDO = far(mix(vec3(0.02), vec3(0.62), pale) * (amb + sun * 0.25), wp, CAMERA_POSITION_WORLD); }
+"""
+# a short cut: two worn tracks in loose ground, or the wet floor of an alley
+const WAY := """
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D ground : filter_linear_mipmap_anisotropic, repeat_enable; uniform int kind = 0; uniform float half_ = 3.6; varying vec4 col;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; col = COLOR; }
+void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 V = normalize(cam - wp); float dist = length(cam - wp); vec3 g = texture(ground, wp.xz * 0.23).rgb; vec3 g2 = texture(ground, wp.zx * 0.031).rgb; vec3 a = texture(grain, wp.xz * 0.21).rgb; float d = abs(UV.y); float rut = exp(-pow((d - 0.95 + 0.25 * (g2.g - 0.5)) / 0.42, 2.0)); vec3 c; vec3 N = vec3(0.0, 1.0, 0.0);
+	if (kind == 0) { c = mix(vec3(0.27, 0.19, 0.115), vec3(0.36, 0.27, 0.17), g2.r) * (0.55 + 0.85 * g.g); c *= 1.0 - 0.38 * rut; c = mix(c, vec3(0.12, 0.115, 0.04) * (0.5 + g.g), smoothstep(half_ - 0.6, half_ + 1.2, d + 1.6 * (g.r - 0.5)) + 0.35 * smoothstep(0.5, 0.0, d) * step(0.5, g.r)); }
+	else if (kind == 1) { c = mix(vec3(0.44, 0.20, 0.095), vec3(0.56, 0.31, 0.165), g2.r) * (0.60 + 0.75 * g.g); c *= 1.0 - 0.30 * rut; }
+	else { c = vec3(0.036, 0.037, 0.043) * (0.6 + 0.8 * a.r); vec2 q = fract(vec2(UV.x / 2.4, UV.y / 1.2)); c *= 1.0 - 0.45 * step(min(q.x, q.y), 0.03) * exp(-dist * 0.03); c = mix(c, vec3(0.5, 0.36, 0.03), smoothstep(0.08, 0.05, abs(d - half_ + 0.25)) * 0.6); if (night < 0.5) c *= 3.0; }
+	vec3 o; if (night > 0.5) { float wet = smoothstep(0.35, 0.65, g2.b); o = c * (amb * 2.4 + vec3(1.0, 0.62, 0.38) * 0.55) + env(reflect(-V, N), mix(4.0, 1.5, wet)) * (0.05 + 0.75 * pow(1.0 - max(dot(N, V), 0.0), 3.5)) * (0.35 + 0.65 * wet); } else o = c * (amb * (0.6 + 0.4 * col.r) + sun * max(sun_dir.y, 0.0) * col.r);
+	float edge = col.g; if (edge < 0.99 && h21(floor(wp.xz * 9.0)) > edge) discard; ALBEDO = far(o, wp, cam); }
+"""
 const SHADOW := """
-uniform float dark = 0.75; void fragment() { vec2 p = abs(UV * 2.0 - 1.0); float d = length(max(p - vec2(0.45, 0.62), 0.0) / vec2(0.55, 0.38)); ALBEDO = vec3(0.0); ALPHA = dark * smoothstep(1.0, 0.1, d); }
+uniform float dark = 0.75; void fragment() { vec2 p = abs(UV * 2.0 - 1.0); float d = length(max(p - vec2(0.62, 0.74), 0.0) / vec2(0.38, 0.26)); ALBEDO = vec3(0.0); ALPHA = min(1.0, dark * 1.25) * smoothstep(1.0, 0.0, d); }
 """
 const CAR := """
 uniform float gain = 1.0; uniform float shade = 1.0; uniform float solid = 0.0; uniform float thin = 0.0;
 uniform vec3 paint = vec3(0.7, 0.02, 0.03); uniform vec3 second = vec3(0.02); uniform float metal = 0.6; uniform int livery = 0; uniform vec3 mark = vec3(1.0);
 uniform float brake = 0.0; uniform float lamps = 1.0; uniform float strobe = 0.0; uniform vec3 near_col = vec3(0.0); uniform float roll = 0.0; uniform float tunnel = 0.0; uniform float along = 0.0; uniform float dirt = 0.0; uniform float heat = 0.0;
-varying vec3 obj; varying float kind; varying float ao;
-uniform vec4 hit = vec4(0.0); uniform float flash = 0.0;
-void vertex() { obj = VERTEX; if (hit.w > 0.0) { vec3 q = VERTEX - hit.xyz; float f = exp(-dot(q, q) * 0.55) * hit.w; vec3 j = vec3(fract(sin(dot(floor(VERTEX * 5.0), vec3(12.9, 78.2, 37.7))) * 43758.5), fract(sin(dot(floor(VERTEX * 5.0), vec3(39.3, 11.1, 83.1))) * 24634.6), fract(sin(dot(floor(VERTEX * 5.0), vec3(73.1, 52.2, 9.7))) * 13758.5)) - 0.5; VERTEX += (-normalize(hit.xyz + vec3(0.001)) * 0.42 + j * 0.30) * f; NORMAL = normalize(NORMAL + j * f * 1.6); } wn = MODEL_NORMAL_MATRIX * NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; kind = COLOR.r * 12.75 - 0.5; ao = COLOR.g; }
+uniform sampler2D coat : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D lampmap : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D glow : source_color, filter_linear_mipmap, repeat_enable, hint_default_black;
+uniform vec4 street = vec4(0.0); uniform vec3 ahead = vec3(0.0, 0.0, 1.0); uniform float course = 1000.0; uniform vec3 edge = vec3(0.10, 0.10, 0.06); uniform vec3 floor_ = vec3(0.10);
+varying vec3 obj; varying float kind; varying float ao; varying float view;
+uniform float flash = 0.0;
+// where it has been hit: place and how wide, which way it was pushed in and how deep. lost = pieces that are gone (bonnet 1, boot 2, nose 4, tail 8, doors 16 and 32), glass = panes that are (front 1, back 2, sides 4 and 8)
+uniform vec4 dents[10]; uniform vec4 shoves[10]; uniform int hurt = 0; uniform int lost = 0; uniform int glass = 0; varying float worn; varying flat float gone; varying vec3 kept;
+void vertex() {
+	obj = VERTEX; int part = int(floor(COLOR.a * 8.5 + 0.25)); gone = part > 0 && (lost & (1 << (part - 1))) != 0 ? 1.0 : 0.0; worn = 0.0; vec3 v = VERTEX; vec3 nn = NORMAL;
+	for (int i = 0; i < hurt; i++) { vec3 q = VERTEX - dents[i].xyz; float r2 = dents[i].w * dents[i].w; float f = exp(-dot(q, q) / r2) * shoves[i].w; if (f < 0.002) continue; vec3 p = shoves[i].xyz; float ridge = abs(fract(dot(VERTEX, vec3(1.9, 2.7, 2.3)) + float(i) * 0.37) - 0.5) + abs(fract(dot(VERTEX, vec3(-2.6, 1.4, 3.1))) - 0.5); v += p * f * (0.72 + 0.56 * ridge); nn += q * (2.0 * f * dot(p, NORMAL) / r2); worn += f; }
+	if (gone > 0.5) v -= normalize(NORMAL + vec3(0.0, 0.3, 0.0)) * 0.075;
+	VERTEX = v; NORMAL = normalize(nn); wn = MODEL_NORMAL_MATRIX * NORMAL; kept = wn; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; kind = COLOR.r * 12.75 - 0.5; ao = COLOR.g; view = COLOR.b * 6.375 - 0.5; }
+vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+// creased sheet metal: flat little faces that lean every way, bigger ones folded into smaller ones
+vec3 crease(vec3 p) { vec3 best = vec3(0.0); float d = 9.0; vec3 c = floor(p); for (int i = 0; i < 8; i++) { vec3 g = c + vec3(float(i & 1), float((i >> 1) & 1), float((i >> 2) & 1)); vec3 h = h33(g + 7.0); float e = length(p - g - (h - 0.5) * 0.9); if (e < d) { d = e; best = h33(g * 1.7 + 3.0) - 0.5; } } return best; }
+float street_tall(float a, float b, float f) { float q = mix(a, b, f * f * (3.0 - 2.0 * f)); return 11.0 * q * q * (0.55 + 0.45 * sin(f * 6.28 + a * 20.0)); }
+// What bodywork throws back: the sky, the road under it, and what stands along the road, which slides over the panels as you go by. street = metres along, metres to the right, half the road, on or off.
+vec3 around(vec3 d, float lod) {
+	vec3 c = env(vec3(d.x, abs(d.y), d.z), lod); if (street.w < 0.5) return d.y < 0.0 ? mix(c, floor_, smoothstep(0.0, -0.12, d.y)) : c;
+	vec3 side = vec3(-ahead.z, 0.0, ahead.x); float l = dot(d, side); float sg = l > 0.0 ? 1.0 : -1.0; float t = (street.z + 5.0 - sg * street.y) / max(abs(l), 0.03); float s = street.x + dot(d, ahead) * t; float h = d.y * t + 0.8; float w = exp2(lod - 1.0) * (0.4 + t * 0.012); vec3 road = floor_ * (0.8 + 0.4 * smoothstep(0.0, -0.5, d.y));
+	if (night > 0.5) { vec3 z = textureLod(glow, vec2(s / course, clamp(h / 40.0, 0.012, 0.985) * 0.5 + (sg > 0.0 ? 0.5 : 0.0)), lod).rgb * step(h, 40.0); c = mix(c, z * 1.6 + vec3(0.01), smoothstep(200.0, 90.0, t) * step(0.0, d.y)); }
+	else { float u = s / 13.0 + sg * 7.3; float f = fract(u); float a = h21(vec2(floor(u), sg)); float b = h21(vec2(floor(u) + 1.0, sg)); float tall = 0.8 + street_tall(a, b, f); c = mix(c, edge * (0.6 + 0.8 * a), smoothstep(tall + w, tall - w, h) * smoothstep(260.0, 120.0, t)); }
+	return mix(c, road, smoothstep(0.03, -0.06, d.y)); }
 float stripes() {
 	float x = abs(obj.x); if (livery == 1) return step(0.07, x) * step(x, 0.27) * step(-9.0, obj.z);
 	if (livery == 2) { float t = obj.y - 0.42 - 0.16 * smoothstep(-2.2, 2.2, -obj.z); return step(0.75, x) * step(0.0, t) * step(t, 0.10 * smoothstep(2.0, -1.8, obj.z) + 0.012); }
@@ -106,28 +153,38 @@ float stripes() {
 void fragment() {
 	if (thin > 0.0 && fract(52.9829 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584)))) < thin) discard;
 	vec3 cam = CAMERA_POSITION_WORLD; if (solid < 0.5) { float q = length(cam - wp); if (q < 4.4 && q < 2.4 + 2.0 * fract(52.9829 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584))))) discard; }
-	vec3 V = normalize(cam - wp); vec3 N = normalize(wn); if (dot(N, V) < 0.0) N = normalize(N - V * dot(N, V) * 1.02); float nv = clamp(dot(N, V), 0.0, 1.0); vec3 R = reflect(-V, N); vec3 H = normalize(V + sun_dir);
+	vec3 V = normalize(cam - wp); vec3 N = normalize(wn); float bad = smoothstep(0.012, 0.16, worn); if (bad > 0.01) N = normalize(N + (crease(obj * 5.5) * 1.1 + crease(obj * 14.0 + 3.0) * 0.6) * bad); if (dot(N, V) < 0.0) N = normalize(N - V * dot(N, V) * 1.02); float nv = clamp(dot(N, V), 0.0, 1.0); vec3 R = reflect(-V, N); vec3 H = normalize(V + sun_dir);
 	float nl = clamp(dot(N, sun_dir), 0.0, 1.0) * shade; float nh = clamp(dot(N, H), 0.0, 1.0); float F = 0.035 + 0.965 * pow(1.0 - nv, 5.0); int k = int(floor(kind + 0.5));
-	float open = mix(ao, 1.0, 0.15); float seen = smoothstep(0.05, 0.75, ao + R.y * 0.25); vec3 soft = (env(N, 6.0) * gain) * open; vec3 low = vec3(0.0);
-	vec3 sharp = (env(R, 1.0) * gain) * seen; if (tunnel > 0.0) { float s = fract((wp.z * 0.0 + along + dot(R, vec3(0.0, 0.0, 1.0)) * 2.0 + obj.z) * 0.16); sharp = mix(sharp, vec3(1.0, 0.86, 0.62) * 2.2 * smoothstep(0.86, 0.93, s) * smoothstep(0.25, 0.75, R.y), tunnel); soft *= mix(1.0, 0.75, tunnel); }
+	float open = mix(ao, 1.0, 0.15); float seen = smoothstep(0.05, 0.75, ao + R.y * 0.25); vec3 soft = (env(N, 6.0) * gain) * open; vec4 skin = vec4(0.0, 0.0, 1.0, 0.0); vec3 lampc = vec3(0.0); float side_ = 0.0;
+	if (k == 11) { int vw = int(floor(view + 0.5)); float ax = abs(obj.x); vec2 at = vw == 1 ? vec2((obj.z + 2.6) / 5.2 * 1024.0, 340.0 - obj.y * 200.0) : (vw == 2 ? vec2((obj.z + 2.6) / 5.2 * 1024.0, 570.0 - ax * 200.0) : vec2((vw == 4 ? 512.0 : 0.0) + ax / 1.15 * 512.0, 1024.0 - obj.y / 1.02 * 454.0)); at /= 1024.0; skin.rgb = texture(coat, at).rgb; lampc = texture(lampmap, at).rgb; side_ = smoothstep(0.02, 0.10, max(lampc.r, lampc.b)) * smoothstep(0.4, 0.6, skin.r); } vec3 low = vec3(0.0);
+	vec3 sharp = (around(R, 0.6) * gain) * seen; if (tunnel > 0.0) { float s = fract((wp.z * 0.0 + along + dot(R, vec3(0.0, 0.0, 1.0)) * 2.0 + obj.z) * 0.16); sharp = mix(sharp, vec3(1.0, 0.86, 0.62) * 2.2 * smoothstep(0.86, 0.93, s) * smoothstep(0.25, 0.75, R.y), tunnel); soft *= mix(1.0, 0.75, tunnel); }
 	vec3 c = vec3(0.0);
-	if (k <= 1) {
-		vec3 p = k == 0 ? paint : second; if (k == 0) p = mix(p, mark, stripes()); p = mix(p, vec3(0.20, 0.16, 0.12), dirt * smoothstep(0.6, 0.1, obj.y) * 0.7);
-		float fl = h21(floor(obj.zy * 420.0) + floor(obj.x * 420.0)); vec3 deep = p * (soft * 1.05 + sun * nl * 0.95); vec3 sheen = p * (env(R, 3.2) * gain) * seen * metal * 1.35 + (p * 0.6 + 0.4 * dot(p, vec3(0.33))) * sun * pow(nh, 18.0) * metal * 0.55 * shade + p * sun * pow(nh, 9.0) * fl * fl * fl * metal * 0.8 * shade;
-		c = deep * mix(1.0, 0.72, metal) + sheen + sharp * (F * 1.25 + 0.035) + sun * pow(nh, 900.0) * 7.0 * shade * step(0.3, ao); }
+	if (k <= 1 || k == 11) {
+		vec3 p = k == 1 ? second : paint; if (k != 1) p = mix(p, mark, stripes()); p = mix(p, vec3(0.20, 0.16, 0.12), dirt * smoothstep(0.6, 0.1, obj.y) * 0.7);
+		p = p * 0.90 + 0.012; float fl = h21(floor(obj.zy * 420.0) + floor(obj.x * 420.0)) * exp(-length(cam - wp) * 0.16); vec3 deep = p * (soft * 1.05 + sun * nl * 0.95); vec3 sheen = p * (env(R, 3.2) * gain) * seen * metal * 1.35 + (p * 0.6 + 0.4 * dot(p, vec3(0.33))) * sun * pow(nh, 18.0) * metal * 0.55 * shade + p * sun * pow(nh, 9.0) * fl * fl * fl * metal * 0.8 * shade;
+		c = deep * mix(1.0, 0.62, metal) + sheen + sharp * (0.12 + 0.88 * pow(1.0 - nv, 3.0)) + sun * (pow(nh, 1400.0) * 9.0 + pow(nh, 120.0) * 0.16) * shade * step(0.3, ao);
+		if (k == 11) { c *= mix(0.12, 1.0, skin.b * skin.b); vec3 tr_ = (vec3(0.030) * (soft * 1.3 + sun * nl) + sharp * F * 0.30) * (0.10 + 0.90 * skin.b) + vec3(0.42, 0.43, 0.45) * around(R, 2.5) * gain * open * smoothstep(0.80, 1.0, skin.b); c = mix(c, tr_, smoothstep(0.35, 0.65, skin.g));
+			vec3 gl = vec3(0.010, 0.012, 0.014) * (0.6 + soft) + sharp * (0.12 + 0.88 * pow(1.0 - nv, 3.2)) + sun * pow(nh, 900.0) * 6.0 * shade; float red = smoothstep(0.10, 0.30, lampc.r - max(lampc.g, lampc.b) * 1.6); float white = smoothstep(0.45, 0.85, min(lampc.g, lampc.b)); vec3 lp = lampc * (0.35 + soft * 0.9 + sun * nl * 0.5) + sharp * (0.06 + 0.7 * pow(1.0 - nv, 3.5)) + lampc * red * (0.25 + 1.0 * lamps + 5.5 * brake) + lampc * white * 3.4 * lamps; c = mix(c, mix(gl, lp, side_), smoothstep(0.4, 0.6, skin.r)); } }
 	else if (k == 2) { c = vec3(0.012, 0.014, 0.017) * (0.5 + soft) + sharp * (0.10 + 0.95 * pow(1.0 - nv, 3.6)) + sun * pow(nh, 700.0) * 5.0 * shade; }
 	else if (k == 3) { c = vec3(0.022) * (soft * 1.2 + sun * nl) + (env(R, 5.0) * gain) * F * 0.30 * open; }
-	else if (k == 4) { vec3 m = vec3(0.62, 0.64, 0.67); c = m * ((env(R, 3.0) * gain) * 0.85 * open + soft * 0.25 + sun * (nl * 0.18 + pow(nh, 60.0) * 1.5 * shade)); }
+	else if (k == 4) { vec3 m = vec3(0.62, 0.64, 0.67); c = m * ((around(R, 2.0) * gain) * 0.95 * open + soft * 0.15 + sun * (nl * 0.18 + pow(nh, 60.0) * 1.5 * shade)); }
 	else if (k == 5) { c = vec3(0.05) + sharp * 0.3 + vec3(1.0, 0.97, 0.92) * (0.25 + 2.6 * lamps) * (0.55 + 0.45 * nv); }
 	else if (k == 6) { c = vec3(0.35, 0.0, 0.01) * (0.3 + soft) + sharp * F + vec3(1.0, 0.03, 0.02) * (1.6 + 0.5 * lamps + 4.4 * brake); }
 	else if (k == 7) { c = vec3(0.55, 0.12, 0.02) * (soft + sun * nl) + sharp * F * 0.6; }
 	else if (k == 8) { c = vec3(0.020, 0.020, 0.022) * (soft * 1.3 + sun * nl) + (env(R, 5.0) * gain) * F * 0.18; }
 	else if (k == 9) { vec2 q = (abs(N.y) > 0.55 ? obj.xz : (abs(N.x) > 0.6 ? obj.zy : obj.xy)) * 62.0; vec2 f = fract(q); float w = mod(floor(q.x) + floor(q.y), 2.0) > 0.5 ? abs(f.x - 0.5) : abs(f.y - 0.5); c = vec3(0.016 + 0.035 * (0.5 - w)) * (soft + sun * nl * 1.2) * 1.6 + sharp * F * 0.95 + sun * pow(nh, 300.0) * 2.0 * shade; }
 	else { c = vec3(0.9, 0.95, 1.0) * (0.35 + 1.9 * lamps); }
+	if (worn > 0.008 && (k <= 1 || k == 11) && skin.r < 0.5) { float g1 = h33(floor(obj * 95.0)).x; float g2 = h33(floor(obj * vec3(16.0, 60.0, 16.0))).y; float bare = step(1.0 - bad * 0.55, g2 * 0.75 + g1 * 0.25); vec3 metal_ = vec3(0.30, 0.31, 0.33) * (soft + sun * nl * 0.7) + sharp * 0.22; c = mix(c, metal_, bare * 0.85); c *= 1.0 - 0.45 * bad * step(0.55, h33(floor(obj * 7.0)).z); }
+	if (skin.r > 0.5 && k == 11) {          // glass: first a white web, then a hole with teeth along its edge
+		bool lamp = side_ > 0.5; int pane = abs(obj.x) > 0.52 + 0.25 * smoothstep(1.0, 0.7, obj.y) && abs(kept.x) > 0.5 * length(kept) ? (obj.x > 0.0 ? 4 : 8) : (obj.z > -0.2 ? 1 : 2); bool out_ = !lamp && (glass & pane) != 0;
+		if (lamp) { c = mix(c, vec3(0.03) + sharp * 0.1, smoothstep(0.05, 0.12, worn)); }
+		else { float cr = smoothstep(0.02, 0.10, worn); vec3 z = h33(floor(obj * 26.0)); if (out_) { float tooth = step(0.93, h33(floor(obj * vec3(9.0, 13.0, 9.0))).x); c = mix(vec3(0.006, 0.006, 0.007) + vec3(0.02) * soft * step(obj.y, 0.80), vec3(0.30, 0.36, 0.36) * (soft + 0.1) + sharp * 0.25, tooth); } else if (cr > 0.0) { float web = step(1.0 - 0.42 * cr, z.x); c = mix(c, vec3(0.42, 0.47, 0.48) * (soft + sun * nl * 0.5 + 0.06), web * 0.8); } } }
+	if (gone > 0.5) { vec3 q = floor(obj * vec3(9.0, 7.0, 11.0)); vec3 z = h33(q + 11.0); vec3 z2 = h33(floor(obj * vec3(34.0, 20.0, 5.0))); float tube = smoothstep(0.35, 0.05, abs(fract(obj.x * 5.0 + 0.3 * sin(obj.z * 9.0)) - 0.5)); vec3 m = mix(vec3(0.012), vec3(0.10, 0.10, 0.11), step(0.55, z.x) * (0.4 + 0.6 * z2.y)); m = mix(m, vec3(0.16, 0.05, 0.03), step(0.90, z.y)); m += vec3(0.20) * tube * step(0.72, z.z); c = m * (soft * 1.3 + sun * nl * 0.8) + (env(R, 4.0) * gain) * F * 0.12; }
 	c += near_col * (0.25 + 0.75 * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0)) * (k <= 1 ? paint + 0.15 : vec3(0.2));
-	c = mix(c, vec3(0.7, 0.9, 1.0), flash * 0.6); ALBEDO = far(c, wp, cam); }
+	c = mix(c, vec3(0.7, 0.9, 1.0), flash * 0.6); { float mx = max(c.r, max(c.g, c.b)); c = mix(c, vec3(mx), 0.55 * smoothstep(0.75, 2.6, mx) * (k == 6 ? 0.0 : 1.0 - side_)); }
+	ALBEDO = far(c, wp, cam); }
 """
-static var made := {}
+static var made := {}; static var reach := 1.0
 var all: Array[ShaderMaterial] = []; var set_ := {}
 static func pic(file: String, mip := true) -> Texture2D:
 	if made.has(file): return made[file]

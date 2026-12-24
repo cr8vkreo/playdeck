@@ -7,20 +7,17 @@ def prop(hard=40.0, ao=True, far=4.0):
     def w(f): P[f.__name__] = (f, hard, ao, far); return f
     return w
 @prop(60, False)
-def palm():
-    f = Form(); t = np.linspace(0, 1, 9); f.tube(np.stack([0.9 * t ** 2, 8.6 * t, 0.2 * t], 1), 0.24 - 0.09 * t + 0.10 * np.exp(-t * 14), "6d5a47", 7); top = np.array([0.9, 8.6, 0.2])
-    for i in range(13):
-        a = i * 2.4; L = 3.1 + 0.6 * math.sin(i * 1.7); up = 0.9 - 1.1 * (i / 13); d = np.array([math.cos(a), 0, math.sin(a)]); side = np.array([-d[2], 0, d[0]]); u = np.linspace(0, 1, 9); spine = top + d * (L * u)[:, None] * 0.92 + np.array([0, 1.0, 0]) * (up * u * 1.7 - 2.5 * u ** 2 + 0.05)[:, None]
-        for s in (-1, 1):
-            wide = 0.62 * np.sin(np.clip(u * 0.94 + 0.10, 0, 1) * math.pi) ** 0.6; edge = spine + side * (s * wide)[:, None] - np.array([0, 0.34, 0]) * wide[:, None] + d * 0.25; V = []; F = []
-            for k in range(8): n = len(V); V += [spine[k], spine[k + 1], edge[k + 1] + d * 0.18, edge[k] * 0.85 + spine[k] * 0.15]; F += [[n, n + 1, n + 2], [n, n + 2, n + 3], [n, n + 2, n + 1], [n, n + 3, n + 2]]
-            f.add(V, F, "3f6a2c" if i % 3 else "5d7a34")
-    return f
+def palm(): f = Form(); t = np.linspace(0, 1, 15); f.tube(np.stack([0.9 * t ** 2, 8.6 * t, 0.2 * t], 1), (0.22 - 0.08 * t + 0.12 * np.exp(-t * 12)) * (1 + 0.10 * (np.arange(15) % 2)), "7a6a56", 9); f.tube([[0.86, 8.1, 0.2], [0.9, 8.8, 0.2]], [0.24, 0.12], "8a6d42", 8); return f
 @prop(60, False)
 def pine():
-    f = Form(); f.tube([[0, 0, 0], [0, 2.5, 0]], [0.2, 0.14], "4a382b", 6)
-    for k in range(5): a = np.linspace(0, 2 * math.pi, 10)[:-1]; y = 1.3 + k * 1.35; r = (2.0 - k * 0.36) * (1 + 0.18 * np.cos(a * 4 + k)); f.solid([np.stack([np.cos(a) * r, np.full(9, y) - 0.25 * np.cos(a * 4 + k), np.sin(a) * r], 1), np.stack([np.cos(a) * 0.05, np.full(9, y + 2.0), np.sin(a) * 0.05], 1)], "24462c" if k % 2 else "2d5434")
+    f = Form(); f.tube([[0, 0, 0], [0.12, 2.0, 0.05], [0.35, 4.4, 0], [0.5, 6.2, 0]], [0.30, 0.22, 0.17, 0.10], "6b5140", 8)
+    for i in range(6): a = i * 2.4; r = 1.6 + 0.4 * (i % 3); f.tube([[0.36, 4.5 + i * 0.18, 0], [0.45 + math.cos(a) * r * 0.5, 5.4 + i * 0.1, math.sin(a) * r * 0.5], [0.5 + math.cos(a) * r, 6.3, math.sin(a) * r]], [0.11, 0.08, 0.04], "6b5140", 5)
     return f
+@prop(60, False)
+def tree():
+    f = Form(); f.tube([[0, 0, 0], [0.05, 1.6, 0], [0, 3.2, 0.05], [0.05, 4.6, 0]], [0.15, 0.11, 0.09, 0.04], "5f5044", 7)
+    for i in range(5): a = i * 2.4; f.tube([[0, 2.9 + i * 0.12, 0], [math.cos(a) * 0.9, 4.4, math.sin(a) * 0.9]], [0.06, 0.03], "5f5044", 5)
+    f.box((0, 0.08, 0), (1.5, 0.16, 1.5), "6a6d74"); f.box((0, 0.17, 0), (1.25, 0.04, 1.25), "2c241d"); return f
 def blob(f, at, size, col, seed, n=12, rough=0.25, flat=0.0):
     a = np.linspace(0, 2 * math.pi, n + 1)[:-1]; R = []; r = np.random.default_rng(seed); ph = r.uniform(0, 6, 6)
     for t in np.linspace(-0.45, 1.5, 7): q = math.cos(t); w = 1 + rough * (np.sin(a * 2 + ph[0] + t * 2) * 0.6 + np.sin(a * 3 + ph[1] - t) * 0.5 + np.sin(a * 5 + ph[2] + t * 4) * 0.3); w = np.round(w * 6) / 6 * flat + w * (1 - flat); R.append(np.stack([np.cos(a) * q * w * size[0], np.full(n, math.sin(t) * size[1]) * (1 + 0.1 * np.sin(a * 2 + ph[3])), np.sin(a) * q * w * size[2]], 1) + np.array(at))
@@ -29,8 +26,6 @@ def blob(f, at, size, col, seed, n=12, rough=0.25, flat=0.0):
 def rock(): f = Form(); blob(f, (0, 0, 0), (2.2, 2.0, 1.8), "ffffff", 4, 11, 0.32, 0.6); return f
 @prop(28)
 def rock2(): f = Form(); blob(f, (0, 0, 0), (1.6, 3.4, 1.9), "ffffff", 9, 10, 0.3, 0.7); blob(f, (1.6, 0, 0.8), (1.3, 1.4, 1.2), "eeeeee", 12, 9, 0.3, 0.6); return f
-@prop(70)
-def bush(): f = Form(); [blob(f, (x, 0, z), (r, r * 0.9, r), c, i, 9, 0.35) for i, (x, z, r, c) in enumerate([(0, 0, 0.9, "4c6330"), (0.8, 0.3, 0.6, "5a7036"), (-0.6, 0.5, 0.65, "435a2b")])]; return f
 @prop(60, False)
 def cactus():
     f = Form()
@@ -54,12 +49,6 @@ def crane():         # harbour crane: legs at the side, arm across the road (tow
     f = Form(); c = "f0a21c"
     for z in (-7, 7): f.box((3, 17, z), (1.3, 34, 1.3), c); f.box((14, 17, z), (1.3, 34, 1.3), c); f.box((8.5, 12, z), (11, 1.0, 1.0), c); f.tube([[3, 33, z], [14, 13, z]], 0.35, c, 5)
     lattice(f, (-30, 35.5, 0), (24, 35.5, 0), 3.0, c, 14, 0.22); f.box((8.5, 34, 0), (12, 1.2, 15), c); f.box((9, 38, 0), (7, 4, 5), "cfd4d8"); f.tube([[3, 50, 0], [-28, 37, 0]], 0.18, "d9dde0", 4); f.tube([[3, 50, 0], [22, 37, 0]], 0.18, "d9dde0", 4); [f.tube([[3, 34, z], [3, 50, 0]], 0.4, c, 5) for z in (-6, 6)]; f.box((3, 50, 0), (0.8, 0.8, 0.8), "ff2a1c", 1.0); f.box((-9, 33.2, 0), (3.4, 1.2, 4), "30343a"); return f
-@prop(50)
-def tanker():        # nose to +z
-    f = Form(); a = np.linspace(0, 2 * math.pi, 17)[:-1]; R = lambda r, z: np.stack([np.cos(a) * r, 2.25 + np.sin(a) * r * 0.95, np.full(16, z)], 1); f.solid([R(0.7, -6.4), R(1.15, -6.1), R(1.25, -5.7), R(1.25, 1.6), R(1.15, 2.0), R(0.7, 2.3)], "dfe3e6"); [f.solid([R(1.29, z - 0.1), R(1.29, z + 0.1)], "c23a17") for z in (-5.2, -2.0, 1.2)]
-    f.box((0, 1.0, -2.1), (1.1, 0.4, 8.6), "26292e"); f.solid([[[-1.2, 0.8, z], [1.2, 0.8, z], [1.2, y, z], [-1.2, y, z]] for z, y in ((2.7, 3.0), (3.6, 3.2), (4.6, 3.1), (5.1, 2.0), (5.9, 1.8), (6.05, 1.2))], "b0261a"); f.box((0, 2.45, 4.86), (2.1, 0.85, 0.35), "10151c", 0, 0, -0.42); f.box((0, 0.7, 3.4), (2.3, 0.4, 5.2), "26292e")
-    for z in (-5.4, -4.3, 2.4, 4.9): f.solid([np.stack([np.full(16, x), 0.5 + np.sin(a) * 0.5, z + np.cos(a) * 0.5], 1) for x in (-1.22, 1.22)], "15161a")
-    f.box((0, 2.2, -6.46), (1.1, 0.7, 0.05), "ffb11a", 0.6); return f
 @prop(50)
 def tower():         # water tower, 26 m
     f = Form(); a = np.linspace(0, 2 * math.pi, 19)[:-1]; R = lambda r, y: np.stack([np.cos(a) * r, np.full(18, y), np.sin(a) * r], 1); f.solid([R(0.5, 17.5), R(3.6, 18.8), R(4.3, 20), R(4.3, 24), R(3.4, 25.4), R(0.4, 26.4)], "b9694b"); f.solid([R(4.36, 21.3), R(4.36, 22.7)], "e9dfcc"); f.solid([R(4.9, 19.6), R(4.9, 19.8)], "5b4a40")
@@ -107,6 +96,146 @@ def bar():           # what sits on the roof of an interceptor; its two halves b
 def spikes(): f = Form(); f.box((0, 0.03, 0), (7.4, 0.05, 0.55), "26292e"); [f.solid([[[x - 0.05, 0.05, z - 0.05], [x + 0.05, 0.05, z - 0.05], [x + 0.05, 0.05, z + 0.05], [x - 0.05, 0.05, z + 0.05]], [[x, 0.2, z]] * 4], "d8dde2") for x in np.arange(-3.5, 3.6, 0.32) for z in (-0.15, 0.15)]; [f.box((s * 3.8, 0.2, 0), (0.3, 0.4, 0.5), "ff5a10", 0.8) for s in (-1, 1)]; return f
 @prop(50)
 def wheel(): f = Form(); wheels(f, (0,), 0.0, 0.38); return f
+# ---- what people have built there
+def slab(f, x0, x1, y0, y1, z0, z1, c, g=0.0): f.box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)), c, g)
+def hip(f, x0, x1, z0, z1, y, h, col, o=0.55):          # a hipped roof with a proper edge
+    w = min(x1 - x0, z1 - z0) / 2; x0, x1, z0, z1 = x0 - o, x1 + o, z0 - o, z1 + o; m = w + o - 0.02; f.solid([[[x0, y - 0.16, z0], [x1, y - 0.16, z0], [x1, y - 0.16, z1], [x0, y - 0.16, z1]], [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [[x0 + m, y + h, z0 + m], [x1 - m, y + h, z0 + m], [x1 - m, y + h, z1 - m], [x0 + m, y + h, z1 - m]]], col)
+    for z in np.arange(z0 + 0.5, z1, 0.62):          # tiles: ribs down the two long sides
+        k = min(1.0, min(z - z0, z1 - z) / m); [f.tube([[xa, y + 0.05, z], [xa + sg * m * k, y + h * k + 0.05, z]], 0.085, col, 4) for xa, sg in ((x0, 1), (x1, -1))]
+def windows(f, face, at, u, ys, w=1.0, h=1.35, frame="f2ede2", glass="1a2630", shutter=None, lit=0.0):          # face: x or z, at: where the wall is, out: which way
+    ax, out = face
+    for a in u:
+        for y in ys:
+            def b(du, dy, sw, sh, dep, c, g=0.0): f.box((at + out * dep / 2, y + dy, a + du) if ax == "x" else (a + du, y + dy, at + out * dep / 2), (abs(dep), sh, sw) if ax == "x" else (sw, sh, abs(dep)), c, g)
+            b(0, 0, w + 0.22, h + 0.22, 0.10, frame); b(0, 0, w, h, 0.13, glass, lit); b(0, 0, 0.06, h, 0.16, frame); b(0, -h / 2 - 0.14, w + 0.4, 0.1, 0.28, frame)
+            if shutter: [b(sg * (w / 2 + 0.36), 0, 0.48, h + 0.05, 0.14, shutter) for sg in (-1, 1)]
+@prop(35, True, 5)
+def villa():         # white, two floors, a terrace on arches; the road lies towards -x
+    f = Form(); w = "efe6d6"; slab(f, -4, 5, -3, 6.2, -6, 3, w); slab(f, -2, 5, -3, 3.3, 3, 8.5, "e9dcc6"); hip(f, -4, 5, -6, 3, 6.2, 1.9, "b5643e"); hip(f, -2, 5, 3, 8.5, 3.3, 1.3, "b5643e"); windows(f, ("x", -1), -4, (-4.6, -1.5, 1.6), (4.7,), shutter="3f6b62"); windows(f, ("x", -1), -4, (-4.6,), (1.7,), shutter="3f6b62"); windows(f, ("x", -1), -2, (5.7,), (1.7,), 1.4, shutter="3f6b62"); [windows(f, ("z", s), z, (-1.5, 2.0), (4.7, 1.7), shutter="3f6b62") for s, z in ((-1, -6),)]; windows(f, ("z", 1), 3, (-1.5, 2.0), (4.7,), shutter="3f6b62"); slab(f, -4.09, -4, 0, 2.4, -0.1, 1.3, "5a3d2a"); slab(f, -4.4, -4, 2.5, 2.65, -0.5, 1.7, "b5643e")
+    slab(f, -7.5, -4, -3, 0, -6, 3, "d8c8ac"); [slab(f, -7.5 + 0, -7.35, 0, 0.95, z, z + 0.16, w) for z in np.arange(-6, 3, 0.42)]; slab(f, -7.6, -7.25, 0.95, 1.08, -6, 3, w); [slab(f, -7.4, -7.1, 0, 2.7, z, z + 0.3, w) for z in (-6, -3, 0, 2.7)]; [slab(f, -7.6, -4, 2.7 + 0.0, 2.84, z, z + 0.12, "6b4a33") for z in np.arange(-6, 3, 0.7)]; slab(f, 2.4, 3.3, 7, 9.2, -3.2, -2.3, w); slab(f, 2.3, 3.4, 9.2, 9.35, -3.3, -2.2, "b5643e"); return f
+@prop(35, True, 5)
+def cottage(): f = Form(); slab(f, -3, 3, -3, 3.0, -4, 4, "e8d6bb"); hip(f, -3, 3, -4, 4, 3.0, 1.6, "a9573a"); windows(f, ("x", -1), -3, (-2.4, 2.4), (1.65,), shutter="33597a"); windows(f, ("z", -1), -4, (0,), (1.65,), shutter="33597a"); windows(f, ("z", 1), 4, (0,), (1.65,), shutter="33597a"); slab(f, -3.08, -3, 0, 2.2, -0.5, 0.5, "33597a"); slab(f, 1, 1.7, 3, 5.4, 1, 1.7, "e8d6bb"); return f
+@prop(30, True, 5)
+def lighthouse():
+    f = Form(); a = np.linspace(0, 2 * math.pi, 21)[:-1]; R = lambda r, y: np.stack([np.cos(a) * r, np.full(20, y), np.sin(a) * r], 1); f.solid([R(5.2, -4), R(4.8, 0.6)], "a89880")
+    for i in range(6): y = 0.6 + i * 3.1; r = lambda q: 2.6 - q * 0.058; f.solid([R(r(y), y), R(r(y + 3.1), y + 3.1)], "efe9dd" if i % 2 == 0 else "b8392a")
+    f.solid([R(2.6, 19.2), R(2.6, 19.5)], "2c3036"); f.solid([R(1.2, 19.5), R(1.2, 21.6)], "fff0c4", 0.9); f.solid([R(1.7, 21.6), R(0.1, 23.2)], "b8392a"); [f.tube([[math.cos(t) * 2.5, 19.5, math.sin(t) * 2.5], [math.cos(t) * 2.5, 20.5, math.sin(t) * 2.5]], 0.04, "2c3036", 4) for t in a[::2]]; f.solid([R(2.53, 20.45), R(2.53, 20.55)], "2c3036"); return f
+@prop(45, False)
+def sail(): f = Form(); f.solid([[[0, -0.2, z], [w * 0.6, -0.2, z], [w, 0.9, z], [0, 1.0, z], [-w, 0.9, z], [-w * 0.6, -0.2, z]] for z, w in ((-4, 0.9), (-1, 1.4), (2, 1.2), (5, 0.08))], "f2f3f3"); f.tube([[0, 0.8, 0.8], [0, 12, 0.6]], 0.07, "d8d2c4", 5); [f.add(V, [[0, 1, 2], [0, 2, 1]], "faf6ec") for V in ([[0, 1.8, 0.7], [0.5, 1.8, -3.8], [0, 11.5, 0.6]], [[0, 1.4, 1.2], [0.4, 1.4, 4.8], [0, 10.0, 0.9]])]; return f
+@prop(45)
+def pole():          # carries wires; their places are known to tracks.py
+    f = Form(); f.tube([[0, -1, 0], [0, 9.2, 0]], [0.17, 0.11], "5b4636", 7); [f.box((0, y, 0), (w, 0.13, 0.12), "4d3b2e") for y, w in ((8.6, 2.4), (7.8, 1.8))]; [f.tube([[x, y, 0], [x, y + 0.24, 0]], 0.05, "a8c0b8", 5) for y, xs in ((8.66, (-1.1, 0, 1.1)), (7.86, (-0.8, 0.8))) for x in xs]; f.tube([[0.05, 6.0, 0.25], [0.05, 7.0, 0.25]], 0.22, "7f868c", 8); return f
+@prop(45)
+def fence(): f = Form(); [f.box((0, 0.45, z), (0.12, 1.3, 0.12), "7a6048") for z in (-3, -1, 1, 3)]; [f.box((0.05, y, 0), (0.05, 0.14, 6.6), "8a6e52", 0, 0, q) for y, q in ((0.45, 0.01), (0.85, -0.012))]; return f
+@prop(45)
+def stop():          # a bus shelter; open towards -x
+    f = Form(); slab(f, 1.0, 1.06, 0.2, 2.4, -2, 2, "5f7f8c"); [slab(f, x, x + 0.1, 0, 2.5, z, z + 0.1, "2d3238") for x in (-0.6, 1.0) for z in (-2.05, 1.95)]; slab(f, -0.9, 1.2, 2.5, 2.62, -2.2, 2.2, "2d3238"); slab(f, 0.4, 0.9, 0.45, 0.53, -1.6, 0.6, "8a5f3c"); slab(f, -0.4, 0.8, 0.5, 2.2, 1.9, 2.02, "f4efe0", 0.55); slab(f, -0.42, 0.82, 0.4, 0.5, 1.88, 2.04, "2d3238"); return f
+@prop(40, True, 6)
+def fuel():          # petrol station: canopy, pumps, shop; the road lies towards -x
+    f = Form(); slab(f, -7, 7, 5.0, 5.9, -9, 9, "e9e4da"); slab(f, -7.06, 7.06, 5.25, 5.7, -9.06, 9.06, "c8331f", 0.15); [slab(f, x, x + 0.45, 0, 5, z, z + 0.45, "d9d4ca") for x in (-3.4, 3.0) for z in (-6, 5.6)]; [slab(f, x, x + 2.6, -0.4, 0.16, z - 1.6, z + 1.6, "a8a49a") for x in (-4.4, 1.9) for z in (-4.5, 0, 4.5)]
+    for x in (-3.1, 3.2):
+        for z in (-4.5, 0, 4.5): slab(f, x - 0.3, x + 0.3, 0.1, 1.7, z - 0.45, z + 0.45, "c8331f"); slab(f, x - 0.33, x + 0.33, 1.1, 1.5, z - 0.32, z + 0.32, "dfe8e4", 0.35); slab(f, x - 0.34, x + 0.34, 1.7, 1.95, z - 0.45, z + 0.45, "f2ede2")
+    slab(f, 13, 21, -1, 3.6, -8, 8, "e0d4bf"); slab(f, 12.8, 21.2, 3.6, 4.1, -8.2, 8.2, "c8331f"); slab(f, 12.93, 13, 0.5, 2.9, -7, 1, "28343c", 0.25); slab(f, 12.92, 13, 0.1, 2.7, 2, 4, "28343c", 0.25); [slab(f, 12.88, 13, 0.4, 3.0, z, z + 0.1, "e9e4da") for z in np.arange(-7, 1.2, 1.33)]; slab(f, -11, -10.6, -0.5, 7.5, 11, 11.4, "d9d4ca"); slab(f, -11, -10.6, -0.5, 7.5, 13.6, 14, "d9d4ca"); slab(f, -11.05, -10.55, 4.4, 8.2, 10.8, 14.2, "c8331f", 0.2); slab(f, -11.1, -10.5, 7.0, 7.9, 11.2, 13.8, "f6f0e2", 0.4); [slab(f, -11.1, -10.5, y, y + 0.5, 11.4, 13.6, "1b1e24") for y in (4.8, 5.8)]; return f
+@prop(40, True, 5)
+def shack(): f = Form(); slab(f, -3, 3, -1, 2.9, -4, 4, "8a6a4e"); [slab(f, -3.05, -3, 0, 2.9, z, z + 0.05, "6d523c") for z in np.arange(-4, 4, 0.5)]; f.box((0.0, 3.35, 0), (7.2, 0.14, 9.0), "9c5a40", 0, 0, 0, 0.13); windows(f, ("x", -1), -3, (-2.2, 2.3), (1.6,), 1.2, 0.9, "5c4431"); slab(f, -3.07, -3, 0, 2.2, -0.5, 0.5, "4c382a"); [slab(f, -5.4, -5.25, -1, 2.55, z, z + 0.15, "6d523c") for z in (-3.8, -1.3, 1.2, 3.7)]; slab(f, -5.6, -3, 2.55, 2.65, -4.2, 4.2, "9c5a40"); slab(f, -5.4, -3, -0.4, 0.05, -4, 4, "7a5d44"); f.tube([[2, 3, 2], [2, 4.6, 2]], 0.16, "5a5e62", 7); return f
+@prop(40, True, 5)
+def motel():         # a row of rooms under one roof
+    f = Form(); slab(f, -4, 4, -1, 3.2, -14, 14, "d9b98e"); slab(f, -6.2, 4.4, 3.2, 3.6, -14.4, 14.4, "7d3d2c"); [slab(f, -6.0, -5.8, -0.5, 3.2, z, z + 0.2, "f0e6d2") for z in np.arange(-14, 14.1, 4.0)]; [slab(f, -4.06, -4, 0.05, 2.3, z + 0.4, z + 1.4, "2f6a70") for z in np.arange(-13.6, 13, 4.0)]; windows(f, ("x", -1), -4, np.arange(-11.2, 13, 4.0), (1.45,), 1.5, 1.1, "f0e6d2", "ffd89a", None, 0.35); [slab(f, -4.7, -4.1, -0.1, 0.5, z, z + 0.7, "5c7a86") for z in np.arange(-10.5, 13, 8)]; return f
+@prop(45)
+def windpump():
+    f = Form(); [f.tube([[x * 1.7, 0, z * 1.7], [x * 0.25, 9.5, z * 0.25]], 0.07, "8a8078", 4) for x in (-1, 1) for z in (-1, 1)]; [f.tube([[x * q, y, z * q], [x2 * q2, y + 2.4, z2 * q2]], 0.03, "8a8078", 3) for y, q, q2 in ((0.2, 1.67, 1.3), (2.6, 1.3, 0.92), (5.0, 0.92, 0.55)) for x, z, x2, z2 in ((-1, -1, 1, -1), (1, -1, 1, 1), (1, 1, -1, 1), (-1, 1, -1, -1))]
+    for i in range(16): a = i * math.pi / 8; c, s = math.cos(a), math.sin(a); f.add([[-0.5, 9.8 + s * 0.45, c * 0.45], [-0.62, 9.8 + math.sin(a + 0.28) * 0.5, math.cos(a + 0.28) * 0.5], [-0.62, 9.8 + math.sin(a + 0.20) * 1.75, math.cos(a + 0.20) * 1.75], [-0.45, 9.8 + s * 1.75, c * 1.75]], [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], "b9b2a6")
+    f.tube([[-0.5, 9.8, 0], [2.6, 9.8, 0]], 0.06, "8a8078", 5); f.add([[1.8, 9.4, 0], [3.2, 9.0, 0], [3.2, 10.6, 0], [1.8, 10.2, 0]], [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]], "a8432e"); a = np.linspace(0, 2 * math.pi, 15)[:-1]; R = lambda r, y: np.stack([4 + np.cos(a) * r, np.full(14, y), np.sin(a) * r], 1); f.solid([R(1.7, 0), R(1.7, 1.5)], "7d8286"); f.solid([R(1.6, 1.51), R(1.6, 1.52)], "2a4650"); return f
+@prop(45)
+def barrel(): f = Form(); a = np.linspace(0, 2 * math.pi, 13)[:-1]; R = lambda r, y: np.stack([np.cos(a) * r, np.full(12, y), np.sin(a) * r], 1); f.solid([R(0.29, 0), R(0.3, 0.3), R(0.31, 0.31), R(0.3, 0.33), R(0.3, 0.6), R(0.31, 0.61), R(0.3, 0.63), R(0.29, 0.92)], "ffffff"); return f
+@prop(45)
+def crates(): f = Form(); [(f.box((x, y + 0.45, z), (0.9, 0.9, 0.9), "8a6a45", 0, q), f.box((x, y + 0.45, z), (0.94, 0.1, 0.94), "6e5236", 0, q)) for x, y, z, q in ((0, 0, 0, 0.1), (1.0, 0, 0.1, -0.1), (0.4, 0.9, 0.05, 0.35), (0.2, 0, 1.05, 0.05))]; return f
+# ---- the street at night
+@prop(40)
+def vending(): f = Form(); slab(f, -0.4, 0.4, 0, 1.9, -0.55, 0.55, "e8eaee"); slab(f, -0.43, -0.4, 0.75, 1.75, -0.48, 0.2, "cfeaff", 0.8); [slab(f, -0.45, -0.42, y, y + 0.2, z, z + 0.09, c, 0.4) for y in (0.82, 1.13, 1.44) for z, c in ((-0.42, "ff4a4a"), (-0.28, "ffd23a"), (-0.14, "35c46a"), (0.0, "3a7bff"))]; slab(f, -0.43, -0.4, 0.2, 0.42, -0.4, 0.1, "15181c"); slab(f, -0.43, -0.4, 0.9, 1.4, 0.28, 0.46, "2a2e34"); return f
+@prop(40)
+def stall():         # noodles under a striped cloth; the counter looks at -x
+    f = Form(); slab(f, -0.9, 0.9, 0, 1.0, -1.7, 1.7, "7a4a32"); slab(f, -1.1, 1.0, 1.0, 1.08, -1.8, 1.8, "a9784e"); [slab(f, x, x + 0.07, 0, 2.6, z, z + 0.07, "33302e") for x in (-1.0, 0.95) for z in (-1.8, 1.73)]
+    for i in range(9): z = -2.0 + i * 4.0 / 9; c = "d8362a" if i % 2 == 0 else "f4ead8"; f.solid([[[-1.7, 2.35, z], [-1.7, 2.35, z + 4.0 / 9], [-1.7, 2.41, z + 4.0 / 9], [-1.7, 2.41, z]], [[1.2, 2.85, z], [1.2, 2.85, z + 4.0 / 9], [1.2, 2.91, z + 4.0 / 9], [1.2, 2.91, z]]], c, 0.12); slab(f, -1.72, -1.68, 2.12, 2.4, z, z + 4.0 / 9, c, 0.2)
+    slab(f, 0.7, 0.8, 1.2, 2.3, -1.6, 1.6, "ffcf8a", 0.55); [f.tube([[x, 1.08, z], [x, 1.4, z]], 0.16, "8d9298", 9) for x, z in ((0.1, -0.9), (0.2, 0.2))]; [slab(f, -1.75, -1.45, 0.55, 0.62, z, z + 0.3, "2a2623") for z in (-1.2, -0.2, 0.8)]; return f
+@prop(40)
+def lantern(): f = Form(); a = np.linspace(0, 2 * math.pi, 11)[:-1]; R = lambda r, y: np.stack([np.cos(a) * r, np.full(10, y), np.sin(a) * r], 1); f.solid([R(0.16, -0.72), R(0.27, -0.6), R(0.32, -0.42), R(0.27, -0.22), R(0.16, -0.1)], "ff5a3a", 0.85); f.solid([R(0.14, -0.1), R(0.14, -0.03)], "221a18"); f.solid([R(0.14, -0.78), R(0.14, -0.72)], "221a18"); return f
+@prop(45)
+def lights(): f = Form(); f.tube([[0, 0, 0], [0, 5.4, 0], [-3.4, 5.7, 0]], [0.10, 0.08, 0.06], "3b4048", 7); f.box((-3.2, 5.6, 0), (1.2, 0.42, 0.34), "15171b"); [f.box((-3.55 + i * 0.35, 5.6, -0.18), (0.26, 0.26, 0.05), c, g) for i, (c, g) in enumerate((("2bff88", 0.9), ("4a3a14", 0.0), ("4a1414", 0.0)))]; f.box((-0.05, 2.4, -0.1), (0.3, 0.7, 0.25), "15171b"); return f
+@prop(45)
+def bench(): f = Form(); [slab(f, x, x + 0.13, 0.42, 0.47, -0.9, 0.9, "80583a") for x in (-0.2, -0.05, 0.1)]; slab(f, 0.27, 0.31, 0.6, 0.9, -0.9, 0.9, "80583a"); [slab(f, -0.2, 0.3, 0, 0.42, z, z + 0.06, "2d3238") for z in (-0.75, 0.7)]; return f
+def person(f, pose, coat, legs, hair="1c1714", skin="c99878", bag=None):          # somebody standing about, looking at -x
+    L, R = pose; hips = np.array([0, 0.92, 0]); [f.tube([[0, 0.92, s * 0.09], [k[0], 0.50, s * 0.10], [k[1], 0.07, s * 0.11]], [0.088, 0.065, 0.045], legs, 8) for s, k in ((-1, L), (1, R))]; [f.box((k[1] - 0.05, 0.04, s * 0.11), (0.26, 0.08, 0.10), "17181b") for s, k in ((-1, L), (1, R))]
+    a = np.linspace(0, 2 * math.pi, 13)[:-1]; O = lambda y, x, z, c=0.0: np.stack([c + np.cos(a) * x, np.full(12, y), np.sin(a) * z], 1); f.solid([O(0.82, 0.13, 0.18), O(0.98, 0.125, 0.17), O(1.12, 0.12, 0.16), O(1.32, 0.135, 0.205), O(1.42, 0.12, 0.20), O(1.48, 0.07, 0.09)], coat); f.solid([O(1.45, 0.05, 0.05), O(1.55, 0.05, 0.05)], skin); f.solid([O(1.52, 0.05, 0.045, -0.01), O(1.58, 0.085, 0.07, -0.01), O(1.67, 0.10, 0.078), O(1.74, 0.09, 0.07), O(1.78, 0.03, 0.03)], skin); f.solid([O(1.60, 0.085, 0.082, 0.035), O(1.69, 0.10, 0.088, 0.02), O(1.77, 0.09, 0.075, 0.012), O(1.81, 0.03, 0.03, 0.01)], hair)
+    return O
+@prop(50)
+def folk1(): f = Form(); person(f, ((-0.04, 0.02), (0.02, 0.06)), "ffffff", "2b3040"); [f.tube([[0, 1.38, s * 0.20], [0.02, 1.12, s * 0.27], [-0.05, 0.90, s * 0.25]], [0.055, 0.045, 0.035], "ffffff", 7) for s in (-1, 1)]; return f
+@prop(50)
+def folk2(): f = Form(); person(f, ((0.0, 0.04), (-0.05, 0.0)), "ffffff", "4a4238", "3a2418", "a8765a"); f.tube([[0, 1.38, 0.2], [0.02, 1.15, 0.28], [-0.24, 1.22, 0.16]], [0.055, 0.045, 0.035], "ffffff", 7); f.tube([[0, 1.38, -0.2], [0.02, 1.15, -0.28], [-0.24, 1.24, -0.10]], [0.055, 0.045, 0.035], "ffffff", 7); f.box((-0.29, 1.28, 0.03), (0.02, 0.15, 0.08), "bfe4ff", 0.8); return f
+@prop(50)
+def folk3(): f = Form(); person(f, ((-0.05, 0.03), (0.03, 0.05)), "ffffff", "1d2026", "111111", "7a4f38"); f.tube([[0, 1.40, 0.2], [-0.05, 1.62, 0.33], [0.02, 1.92, 0.30]], [0.055, 0.045, 0.035], "ffffff", 7); f.tube([[0, 1.40, -0.2], [-0.06, 1.60, -0.34], [0.0, 1.88, -0.28]], [0.055, 0.045, 0.035], "ffffff", 7); return f
+# ---- things that move, and what warns of them
+@prop(45)
+def signal():        # two lamps and a triangle: something may happen here. The lamps are a part of their own.
+    f = Form(); f.tube([[0, -0.6, 0], [0, 3.0, 0]], 0.06, "8f959b", 7); f.solid([[[math.cos(a) * 0.62, 3.1 + math.sin(a) * 0.62, z] for a in (math.pi / 2, math.pi * 7 / 6, math.pi * 11 / 6)] for z in (-0.02, 0.02)], "d42a1c"); f.solid([[[math.cos(a) * 0.42, 3.1 + math.sin(a) * 0.42, z] for a in (math.pi / 2, math.pi * 7 / 6, math.pi * 11 / 6)] for z in (-0.035, 0.035)], "f8f4e8"); slab(f, -0.04, 0.04, 3.02, 3.32, -0.05, 0.05, "17181b"); slab(f, -0.04, 0.04, 2.92, 2.98, -0.05, 0.05, "17181b"); f.box((0, 2.2, 0), (1.15, 0.5, 0.1), "17181b"); return f
+@prop(45, False)
+def flash(): f = Form(); a = np.linspace(0, 2 * math.pi, 13)[:-1]; [f.solid([np.stack([s * 0.33 + np.cos(a) * 0.19, 2.2 + np.sin(a) * 0.19, np.full(12, z)], 1) for z in (-0.09, 0.09)], c, 1.0) for s, c in ((-1, "ff1408"), (1, "ff1408"))]; return f
+@prop(45)
+def rails():         # 80 m of track along x, across the road
+    f = Form(); [slab(f, -40, 40, -0.02, 0.05, z - 0.05, z + 0.05, "9aa0a6") for z in (-0.72, 0.72)]; [slab(f, x, x + 0.26, -0.3, -0.05, -1.3, 1.3, "4d3b2e") for s in (-1, 1) for x in s * np.arange(12.5, 40, 0.9)]; return f
+@prop(45)
+def gate(): f = Form(); [f.box((0, 0.55 + (i % 2) * 0.0, -4.4 + i * 0.8), (0.1, 0.16, 0.8), "d42a1c" if i % 2 else "f4efe4") for i in range(12)]; [f.box((0, 0.95, -4.4 + i * 0.8), (0.1, 0.16, 0.8), "f4efe4" if i % 2 else "d42a1c") for i in range(12)]; [slab(f, -0.05, 0.05, -0.2, 1.05, z, z + 0.1, "3b4048") for z in (-4.6, -2, 2, 4.5)]; return f
+@prop(40, True, 8)
+def portal():        # a tunnel mouth in stone, looking at -x
+    f = Form(); t = np.linspace(0, math.pi, 13); I = np.concatenate([[[2.6, 0]], np.stack([2.6 * np.cos(t), 3.0 + 2.4 * np.sin(t)], 1), [[-2.6, 0]]]); O = np.concatenate([[[6, 0]], np.stack([np.clip(8 * np.cos(t), -6, 6), 3 + np.clip(8 * np.sin(t), 0, 5)], 1), [[-6, 0]]]); O[1:-1, 1] = np.maximum(O[1:-1, 1], 3.0)
+    for i in range(len(I) - 1): f.solid([[[x, *I[i]][0:1] + [I[i][1], I[i][0]], [x, I[i + 1][1], I[i + 1][0]], [x, O[i + 1][1], O[i + 1][0]], [x, O[i][1], O[i][0]]] for x in (0.0, 8.0)], "b8a890" if i % 2 else "a89880")
+    slab(f, 2.0, 2.1, -0.2, 5.6, -2.7, 2.7, "050506"); slab(f, -0.3, 8, 8.0, 8.8, -6.4, 6.4, "c4b59c"); [slab(f, 0, 14, -2, 5.5, s * 6, s * 13, "a89880") for s in (-1, 1)]; return f
+def bogie(f, x, c="17181b"):
+    a = np.linspace(0, 2 * math.pi, 13)[:-1]
+    for z in (-0.72, 0.72): [f.solid([np.stack([x + dx + np.cos(a) * 0.42, 0.47 + np.sin(a) * 0.42, np.full(12, z + o)], 1) for o in (-0.06, 0.06)], "55595e") for dx in (-0.85, 0.85)]; slab(f, x - 1.2, x + 1.2, 0.45, 0.85, z - 0.18 + (0.2 if z > 0 else -0.2), z + 0.18 + (0.2 if z > 0 else -0.2), c)
+@prop(40)
+def loco():          # nose towards +x, 14 long
+    f = Form(); slab(f, -7, 7, 0.95, 1.35, -1.45, 1.45, "2a2d32"); slab(f, -6.4, 2.6, 1.35, 3.7, -1.05, 1.05, "b8391f"); slab(f, -6.5, 2.6, 2.3, 2.75, -1.08, 1.08, "f0c33a"); [slab(f, x, x + 0.9, 1.6, 2.15, -1.09, 1.09, "3a2620") for x in np.arange(-6, 2, 1.4)]; slab(f, 2.6, 5.0, 1.35, 4.3, -1.42, 1.42, "b8391f"); slab(f, 2.5, 5.1, 4.3, 4.45, -1.5, 1.5, "2a2d32"); slab(f, 3.0, 4.6, 3.0, 3.95, -1.45, 1.45, "121a22"); slab(f, 4.98, 5.03, 3.0, 3.95, -1.2, 1.2, "121a22"); f.solid([[[x, 1.35, -w], [x, h, -w], [x, h, w], [x, 1.35, w]] for x, h, w in ((5.0, 2.7, 1.05), (6.4, 2.6, 1.0), (6.8, 2.2, 0.8))], "b8391f"); [slab(f, 6.7, 6.86, 2.0, 2.3, z - 0.16, z + 0.16, "fff4d0", 1.0) for z in (-0.4, 0.4)]; slab(f, 4.9, 5.12, 4.0, 4.25, -0.3, 0.3, "fff4d0", 1.0); slab(f, 6.6, 7.2, 0.4, 1.0, -1.3, 1.3, "f0c33a"); f.tube([[-1, 3.7, 0], [-1, 4.2, 0]], 0.25, "2a2d32", 8); [bogie(f, x) for x in (-4.6, 4.4)]; return f
+@prop(40)
+def wagon(): f = Form(); slab(f, -6, 6, 0.95, 1.25, -1.4, 1.4, "2a2d32"); f.solid([[[x, 1.25, -1.1 - o], [x, 3.3, -1.45], [x, 3.3, 1.45], [x, 1.25, 1.1 + o]] for x, o in ((-5.8, 0.2), (5.8, 0.2))], "ffffff"); [slab(f, x, x + 0.14, 1.25, 3.35, -1.5, 1.5, "d8d8d8") for x in np.arange(-5.8, 5.9, 1.45)]; blob(f, (0, 3.1, 0), (5.2, 0.75, 1.2), "4a3c30", 6, 12, 0.2, 0.3); [bogie(f, x) for x in (-4.2, 4.2)]; slab(f, -6.6, 6.6, 0.98, 1.12, -0.1, 0.1, "2a2d32"); return f
+@prop(40)
+def tram():          # 24 long, lit from inside
+    f = Form()
+    for x0 in (-12, 0.3): slab(f, x0, x0 + 11.7, 0.45, 1.5, -1.25, 1.25, "e8ecef"); slab(f, x0, x0 + 11.7, 0.75, 1.0, -1.27, 1.27, "0fb8c9", 0.5); slab(f, x0 + 0.1, x0 + 11.6, 1.5, 2.75, -1.2, 1.2, "ffe9b8", 0.55); slab(f, x0, x0 + 11.7, 2.75, 3.25, -1.25, 1.25, "e8ecef"); [slab(f, x, x + 0.12, 1.5, 2.75, -1.25, 1.25, "20252c") for x in np.arange(x0, x0 + 11.8, 1.45)]; [bogie(f, x0 + q) for q in (2.4, 9.3)]; [slab(f, x0 + q, x0 + q + 1.2, 3.25, 3.5, -0.8, 0.8, "8a9098") for q in (2, 8)]
+    slab(f, -0.4, 0.4, 0.6, 3.1, -1.05, 1.05, "20252c"); [slab(f, s * 12.02, s * 12.0, 1.5, 2.75, -1.1, 1.1, "10161e") for s in (-1, 1)]; [slab(f, 12.0, 12.06, 1.0, 1.25, z - 0.2, z + 0.2, "fffbe8", 1.0) for z in (-0.85, 0.85)]; slab(f, 12.0, 12.05, 2.85, 3.15, -0.7, 0.7, "ffb11a", 1.0); [slab(f, -12.06, -12.0, 1.0, 1.25, z - 0.2, z + 0.2, "ff1a10", 1.0) for z in (-0.85, 0.85)]; f.tube([[2, 3.4, 0], [3.2, 4.4, 0], [2.4, 5.2, 0]], 0.05, "3b4048", 4); slab(f, 2.2, 2.6, 5.2, 5.25, -0.8, 0.8, "3b4048"); return f
+@prop(40)
+def mono():          # one car of the overhead train, 14 long, along z, hangs over a beam
+    f = Form(); f.solid([[[-1.35, 0.1, z], [1.35, 0.1, z], [1.45 * k, 1.2, z], [1.15 * k, h, z], [-1.15 * k, h, z], [-1.45 * k, 1.2, z]] for z, h, k in ((-7, 2.6, 0.96), (-6.5, 2.9, 1), (6.5, 2.9, 1), (7, 2.6, 0.96))], "dfe5ea"); slab(f, -1.44, 1.44, 1.25, 2.15, -6.4, 6.4, "ffe6b0", 0.6); [slab(f, -1.47, 1.47, 1.25, 2.15, z, z + 0.16, "20252c") for z in np.arange(-6.4, 6.4, 1.6)]; slab(f, -1.46, 1.46, 0.7, 0.85, -6.8, 6.8, "ff2a6d", 0.7); return f
+@prop(40)
+def girder(): f = Form(); [slab(f, x, x + 0.9, y, y + 0.07, -5.5, 5.5, "ffffff") for x in (-0.45,) for y in (0, 0.93)]; slab(f, -0.05, 0.05, 0, 1.0, -5.5, 5.5, "ffffff"); [slab(f, -0.4, 0.4, 0.05, 0.95, z, z + 0.05, "e0e0e0") for z in np.arange(-5, 5.1, 1.25)]; return f
+@prop(40, False)
+def mast():          # a slewing crane without its arm: foot, tower, cab (the arm is a part of its own)
+    f = Form(); f.box((0, 0.4, 0), (4.4, 0.8, 4.4), "8d8f92"); lattice(f, (0, 0.8, 0), (0, 19, 0), 1.6, "f0a21c", 12, 0.10); f.box((0, 19.4, 0), (2.4, 0.7, 2.4), "3b4048"); return f
+@prop(40, False)
+def jib():           # turns about its own origin; the hook hangs 13 out, towards -x
+    f = Form(); lattice(f, (2, 1.5, 0), (-17, 1.5, 0), 1.3, "f0a21c", 14, 0.08); lattice(f, (2, 1.5, 0), (8, 1.5, 0), 1.3, "f0a21c", 5, 0.08); lattice(f, (0, 0, 0), (0, 5.5, 0), 1.0, "f0a21c", 4, 0.08); f.box((7, 0.7, 0), (2.4, 1.9, 1.8), "8d8f92"); f.box((-1.2, 0.2, 1.4), (1.8, 1.8, 1.3), "e8ecef"); f.box((-2.12, 0.4, 1.4), (0.05, 1.0, 1.1), "17222c"); [f.tube([[0, 5.5, 0], [x, 2.1, 0]], 0.05, "3b4048", 3) for x in (-15, 7)]; f.box((-17.2, 1.8, 0), (0.4, 0.4, 0.4), "ff2a1c", 1.0); return f
+@prop(45)
+def cushion():       # where two ways part: a nose of barrels and an arrow each way, looking at -z
+    f = Form(); a = np.linspace(0, 2 * math.pi, 15)[:-1]
+    for x, z in ((0, -1.6), (-0.7, -0.5), (0.7, -0.5), (-1.2, 0.7), (0, 0.7), (1.2, 0.7)): [f.solid([np.stack([x + np.cos(a) * r0, np.full(14, y0), z + np.sin(a) * r0], 1), np.stack([x + np.cos(a) * r1, np.full(14, y1), z + np.sin(a) * r1], 1)], c) for y0, y1, r0, r1, c in ((0, 0.5, 0.55, 0.52, "e8a21a"), (0.5, 0.75, 0.52, 0.5, "f4efe4"), (0.75, 1.15, 0.5, 0.46, "e8a21a"))]
+    return f
+@prop(45)
+def way(): f = Form(); [f.tube([[x, 0, 0], [x, 2.7, 0]], 0.07, "6d523c", 6) for x in (-0.9, 0.9)]; f.box((0, 2.2, -0.05), (2.5, 0.8, 0.07), "8a6a4a"); f.solid([[[x, 2.2 + y, z] for x, y in ((-0.85, 0.10), (0.25, 0.10), (0.25, 0.30), (0.95, 0.0), (0.25, -0.30), (0.25, -0.10), (-0.85, -0.10))] for z in (-0.10, -0.12)], "f4e6c4", 0.35); return f
+LETTER = {"P": "111101111100100", "O": "111101101101111", "L": "100100100100111", "I": "111010010010111", "C": "111100100100111", "E": "111100110100111"}
+def word(f, s, x, y, z0, k, c, g):          # letters out of small blocks, read from -x; they run towards +z
+    n = len(s) * 4 - 1; [slab(f, x - 0.06, x, y + (4 - i // 3) * k, y + (5 - i // 3) * k, z0 - n * k / 2 + (j * 4 + i % 3) * k, z0 - n * k / 2 + (j * 4 + i % 3 + 1) * k, c, g) for j, l in enumerate(s) for i, b in enumerate(LETTER[l]) if b == "1"]
+@prop(45)
+def precinct():      # a small police station: two garage doors, an office, a mast; the road lies towards -x
+    f = Form(); slab(f, -3.5, 4, -2, 4.2, -8, 8, "d9d4c8"); slab(f, -3.8, 4.2, 4.2, 4.6, -8.3, 8.3, "2b3340"); slab(f, -3.56, -3.5, 3.0, 4.2, -8, 8, "1c3f8f"); word(f, "POLICE", -3.56, 3.22, 0.0, 0.16, "eaf2ff", 0.9)
+    for z in (1.2, 5.2): slab(f, -3.55, -3.45, -0.3, 2.7, z - 1.6, z + 1.6, "12161c"); slab(f, -3.52, -3.44, 0.0, 2.6, z - 1.45, z + 1.45, "ffe2a8", 0.35); [slab(f, -3.58, -3.5, 2.2 - q * 0.42, 2.24 - q * 0.42, z - 1.5, z + 1.5, "6c737c") for q in range(2)]
+    slab(f, -3.55, -3.45, -0.3, 2.3, -3.6, -2.5, "1c3f8f"); slab(f, -3.55, -3.45, 0.9, 2.3, -7.2, -4.2, "bfe0ff", 0.5); [slab(f, -3.6, -3.5, 0.9, 2.3, z, z + 0.1, "2b3340") for z in (-7.2, -6.2, -5.2, -4.3)]; slab(f, -4.6, -3.5, 2.5, 2.62, -4.0, -2.1, "2b3340")
+    f.tube([[1, 4.6, -6], [1, 12.0, -6]], [0.12, 0.05], "8f959b", 6); f.box((1, 12.1, -6), (0.2, 0.2, 0.2), "ff2a1c", 1.0); [f.box((x, 5.0, z), (1.4, 0.9, 1.2), "9aa0a6") for x, z in ((1.5, 2.0), (1.5, 5.0))]; return f
+@prop(45)
+def beacon():        # a blue lamp on a post with a plate: the police park here
+    f = Form(); f.tube([[0, -0.5, 0], [0, 4.3, 0]], 0.08, "3b4048", 7); f.box((0, 4.5, 0), (0.5, 0.42, 0.5), "2f6bff", 1.0); f.box((0, 4.76, 0), (0.62, 0.1, 0.62), "20252c"); slab(f, -0.10, 0.0, 2.9, 3.75, -1.35, 1.35, "1c3f8f"); word(f, "POLICE", -0.10, 3.10, 0.0, 0.098, "eaf2ff", 0.8); return f
+@prop(45)
+def boom():          # a barrier, hinged at its own origin, reaching towards +z
+    f = Form(); slab(f, -0.28, 0.28, -0.9, 0.35, -0.75, -0.2, "e8a21a"); [f.box((0, 0, -0.1 + i * 0.8), (0.09, 0.17, 0.8), "f4efe4" if i % 2 else "d42a1c") for i in range(1, 10)]; [f.box((0, -0.38, -0.1 + i * 0.8), (0.03, 0.62, 0.04), "b9bec4") for i in range(1, 10)]; return f
 def all_parts():
     for n, (f, hard, ao, far) in P.items(): yield n, f().get(), hard, ao, far
 if __name__ == "__main__":

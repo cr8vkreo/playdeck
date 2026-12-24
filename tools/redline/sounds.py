@@ -1,7 +1,9 @@
-# Every sound in the game, worked out from numbers. sounds.py OUT/
+# Every sound in the game, worked out from numbers. sounds.py OUT/ [names,to,write]
 import sys, subprocess, numpy as np, scipy.signal as sg
 O = sys.argv[1].rstrip("/") + "/"; SR = 44100; r = np.random.default_rng(11)
+ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 else []
 def save(n, x, peak=0.9, q=4, loop=False):
+    if ONLY and n not in ONLY: return
     x = np.asarray(x, float); x = x / (np.abs(x).max() + 1e-9) * peak
     if not loop: x[:64] *= np.linspace(0, 1, 64)[:, None] if x.ndim > 1 else np.linspace(0, 1, 64); e = min(1200, len(x) // 4); x[-e:] *= np.linspace(1, 0, e)[:, None] if x.ndim > 1 else np.linspace(1, 0, e)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2" if x.ndim > 1 else "1", "-i", "-", "-c:a", "libvorbis", "-q:a", str(q), O + n + ".ogg"], input=x.astype(np.float32).tobytes(), check=True)
@@ -65,3 +67,17 @@ def song(n, bpm, roots, scale, lead, seed, bars=16, dark=1.0):
     save(n, np.tanh(out * side[:, None] * 1.1), 0.88, 4, True)
 m = [0, 2, 3, 5, 7, 8, 10]
 song("song_race", 146, [0, 0, 8, 8, 5, 5, 3, 7], m, [0, None, 4, 2, None, 7, 4, None, 6, None, 4, 2, 9, None, 7, 4], 3); song("song_chase", 156, [-2, -2, -2, 1, -2, -2, 6, 5], m, [0, 0, None, 0, 1, None, 0, None, 0, 0, None, 5, 4, None, 1, None], 5, 16, 0.7); song("song_menu", 92, [3, 3, -1, -1, 0, 0, 1, 1], m, [0, None, None, 4, None, None, 7, None, None, 6, None, None, 4, None, 2, None], 8, 8, 2.0)
+
+# ---- crashes in layers, and what moves beside the road
+r = np.random.default_rng(23)
+def drops(s, n, lo, hi, d0, d1, a, late): t = T(s); x = np.zeros(len(t)); [np.add.at(x, slice(i, None), np.sin(2 * np.pi * r.uniform(lo, hi) * t[:len(t) - i]) * np.exp(-t[:len(t) - i] * r.uniform(d0, d1)) * r.uniform(*a)) for i in (int(min(s * 0.9, r.exponential(late)) * SR) for _ in range(n))]; return x
+def slam(s, at): t = T(s); x = np.zeros(len(t)); [np.add.at(x, slice(i, None), (np.sin(2 * np.pi * (f * t[:len(t) - i] + 0.9 * (1 - np.exp(-t[:len(t) - i] * 40)))) * np.exp(-t[:len(t) - i] * 13) * 1.5 + band(r.normal(size=len(t) - i), 90, 2600, 1) * np.exp(-t[:len(t) - i] * 26)) * g) for i, f, g in ((int(a * SR), f, g) for a, f, g in at)]; return x
+t = T(1.7); save("glass", band(r.normal(size=len(t)), 2500) * np.exp(-t * 30) * 0.8 + drops(1.7, 130, 2600, 9500, 14, 60, (0.05, 0.3), 0.28), 0.8, 5)
+s = 1.5; t = T(s); buckle = sum(sg.sosfilt(sg.butter(2, [f * 0.94, f * 1.06], "bp", fs=SR, output="sos"), r.normal(size=len(t))) * np.exp(-((t - a) / w) ** 2) * 5 for f, a, w in [(r.uniform(180, 1500), r.uniform(0.02, 0.6), r.uniform(0.03, 0.12)) for _ in range(26)]); save("crush", np.tanh((slam(s, [(0, 44, 1.6), (0.07, 61, 0.7), (0.19, 53, 0.5)]) + buckle * 0.55 + band(r.normal(size=len(t)), 300, 5000) * np.exp(-t * 9) * 0.7) * 1.5), 0.97, 5)
+s = 0.9; t = T(s); save("roll", np.tanh((slam(s, [(0, 52, 1.3), (0.05, 88, 0.4)]) + drops(s, 14, 240, 1700, 9, 26, (0.05, 0.25), 0.05) + band(r.normal(size=len(t)), 1200, 6000) * np.exp(-((t - 0.16) / 0.12) ** 2) * 0.35) * 1.3), 0.93, 5)
+s = 3.4; t = T(s); env = np.minimum(1, t * 2) * np.exp(-np.maximum(0, t - 1.6) * 1.8); save("rumble", np.tanh((band(r.normal(size=len(t)), 28, 190, 2) * 3.2 * env + slam(s, [(a, r.uniform(40, 75), r.uniform(0.2, 0.7)) for a in np.sort(r.uniform(0.3, 2.6, 11))]) * 0.8 + band(r.normal(size=len(t)), 700, 3800) * env * np.abs(band(r.normal(size=len(t)), None, 9)) * 30 * 0.25) * 1.1), 0.9)
+save("rock", np.tanh(slam(0.9, [(0, 38, 1.8), (0.09, 70, 0.4)]) * 1.4), 0.95)
+t = T(2.6); e = np.minimum(1, t * 9) * np.minimum(1, (2.6 - t) * 5); save("horn", band(np.tanh(sum(sg.sawtooth(2 * np.pi * f * (1 - 0.012 * np.exp(-t * 6)) * t) for f in (277, 311, 370, 415, 494)) * 0.5) * e, 200, 3600), 0.8); t = T(1.6); save("bell", sum(np.roll(tone([1568, 2093, 3951], 1.6, 9, (1, 0.5)), int(k * 0.21 * SR)) * (T(1.6) >= k * 0.21) for k in range(5)), 0.55)
+t = T(2.2); f = 210 + 60 * np.sin(2 * np.pi * 0.7 * t) + band(r.normal(size=len(t)), None, 6) * 900; save("creak", band(sg.sawtooth(2 * np.pi * np.cumsum(f) / SR) * np.maximum(0, np.sin(2 * np.pi * 1.4 * t)) ** 2, 300, 3200) + res(r.normal(size=len(t)), 610, 30) * 0.12, 0.5)
+t = T(1.9); save("splash", band(r.normal(size=len(t)), 250, 6500, 1) * np.minimum(1, t * 30) * np.exp(-t * 3.0) + band(r.normal(size=len(t)), 60, 400) * np.exp(-t * 7) * 1.4, 0.85); t = T(3.0); save("gust", band(r.normal(size=len(t)), 160, 1300, 1) * np.sin(np.pi * t / 3.0) ** 2 * (1 + 0.6 * np.sin(2 * np.pi * 2.3 * t)), 0.75)
+x = np.concatenate([tone([523, 784], 0.11, 7), tone([659, 988], 0.11, 7), tone([784, 1175], 0.11, 7), tone([1047, 1568], 0.7, 5)]); save("gate", x, 0.55)

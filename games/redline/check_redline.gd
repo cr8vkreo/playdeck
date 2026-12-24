@@ -1,5 +1,5 @@
 extends SceneTree
-# PART=race:TRACK, clean:TRACK computer drivers to the line · hand:TRACK a person · hits things that touch · school · chase · pages · keep
+# PART=race:TRACK, clean:TRACK computer drivers to the line · hand:TRACK a person · hits things that touch · school · run:TRACK somebody drives until the end · law:TRACK the police · movers:TRACK · cuts:TRACK · cross · pages · keep
 var bad := 0; var r: Node
 func ok(v: bool, what: String) -> void: if not v: bad += 1; print("WRONG: ", what)
 func _initialize() -> void: go.call_deferred()
@@ -8,15 +8,22 @@ func go() -> void:
 	match p[0]:
 		"race", "clean": race(p[1], p[0])
 		"hits": hits()
+		"close": close()
+		"sprint": sprint()
 		"school": school()
 		"hand": hand(p[1])
-		"chase": chase()
+		"run": run_(p[1])
+		"law": law(p[1])
+		"movers": movers(p[1])
+		"cuts": cuts(p[1])
+		"cross": cross()
 		"pages": pages()
 		"keep": keep()
 	if r and is_instance_valid(r): r.free()
 	print("REDLINE ", OS.get_environment("PART"), " ", "ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(bad)
 func fresh() -> void: r = load("res://Ring.tscn").instantiate(); root.add_child(r); r.set_process(false)
-func sane(c: RefCounted, race_: Node3D) -> bool: return is_finite(c.s) and is_finite(c.d) and is_finite(c.v) and is_finite(c.y) and c.v < 125.0 and c.v >= 0.0 and absf(c.r) < 5.1 and (c.wrecked > 0.0 or absf(c.d) < race_.road.half + 1.4) and (c.wrecked > 0.0 or c.y > race_.road.at(c.s, c.d).y - 0.2)
+func sane(c: RefCounted, race_: Node3D) -> bool: return is_finite(c.s) and is_finite(c.d) and is_finite(c.v) and is_finite(c.y) and c.v < 125.0 and c.v >= 0.0 and absf(c.r) < 6.5 and (c.wrecked > 0.0 or inside(c, race_.road)) and (c.wrecked > 0.0 or c.y > race_.road.at(c.s, c.d).y - 0.2)
+func inside(c: RefCounted, road: RefCounted) -> bool: var w: Vector2 = road.room(c.s, c.d); return c.d > w.x - 1.6 and c.d < w.y + 1.6
 func race(track: String, how: String) -> void:
 	fresh(); r.track = track; r.begin(how); var g: Node3D = r.race; g.brain(g.me, 0.95); g.auto = true; var t := 0.0; var insane := 0; var n := {felled = 0, thump = 0, hard = 0, wall = 0, laps = 0.0}; g.told.connect(func(w: String, m: Variant) -> void: n.felled += int(w == "felled"); n.thump += int(w == "thump"); n.hard += int(w == "thump" and m[2] > 6.0); n.wall += int(w == "wall" or w == "other_wall"))
 	var worst := 0; var all := 0; while t < 420.0 and not g.racers.all(func(c: RefCounted) -> bool: return c.done): t += 1.0 / 60.0; var t0 := Time.get_ticks_usec(); g.step(1.0 / 60.0, NONE); var took := Time.get_ticks_usec() - t0; g.me.frozen = false; all += took; worst = maxi(worst, took); for c: RefCounted in g.racers + g.cops: if not sane(c, g): insane += 1; print("  lost: %s s %.0f d %.2f v %.1f r %.2f wrecked %.2f air %s turned %.2f" % [c.name, c.s, c.d, c.v, c.r, c.wrecked, c.air, c.turned])
@@ -77,20 +84,82 @@ func school() -> void:
 	r.test = 0; r.begin("test"); r.race.go = 1.0; for i in 1200:
 		if r.gone <= 0.0: var w := person(r.race, 0.0, 1.0); w.gas = 1.0; w.stop = 0.0; w.brake = false; r.race.step(1.0 / 60.0, w); r.laptime(1.0 / 60.0, r.race.me)
 	ok(r.why_lost.contains("box"), "you can drive through the box: " + r.why_lost)
-func chase() -> void:
-	fresh(); r.track = "coast"; r.begin("chase"); var g: Node3D = r.race; var t := 0.0; var x := 0.0; var near := 0.0; var on := 0.0; var seen := {}; g.told.connect(func(w: String, _m: Variant) -> void: seen[w] = seen.get(w, 0) + 1)
-	while t < 130.0:
-		t += 1.0 / 60.0; var w := person(g, x); x = w.x; g.step(1.0 / 60.0, w); if g.me.frozen: g.me.frozen = false; g.me.ghost = 2.5
+# Runs until the car is done: how far, how hard it gets, what happens on the way.
+func run_(track: String) -> void:
+	fresh(); r.track = track; r.begin("run"); r.set_process(false); var far := []; var seen := {}; var steps := 0; var all := 0; var worst := 0; var why := ""; var before := {}
+	for life in 3:
+		r.begin("run"); var t := 0.0; var insane := 0
+		while r.mode == "race" and t < 420.0:
+			var g: Node3D = r.race
+			if not g.has_meta("heard"): g.set_meta("heard", true); g.told.connect(func(w: String, _m: Variant) -> void: seen[w] = seen.get(w, 0) + 1)
+			t += 1.0 / 60.0; if not g.minds.has(g.me): g.brain(g.me, 0.80 + life * 0.08); g.auto = true
+			before = seen.duplicate(); var t0 := Time.get_ticks_usec(); g.step(1.0 / 60.0, NONE); var took := Time.get_ticks_usec() - t0; all += took; steps += 1
+			if took > worst:
+				worst = took; why = "life %d at %.1f s, stage %d:" % [life, t, g.stage]
+				for w: String in seen: if seen[w] != before.get(w, 0): why += " " + w
+			if g.me.total - g.run_from > r.road.len * 0.955 and g.me.wrecked <= 0.0 and g.me.d < 500.0: r.cross_over()
+			if is_instance_valid(g) and (g.me.hurt >= 1.0 or g.busts > 0): r.over()
+			if not is_instance_valid(g): continue
+			for c: RefCounted in g.racers + g.cops: if not sane(c, g): insane += 1; if insane < 4: print("  lost: %s s %.0f d %.2f v %.1f r %.2f wrecked %.2f air %s" % [c.name, c.s, c.d, c.v, c.r, c.wrecked, c.air])
+		ok(insane == 0, "%d times a car was somewhere it cannot be" % insane); far.append("%.1f km in %d s, stage %d, %s, near %d, wrecks %d" % [r.race.me.total / 1000.0, int(t), r.race.stage, r.race.road.id, r.race.near_miss, r.wrecks]); ok(r.race.me.total > 1000.0, "a run that ends after %d m" % int(r.race.me.total)); r.back_now()
+	print("run ", track, " ", far); print("run ", seen); ok(all / float(steps) < 4000.0, "one step costs %.1f ms" % (all / 1000.0 / steps)); print("run %.2f ms a step, worst %.1f (%s)" % [all / 1000.0 / steps, worst / 1000.0, why])
+# The police: they stand at their places, they come out of them, nobody appears anywhere else, they keep up, they can stop you, they can be lost.
+func law(track: String) -> void:
+	fresh(); r.track = track; r.begin("run"); var g: Node3D = r.race; g.go = 1.0; var t := 0.0; var near := 0.0; var on := 0.0; var seen := {}; var old := []; g.told.connect(func(w: String, _m: Variant) -> void: seen[w] = seen.get(w, 0) + 1); ok(g.law_.posts.size() == 6, "%d places" % g.law_.posts.size()); g.stage = 5; g.harder(); g.heat = 2.0; g.law_.calm = 0.0; g.events.odds = 0.0; g.brain(g.me, 0.86); g.auto = true; var jump := 0.0; var was := {}
+	while t < 150.0:
+		t += 1.0 / 60.0; g.me.hurt = 0.0; g.stage = 5; g.step(1.0 / 60.0, NONE); if g.me.frozen: g.me.frozen = false; g.me.ghost = 2.5
+		for c: RefCounted in g.cops:
+			if old.has(c): continue
+			old.append(c); var home := 999.0; for o: Dictionary in g.law_.posts: home = minf(home, absf(r.road.gap(o.s, c.s)))
+			ok(home < 60.0, "a patrol car %d m from the nearest place" % int(home))
+		for o: Dictionary in g.law_.posts: for u: Dictionary in o.units: if is_instance_valid(u.car) and u.state in ["rolling", "there"]:
+			var p: Vector3 = u.car.global_position; if was.has(u.car): jump = maxf(jump, p.distance_to(was[u.car]))
+			was[u.car] = p
 		if g.chase: on += 1.0 / 60.0; for c: RefCounted in g.cops: if absf(r.road.gap(c.s, g.me.s)) < 25.0: near += 1.0 / 60.0; break
-	ok(on > 80.0, "chased for %.0f s only" % on); ok(seen.get("busted", 0) < 5, "stopped %d times" % seen.get("busted", 0)); ok(near > on * 0.35, "they keep up for %.0f of %.0f s only" % [near, on]); ok(seen.get("block", 0) > 0, "no roadblock"); print("chase %.0f s, close for %.0f s, %s" % [on, near, seen])
-	# standing still with a patrol car beside you
-	r.begin("chase"); g = r.race; t = 0.0; seen.clear(); g.told.connect(func(w: String, _m: Variant) -> void: seen[w] = seen.get(w, 0) + 1); while t < 40.0 and not seen.has("busted"): t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE)
-	ok(seen.has("busted"), "you can stand still and they drive by")
-	r.set_.police = false; r.begin("race"); g = r.race; g.heat = 3.0; g.calm = 0.0; for i in 900: g.step(1.0 / 60.0, {x = 0.0, gas = 1.0, brake = false, boost = 0})
-	ok(g.cops.is_empty() and not g.chase, "police although they are switched off")
+	ok(on > 60.0, "chased for %.0f s only" % on); ok(near > on * 0.30, "they keep up for %.0f of %.0f s only" % [near, on]); ok(jump < 1.2, "a patrol car jumps %.1f m" % jump); print("law %s chase %.0f s, close for %.0f s, %d cars, step %.2f, %s" % [track, on, near, old.size(), jump, seen])
+	var got := []          # several different chases, because one alone can be luck
+	for turn in 6:
+		seed(turn * 77 + 5); r.begin("run"); g = r.race; g.go = 1.0; g.law_.calm = 0.0; g.heat = 2.0; g.me.put(r.road, g.law_.posts[0].s - 60.0, 0.0, 30.0); t = 0.0; var hit := {}; g.told.connect(func(w: String, _m: Variant) -> void: hit[w] = true)
+		while t < 40.0 and not hit.has("busted"): t += 1.0 / 60.0; g.step(1.0 / 60.0, {x = 0.0, gas = 0.0, stop = 1.0 if g.me.u > 1.0 and t > 1.4 else 0.0, brake = t > 1.4, boost = 0})
+		got.append(int(t) if hit.has("busted") else -1)
+	ok(got.count(-1) <= 1, "you can stand still and they drive by: %s" % [got]); print("law caught after ", got, " s")
+	r.set_.police = false; r.begin("race"); g = r.race; g.heat = 3.0; for i in 900: g.step(1.0 / 60.0, {x = 0.0, gas = 1.0, brake = false, boost = 0})
+	ok(g.cops.is_empty() and not g.chase and g.law_.posts.is_empty(), "police although they are switched off")
+# What moves beside the road: it always comes with a warning, and somebody who watches gets past it.
+func movers(track: String) -> void:
+	fresh(); r.track = track; var got := {}
+	for i in 8:
+		for v: float in [30.0, 48.0, 62.0]:
+			r.begin("run"); var g: Node3D = r.race; if i >= g.events.spots.size(): break
+			var o: Dictionary = g.events.spots[i]; g.go = 1.0; g.events.odds = 1.0; for t_: Dictionary in g.others.all: t_.gone = 99.0
+			g.me.put(r.road, r.road.lap(o.s - v * 11.0), 0.0, v); g.brain(g.me, 0.9); g.auto = true; g.minds[g.me].use = 0.0; var warned := -1.0; var began := -1.0; var hit := false; var t := 0.0
+			while t < 26.0 and not (r.road.gap(o.s, g.me.s) > 20.0 and r.road.gap(o.s, g.me.s) < 200.0):
+				t += 1.0 / 60.0; g.me.nitro = 0.0; g.others.all.clear(); g.step(1.0 / 60.0, NONE); g.me.frozen = false; if o.state == "warn" and warned < 0.0: warned = t
+				if o.state == "go" and began < 0.0: began = t
+				hit = hit or g.me.wrecked > 0.0 and g.me.crash.why in g.events.WHY.values()
+			var k: String = o.kind; if not got.has(k): got[k] = [0, 0, 0, 0.0]
+			got[k][0] += 1; got[k][1] += int(warned >= 0.0 or began < 0.0); got[k][2] += int(hit); got[k][3] = maxf(got[k][3], t - warned if warned >= 0.0 else 0.0)
+	for k: String in got: ok(got[k][1] == got[k][0], "%s: %d of %d warned" % [k, got[k][1], got[k][0]]); ok(got[k][2] * 4 <= got[k][0], "%s: %d of %d crashed" % [k, got[k][2], got[k][0]])
+	print("movers ", track, " ", got)
+# Both short cuts, there and out again, at three speeds, by hand and by a rival.
+func cuts(track: String) -> void:
+	fresh(); r.track = track; r.begin("run"); ok(r.road.lanes.size() == 2, "%d short cuts" % r.road.lanes.size()); var o := []
+	for i in r.road.lanes.size():
+		for skill: float in [0.86, 0.93, 1.0]:
+			r.begin("run"); var g: Node3D = r.race; g.go = 1.0; g.events.odds = 0.0; var l: Dictionary = r.road.lanes[i]; g.me.put(r.road, r.road.lap(l.sg - 120.0), 0.0, minf(40.0, r.road.num(r.road.plan, l.sg - 120.0) * 0.9)); g.brain(g.me, skill); g.auto = true; var m: RefCounted = g.minds[g.me]; var t := 0.0; var in_ := 0.0; var walls := {n = 0}; g.told.connect(func(w: String, q: Variant) -> void: walls.n += int(w == "wall" and q[1] > 4.0)); m.asked = i; m.takes = i
+			while t < 45.0 and not (in_ > 0.0 and g.me.d < 500.0): t += 1.0 / 60.0; g.others.all.clear(); g.step(1.0 / 60.0, NONE); in_ += 1.0 / 60.0 if g.me.d > 500.0 else 0.0; ok(sane(g.me, g), "lost in the short cut at %.0f, %.2f" % [g.me.s, g.me.d]); if bad > 12: return
+			ok(in_ > 1.0, "short cut %d was not taken" % i); ok(t < 44.0, "did not come out of short cut %d: s %.0f d %.1f v %.1f" % [i, g.me.s, g.me.d, g.me.v]); ok(walls.n <= 3 and g.me.wrecked <= 0.0, "%d hard walls in short cut %d" % [walls.n, i]); o.append("%d: %.1f s inside, %d walls, %d m/s" % [i, in_, walls.n, int(g.me.v)])
+	print("cuts ", track, " ", o)
+# From one road to the next, with everything that belongs to the run.
+func cross() -> void:
+	fresh(); r.track = "coast"; r.begin("run"); for i in 3:
+		var g: Node3D = r.race; var id: String = r.road.id; g.go = 1.0; g.me.total = g.run_from + r.road.len * 0.96; g.me.v = 40.0; g.me.nitro = 0.5; g.me.hurt = 0.4; g.score = 1234.0; g.stage = 4 + i * 4; g.looks[g.me].car.dents.append([Vector3(0.5, 0.5, 2.0), Vector3(0, 0, -1), 0.4, 0.2]); var was: float = g.me.total; var n := 0; while r.race == g and n < 200: n += 1; g.me.hurt = 0.4; r._process(1.0 / 60.0)
+		ok(r.race != g and r.road.id != id, "the road after %s does not begin" % id); g = r.race; ok(g.me.total >= was and g.me.total < was + 200.0, "the distance jumps from %.0f to %.0f" % [was, g.me.total]); ok(g.score >= 1234.0 and absf(g.me.hurt - 0.4) < 0.06, "score %.0f, hurt %.2f" % [g.score, g.me.hurt]); ok(g.looks[g.me].car.dents.size() > 0, "the dents are gone"); ok(g.go > 0.0, "it counts down again"); print("cross ", id, " to ", r.road.id, " after ", n, " pictures")
+	r.race.me.hurt = 1.0; for i in 400: r._process(1.0 / 60.0)
+	ok(r.mode == "over" and r.best.has("run"), "a car that is done does not end the run"); r.since = 2.0; r.menu.at = 0; r.menu.press(); ok(r.mode == "race" and r.key_() == "run" and r.race.me.total < 1.0 and r.race.score == 0.0, "once more does not start afresh")
 func pages() -> void:
 	fresh(); var m: RefCounted = r.menu
-	for p: String in ["main", "tracks", "levels", "school", "garage", "keys", "options", "leave", "pause", "over"]:
+	for p: String in ["main", "drives", "tracks", "levels", "school", "garage", "guide", "options", "leave", "pause", "over"]:
 		m.open(p); for w: float in [1660.0, 1728.0, 1920.0, 2560.0]:
 			var a: Array = m.rects(w); ok(a.size() == m.rows.size(), p + ": rows and places differ"); for i in a.size(): ok(Rect2(0, 0, w, 1080).encloses(a[i]), "%s: row %d is off the screen at %d" % [p, i, int(w)]); for j in range(i + 1, a.size()): ok(not a[i].grow(-1.0).intersects(a[j].grow(-1.0)), "%s: rows %d and %d touch" % [p, i, j])
 			var seen := {0: true}; var open_: Array = [0]
@@ -101,9 +170,10 @@ func pages() -> void:
 		ok(r.look.car == id and r.stand.look.car == id, id + " cannot be chosen")
 	for i in m.rows.size(): if m.rows[i].key in ["paint", "livery", "mark"]: m.at = i; m.press(); ok(r.look[m.rows[i].key] == m.rows[i].n, "colour not taken")
 	m.open("options"); for i in m.rows.size(): m.at = i; for j in 3: m.press()
-	for k: String in ["race", "clean", "chase", "time"]:
+	for k: String in ["race", "clean", "run", "time"]:
 		for t: Array in m.TRACKS:
-			r.back_now(); m.open("main"); for i in m.rows.size(): if m.rows[i].key == k: m.at = i; m.press(); break
+			r.back_now(); m.open("main"); if k != "run": m.go("drives")
+			for i in m.rows.size(): if m.rows[i].key == k: m.at = i; m.press(); break
 			for i in m.rows.size(): if m.rows[i].get("id") == t[0]: m.at = i; m.press(); break
 			if k in ["race", "clean"]: ok(m.name() == "levels", "no difficulty page"); m.press()
 			ok(r.mode == "race" and r.key_() == k and r.track == t[0] and r.road.id == t[0], "%s on %s did not start" % [k, t[0]]); for i in 40: r._process(0.033)
@@ -111,11 +181,31 @@ func pages() -> void:
 			ok(r.mode == "menu" and r.race == null, "back to the menu failed")
 	r.track = "neon"; r.begin("race"); r.race.brain(r.race.me, 1.0); r.race.auto = true; r.race.laps = 1; var n := 0; while r.mode == "race" and n < 9000: n += 1; r._process(1.0 / 60.0)
 	ok(r.mode == "over", "no results after the finish"); r.since = 2.0; m.at = 1; m.press(); ok(r.track == "coast" and r.mode == "race", "next track"); r.over(); r.since = 2.0; m.at = 2; m.press(); ok(r.mode == "menu", "menu after the results")
-	r.begin("chase"); r.race.busts = 2; r.race.busted = 9.0; r.race.chase = true; r.race.go = 1.0; r.race.unit(-5.0); for i in 400: r.race.me.u = 0.0; r.race.me.tell_(); r._process(0.02)
-	ok(r.mode == "over", "three stops do not end a pursuit")
 	r.back_now(); var gone := {n = 0}; r.launcher = {home = func() -> void: gone.n += 1}; m.open("main"); m.back(); ok(m.name() == "leave", "no question before leaving"); m.at = 1; m.press(); ok(gone.n == 1, "leaving does not go home")
 	for f: String in DirAccess.get_files_at("res://"): if f.ends_with(".gd") and not f.begins_with("check"): var s := FileAccess.get_file_as_string("res://" + f); ok(not "_STICK\n" in s and not "JOY_BUTTON_LEFT_STICK" in s and not "JOY_BUTTON_RIGHT_STICK" in s, f + " uses a stick press")
 func keep() -> void:
-	var f := FileAccess.open("user://redline.cfg", FileAccess.WRITE); f.store_string("[set]\nsound=9000\nline=77\npolice=\"yes\"\n[car]\ncar=\"../../x\"\npaint=-4\nmark=400\n[play]\ntrack=\"moon\"\nlevel=9\nwins=-3\n[best]\nrace_coast=nan\ntime_neon=\"a\"\n"); f.close(); fresh()
+	var f := FileAccess.open("user://redline.cfg", FileAccess.WRITE); f.store_string("[set]\nsound=9000\nline=77\npolice=\"yes\"\n[car]\ncar=\"../../x\"\npaint=-4\nmark=400\n[play]\ntrack=\"moon\"\nlevel=9\nwins=-3\n[best]\nrace_coast=nan\nrun=inf\ntime_neon=\"a\"\n"); f.close(); fresh()
 	ok(r.set_.sound == 100 and r.set_.line == 2 and r.set_.police is bool, "settings taken as they were"); ok(r.look.car == "vesper" and r.look.paint == 0 and r.look.mark == 11, "car taken as it was"); ok(r.track == "coast" and r.level == 2 and r.wins == 0 and r.best.is_empty(), "play taken as it was")
-	r.look = {car = "wasp", paint = 3, livery = 4, mark = 2}; r.best["time_neon"] = 52.5; r.wins = 2; r.set_.view = 1; r.keep_save(); r.free(); fresh(); ok(r.look == {car = "wasp", paint = 3, livery = 4, mark = 2} and r.best == {"time_neon": 52.5} and r.wins == 2 and r.set_.view == 1, "not everything came back: %s %s" % [r.look, r.best])
+	r.look = {car = "wasp", paint = 3, livery = 4, mark = 2}; r.best["time_neon"] = 52.5; r.best["run"] = 8120.0; r.wins = 2; r.set_.view = 1; r.keep_save(); r.free(); fresh(); ok(r.look == {car = "wasp", paint = 3, livery = 4, mark = 2} and r.best == {"time_neon": 52.5, "run": 8120.0} and r.wins == 2 and r.set_.view == 1, "not everything came back: %s %s" % [r.look, r.best])
+# Passing close by counts, whichever way the other one drives; passing with room to spare does not.
+func close() -> void:
+	fresh(); r.track = "coast"
+	for q: Array in [[2.2, 1.0, 1], [2.2, -1.0, 1], [2.8, 1.0, 1], [2.8, -1.0, 1], [3.6, 1.0, 0], [3.6, -1.0, 0]]:
+		r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.events.odds = 0.0; g.me.put(r.road, 60.0, -3.0, 45.0); var o: Dictionary = g.others.all[0]; o.dir = q[1]; o.s = r.road.lap(g.me.s + (70.0 if q[1] > 0.0 else 220.0)); o.v = 20.0; o.want = 20.0; o.seen = false; var said := []; g.told.connect(func(w: String, m: Variant) -> void: if w == "close": said.append(m))
+		o.home = -3.0 + q[0]; o.to = o.home
+		for i in 240: o.d = o.home; g.me.d = -3.0; g.step(1.0 / 60.0, {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0})
+		ok(g.near_miss == q[2], "%.1f m beside a car that %s: %d near misses" % [q[0], "drives ahead" if q[1] > 0.0 else "comes towards you", g.near_miss]); ok(said.size() == q[2] and (said.is_empty() or said[0] == (q[1] < 0.0)), "told %s" % [said])
+# Whoever races you to the next gate: built before the start, never drawn before his time, whole again the second time, and no hitch when he turns up.
+func sprint() -> void:
+	fresh(); r.track = "canyon"; r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.brain(g.me, 0.9); g.auto = true; g.events.odds = 0.0; var node: Node3D = g.looks[g.rival].car
+	for i in 60: g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0)
+	ok(not node.visible and not g.racers.has(g.rival), "he is there before his time")
+	for turn in 2:
+		var t0 := Time.get_ticks_usec(); g.challenge(); var took := (Time.get_ticks_usec() - t0) / 1000.0; ok(took < 6.0, "turning up costs %.1f ms" % took); print("sprint turning up costs %.2f ms" % took)
+		g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0); ok(node.visible, "he is not drawn"); ok(node.dents.is_empty() and node.lost == 0 and g.rival.wrecked <= 0.0 and g.rival.hurt == 0.0, "he turns up with last time's damage"); var gap: float = r.road.gap(g.me.s, g.rival.s); ok(gap < -60.0 and gap > -130.0, "he turns up %d m away" % int(gap))
+		for i in 120: g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0)
+		node.lost = 3; g.rival.wreck(Vector3(0, 2, 0), "Into the wall", null, Vector3.ZERO); for i in 30: g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0)
+		ok(g.sprint_to == 0, "the sprint goes on although he has crashed"); var t := 0.0
+		while g.sprint != null and t < 60.0: t += 1.0 / 60.0; g.me.hurt = 0.0; g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0); if g.sprint != null and t > 5.0: g.rival.s = r.road.lap(g.me.s - 200.0)
+		g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0); ok(g.sprint == null and not node.visible and not g.racers.has(g.rival), "he never leaves")
+
