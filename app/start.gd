@@ -32,6 +32,7 @@ var waited := 0.0
 var got := 0
 var t := 0.0
 var left := false
+var have := ""              # the version about to open
 var font := FontVariation.new()
 var logo: Texture2D = load("res://logo_white.png")
 
@@ -46,6 +47,7 @@ func _ready():
 	# version setting would show the pack's values.
 	ProjectSettings.set_setting("application/config/built", built)
 	ProjectSettings.set_setting("application/config/base", BASE)
+	have = best()
 	var quiet := DisplayServer.get_name() == "headless"
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--check-matches": quiet = true
@@ -223,7 +225,12 @@ func _draw():
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), PackedColorArray([Color("0b56c4"), Color("0a4ab4"), Color("001a5e"), Color("002a7e")]))
 	var a := clampf(t*2.5 - 0.6, 0.0, 1.0)
 	var c := size/2.0 - Vector2(0, 40)
-	if stage != "pack": return
+	if stage != "pack":
+		# One quiet line, so that a slow connection does not look like a hang.
+		var said := "CHECKING FOR UPDATES" if stage == "feed" and not left else "OPENING"
+		draw_string(font, Vector2(0, size.y - 74), said, HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color(1, 1, 1, 0.85*a))
+		draw_string(font, Vector2(0, size.y - 46), "VERSION " + have, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color(0.75, 0.88, 1.0, 0.7*a))
+		return
 	var turn := maxf(0.03, absf(cos(t*1.6)))
 	var w := 190.0
 	draw_set_transform(c, 0.0, Vector2(turn, 1.0))
