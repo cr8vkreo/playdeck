@@ -1,14 +1,14 @@
 extends Node3D
 # CR8V Redline. Three roads, five cars, seven rivals, and the police.
 const Road := preload("road.gd"); const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
-const Cups := preload("cups.gd")
+const Cups := preload("cups.gd"); const School := preload("school.gd")
 const SAVE := "user://redline.cfg"
 var launcher := {}               # filled by CR8V Station: {home = Callable, ...}
-var set_ := {sound = 90, music = 60, rumble = true, low = false, line = 2, assist = 1, auto = false, police = true, traffic = true, view = 0, cuts = true, kmh = true}
+var set_ := {sound = 90, music = 60, rumble = true, low = false, line = 2, assist = 1, tcs = 1, esc = true, stops = false, manual = false, ghost = true, auto = false, police = true, traffic = true, view = 0, cuts = true, kmh = true}
 var look := {car = "vesper", paint = 0, livery = 0, mark = 9}; var track := "coast"; var level := 1; var kind := "race"; var best := {}; var won := {}; var wins := 0
 var mode := "menu"; var world: Node3D; var road: RefCounted; var race: Node3D; var stand: Node3D; var stand_shadow: MeshInstance3D; var cam := Cam.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new()
 var wipe := 1.0; var then := Callable(); var since := 0.0; var nav := {}; var lately_pad := false; var smooth_before := 0; var scale_before := 1.0; var laggy := 0.0; var orbit := 0.6
-var cups := Cups.new(); var wrecks := 0; var downs := 0; var watch: RefCounted; var watch_t := 0.0; var watched := 9.0; var slow := 1.0; var held := 0.0; var told_first := false; var fresh_best := false; var last_kind := ""; var looked := false; var stop_ := 0.0; var gone := 0.0
+var cups := Cups.new(); var wrecks := 0; var downs := 0; var watch: RefCounted; var watch_t := 0.0; var watched := 9.0; var slow := 1.0; var held := 0.0; var told_first := false; var fresh_best := false; var last_kind := ""; var looked := false; var stop_ := 0.0; var gone := 0.0; var street := true; var test := 0; var medals := {}; var why_lost := ""; var tape: Array = []; var old := []; var old_look := {}; var shade_car: Node3D; var gap_ := 0.0; var gap_age := 9.0; var wrong := 0.0
 func _ready() -> void:
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(cam); cam.make_current(); cam.far = 4200.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; lay(track); show_car(); apply(); cups.wake(self); menu.open("main"); sounds.tune("song_menu")
 func _exit_tree() -> void:
@@ -19,23 +19,26 @@ func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS
 func keep_load() -> void:
 	var f := ConfigFile.new(); if f.load(SAVE) != OK: return
 	for k: String in set_: var v: Variant = f.get_value("set", k, set_[k]); if typeof(v) == typeof(set_[k]): set_[k] = v
-	set_.sound = clampi(set_.sound, 0, 100); set_.music = clampi(set_.music, 0, 100); for k: String in ["line", "assist", "view"]: set_[k] = clampi(set_[k], 0, 2)
+	set_.sound = clampi(set_.sound, 0, 100); set_.music = clampi(set_.music, 0, 100); for k: String in ["line", "assist", "view", "tcs"]: set_[k] = clampi(set_[k], 0, 2)
 	var c: Variant = f.get_value("car", "car", "vesper"); if c is String and c in Car.IDS: look.car = c
 	for q: Array in [["paint", 11], ["livery", 5], ["mark", 11]]: var v: Variant = f.get_value("car", q[0], look[q[0]]); if v is int: look[q[0]] = clampi(v, 0, q[1])
 	var t: Variant = f.get_value("play", "track", "coast"); if t is String and Menu.TRACKS.any(func(q: Array) -> bool: return q[0] == t): track = t
 	var l: Variant = f.get_value("play", "level", 1); if l is int: level = clampi(l, 0, 2)
 	var w: Variant = f.get_value("play", "wins", 0); if w is int: wins = maxi(0, w)
-	for k: String in ["race", "chase", "time"]: for q: Array in Menu.TRACKS: var v: Variant = f.get_value("best", k + "_" + q[0], 0.0); if v is float and is_finite(v) and v > 0.0: best[k + "_" + q[0]] = v
+	for q: Dictionary in School.TESTS: var v: Variant = f.get_value("school", q.id, 0.0); if v is float and is_finite(v) and v > 1.0: medals[q.id] = v
+	for k: String in ["race", "clean", "chase", "time"]: for q: Array in Menu.TRACKS: var v: Variant = f.get_value("best", k + "_" + q[0], 0.0); if v is float and is_finite(v) and v > 0.0: best[k + "_" + q[0]] = v
 func keep_save() -> void:
 	var f := ConfigFile.new(); for k: String in set_: f.set_value("set", k, set_[k])
 	for k: String in look: f.set_value("car", k, look[k])
 	for k: String in best: f.set_value("best", k, best[k])
+	for k: String in medals: f.set_value("school", k, medals[k])
 	f.set_value("play", "track", track); f.set_value("play", "level", level); f.set_value("play", "wins", wins); f.save(SAVE)
 func apply() -> void:
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; laggy = 0.0
 	if world: world.env.glow_enabled = not set_.low; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0)
-	if race: race.fx.low = set_.low; race.me.assist = help(); race.police = set_.police if kind == "race" else kind == "chase"
-func help() -> float: return [0.12, 0.35, 0.62][set_.assist]
+	if race: race.fx.low = set_.low; race.aid(aids()); race.police = set_.police if kind == "race" else kind == "chase"
+func aids() -> Dictionary: return {steer = set_.assist, tcs = set_.tcs, esc = int(set_.esc), brakes = set_.stops, manual = set_.manual}
+func key_() -> String: return "clean" if kind == "race" and not street else kind
 func leave() -> void:
 	keep_save(); if launcher.has("home"): launcher.home.call()
 	else: get_tree().quit()
@@ -48,7 +51,7 @@ func where_text() -> String:
 func through(f: Callable) -> void:
 	if DisplayServer.get_name() == "headless": f.call(); return
 	if not then.is_valid(): then = f; sounds.play("whoosh")
-func clear_race() -> void: watch = null; slow = 1.0; if race: race.let_go(); race.free(); race = null
+func clear_race() -> void: shade_car = null; watch = null; slow = 1.0; if race: race.let_go(); race.free(); race = null
 func lay(id: String) -> void:
 	if world and road.id == id: return
 	if world: world.shade.all.clear(); world.free()
@@ -60,10 +63,11 @@ func to_menu() -> void: through(back_now)
 func back_now() -> void: clear_race(); lay(track); show_car(); mode = "menu"; menu.open("main"); sounds.tune("song_menu"); since = 0.0; keep_save()
 func start(k: String) -> void: through(begin.bind(k))
 func begin(k: String) -> void:
-	kind = k; clear_race(); lay(track); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
-	wrecks = 0; downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); race.set_up(world, {kind = kind, laps = 2 if kind == "race" else 3, look = look, level = level, police = set_.police if kind == "race" else kind == "chase", traffic = set_.traffic and kind != "time", assist = help()}); race.fx.low = set_.low; race.helper = Mind.new(); race.helper.race = race; race.helper.skill = 0.92
-	world.line.set_shader_parameter("reach", 170.0 if set_.line > 0 else 0.01); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); mode = "race"; since = 0.0; watched = 9.0; stop_ = 0.0; gone = 0.0; hud.start(); pads.forget(); sounds.gear = 0; sounds.voice(look.car); sounds.tune("song_race" if kind != "chase" else "song_chase"); cam.reset(); fresh_best = false
-func next_track() -> void: for i in 3: if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % 3][0]; start(kind); return
+	street = k in ["race", "chase"]; kind = "race" if k == "clean" else k; var exam: Dictionary = School.TESTS[test] if k == "test" else {}; if k == "test": kind = "time"
+	clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; lay(track if exam.is_empty() else exam.track); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
+	wrecks = 0; downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); race.set_up(world, {kind = kind, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind == "chase", traffic = set_.traffic and street, aid = aids()}); race.fx.low = set_.low; race.helper = Mind.new(); race.helper.race = race; race.helper.skill = 0.92
+	world.line.set_shader_parameter("reach", 170.0 if set_.line > 0 else 0.01); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); mode = "race"; since = 0.0; watched = 9.0; stop_ = 0.0; gone = 0.0; hud.start(); pads.forget(); sounds.gear = 1; sounds.voice(race.me_car()); sounds.tune("song_race" if kind != "chase" else "song_chase"); cam.reset(); fresh_best = false; if kind == "time" and exam.is_empty(): old_read()
+func next_track() -> void: for i in 3: if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % 3][0]; start(key_()); return
 func pause() -> void: mode = "pause"; menu.open("pause"); sounds.pick()
 func resume() -> void: mode = "race"; pads.forget(); world.line.set_shader_parameter("reach", 170.0 if set_.line > 0 else 0.01); sounds.pick(true); keep_save()
 # ---- what the race calls out
@@ -81,6 +85,7 @@ func earned(what: String, more: Variant) -> void:
 			elif more[0].who == "rival": downs += 1; cups.win("takedown"); if downs >= 3 and kind == "race": cups.win("three_down")
 		"clear": cups.win("lost_them")
 		"finish": if more == 1 and kind == "race":
+			if not street: cups.win("circuit")
 			cups.win("first_win"); if cups.add("wins") >= 10: cups.win("ten_wins")
 			if wrecks == 0: cups.win("clean")
 			if level == 2: cups.win("top_level")
@@ -93,12 +98,14 @@ func heard(what: String, more: Variant) -> void:
 		"count": sounds.play("beep", 0.0, 1.0, 0.0)
 		"go": sounds.play("go", 0.0, 1.0, 0.0); rumble(0.2, 0.4, 0.3)
 		"launch": sounds.play("light"); cam.kick(0.5)
-		"drift": sounds.play("knock", -10.0, 0.7)
-		"snap": sounds.play("light", -6.0, 1.3); cam.kick(0.25)
+		"drift": pass
+		"snap": pass
 		"air": sounds.play("whoosh", 0.0, 0.8)
 		"land": cam.kick(clampf(more[1] * 0.07, 0.1, 0.8)); sounds.play("thump", clampf(more[1] * 0.6 - 12.0, -10.0, 0.0), 0.8); rumble(0.4, 0.6, 0.18)
 		"stunt": sounds.play("gain")
-		"wall": sounds.play("knock" if more[1] < 6.0 else "crunch", clampf(more[1] - 10.0, -8.0, 0.0)); cam.kick(clampf(more[1] * 0.06, 0.1, 0.8)); rumble(0.5, 0.5, 0.15)
+		"wall":
+			if more[1] > 2.5: me.set_meta("bumped", true)
+			sounds.play("knock" if more[1] < 6.0 else "crunch", clampf(more[1] - 10.0, -8.0, 0.0)); cam.kick(clampf(more[1] * 0.06, 0.1, 0.8)); rumble(0.5, 0.5, 0.15)
 		"other_wall", "other_crunch": var q := far_of(more[0]); if q < 70.0: sounds.play("knock" if what == "other_wall" else "crunch", -4.0 - q * 0.25)
 		"crunch": sounds.play("crunch", -3.0); cam.kick(0.5); rumble(0.7, 0.4, 0.15)
 		"thump":
@@ -120,7 +127,10 @@ func heard(what: String, more: Variant) -> void:
 		"event": sounds.play("warn")
 		"crash": var q := cam.global_position.distance_to(more); if q < 260.0: sounds.play("metal", -q * 0.05); sounds.play("boom", -4.0 - q * 0.06); cam.kick(clampf(1.2 - q * 0.008, 0.0, 1.0)); rumble(0.8, 0.8, 0.4)
 		"blast": var q := cam.global_position.distance_to(more); if q < 320.0: sounds.play("boom", 3.0 - q * 0.05); cam.kick(clampf(1.5 - q * 0.008, 0.0, 1.2)); rumble(1.0, 1.0, 0.5)
-		"lap": sounds.play("beep", 0.0, 1.5); if kind != "chase": var k := "%s_%s" % [kind, track]; if best.get(k, 0.0) <= 0.0 or more[1] < best[k]: best[k] = more[1]; fresh_best = true
+		"lap":
+			sounds.play("beep", 0.0, 1.5); if kind == "time" and test_on(): return
+			if kind != "chase": var k := "%s_%s" % [key_(), track]; if kind == "time": keep_tape(more[1], best.get(k, 0.0) <= 0.0 or more[1] < best[k])
+			if kind != "chase": var k := "%s_%s" % [key_(), track]; if best.get(k, 0.0) <= 0.0 or more[1] < best[k]: best[k] = more[1]; fresh_best = true
 		"finish": sounds.play("gain", 3.0); sounds.duck = 2.0; gone = 0.01; if more == 1 and kind == "race": wins += 1
 # ---- one picture
 func _process(dt: float) -> void:
@@ -139,16 +149,17 @@ func showroom(dt: float) -> void:
 	sounds.quiet(dt); orbit += dt * 0.10; world.tick(dt); if stand == null: return
 	var g := menu.name() == "garage"; var a := orbit if not g else orbit * 1.6; var p: Vector3 = stand.global_position + Vector3.UP * 0.55; cam.global_position = p + Vector3(sin(a), 0, cos(a)) * (6.4 if not g else 5.4) + Vector3.UP * (0.55 + 0.35 * sin(a * 0.7)); cam.fov = 44.0; cam.near = 0.1; cam.look_at(p); cam.h_offset = lerpf(cam.h_offset, -1.15 if menu.name() == "main" else 0.0, 1.0 - exp(-dt * 5.0)); cam.v_offset = lerpf(cam.v_offset, -0.25 if g else 0.1, 1.0 - exp(-dt * 5.0))
 func drive(dt: float) -> void:
-	cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, boost = 0, event = false, view = false, look = false}
+	cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto, set_.manual, street) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, stop = 0.0, hand = false, shift = 0, again = false, boost = 0, event = false, view = false, look = false}
+	if w.again and race.go > 1.0 and me.wrecked <= 0.0 and not me.done and stop_ <= 0.0: me.back(); cam.reset(); why_lost = "You had to be put back" if test_on() else ""
 	if w.view: set_.view = (set_.view + 1) % 3
 	if w.event: var o: Dictionary = race.events.chance(me); if not o.is_empty(): race.events.fire(o, me)
-	if stop_ > 0.0: stop_ -= dt; w.gas = 0.0; w.boost = 0; if stop_ <= 0.0: me.frozen = false; if gone <= 0.0: me.v = 20.0; me.ghost = 2.5
+	if stop_ > 0.0: stop_ -= dt; w.gas = 0.0; w.boost = 0; if stop_ <= 0.0: me.frozen = false; if gone <= 0.0: me.ghost = 2.5
 	var want := 1.0
 	if watch:
 		watch_t -= dt; want = 0.42
 		if watch_t <= 0.0 or watch.wrecked <= 0.05 or me.wrecked > 0.0: watch = null; cam.reset(); pads.gas_for = 0.0
 	elif me.wrecked > 0.0: want = 0.38 if watched < 1.0 else 1.0
-	slow = want if want < slow else lerpf(slow, want, 1.0 - exp(-dt * 6.0)); race.guard = watch != null; race.step(dt * slow, w); var n: Node3D = race.looks[me].car
+	slow = want if want < slow else lerpf(slow, want, 1.0 - exp(-dt * 6.0)); race.guard = watch != null; race.step(dt * slow, w); laptime(dt * slow, me); var n: Node3D = race.looks[me].car
 	world.line.set_shader_parameter("me", me.s); world.line.set_shader_parameter("speed", me.v); var dark: bool = world.look.night > 0.5 or road.inside(me.s); var f: Basis = road.frame(me.s) * Basis(Vector3.UP, -me.psi - me.slip); var p: Vector3 = n.global_position; world.road_mat.set_shader_parameter("lampcar", Vector4(p.x, p.y + 0.6, p.z, 1.6 if dark and me.wrecked <= 0.0 else 0.0)); world.road_mat.set_shader_parameter("lampdir", f.z); n.light("lamps", 1.0 if dark else 0.35); n.visible = n.visible and not (set_.view == 2 and watch == null and me.wrecked <= 0.0 and race.go > 0.0 and mode == "race" and not me.done)
 	if watch: cam.wreck(road, watch, dt, told_first); told_first = false
 	elif me.wrecked > 0.0: cam.wreck(road, me, dt * slow, told_first); told_first = false
@@ -157,6 +168,45 @@ func drive(dt: float) -> void:
 	else: cam.behind(road, me, dt, set_.view, w.look, set_.low); world.line.set_shader_parameter("reach", 170.0 if set_.line > 0 else 0.01)
 	sounds.drive(race, dt, clampf(slow * 1.1, 0.4, 1.0)) if mode == "race" else sounds.quiet(dt)
 	if gone > 0.0 and mode == "race": gone += dt; if gone > (2.6 if kind != "chase" else 2.4): over()
+func test_on() -> bool: return race != null and not race.test.is_empty()
+# Time trials: your best lap drives with you, and tells you what you gained or lost. Tests: did you do it.
+func laptime(dt: float, me: RefCounted) -> void:
+	gap_age += dt; wrong = wrong + dt if me.v > 4.0 and absf(me.turned) > 1.8 and me.wrecked <= 0.0 else 0.0
+	if set_.rumble and me.wrecked <= 0.0 and Engine.get_process_frames() % 6 == 0: var q: float = maxf(me.skid * 0.35, maxf(0.30 if me.abs_on > 0.0 else 0.0, me.gutter * 0.4 * clampf(me.v / 20.0, 0.0, 1.0))); if q > 0.06: pads.rumble(q, q * 0.4, 0.12)
+	if test_on(): exam(me); return
+	if kind != "time" or race.go < 0.0 or me.done: return
+	var t: float = me.time - me.lap_from if me.lap >= 0 else me.time; var p: float = me.total - maxi(0, me.lap) * road.len; while tape.size() <= int(t * 10.0) and tape.size() < 3000: tape.append([snappedf(p, 0.01), snappedf(me.d, 0.01), snappedf(me.turned, 0.001)])
+	if old.size() < 20 or not set_.ghost:
+		if shade_car: shade_car.visible = false
+		return
+	if shade_car == null: shade_car = Car.new(); race.add_child(shade_car); shade_car.dress(old_look, false, world.shade); shade_car.light("gain", world.look.gain); shade_car.light("thin", 0.55); shade_car.light("solid", 1.0)
+	var u := t * 10.0; var i := clampi(int(u), 0, old.size() - 2); var a: Array = old[i]; var b: Array = old[i + 1]; var f := clampf(u - i, 0.0, 1.0); var s: float = lerpf(a[0], b[0], f); var d: float = lerpf(a[1], b[1], f); shade_car.visible = u < old.size() and absf(road.gap(me.s, road.lap(s))) < 400.0; shade_car.global_transform = Transform3D(road.frame(s) * Basis(Vector3.UP, -lerp_angle(a[2], b[2], f)), road.at(s, d)); shade_car.spin += dt * 60.0; shade_car.pose()
+	var lo := 0; var hi := old.size() - 1
+	while hi - lo > 1:
+		var m := (lo + hi) / 2; if old[m][0] < p: lo = m
+		else: hi = m
+	gap_ = t - (lo + clampf((p - old[lo][0]) / maxf(0.1, old[hi][0] - old[lo][0]), 0.0, 1.0)) * 0.1
+func keep_tape(t: float, good: bool) -> void:
+	if good and tape.size() > 100: old = tape.duplicate(); old_look = look.duplicate(); if shade_car: shade_car.queue_free(); shade_car = null
+	if good and old.size() > 100: var f := FileAccess.open("user://ghost_%s.txt" % track, FileAccess.WRITE); if f: f.store_string(JSON.stringify({time = t, look = old_look, tape = old}))
+	tape = []
+func old_read() -> void:
+	old = []; var path := "user://ghost_%s.txt" % track; if not FileAccess.file_exists(path) or FileAccess.open(path, FileAccess.READ).get_length() > 400000: return
+	var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)); if not j is Dictionary or not j.get("tape") is Array or not j.get("look") is Dictionary: return
+	var l: Dictionary = j.look; var car_: Variant = l.get("car"); if not car_ is String or not car_ in Car.IDS: return
+	for q: Variant in j.tape: if not q is Array or q.size() != 3 or not q.all(func(e: Variant) -> bool: return e is float and is_finite(e)): return
+	old = j.tape.slice(0, 3000); old_look = {car = car_, paint = 0, livery = 0, mark = 9}; for q: Array in [["paint", 11], ["livery", 5], ["mark", 11]]: var v: Variant = l.get(q[0]); if v is float: old_look[q[0]] = clampi(int(v), 0, q[1])
+func exam(me: RefCounted) -> void:
+	if gone > 0.0 or race.go < 0.0: return
+	var e: Dictionary = race.test; if me.wrecked > 0.0 or me.has_meta("bumped"): why_lost = "You hit the wall"
+	elif e.box > 0.0 and me.total > e.run + e.box: why_lost = "You went past the box"
+	var there: bool = me.total >= e.run and (e.box <= 0.0 or me.v < 0.5)
+	if why_lost == "" and not there: return
+	gone = 0.8; if why_lost != "": hud.shout("NOT THIS TIME", why_lost); sounds.play("no", 4.0); return
+	var t: float = me.time; var m := School.medal(test, t); fresh_best = medals.get(e.id, 0.0) <= 0.0 or t < medals[e.id]; if fresh_best: medals[e.id] = t
+	hud.shout(School.MEDALS[m] if m > 0 else "TOO SLOW", clocked(t), Color(School.COLOURS[m])); sounds.play("gain" if m > 0 else "no", 3.0); var n := 0; var g := 0; for i in School.TESTS.size(): var q := School.medal(i, medals.get(School.TESTS[i].id, 0.0)); n += int(q > 0); g += int(q == 3)
+	if n == School.TESTS.size(): cups.win("licence")
+	if g == School.TESTS.size(): cups.win("all_gold")
 func finale(dt: float, me: RefCounted) -> void: world.line.set_shader_parameter("reach", 0.01); orbit += dt * 0.35; var p: Vector3 = me.where().origin + Vector3.UP * 0.6; var h: Vector3 = road.vec(road.T, me.s); var a := atan2(h.x, h.z) + 0.6 + sin(orbit) * 0.5; var q := p + Vector3(sin(a), 0, cos(a)) * 6.2 + Vector3.UP * 0.7; cam.global_position = q; cam.fov = 48.0; cam.look_at(p); cam.reset()
 func over() -> void:
 	mode = "over"; since = 0.0; if kind == "chase": var k := "chase_" + track; if race.score > best.get(k, 0.0): best[k] = race.score; fresh_best = true

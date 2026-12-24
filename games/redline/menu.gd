@@ -1,15 +1,16 @@
 extends RefCounted
 # The pages: what stands on them, where, and what a press does. hud.gd draws them.
-const Car := preload("car.gd"); const Racer := preload("racer.gd")
+const Car := preload("car.gd"); const Racer := preload("racer.gd"); const School := preload("school.gd")
 const TRACKS := [["coast", "CAPE SOLANO", "Sunset on the island road. One long tunnel, open bends"], ["canyon", "RED MESA RUN", "Midday heat. Arches, three ramps, falling rock"], ["neon", "NEON QUAY", "Night rain in the harbour. Tight corners, wet road"]]
 const LEVELS := [["ROOKIE", "They wait for you when you fall back"], ["STREET", "A fair fight to the line"], ["OUTLAW", "Quick, rude, and they use the track against you"]]
 const NAMES := {vesper = "VESPER", mako = "MAKO", bruiser = "BRUISER", wasp = "WASP", halo = "HALO"}
-const KEYS := [["Left stick", "A D or arrows", "Steer"], ["R2", "W or up", "Gas. Press it on ONE for a fast start"], ["L2 or B, while turning", "Space or S", "Throw the car into a slide. Straighten up to leave it"], ["A or R1", "Shift", "Nitro. Tap, then hold: hot burn, wrecks who you hit"], ["X", "E", "Set off what is marked ahead: cranes, towers, ramps"], ["Brake in the air", "Space or S", "Flat spin. With the stick to a side: barrel roll"], ["L1", "Q", "Look behind you"], ["Y", "C", "Change the view"], ["Start", "Esc", "Pause"]]
-var ring: Node; var trail: Array = ["main"]; var rows: Array = []; var at := 0; var kind := "race"
+const KEYS := [["Left stick", "A D or arrows", "Steer"], ["R2", "W or up", "Gas. Press it on ONE for a fast start"], ["L2", "S or down", "Brake. Standing still, it backs up"], ["B", "Space", "Hand brake: the back lets go"], ["A or R1", "Shift", "Nitro, on the street. Tap, then hold: hot burn"], ["R1 and L1", "X and Z", "Gear up and down, when you shift yourself"], ["X", "E", "Set off what is marked ahead: cranes, towers, ramps"], ["Brake in the air", "Space or S", "Flat spin. With the stick to a side: barrel roll"], ["Right stick down, L1", "Q", "Look behind you"], ["Back, held", "R, held", "Put the car back on the road"], ["Y", "C", "Change the view"], ["Start", "Esc", "Pause"]]
+var ring: Node; var trail: Array = ["main"]; var rows: Array = []; var at := 0; var kind := "clean"
 func name() -> String: return trail[-1]
 func open(p: String) -> void: trail = [p]; at = 0; fill()
 func go(p: String) -> void:
-	trail.append(p); at = 0; fill(); if p == "tracks": for i in 3: if TRACKS[i][0] == ring.track: at = i
+	trail.append(p); at = 0; fill(); if p == "school": at = ring.test
+	if p == "tracks": for i in 3: if TRACKS[i][0] == ring.track: at = i
 	if p == "levels": at = ring.level
 func back() -> void:
 	ring.sounds.pick(); if trail.size() > 1: trail.pop_back(); at = 0; fill(); ring.keep_save(); return
@@ -19,8 +20,9 @@ func back() -> void:
 		"menu": go("leave")
 func title() -> Array:
 	match name():
-		"tracks": return [{race = "RACE", chase = "PURSUIT", time = "TIME TRIAL"}[kind], {race = "Eight cars, two laps", chase = "No finish line. Outrun them until they have stopped you three times", time = "Three laps, empty road"}[kind]]
+		"tracks": return [{clean = "CIRCUIT RACE", race = "STREET RACE", chase = "PURSUIT", time = "TIME TRIAL"}[kind], {clean = "Eight cars, three laps, clean road", race = "Eight cars, two laps, everything goes", chase = "No finish line. Outrun them until they have stopped you three times", time = "Three laps, empty road"}[kind]]
 		"levels": return ["HOW GOOD ARE THEY", ""]
+		"school": return ["DRIVING SCHOOL", "Six short tests. Gold is hard"]
 		"garage": return ["GARAGE", ""]
 		"keys": return ["CONTROLS", "Controller, or keyboard"]
 		"options": return ["OPTIONS", ""]
@@ -33,8 +35,9 @@ static func t(k: String, n: String, v: String, hint := "") -> Dictionary: return
 func fill() -> void:
 	var s: Dictionary = ring.set_; rows = []
 	match name():
-		"main": rows = [r("race", "RACE", "Eight cars. Slides, wrecks, a road that falls on you"), r("chase", "PURSUIT", "You against every patrol car on the coast"), r("time", "TIME TRIAL", "Just you and the clock"), r("garage", "GARAGE", "Five cars, your colours"), r("keys", "CONTROLS"), r("options", "OPTIONS"), r("leave", "LEAVE")]
+		"main": rows = [r("clean", "CIRCUIT RACE", "Eight cars, three laps. Only driving counts"), r("race", "STREET RACE", "Traffic, nitro, police, and a road that falls on you"), r("chase", "PURSUIT", "You against every patrol car on the coast"), r("time", "TIME TRIAL", "You, the clock and the ghost of your best lap"), r("school", "DRIVING SCHOOL", "Six short tests with a medal each"), r("garage", "GARAGE", "Five cars, your colours"), r("keys", "CONTROLS"), r("options", "OPTIONS"), r("leave", "LEAVE")]
 		"tracks": for q: Array in TRACKS: rows.append({key = "track", name = q[1], hint = q[2], id = q[0], best = ring.record_text(kind, q[0])})
+		"school": for i in 6: var e: Dictionary = School.TESTS[i]; rows.append({key = "test", name = e.name, hint = e.hint, n = i, best = ring.medals.get(e.id, 0.0), medal = School.medal(i, ring.medals.get(e.id, 0.0))})
 		"levels": for i in 3: rows.append({key = "level", name = LEVELS[i][0], hint = LEVELS[i][1], n = i})
 		"garage":
 			for id: String in Car.IDS: rows.append({key = "car", name = NAMES[id], id = id, hint = Racer.SPECS[id].line})
@@ -43,17 +46,18 @@ func fill() -> void:
 			for i in 12: rows.append({key = "mark", n = i})
 			rows.append(r("done", "DONE"))
 		"keys": for q: Array in KEYS: rows.append({key = "", name = q[2], pad = q[0], board = q[1]})
-		"options": rows = [t("line", "RACING LINE", ["OFF", "WHERE TO BRAKE", "ALWAYS"][s.line], "The colours on the road: green go, yellow lift, red brake"), t("assist", "STEERING HELP", ["OFF", "A LITTLE", "A LOT"][s.assist], "How much the car follows the road by itself"), t("auto", "AUTOMATIC GAS", onoff(s.auto), "You only steer, slide and boost"), t("police", "POLICE IN RACES", onoff(s.police), "They turn up when you drive like that"), t("traffic", "TRAFFIC", onoff(s.traffic)), t("view", "VIEW", ["BEHIND, FAR", "BEHIND, NEAR", "BONNET"][s.view]), t("cuts", "SHOW TAKEDOWNS", onoff(s.cuts), "The camera follows a car that you wreck, and yours drives on"), t("kmh", "SPEED IN", "KM/H" if s.kmh else "MPH"), t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, no glow")]
+		"options": rows = [t("line", "RACING LINE", ["OFF", "WHERE TO BRAKE", "ALWAYS"][s.line], "The colours on the road: green go, yellow lift, red brake"), t("assist", "STEERING HELP", ["OFF", "A LITTLE", "A LOT"][s.assist], "Catches slides for you. A LOT also follows the road"), t("manual", "GEARS", "YOU SHIFT" if s.manual else "AUTOMATIC"), t("tcs", "TRACTION CONTROL", ["OFF", "A LITTLE", "A LOT"][s.tcs], "Takes gas away when the back wheels spin"), t("esc", "STABILITY CONTROL", onoff(s.esc), "Brakes single wheels before the car turns round"), t("stops", "BRAKING HELP", onoff(s.stops), "Brakes for bends when you do not"), t("ghost", "GHOST CAR", onoff(s.ghost), "Your best lap drives along in a time trial"), t("auto", "AUTOMATIC GAS", onoff(s.auto), "You steer and brake"), t("police", "POLICE", onoff(s.police), "In street races, when you drive like that"), t("traffic", "TRAFFIC", onoff(s.traffic), "In street races"), t("view", "VIEW", ["BEHIND, FAR", "BEHIND, NEAR", "BONNET"][s.view]), t("cuts", "SHOW TAKEDOWNS", onoff(s.cuts), "The camera follows a car that you wreck, and yours drives on"), t("kmh", "SPEED IN", "KM/H" if s.kmh else "MPH"), t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, no glow")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
 		"pause": rows = [r("resume", "GO ON"), r("again", "START AGAIN"), r("keys", "CONTROLS"), r("options", "OPTIONS"), r("quit", "TO THE MENU")]
-		"over": rows = [r("again", "ONCE MORE"), r("next", "NEXT TRACK"), r("quit", "TO THE MENU")]
+		"over": rows = [r("again", "ONCE MORE"), r("next", "NEXT TEST" if ring.test_on() else "NEXT TRACK"), r("quit", "TO THE MENU")]
 	at = clampi(at, 0, maxi(0, rows.size() - 1))
 # Where everything stands, on a screen 1080 high and w wide.
 func rects(w: float) -> Array:
 	var o: Array = []; var n := rows.size(); var mid := w * 0.5; var R := w - 70.0 - 474.0
 	match name():
-		"main": for i in n: o.append(Rect2(96, 400 + i * 82, 520, 70))
+		"main": for i in n: o.append(Rect2(96, 356 + i * 74, 560, 66))
 		"tracks": for i in n: o.append(Rect2(mid - 780 + i * 530, 260, 500, 560))
+		"school": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 260 + (i / 3) * 330, 500, 306))
 		"levels": for i in n: o.append(Rect2(mid - 780 + i * 530, 380, 500, 260))
 		"garage":
 			for i in 5: o.append(Rect2(70, 210 + i * 112, 400, 98))
@@ -61,8 +65,8 @@ func rects(w: float) -> Array:
 			for i in 6: o.append(Rect2(R + (i % 2) * 237, 466 + (i / 2) * 68, 228, 60))
 			for i in 12: o.append(Rect2(R + (i % 6) * 79, 726 + (i / 6) * 79, 70, 70))
 			o.append(Rect2(R, 912, 465, 72))
-		"keys": for i in n: o.append(Rect2(mid - 780, 240 + i * 78, 1560, 68))
-		"options": for i in n: o.append(Rect2(mid - 780 + (i / 6) * 790, 250 + (i % 6) * 112, 770, 100))
+		"keys": for i in n: o.append(Rect2(mid - 780, 232 + i * 66, 1560, 60))
+		"options": for i in n: o.append(Rect2(mid - 780 + (i / 9) * 790, 236 + (i % 9) * 88, 770, 80))
 		"over": for i in n: o.append(Rect2(mid - 780 + i * 526, 960, 508, 70))
 		_: for i in n: o.append(Rect2(mid - 300, 380 + i * 84, 600, 72))
 	return o
@@ -85,7 +89,7 @@ func turn(d: int) -> void:
 	var k: String = rows[at].key; var s: Dictionary = ring.set_; ring.sounds.pick()
 	match k:
 		"sound", "music": s[k] = posmod(s[k] + d * 10, 110)
-		"line", "assist", "view": s[k] = posmod(s[k] + d, 3)
+		"line", "assist", "view", "tcs": s[k] = posmod(s[k] + d, 3)
 		_: s[k] = not s[k]
 	ring.apply(); fill()
 func press() -> void:
@@ -94,17 +98,20 @@ func press() -> void:
 	if q.key == "": return
 	ring.sounds.pick(true)
 	match q.key:
-		"race", "chase", "time": kind = q.key; go("tracks")
-		"garage", "keys", "options", "leave": go(q.key)
+		"race", "clean", "chase", "time": kind = q.key; go("tracks")
+		"test": ring.test = q.n; ring.start("test")
+		"garage", "keys", "options", "leave", "school": go(q.key)
 		"track":
-			ring.track = q.id; if kind == "race": go("levels")
+			ring.track = q.id; if kind in ["race", "clean"]: go("levels")
 			else: ring.start(kind)
-		"level": ring.level = q.n; ring.start("race")
+		"level": ring.level = q.n; ring.start(kind)
 		"car": ring.look.car = q.id; ring.redress()
 		"paint", "livery", "mark": ring.look[q.key] = q.n; ring.redress()
 		"stay", "done": back()
 		"leave_now": ring.leave()
 		"resume": ring.resume()
-		"again": ring.start(ring.kind)
-		"next": ring.next_track()
+		"again": ring.start("test" if ring.test_on() else ring.key_())
+		"next":
+			if ring.test_on(): ring.test = (ring.test + 1) % 6; ring.start("test")
+			else: ring.next_track()
 		"quit": ring.to_menu()

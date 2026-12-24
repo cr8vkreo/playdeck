@@ -27,7 +27,7 @@ func lift(s: float, d: float) -> float:
 func busy_at(s: float) -> bool: return spots.any(func(o: Dictionary) -> bool: return absf(road.gap(o.s, s)) < 60.0) or ramps.any(func(r: Dictionary) -> bool: return absf(road.gap(r.s, s)) < 110.0)
 # What you could set off right now: ahead of you, and somebody near it.
 func chance(me: RefCounted) -> Dictionary:
-	if me == null or me.charge < 1.0 or me.wrecked > 0.0 or me.done: return {}
+	if not race.street or me == null or me.charge < 1.0 or me.wrecked > 0.0 or me.done: return {}
 	for o: Dictionary in spots:
 		if o.t >= 0.0 or o.wait > 0.0: continue
 		var g: float = road.gap(me.s, o.s); if g < 45.0 or g > 270.0: continue
@@ -49,7 +49,7 @@ func step(dt: float) -> void:
 				if h <= 0.06 and not o.hit: o.hit = true; ruin(o, 8.0, o.over - 2.7, o.over + 2.7, "Under a container"); race.hazards.append({s = o.s, long = 12.0, d0 = o.over - 2.0, d1 = o.over + 2.0, high = 2.5, until = race.clock + 13.0, by = o.by, why = "Into a container"}); fx.dust(road.at(o.s, o.over), 14, 6.0); fx.sparks(road.at(o.s, o.over, 0.4), Vector3.UP * 4.0, 26, 12.0); race.told.emit("crash", road.at(o.s, o.over))
 			"tanker":
 				if t > 0.55 and not o.hit:
-					o.hit = true; var p: Vector3 = road.at(o.s, o.side * (H + 3.0), 2.0); fx.boom(p, 2.2); fx.debris(p, Vector3.UP * 16.0, 26, 0); ruin(o, 15.0, -99.0, 99.0, "Caught in the blast", 9.0); race.told.emit("blast", p); for c: RefCounted in race.racers + race.cops: var g: float = absf(road.gap(c.s, o.s)); if g < 34.0 and c.wrecked <= 0.0: c.shove += -o.side * (34.0 - g) * 0.30; c.bodyv.y += 3.0
+					o.hit = true; var p: Vector3 = road.at(o.s, o.side * (H + 3.0), 2.0); fx.boom(p, 2.2); fx.debris(p, Vector3.UP * 16.0, 26, 0); ruin(o, 15.0, -99.0, 99.0, "Caught in the blast", 9.0); race.told.emit("blast", p); for c: RefCounted in race.racers + race.cops: var g: float = absf(road.gap(c.s, o.s)); if g < 34.0 and c.wrecked <= 0.0: c.take(0.0, -o.side * (34.0 - g) * 0.22, randf_range(-0.6, 0.6), 0.0); c.tell_(); c.bodyv.y += 3.0
 					race.hazards.append({s = o.s + 2.0, long = 9.0, d0 = o.side * H - 3.6, d1 = o.side * H + 3.6, high = 2.5, until = race.clock + 13.0, by = o.by, why = "Burning wreck"})
 				if o.hit: var k := minf((t - 0.55) / 0.7, 1.0); o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, o.side * 1.0 * k) * Basis(Vector3(0, 0, 1), o.side * 1.5 * k), road.at(o.s, o.side * (H + 4.3 - 4.6 * k), 0.8 * k + 5.0 * sin(k * PI))); if t < 9.0: fx.burn(road.at(o.s, o.side * (H - 0.5), 1.5), dt)
 			"tower", "spire":

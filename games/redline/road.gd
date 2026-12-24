@@ -1,8 +1,9 @@
 extends RefCounted
+const GRAV := 9.81
 # One course: where it runs, how it leans, the fastest line round it. Places are given as s (metres along) and d (metres to the right of the middle).
 var id := ""; var info := {}; var n := 0; var len := 1.0; var ds := 4.0; var half := 8.0; var lw := 10.0
-var P := PackedVector3Array(); var T := PackedVector3Array(); var R := PackedVector3Array(); var bank := PackedFloat32Array(); var k := PackedFloat32Array(); var best := PackedFloat32Array(); var v := PackedFloat32Array(); var kind := PackedByteArray()
-var land := PackedFloat32Array(); var shade := PackedByteArray(); var hole := PackedByteArray(); var gx := [0.0, 0]; var gz := [0.0, 0]; var cell := 10.0; var objects: Array = []; var lit: Image
+var P := PackedVector3Array(); var T := PackedVector3Array(); var R := PackedVector3Array(); var bank := PackedFloat32Array(); var k := PackedFloat32Array(); var best := PackedFloat32Array(); var v := PackedFloat32Array(); var plan := PackedFloat32Array(); var kind := PackedByteArray()
+var land := PackedFloat32Array(); var shade := PackedByteArray(); var hole := PackedByteArray(); var slick := 1.0; var gx := [0.0, 0]; var gz := [0.0, 0]; var cell := 10.0; var objects: Array = []; var lit: Image
 func read(what: String) -> RefCounted:
 	id = what; var f := FileAccess.open("res://world/%s.txt" % what, FileAccess.READ); var head: Dictionary = JSON.parse_string(f.get_line()); var size := int(f.get_line()); var b := Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE)
 	info = head.info; objects = head.objects; n = int(info.n); len = info.len; ds = len / n; half = info.half; lw = info.lw; gx = info.gx; gz = info.gz; cell = info.cell; var q := b.slice(int(head.path[0]), int(head.path[0]) + n * 28).to_float32_array()
@@ -13,7 +14,17 @@ func read(what: String) -> RefCounted:
 	for i in n: T[i] = (P[(i + 1) % n] - P[(i - 1 + n) % n]).normalized(); R[i] = Vector3(-T[i].z, 0, T[i].x).normalized()
 	var c := int(head.land[1]); var a := int(head.land[0]); land.resize(c); for i in c: land[i] = lerpf(info.hlo, info.hhi, b.decode_u16(a + i * 2) / 65535.0)
 	shade = b.slice(int(head.shade[0]), int(head.shade[0]) + int(head.shade[1])); hole = b.slice(int(head.hole[0]), int(head.hole[0]) + int(head.hole[1])); kind = b.slice(int(head.kind[0]), int(head.kind[0]) + n)
+	slick = 0.86 if info.theme == "neon" else 1.0; think(1.30 * 0.95 * slick, 0.00011, 9.0 * slick, 84.0)
 	lit = Image.new(); lit.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://world/%s_light.jpg" % what)); return self
+# How fast each place can be taken with tyres like these, braking for what comes: the colours on the road and everybody's plan come from here.
+func think(grip: float, press: float, slow: float, top: float) -> void:
+	var q: Array = []; var c := PackedFloat32Array(); c.resize(n); plan.resize(n); for i in n: var p := P[i] + R[i] * best[i]; q.append(Vector2(p.x, p.z))
+	var len_ := PackedFloat32Array(); len_.resize(n); for i in n: len_[i] = maxf(0.5, q[i].distance_to(q[(i + 1) % n]))
+	for i in n: var a: Vector2 = q[(i - 3 + n) % n]; var b: Vector2 = q[i]; var e: Vector2 = q[(i + 3) % n]; c[i] = 2.0 * absf((b - a).cross(e - a)) / maxf(0.01, a.distance_to(b) * b.distance_to(e) * a.distance_to(e))
+	for t in 2: var o := c.duplicate(); for i in n: c[i] = o[i] * 0.4 + (o[(i + 1) % n] + o[(i - 1 + n) % n]) * 0.3
+	for i in n: plan[i] = minf(top, sqrt(grip * GRAV / maxf(0.0002, c[i] - grip * press * GRAV)))
+	for t in 2:
+		for j in n: var i := n - 1 - j; var m := (i + 1) % n; var side := clampf(plan[m] * plan[m] * c[m] / (grip * GRAV * (1.0 + press * plan[m] * plan[m])), 0.0, 1.0); plan[i] = minf(plan[i], sqrt(plan[m] * plan[m] + 2.0 * slow * maxf(0.25, sqrt(1.0 - side * side)) * len_[i]))
 func lap(s: float) -> float: return fposmod(s, len)
 func gap(a: float, b: float) -> float: return fposmod(b - a + len * 0.5, len) - len * 0.5        # from a to b, the short way
 func num(a: PackedFloat32Array, s: float) -> float: var i := fposmod(s, len) / ds; var j := int(i) % n; return lerpf(a[j], a[(j + 1) % n], i - floorf(i))

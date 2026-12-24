@@ -89,7 +89,7 @@ const SHADOW := """
 uniform float dark = 0.75; void fragment() { vec2 p = abs(UV * 2.0 - 1.0); float d = length(max(p - vec2(0.45, 0.62), 0.0) / vec2(0.55, 0.38)); ALBEDO = vec3(0.0); ALPHA = dark * smoothstep(1.0, 0.1, d); }
 """
 const CAR := """
-uniform float gain = 1.0; uniform float shade = 1.0; uniform float solid = 0.0;
+uniform float gain = 1.0; uniform float shade = 1.0; uniform float solid = 0.0; uniform float thin = 0.0;
 uniform vec3 paint = vec3(0.7, 0.02, 0.03); uniform vec3 second = vec3(0.02); uniform float metal = 0.6; uniform int livery = 0; uniform vec3 mark = vec3(1.0);
 uniform float brake = 0.0; uniform float lamps = 1.0; uniform float strobe = 0.0; uniform vec3 near_col = vec3(0.0); uniform float roll = 0.0; uniform float tunnel = 0.0; uniform float along = 0.0; uniform float dirt = 0.0; uniform float heat = 0.0;
 varying vec3 obj; varying float kind; varying float ao;
@@ -104,6 +104,7 @@ float stripes() {
 	if (livery == 6) return step(abs(obj.z + 0.15), 1.02) * step(0.5, x) + step(1.02, obj.y);
 	return 0.0; }
 void fragment() {
+	if (thin > 0.0 && fract(52.9829 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584)))) < thin) discard;
 	vec3 cam = CAMERA_POSITION_WORLD; if (solid < 0.5) { float q = length(cam - wp); if (q < 4.4 && q < 2.4 + 2.0 * fract(52.9829 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711, 0.00584))))) discard; }
 	vec3 V = normalize(cam - wp); vec3 N = normalize(wn); if (dot(N, V) < 0.0) N = normalize(N - V * dot(N, V) * 1.02); float nv = clamp(dot(N, V), 0.0, 1.0); vec3 R = reflect(-V, N); vec3 H = normalize(V + sun_dir);
 	float nl = clamp(dot(N, sun_dir), 0.0, 1.0) * shade; float nh = clamp(dot(N, H), 0.0, 1.0); float F = 0.035 + 0.965 * pow(1.0 - nv, 5.0); int k = int(floor(kind + 0.5));

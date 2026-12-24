@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.1.2",
-  "build": 3,
+  "version": "0.2.0",
+  "build": 4,
   "title": "CR8V Redline",
-  "genre": "ARCADE RACER",
+  "genre": "DRIVING SIM",
   "players": "1 PLAYER",
-  "notes": "Fourteen trophies, and two of them open a little racer and a winner’s wreath for your avatar. Three roads, five cars, seven rivals and the police. Slide through the bends to fill your nitro, follow the coloured line on the road, roll off the ramps, push rivals into the wall, and bring cranes and rocks down on them. Patrol cars turn up when you have earned them: they keep up, spin you round, box you in and block the road. Race, Pursuit and Time Trial.",
-  "controls": "Left stick steers, R2 gas, L2 or B while turning starts a slide, A or R1 nitro (tap, then hold for the hot burn), X sets off what is marked ahead, L1 looks back, Y changes the view, Start pauses. In the air, brake spins the car, with the stick to a side it rolls. On keyboard: WASD or arrows, Space slides, Shift nitro, E sets off, Q looks back, C view, Esc pauses."
+  "notes": "Rebuilt from the tyres up. Every car now has real weight, horsepower, gears and four tyres that let go when you ask too much: brakes push the nose down, gas squats the back, wet roads are slippery. Cars and walls are solid: a tap on the back corner turns a car round, a side hit pushes it over, and the walls scrape. New: Circuit Race (clean racing, three laps), Driving School (six tests with bronze, silver and gold), a ghost of your best lap in Time Trial, a rev counter, manual gears, hand brake, reverse, and driving helps you can switch off one by one. Street Race and Pursuit keep the nitro, the traffic and the police. Three new trophies.",
+  "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B hand brake, A or R1 nitro on the street, X sets off what is marked ahead, right stick down looks back, Y changes the view, hold Back to be put on the road, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro, X and Z shift, E sets off, Q looks back, R back on the road, C view, Esc pauses."
 }

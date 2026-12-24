@@ -115,7 +115,7 @@ func town() -> void:
 		var mat: ShaderMaterial = shade.mat(Shade.SIGN, ", cull_disabled", {words = Shade.pic("art/signs_tall" if tall else "art/signs_wide"), cells = Vector2(12, 1) if tall else Vector2(4, 3)}); clocked.append(mat); crowd(QuadMesh.new(), p, col, mat, Color.WHITE, c2)
 func racing_line() -> void:
 	var p := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var idx := PackedInt32Array(); var m: int = road.n * 2
-	for i in m + 1: var s: float = i * road.ds * 0.5; var d: float = road.num(road.best, s); for e: float in [-1.0, 1.0]: p.append(road.at(s, d + e * 0.62, 0.05)); nn.append(Vector3.UP); uv.append(Vector2(s, e)); c.append(Color(road.num(road.v, s) / 100.0, 0, 0))
+	for i in m + 1: var s: float = i * road.ds * 0.5; var d: float = road.num(road.best, s); for e: float in [-1.0, 1.0]: p.append(road.at(s, d + e * 0.62, 0.05)); nn.append(Vector3.UP); uv.append(Vector2(s, e)); c.append(Color(road.num(road.plan, s) / 100.0, 0, 0))
 	for i in m: var o := i * 2; idx.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3])
 	line = shade.mat(Shade.LINE, ", blend_mix, depth_draw_never", {len = road.len}); show_mesh(pack(p, nn, idx, {Mesh.ARRAY_TEX_UV: uv, Mesh.ARRAY_COLOR: c}), line, 5)
 # through the hill: a tube with lamps, and a stone face at both ends

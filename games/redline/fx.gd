@@ -37,13 +37,13 @@ func flame(car: Node3D, id: String) -> Array:
 func follow(c: RefCounted, l: Dictionary, t: Transform3D, dt: float, far: float) -> void:
 	var f: Array = l.flame; var want := 0.0 if c.burn == 0 or c.wrecked > 0.0 else (1.25 if c.burn == 1 else 2.4); f[1] = lerpf(f[1], want, 1.0 - exp(-dt * 14.0)); f[0].set_shader_parameter("on", f[1]); f[0].set_shader_parameter("clock", time); f[2].set_shader_parameter("on", f[1]); f[2].set_shader_parameter("tint", Vector3(0.12, 0.42, 1.0) if c.burn < 2 else Vector3(1.0, 0.30, 0.08)); f[0].set_shader_parameter("tint", Vector3(0.12, 0.42, 1.0) if c.burn < 2 else Vector3(1.0, 0.30, 0.08))
 	if far > 170.0: l.skid = [null, null]; return
-	var info: Dictionary = l.car.info; var slide: bool = not c.air and c.wrecked <= 0.0 and c.v > 9.0 and (absf(c.slip) > 0.20 or c.brake and c.v > 14.0 or c.flat > 0.0); l.smoke += dt * (26.0 if not low else 12.0) if slide else 0.0; var wet: float = race.world.look.wet
+	var info: Dictionary = l.car.info; var slide: bool = not c.air and c.wrecked <= 0.0 and (c.skid > 0.22 or c.flat > 0.0 and c.v > 6.0); var end := 1 if c.skid_rear or c.flat > 0.0 else 0; l.smoke += dt * (26.0 if not low else 12.0) * clampf(c.skid * 1.4, 0.3, 1.0) if slide else 0.0; var wet: float = race.world.look.wet
 	for i in 2:
-		var side := 1.0 if i == 0 else -1.0; var p: Vector3 = t * Vector3(side * info.track[1], 0.05, info.axles[1])
+		var side := 1.0 if i == 0 else -1.0; var p: Vector3 = t * Vector3(side * info.track[end], 0.05, info.axles[end])
 		if slide:
 			var last: Variant = l.skid[i]; if last == null: l.skid[i] = p
 			elif p.distance_to(last) > 0.9:
-				var z: Vector3 = p - last; var up: Vector3 = t.basis.y; var x: Vector3 = up.cross(z.normalized()); if z.length() < 6.0: add("skid", {b = Transform3D(Basis(x * 0.34, up, z * 1.06), (p + last) * 0.5 + up * (0.012 + randf() * 0.01)), a = 0.62 if wet < 0.5 else 0.25, t = 0.0})
+				var z: Vector3 = p - last; var up: Vector3 = t.basis.y; var x: Vector3 = up.cross(z.normalized()); if z.length() < 6.0: add("skid", {b = Transform3D(Basis(x * 0.34, up, z * 1.06), (p + last) * 0.5 + up * (0.012 + randf() * 0.01)), a = (0.62 if wet < 0.5 else 0.25) * clampf(c.skid * 1.6, 0.35, 1.0), t = 0.0})
 				l.skid[i] = p
 			if l.smoke > 1.0 and i == int(l.smoke * 7.0) % 2: var night: float = race.world.look.night; var col := Color(0.62, 0.60, 0.60) if night < 0.5 else Color(0.30, 0.27, 0.36); puff(p + Vector3(randf_range(-0.2, 0.2), 0.25, randf_range(-0.2, 0.2)), race.road.vec(race.road.T, c.s) * c.v * 0.28 + Vector3(randf_range(-1, 1), randf_range(0.5, 1.6), randf_range(-1, 1)) - t.basis.x * signf(c.slip) * 1.0, 0.7, 3.4, randf_range(0.6, 1.25), col, 0.42)
 		else: l.skid[i] = null
