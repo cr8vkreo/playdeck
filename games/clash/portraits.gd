@@ -32,7 +32,7 @@ func of(id: String, coat := 0) -> Texture2D:
 	var cam := Camera3D.new()
 	cam.fov = 18
 	room.add_child(cam)
-	var at := Vector3({kite = 0.6, brick = 0.9, sable = 1.0, juno = 0.5, pepper = 0.8, mako = 1.3, wren = 0.8, pip = 0.3}[id], h * {kite = 0.74, brick = 0.72, sable = 0.76, juno = 0.72, pepper = 0.75, mako = 0.72, wren = 0.75, pip = 0.60}[id], 0)
+	var at := Vector3({kite = 0.6, brick = 0.9, sable = 1.0, juno = 0.5, pepper = 0.8, mako = 1.3, wren = 0.8, pip = 0.3}[id], h * {kite = 0.77, brick = 0.72, sable = 0.76, juno = 0.80, pepper = 0.78, mako = 0.72, wren = 0.75, pip = 0.68}[id], 0)
 	cam.position = at + Vector3(h * 0.35, h * 0.02, h * {kite = 1.95, brick = 2.3, sable = 1.95, juno = 2.05, pepper = 2.1, mako = 2.3, wren = 2.1, pip = 2.75}[id])
 	cam.look_at(at)
 	cam.make_current()

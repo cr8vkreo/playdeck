@@ -1,0 +1,10 @@
+CR8V Clash
+
+The fighters are made up and were shaped with tools/clash. Their proportions
+begin from the MakeHuman base mesh, which its makers gave to the public
+domain (CC0).
+
+Many punches, kicks, runs and falls begin from motion capture by Carnegie
+Mellon University. The data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Others begin from the Universal Animation Library by Quaternius (CC0).

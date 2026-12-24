@@ -7,32 +7,33 @@ const Figure = preload("figure.gd")
 const Poses = preload("poses.gd")
 const Shape = preload("shape.gd")
 const F = preload("fighter.gd")
+const Motion = preload("motion.gd")
 const P = Poses
 # Jacket, second colour, trousers, skin.
 const COATS := {
-	kite = [["ffbe1f", "e8412b", "262b45", "eda878"], ["2fc9bb", "1b5fd0", "20304c", "8a5636"], ["ff5f9e", "6a2bd0", "2c2347", "f0c4a0"], ["9ae03a", "2f8f3a", "24382c", "c98a5e"]],
-	brick = [["f26a1b", "8d95a3", "39405a", "b0713f"], ["2f6fe0", "9aa4b5", "3a3f50", "e0a77c"], ["c23a3a", "74706c", "3a3434", "6b4128"], ["57b03a", "8c8f80", "3a4632", "d9a075"]],
-	sable = [["5b3fd0", "e8365a", "241f3d", "dba47c"], ["128f8c", "f2b93a", "14282e", "6e4630"], ["d9d4ea", "c4304a", "3a3550", "f2cbb0"], ["2f2f3a", "ff7424", "17171f", "b87850"]],
-	juno = [["ff74b8", "f7eefb", "6a35c8", "8c5638"], ["5cc4ff", "eef8ff", "2b52c0", "f0bf98"], ["ffc94a", "fff8e2", "d0561f", "5f3a28"], ["9be86a", "f2ffea", "1f8a62", "e3aa80"]],
-	pepper = [["e8352e", "ffb52e", "33405e", "7a4a30"], ["2f9e5a", "ff8a3a", "4a3a2e", "f0c09a"], ["2f7fe0", "ffd84a", "2a2f45", "c58a5c"], ["f0782a", "7a3fd0", "3a2f3a", "5a3626"]],
-	mako = [["4a7f9e", "ff6a3a", "1f3246", "d59a70"], ["6a6f86", "e8c12e", "2b2436", "6b4430"], ["2fb0a0", "e8357a", "173a44", "f0c4a2"], ["8a4a5e", "4ad0d8", "2e1c2c", "a8704a"]],
-	wren = [["2f8f6a", "e9dcc0", "5a4632", "c98f66"], ["b8433a", "f0e4cc", "3a2c34", "7a4e34"], ["3a5fc0", "e4e8f4", "2c3350", "f2cbb0"], ["d89a2a", "f4ead2", "5a3320", "5f3c2a"]],
-	pip = [["ffd23a", "ff7a2a", "2d3350", "bff4ff"], ["5ad0ff", "ffffff", "2a3a6a", "ffe9b8"], ["ff7ab0", "fff0a8", "4a2a5a", "d8ffe6"], ["b8e84a", "4a5a6a", "20303a", "ffdcec"]]}
+	kite = [["ffb01a", "e8322b", "1c2036", "eda878"], ["2fc9bb", "1b5fd0", "20304c", "8a5636"], ["ff5f9e", "6a2bd0", "2c2347", "f0c4a0"], ["9ae03a", "2f8f3a", "24382c", "c98a5e"]],
+	brick = [["8c1626", "8d95a3", "20222e", "9a5f38"], ["2f6fe0", "9aa4b5", "3a3f50", "e0a77c"], ["c23a3a", "74706c", "3a3434", "6b4128"], ["57b03a", "8c8f80", "3a4632", "d9a075"]],
+	sable = [["4a2fb8", "e8365a", "1b1830", "e6b691"], ["128f8c", "f2b93a", "14282e", "6e4630"], ["d9d4ea", "c4304a", "3a3550", "f2cbb0"], ["2f2f3a", "ff7424", "17171f", "b87850"]],
+	juno = [["ff5fae", "f7eefb", "2a1c5a", "7a4a30"], ["5cc4ff", "eef8ff", "2b52c0", "f0bf98"], ["ffc94a", "fff8e2", "d0561f", "5f3a28"], ["9be86a", "f2ffea", "1f8a62", "e3aa80"]],
+	pepper = [["c8241e", "ff9a1e", "1f1c28", "8a5232"], ["2f9e5a", "ff8a3a", "4a3a2e", "f0c09a"], ["2f7fe0", "ffd84a", "2a2f45", "c58a5c"], ["f0782a", "7a3fd0", "3a2f3a", "5a3626"]],
+	mako = [["2f6f96", "ff5a2a", "152232", "cf9468"], ["6a6f86", "e8c12e", "2b2436", "6b4430"], ["2fb0a0", "e8357a", "173a44", "f0c4a2"], ["8a4a5e", "4ad0d8", "2e1c2c", "a8704a"]],
+	wren = [["1f7a58", "ece0c4", "3a3028", "d09a70"], ["b8433a", "f0e4cc", "3a2c34", "7a4e34"], ["3a5fc0", "e4e8f4", "2c3350", "f2cbb0"], ["d89a2a", "f4ead2", "5a3320", "5f3c2a"]],
+	pip = [["ffc21e", "f1f4fa", "232a44", "bff4ff"], ["5ad0ff", "ffffff", "2a3a6a", "ffe9b8"], ["ff7ab0", "fff0a8", "4a2a5a", "d8ffe6"], ["b8e84a", "4a5a6a", "20303a", "ffdcec"]]}
 # White, hair, metal or glass, leather, lamp.
 const REST := {
-	kite = ["f4f2f8", "3a1f18", "8fe6ff", "1c1c28", "ffffff"], brick = ["e9e4da", "45281a", "ffc82a", "6b4326", "ffffff"],
-	sable = ["ffffff", "e6e2f6", "ffcb52", "120f1c", "ffffff"], juno = ["ffffff", "30183f", "ffd84a", "2a1a3a", "7dfff0"],
-	pepper = ["f8f4ee", "2a1512", "d9dee8", "4a3028", "ffffff"], mako = ["f6f7fa", "2b1a16", "ffcb52", "241c26", "ffffff"],
-	wren = ["fbf7ec", "6a3420", "f2b53a", "5b3d28", "ffffff"], pip = ["ffffff", "2d3350", "cfd8e8", "2d3350", "5affe8"]}
+	kite = ["f4f2f8", "1a1f33", "8fe6ff", "14141e", "ffffff"], brick = ["efe9dd", "17110f", "ffc82a", "17131a", "ff8a2a"],
+	sable = ["ffffff", "cdd0ee", "ffcb52", "120f1c", "ffffff"], juno = ["ffffff", "3a1c52", "ffd84a", "2a1a3a", "7dfff0"],
+	pepper = ["f4ece0", "ff4a14", "ffc23a", "2a1c1e", "ffd24a"], mako = ["f6f7fa", "12161f", "d8dfea", "141722", "ffffff"],
+	wren = ["fbf7ec", "a8401e", "f2b53a", "4a2f1e", "ffffff"], pip = ["ffffff", "ff4a2a", "cfd8e8", "10141f", "5affe8"]}
 const FACES := {
-	kite = {iris = "2f9e6a", hair = "2a1510", lash = 0.35, eye = Vector4(0.225, 0.42, 0.092, 0.122), brow = Vector4(0.225, 0.245, 0.120, 0.030), smile = 0.7, blush = 0.35},
-	brick = {iris = "5a3a22", hair = "45281a", lash = 0.0, eye = Vector4(0.215, 0.44, 0.078, 0.078), brow = Vector4(0.215, 0.325, 0.140, 0.046), mouth = Vector3(0.75, 0.11, 0.014), mad = 0.35, smile = 0.0},
-	sable = {iris = "c0304e", hair = "8f88b8", lash = 1.0, eye = Vector4(0.225, 0.42, 0.098, 0.098), brow = Vector4(0.230, 0.285, 0.115, 0.019), tilt = 0.22, smile = 0.15, mouth = Vector3(0.745, 0.070, 0.012)},
-	juno = {iris = "8a4be8", hair = "30183f", lash = 0.9, eye = Vector4(0.230, 0.43, 0.098, 0.142), brow = Vector4(0.230, 0.225, 0.095, 0.020), smile = 0.9, blush = 0.8, mouth = Vector3(0.735, 0.075, 0.014)},
-	pepper = {iris = "b8641e", hair = "2a1512", lash = 0.8, eye = Vector4(0.225, 0.42, 0.094, 0.112), brow = Vector4(0.225, 0.262, 0.115, 0.026), smile = 0.9, blush = 0.45, mouth = Vector3(0.740, 0.098, 0.015)},
-	mako = {iris = "3a6f8a", hair = "2b1a16", lash = 0.0, eye = Vector4(0.215, 0.44, 0.080, 0.076), brow = Vector4(0.215, 0.335, 0.135, 0.038), tilt = 0.10, mouth = Vector3(0.745, 0.120, 0.016), mad = 0.3, smile = 0.6},
-	wren = {iris = "2f8f8a", hair = "4a2416", lash = 0.6, eye = Vector4(0.225, 0.425, 0.096, 0.104), brow = Vector4(0.228, 0.290, 0.112, 0.021), tilt = 0.16, smile = 0.4, blush = 0.4, mouth = Vector3(0.745, 0.070, 0.013)},
-	pip = {iris = "1f7fe0", hair = "2d3350", lash = 0.0, eye = Vector4(0.215, 0.42, 0.080, 0.150), brow = Vector4(0.215, 0.185, 0.070, 0.020), smile = 1.0, blush = 0.8, mouth = Vector3(0.690, 0.080, 0.016)}}
+	kite = {iris = "ff9a1e", hair = "10131f", lash = 0.4, sharp = 0.62, eye = Vector4(0.225, 0.43, 0.110, 0.112), brow = Vector4(0.225, 0.305, 0.130, 0.026), smile = 0.5, mad = 0.35},
+	brick = {iris = "5a3a22", hair = "17110f", lash = 0.0, sharp = 0.5, eye = Vector4(0.215, 0.44, 0.078, 0.078), brow = Vector4(0.215, 0.325, 0.140, 0.046), mouth = Vector3(0.75, 0.11, 0.014), mad = 0.35, smile = 0.0},
+	sable = {iris = "d8304e", hair = "7d78a8", lash = 0.8, sharp = 0.55, eye = Vector4(0.225, 0.43, 0.108, 0.104), brow = Vector4(0.230, 0.305, 0.115, 0.016), tilt = 0.06, mad = 0.25, smile = 0.15, mouth = Vector3(0.745, 0.070, 0.012)},
+	juno = {iris = "b04be8", hair = "2a1436", lash = 0.9, sharp = 0.34, eye = Vector4(0.230, 0.43, 0.106, 0.120), brow = Vector4(0.230, 0.225, 0.095, 0.020), smile = 0.9, blush = 0.8, mouth = Vector3(0.735, 0.075, 0.014)},
+	pepper = {iris = "ffb01e", hair = "8a1a0a", lash = 0.2, sharp = 0.66, eye = Vector4(0.225, 0.43, 0.108, 0.106), brow = Vector4(0.225, 0.300, 0.135, 0.032), smile = 0.8, mad = 0.4, mouth = Vector3(0.740, 0.098, 0.015)},
+	mako = {iris = "5ad0ff", hair = "12161f", lash = 0.0, sharp = 0.72, eye = Vector4(0.220, 0.43, 0.104, 0.094), brow = Vector4(0.220, 0.315, 0.135, 0.030), mouth = Vector3(0.745, 0.120, 0.016), mad = 0.3, smile = 0.6},
+	wren = {iris = "3fb87a", hair = "5a2414", lash = 0.6, sharp = 0.58, eye = Vector4(0.225, 0.43, 0.106, 0.102), brow = Vector4(0.228, 0.305, 0.112, 0.018), mad = 0.2, smile = 0.4, mouth = Vector3(0.745, 0.070, 0.013)},
+	pip = {iris = "19c8c0", hair = "5affe8", lash = 0.0, sharp = 0.25, eye = Vector4(0.215, 0.42, 0.080, 0.150), brow = Vector4(0.215, 0.185, 0.070, 0.020), smile = 1.0, blush = 0.8, mouth = Vector3(0.690, 0.080, 0.016)}}
 var f
 var id := ""
 var H := 14.0
@@ -46,7 +47,8 @@ var sword: MeshInstance3D
 var bones: RID
 var mats: Array = []          # one matrix per bone, before squash
 var poses := Poses.new()
-var pose: Array = Poses.STAND.duplicate()
+var rig: Motion.Rig
+var aims := {}                # limbs drawn to where they strike
 var spin := 0.0
 var flip := 0.0
 var last_jumps := 0
@@ -77,7 +79,9 @@ func setup(fighter, coat := 0):
 	H = f.kit.h
 	luck.seed = hash(id) + coat
 	fig = Figure.of(id)
+	Motion.load_all()
 	poses.setup(f, fig)
+	poses.body = self
 	turned = f.face
 	skin.shader = preload("skin.gdshader")
 	ink.shader = preload("outline.gdshader")
@@ -100,7 +104,7 @@ func setup(fighter, coat := 0):
 	face.mesh = fig.face
 	face_look.shader = preload("face.gdshader")
 	var q: Dictionary = FACES[id]
-	for k in ["eye", "brow", "mouth", "lash", "tilt", "blush"]:
+	for k in ["eye", "brow", "mouth", "lash", "tilt", "blush", "sharp"]:
 		if q.has(k): face_look.set_shader_parameter(k, q[k])
 	face_look.set_shader_parameter("iris", Color(q.iris))
 	face_look.set_shader_parameter("hair", Color(q.hair))
@@ -110,7 +114,7 @@ func setup(fighter, coat := 0):
 	if id == "sable": sword = make_sword(Color(c[1]))
 	last_jumps = f.jumps
 	last = f.pos
-	pose = poses.want(0, 0.0)
+	rig = poses.rig_now(0, 0.0)
 	for n in fig.names.size(): mats.append(Transform3D.IDENTITY)
 	for q_ in fig.chains:
 		var ch: Dictionary = q_
@@ -155,7 +159,7 @@ func show_frame(shifted := Vector3.ZERO):
 	if f.ground and not frozen: walk += absf(step)
 	last = f.pos
 	poses.out_mode = out_mode
-	var to: Array = poses.want(clock, walk)
+	var to: Motion.Rig = poses.rig_now(clock, walk)
 	# Attacks follow their own frames exactly; the rest flows from one into the other.
 	var rate := 0.34
 	match f.state:
@@ -166,11 +170,9 @@ func show_frame(shifted := Vector3.ZERO):
 		F.IDLE, F.TAUNT, F.DIZZY, F.REBIRTH: rate = 0.20
 	if out_mode != "": rate = 0.10
 	if frozen and f.launch.is_empty(): rate = 0.0 if f.state == F.ATTACK and clock > 2 else rate
-	# Turns go the short way, and a finished somersault starts from nothing.
-	pose[P.ROLL] = to[P.ROLL] + wrapf(pose[P.ROLL] - to[P.ROLL], -PI, PI)
-	pose[P.YAW] = to[P.YAW] + wrapf(pose[P.YAW] - to[P.YAW], -PI, PI)
-	P.blend(pose, to, rate)
-	if f.state in [F.ROLL, F.TECH, F.TUMBLE]: pose[P.ROLL] = to[P.ROLL]
+	rig.toward(to, rate)
+	if f.state in [F.ROLL, F.TECH, F.TUMBLE]: rig.roll = to.roll
+	aims = poses.aims()
 	if f.jumps < last_jumps and f.state == F.AIR: flip = 1.0
 	last_jumps = f.jumps
 	flip = maxf(0.0, flip - 0.042) if f.state == F.AIR else 0.0
@@ -285,86 +287,136 @@ func world_basis(b: Basis) -> Basis:
 	var z := to_way(b.z)
 	return Basis(y.cross(z), y, z)
 
+# A pose of numbers, on this body: heights were set down for shorter legs.
+func up_to(y: float) -> float:
+	if y < 0.05: return y
+	return remap(y, 0.05, 0.72, 0.05, fig.shoulder) if y < 0.72 else fig.shoulder + (y - 0.72) * 0.86
+
+func of_pose(p: Array) -> Motion.Rig:
+	var S: Dictionary = fig.size
+	var o := Motion.Rig.new()
+	var lean: float = p[P.LEAN]
+	var ht: float = 1.05 + p[P.HIPT] * 0.8
+	var ct: float = 1.00 + p[P.TWIST] * 0.85
+	var nod: float = -p[P.HEAD] * 0.8
+	var tall: float = S.hip * 0.955 / 0.43
+	o.hip = Vector3(p[P.HX] * 1.1, p[P.HY] * tall, 0)
+	o.roll = p[P.ROLL]
+	o.yaw = p[P.YAW]
+	var b: Array = [trunk(ht, lean * 0.35 + p[P.TILT], p[P.SIDE] * 0.5), trunk(lerpf(ht, ct, 0.5), lean * 0.80 + p[P.BOW] * 0.4, p[P.SIDE] * 0.8), trunk(ct, lean + p[P.BOW], p[P.SIDE]),
+		trunk(lerpf(ct, 0.95, 0.5), lean * 0.7 + p[P.BOW] * 0.6 - nod * 0.5, 0.0), trunk(0.66 + p[P.LOOK] * 0.9, lean * 0.35 + p[P.BOW] * 0.2 - nod, p[P.SIDE] * 0.3)]
+	for i in 5: o.b[i] = (b[i] * AHEAD.inverse()).get_rotation_quaternion()
+	# Down in a crouch the hands come along.
+	var sunk: float = o.hip.y - S.hip * 0.955
+	for i in 2:
+		var z := 1.0 if i == 0 else -1.0
+		var hx: float = p[P.AX if i == 0 else P.BX]
+		var hy: float = p[P.AY if i == 0 else P.BY]
+		var at := Vector3(hx * 1.08, up_to(hy) + sunk * 0.12, z * S.wide * 0.85 + p[P.AZ if i == 0 else P.BZ])
+		o.hand[i] = at - shoulder(o, i)
+		o.elbow[i] = Vector3(-0.55, -0.85, z * 0.55).lerp(Vector3(-0.1, 0.35, z * 1.0), p[P.EA if i == 0 else P.EB]).normalized()
+		o.curl[i] = p[P.FA if i == 0 else P.FB]
+		o.flat[i] = p[P.PA if i == 0 else P.PB]
+		o.toe[i] = p[P.TA if i == 0 else P.TB]
+		var fy: float = p[P.CY if i == 0 else P.DY]
+		o.foot[i] = Vector3(p[P.CX if i == 0 else P.DX] * 1.18, fy * (1.18 if fy > 0.0 else 1.0) + fig.ankle + maxf(0.0, o.toe[i]) * 0.055, z * S.legw * 1.25 + p[P.CZ if i == 0 else P.DZ])
+		o.knee[i] = Vector3(1.0, 0.15, z * (0.28 + absf(p[P.KNEE]))).normalized()
+	return o
+
+const AHEAD := Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0))     # x forward to z forward
+
+func shoulder(o: Motion.Rig, i: int) -> Vector3:
+	var S: Dictionary = fig.size
+	return o.hip + o.b[0] * Vector3(0, S.belly - S.hip, 0) + o.b[1] * Vector3(0, S.chest - S.belly, 0) + o.b[2] * Vector3(0, fig.shoulder - S.chest, S.wide * (1.0 if i == 0 else -1.0))
+
+func a_clip(name: String, t: float, far := false, us := 0.30, sx := 1.0) -> Motion.Rig: return Motion.rig(name, t, fig.size, fig.shoulder, fig.ankle, far, us, sx)
+
 func draw_body(at: Vector3, frozen: bool):
 	var S: Dictionary = fig.size
 	var I: Dictionary = fig.index
+	var o: Motion.Rig = rig
 	base = at
-	roll = pose[P.ROLL] - flip_turn()
-	centre = Vector2(pose[P.HX], pose[P.HY] + 0.10)
+	roll = o.roll - flip_turn()
+	centre = Vector2(o.hip.x, o.hip.y + 0.10)
 	# A turn on the spot goes round, not through.
-	yaw = spin + pose[P.YAW] + (1.0 - turned * f.face) * PI * 0.5 * -1.0
-	var lean: float = pose[P.LEAN] + sway.x * 0.9
-	var ht: float = 1.05 + pose[P.HIPT] * 0.8
-	var ct: float = 1.00 + pose[P.TWIST] * 0.85
-	var hip: Vector3 = Vector3(pose[P.HX], pose[P.HY] + sway.y * 0.06, 0)
-	var b_hip := trunk(ht, lean * 0.35 + pose[P.TILT], pose[P.SIDE] * 0.5)
-	var b_belly := trunk(lerpf(ht, ct, 0.5), lean * 0.80 + pose[P.BOW] * 0.4, pose[P.SIDE] * 0.8)
-	var b_chest := trunk(ct, lean + pose[P.BOW], pose[P.SIDE])
-	var belly: Vector3 = hip + b_hip * Vector3(0, S.belly - S.hip, 0)
-	var chest: Vector3 = belly + b_belly * Vector3(0, S.chest - S.belly, 0)
-	var neck: Vector3 = chest + b_chest * Vector3(0, S.neck - S.chest, 0)
-	var nod: float = -pose[P.HEAD] * 0.8 + sway.x * 0.5
-	var b_neck := trunk(lerpf(ct, 0.95, 0.5), lean * 0.7 + pose[P.BOW] * 0.6 - nod * 0.5, 0.0)
-	var head: Vector3 = neck + b_neck * Vector3(0, S.head - S.neck, 0)
-	var b_head := trunk(0.66 + pose[P.LOOK] * 0.9, lean * 0.35 + pose[P.BOW] * 0.2 - nod, pose[P.SIDE] * 0.3)
-	put(I.hip, to_world(hip), world_basis(b_hip)); put(I.belly, to_world(belly), world_basis(b_belly)); put(I.chest, to_world(chest), world_basis(b_chest))
-	put(I.neck, to_world(neck), world_basis(b_neck)); put(I.head, to_world(head), world_basis(b_head))
+	yaw = spin + o.yaw + (1.0 - turned * f.face) * PI * 0.5 * -1.0
+	# What a sudden stop leaves behind: the trunk keeps going, more so higher up.
+	var hip: Vector3 = o.hip + Vector3(0, sway.y * 0.06, 0)
+	var b: Array = []
+	for i in 5: b.append(Basis(Vector3.BACK, -sway.x * [0.3, 0.7, 0.9, 0.5, 0.1][i]) * Basis(o.b[i]) * AHEAD)
+	var belly: Vector3 = hip + b[0] * Vector3(0, S.belly - S.hip, 0)
+	var chest: Vector3 = belly + b[1] * Vector3(0, S.chest - S.belly, 0)
+	var neck: Vector3 = chest + b[2] * Vector3(0, S.neck - S.chest, 0)
+	var head: Vector3 = neck + b[3] * Vector3(0, S.head - S.neck, 0)
+	put(I.hip, to_world(hip), world_basis(b[0])); put(I.belly, to_world(belly), world_basis(b[1])); put(I.chest, to_world(chest), world_basis(b[2]))
+	put(I.neck, to_world(neck), world_basis(b[3])); put(I.head, to_world(head), world_basis(b[4]))
 	joints = {}
+	var hot: String = striking()
 	# The near side is the right one when looking right, the left one otherwise.
 	for side in 2:
 		var near := side == 0
 		var s := "r" if near == (f.face > 0) else "l"
 		var z := 1.0 if near else -1.0
 		var out := -1.0 if near == (f.face > 0) else 1.0     # which way the arm grows in the figure
-		var grow := Vector3(0, 0, 1) * z
-		var hand2 := Vector2(pose[P.AX], pose[P.AY]) if near else Vector2(pose[P.BX], pose[P.BY])
-		var hz: float = pose[P.AZ] if near else pose[P.BZ]
-		# Where the shoulder sits on the chest, and how it follows the hand.
-		var side_way: Vector3 = b_chest.x * (-1.0 if near else 1.0)
-		var sh: Vector3 = chest + b_chest * Vector3(0, fig.shoulder - S.chest, 0) + side_way * S.wide
-		var hand: Vector3 = Vector3(hand2.x, hand2.y, z * S.wide * 0.85 + hz)
+		var limb := "hf" if near else "hb"
+		var foot_limb := "ff" if near else "fb"
 		var arm: float = S.uarm + S.farm
-		var reach: Vector3 = hand - sh
+		var sh: Vector3 = chest + b[2] * Vector3((-1.0 if near else 1.0) * S.wide, fig.shoulder - S.chest, 0)
+		var reach: Vector3 = o.hand[side]
 		sh += reach.limit_length(1.0) * 0.05 * clampf(reach.length() / arm, 0.0, 1.3) + Vector3(0, 0.02 * clampf(reach.y / arm, 0.0, 1.0), 0)
+		var hand: Vector3 = sh + reach
+		var pole: Vector3 = o.elbow[side]
+		var pull: Dictionary = aims.get(limb, aims.get("both", {}))
+		if not pull.is_empty():              # to where the blow lands
+			var to: Vector2 = pull.at[mini(side, pull.at.size() - 1)] if hot != "both" or pull.at.size() > 1 else pull.at[0]
+			var goal := Vector3(to.x, to.y, lerpf(hand.z, 0.02 * z, 0.7))
+			goal -= (goal - sh).normalized() * S.hand * 1.1
+			hand = sh + Motion.around(hand - sh, goal - sh, pull.k)
+		if f.ground: hand.y = maxf(hand.y, S.hand + 0.02)
 		hand = sh + (hand - sh).limit_length(arm * 1.24)
-		var lift: float = pose[P.EA] if near else pose[P.EB]
+		var held: float = o.held[side] if pull.is_empty() else o.held[side] * (1.0 - pull.k * 0.6)
+		var q_h: Quaternion = o.palm[side]
 		var blade := Vector3.ZERO
 		if sword and near:
-			blade = poses.blade
-			if poses.cutting:
-				var way: Vector3 = hand - sh
-				blade = (way.normalized() + Vector3(0, 0, 0.10)).normalized() if way.length() > 0.02 else blade
-				hand = sh + way.limit_length(arm * 0.95)
+			blade = poses.blade.lerp(q_h * Vector3(0.0, 0.0, 1.0) * -1.0 if false else (q_h * Vector3(1, 0, 0)), held)
+			var cut: Dictionary = aims.get("sword", {})
+			if not cut.is_empty():
+				var way := Vector3(cut.at[0].x, cut.at[0].y, 0) - sh
+				way = Motion.around((hand - sh).normalized(), way.normalized(), cut.k)
+				blade = Motion.around(blade.normalized(), (way.normalized() + Vector3(0, 0, 0.10)).normalized(), cut.k)
+				hand = sh + Motion.around(hand - sh, way * arm * 0.97, cut.k)
 			blade = blade.normalized()
-		var pole := Vector3(-0.55, -0.85, z * 0.55).lerp(Vector3(-0.1, 0.35, z * 1.0), lift)
 		var el := bend(sh, hand, S.uarm, S.farm, pole)
 		var w_sh := to_world(sh)
 		var w_el := to_world(el)
 		var w_ha := to_world(hand)
 		var w_pole := to_way(pole)
 		span(I["uarm" + s], w_sh, w_el, -w_pole, S.uarm)
-		# The thumb: up along the arm, or along the blade.
+		# The thumb: up along the arm, along the blade, or as it was captured.
 		var fore := (w_ha - w_el).normalized()
 		var ahead := to_way(Vector3(1, 0, 0))
 		var thumb := Vector3.UP * (1.1 - absf(fore.y)) - ahead * fore.y * 0.9 + to_way(Vector3(0, 0, -z)) * 0.25
-		var palm: float = pose[P.PA] if near else pose[P.PB]
+		var palm: float = o.flat[side]
 		if palm: thumb = thumb.lerp(to_way(Vector3(0.0, 0.25, -z)), absf(palm))
-		if blade != Vector3.ZERO: thumb = to_way(blade)
 		var h_y := fore
+		if held > 0.01:
+			h_y = fore.lerp(to_way(q_h * Vector3(0, 0, z)), held * 0.85)
+			h_y = h_y.normalized() if h_y.length() > 0.2 else fore
+			thumb = thumb.lerp(to_way(q_h * Vector3(1, 0, 0)), held)
 		if blade != Vector3.ZERO:
+			thumb = to_way(blade)
 			h_y = (fore - thumb * fore.dot(thumb))
 			h_y = h_y.normalized() if h_y.length() > 0.3 else (to_way(Vector3(0.3, -1, 0)) - thumb * to_way(Vector3(0.3, -1, 0)).dot(thumb)).normalized()
 		var b_hand := Figure.frame(h_y, thumb)
 		var twist_hint := (-w_pole).lerp(b_hand.z, 0.5)
 		span(I["farm" + s], w_el, w_ha, twist_hint, S.farm)
 		var big := 1.0
-		var limb := "hf" if near else "hb"
-		var hot: String = striking()
-		if hot in [limb, "both"]: big = 1.28 if id != "brick" else 1.16
+		if hot in [limb, "both"]: big = 1.22 if id != "brick" else 1.14
 		if near and poses.handless(): big = 0.02
 		var i_h: int = I["hand" + s]
 		mats[i_h] = Transform3D(b_hand.scaled_local(Vector3.ONE * H * big), w_ha) * fig.rest[i_h]
-		var curl: float = pose[P.FA] if near else pose[P.FB]
+		var curl: float = o.curl[side]
+		if hot == limb and not "palm" in poses.act_opts: curl = 1.0
 		if blade != Vector3.ZERO: curl = 1.0
 		var a1: float = curl * 1.45 * out * -1.0
 		var i_f: int = I["fing" + s]
@@ -380,15 +432,14 @@ func draw_body(at: Vector3, frozen: bool):
 		if near: joints.both = fist
 		if blade != Vector3.ZERO: hold_sword(w_ha + b_hand.y * H * 0.040 + b_hand.x * -out * -0.010 * H, thumb, b_hand.y)
 		# Legs.
-		var foot2 := Vector2(pose[P.CX], pose[P.CY]) if near else Vector2(pose[P.DX], pose[P.DY])
-		var fz: float = pose[P.CZ] if near else pose[P.DZ]
-		var hw: Vector3 = b_hip.x * (-1.0 if near else 1.0) * S.legw
-		var root: Vector3 = hip + b_hip * Vector3(0, -0.02, 0) + hw
-		var toe: float = pose[P.TA] if near else pose[P.TB]          # up on the toes
-		var foot: Vector3 = Vector3(foot2.x, foot2.y + fig.ankle + maxf(0.0, toe) * 0.055, z * S.legw * 1.25 + hz * 0.0 + fz)
+		var root: Vector3 = hip + b[0] * Vector3((-1.0 if near else 1.0) * S.legw, -0.02, 0)
+		var toe: float = o.toe[side]          # up on the toes
+		var foot: Vector3 = o.foot[side]
 		var leg: float = S.thigh + S.shin
-		foot = root + (foot - root).limit_length(leg * 1.20)
-		var knee_way := Vector3(1.0, 0.15, z * (0.28 + absf(pose[P.KNEE])))
+		var kick: Dictionary = aims.get(foot_limb, {})
+		if not kick.is_empty(): foot = root + Motion.around(foot - root, Vector3(kick.at[0].x, kick.at[0].y, lerpf(foot.z, 0.0, 0.7)) - root, kick.k)
+		foot = root + (foot - root).limit_length(leg * (1.20 if not kick.is_empty() else 1.03))
+		var knee_way: Vector3 = o.knee[side]
 		var knee := bend(root, foot, S.thigh, S.shin, knee_way)
 		var w_r := to_world(root)
 		var w_k := to_world(knee)
@@ -396,23 +447,32 @@ func draw_body(at: Vector3, frozen: bool):
 		var w_kw := to_way(knee_way)
 		span(I["thigh" + s], w_r, w_k, w_kw, S.thigh)
 		span(I["shin" + s], w_k, w_f, w_kw, S.shin)
-		# Flat on the floor, or hanging from the shin.
+		# Flat on the floor, or hanging from the shin; or as captured.
 		var shin := (w_k - w_f).normalized()
-		var flat := 1.0 - smoothstep(0.03, 0.12, foot2.y) if f.ground and roll == 0.0 else 0.0
+		var flat := 1.0 - smoothstep(0.03, 0.12, foot.y - fig.ankle - maxf(0.0, toe) * 0.055) if f.ground and roll == 0.0 else 0.0
 		var ahead_f := to_way(Vector3(0.90, 0.0, 0.42 if near else 0.10)).normalized()
 		var up := Vector3.UP.lerp(shin, 1.0 - flat).normalized()
 		var go := (ahead_f - up * ahead_f.dot(up)).normalized()
 		var pitch := toe * 0.9 if flat > 0.5 else 0.55 + toe * 0.5
-		if hot in ["ff" if near else "fb"]: pitch = 0.25
+		if hot == foot_limb: pitch = 0.25
 		var side_ax := up.cross(go).normalized()
 		var r_f := Basis(side_ax, pitch) * Basis(side_ax, up, go)
-		var big_f := 1.22 if hot in ["ff" if near else "fb"] else 1.0
+		var k_f: float = o.set_[side] * (1.0 - 0.5 * float(kick.get("k", 0.0)))
+		if k_f > 0.01:
+			var q_f: Quaternion = o.sole[side]
+			var y_f := to_way(q_f * Vector3.UP)
+			var z_f := to_way(q_f * Vector3.RIGHT)
+			r_f = Basis(Motion.turn(r_f.get_rotation_quaternion(), Basis(y_f.cross(z_f), y_f, z_f).orthonormalized().get_rotation_quaternion(), k_f))
+		var big_f := 1.18 if hot == foot_limb else 1.0
 		var m_f := Transform3D(r_f.scaled_local(Vector3.ONE * H * big_f), w_f) * Transform3D(Basis.IDENTITY, -fig.at[I["foot" + s]])
 		mats[I["foot" + s]] = m_f
 		var toe_at: Vector3 = fig.at[I["toe" + s]]
-		var bend_toe := Basis(Vector3.RIGHT, -maxf(0.0, toe) * 0.75 * flat)
+		# The ball of the foot stays down while the heel comes up.
+		var bent: float = maxf(0.0, toe) * 0.75 * flat * (1.0 - k_f)
+		if k_f > 0.01 and f.ground and foot.y < fig.ankle + 0.09: bent = maxf(bent, clampf(-asin(clampf(r_f.z.y, -1.0, 1.0)), 0.0, 0.9) * k_f)
+		var bend_toe := Basis(Vector3.RIGHT, -bent)
 		mats[I["toe" + s]] = m_f * Transform3D(bend_toe, toe_at - bend_toe * toe_at)
-		joints["ff" if near else "fb"] = w_f + r_f.z * H * 0.05
+		joints[foot_limb] = w_f + r_f.z * H * 0.05
 	joints.head = to_world(head)
 	joints.body = to_world(hip + Vector3(0, 0.08, 0))
 	joints.hip = joints.body

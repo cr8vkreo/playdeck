@@ -81,6 +81,7 @@ class Layer:
         adds = [f.box for op, f, k in self.ops if op == '+']; pad = self.step * 2.5 + 0.012; lo = np.min([b[0] for b in adds], 0) - pad; hi = np.max([b[1] for b in adds], 0) + pad
         n = np.ceil((hi - lo) / self.step).astype(int) + 1; axes = [lo[i] + np.arange(n[i]) * self.step for i in range(3)]
         g = np.stack(np.meshgrid(*axes, indexing='ij'), -1).reshape(-1, 3); d = np.concatenate([self.at(g[i:i + 200000]) for i in range(0, len(g), 200000)]).reshape(n)
+        if d.min() >= 0 or d.max() <= 0: raise ValueError(f'nothing to see: {self.name} {d.min():.4f} {d.max():.4f} {lo} {hi}')
         v, t, _, _ = marching_cubes(d, 0.0, spacing=(self.step,) * 3); v = v + lo
         return v, t[:, ::-1].copy()
 

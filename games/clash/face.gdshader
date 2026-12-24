@@ -10,6 +10,7 @@ uniform vec4 brow = vec4(0.225, 0.235, 0.115, 0.026); // the same, and how thick
 uniform vec3 mouth = vec3(0.735, 0.095, 0.016);       // how low, half width, how thick
 uniform float lash = 0.5;
 uniform float tilt = 0.0;      // of the eyes
+uniform float sharp = 0.0;     // 1: the lid cuts the eye low and at a slant
 uniform float blink = 0.0;     // 1: shut
 uniform float squint = 0.0;
 uniform float mad = 0.0;       // brows: 1 angry, -1 worried
@@ -36,20 +37,25 @@ void fragment() {
 	float tall = eye.w * (1.0 - shut * 0.93);
 	vec2 q = vec2(e.x, e.y - eye.w * 0.25 * shut);
 	float ball = egg(q, vec2(eye.z, max(tall, 0.012)));
+	float top = -tall * (1.0 - 0.80 * sharp) - e.x * 0.42 * sharp;
+	ball = max(ball, (top - q.y) * 0.92);
 	float in_ = 1.0 - smoothstep(-w, w, ball);
 	put(o, dark, 1.0 - smoothstep(-w, w, ball - 0.010));
 	if (shut < 0.9) {
 		put(o, mix(vec3(0.93, 0.95, 1.0), vec3(0.55, 0.55, 0.75), smoothstep(-tall * 0.2, -tall, q.y)), in_);
 		vec2 g = vec2(e.x + 0.012 - look.x * s * 0.045, e.y - look.y * 0.04);
-		float ir = egg(g, vec2(eye.z * 0.66, eye.w * 0.80));
+		float ir = egg(g, vec2(eye.z * mix(0.66, 0.54, sharp), eye.w * 0.80));
 		put(o, mix(iris * 0.45, iris * 1.25, smoothstep(-0.05, 0.08, g.y)), in_ * (1.0 - smoothstep(-w, w, ir)));
-		put(o, dark, in_ * (1.0 - smoothstep(-w, w, egg(g, vec2(eye.z * 0.33, eye.w * 0.44)))));
+		put(o, dark, in_ * (1.0 - smoothstep(-w, w, egg(g, vec2(eye.z * mix(0.33, 0.24, sharp), eye.w * 0.44)))));
 		put(o, vec3(1.0), in_ * (1.0 - smoothstep(-w, w, length(vec2(g.x * s + 0.020, g.y + eye.w * 0.36) * vec2(1.0, 0.8)) - eye.z * 0.20)));
 		put(o, vec3(0.9, 0.95, 1.0), 0.7 * in_ * (1.0 - smoothstep(-w, w, length(vec2(g.x * s - 0.022, g.y - eye.w * 0.40)) - eye.z * 0.10)));
 	}
 	// The upper lid, thicker on the outside.
-	float arc = abs(ball) - (0.007 + 0.020 * lash * smoothstep(-eye.z, eye.z * 1.1, e.x));
+	float arc = abs(ball) - (0.007 + 0.011 * sharp + 0.020 * lash * smoothstep(-eye.z, eye.z * 1.1, e.x));
 	put(o, dark, (1.0 - smoothstep(-w, w, arc)) * smoothstep(0.02, -0.02, q.y - tall * 0.1));
+	// A flick at the outer corner.
+	vec2 fl = vec2(e.x - eye.z * 0.92, q.y - top + 0.012 + (e.x - eye.z * 0.92) * 0.55);
+	put(o, dark, sharp * (1.0 - smoothstep(-w, w, egg(fl, vec2(eye.z * 0.34, 0.012 + 0.010 * lash)))));
 	// Brows.
 	vec2 b = vec2(uv.x * s - brow.x, uv.y - brow.y + lift * 0.045);
 	b.y += b.x * (mad * 0.55 + tilt) - abs(mad) * 0.012 * sign(mad) + b.x * b.x * 2.6;

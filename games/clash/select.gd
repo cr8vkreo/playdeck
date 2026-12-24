@@ -7,7 +7,7 @@ const World = preload("world.gd")
 const SHEET := Vector2(1280, 800)
 const TYPES := ["PLAYER", "COMPUTER", "OFF"]
 const BACK := {kite = "e8501f", brick = "4a5a86", sable = "5b3fd0", juno = "d8489a", pepper = "c8302a", mako = "2f6f8e", wren = "2f8f5e", pip = "d8a01e"}
-const EYES := {kite = 161.0, brick = 166.0, sable = 160.0, juno = 109.0, pepper = 176.0, mako = 170.0, wren = 156.0, pip = 166.0}      # how far down their picture
+const EYES := {kite = 150.0, brick = 166.0, sable = 150.0, juno = 150.0, pepper = 165.0, mako = 170.0, wren = 146.0, pip = 158.0}      # how far down their picture
 const SPEED := 760.0
 var training := false
 var phase := "fighters"      # fighters, stage, rules

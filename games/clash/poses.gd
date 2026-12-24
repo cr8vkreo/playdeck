@@ -2,12 +2,14 @@ extends RefCounted
 # How a fighter holds themselves, moment by moment. Parts of the height, x
 # forward and y up from the feet. body.gd turns a pose into bones.
 const F = preload("fighter.gd")
+const Motion = preload("motion.gd")
 # Hip, lean of the back, chest and whole-body turns; near hand A, far hand B,
 # near foot C, far foot D, head; then the third direction and the small things.
 enum {HX, HY, LEAN, TWIST, ROLL, AX, AY, BX, BY, CX, CY, DX, DY, HEAD, AZ, BZ, CZ, DZ, HIPT, TILT, SIDE, BOW, YAW, LOOK, EA, EB, FA, FB, PA, PB, TA, TB, KNEE, SIZE}
 const STAND := [0.0, 0.43, 0.08, 0.15, 0.0, 0.20, 0.62, 0.12, 0.60, 0.13, 0.0, -0.13, 0.0, 0.0,
 	0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.15, 0.15, 0.85, 0.85, 0.0, 0.0, 0.0, 0.0, 0.0]
 var f
+var body                      # turns a pose into limbs, and knows how long they are
 var fig := {}
 var id := ""
 var H := 14.0
@@ -56,6 +58,15 @@ static func mixed(a: Array, b: Array, k: float) -> Array:
 
 # ---- Which one now ---------------------------------------------------------
 func idle() -> Array:
+	var p := ease_in()
+	if id == "sable": return p
+	# Longer arms than these were set down for: elbows bent, fists up.
+	var up: float = {brick = 0.0, juno = 0.04, mako = 0.09, pip = 0.05}.get(id, 0.075)
+	p[AX] *= {brick = 0.52, pip = 0.62, mako = 0.70}.get(id, 0.80); p[BX] *= 0.85
+	p[AY] += up; p[BY] += up
+	return p
+
+func ease_in() -> Array:
 	var slow: float = {kite = 0.13, brick = 0.055, sable = 0.075, juno = 0.06, pepper = 0.10, mako = 0.065, wren = 0.08, pip = 0.12}[id]
 	var w := sin(clock * slow)
 	var w2 := sin(clock * slow - 0.9)
@@ -84,7 +95,7 @@ func want(clock_: int, walk_: float) -> Array:
 	walk = walk_
 	cutting = false
 	if id == "sable": blade = steel()
-	if out_mode != "": return ending() if id != "pip" else small(ending())
+	if out_mode != "": return ending()
 	var p := idle()
 	var w := sin(clock * 0.09)
 	var k: float = clampf(f.t / float(maxi(1, f.lag)), 0.0, 1.0)
@@ -124,7 +135,7 @@ func want(clock_: int, walk_: float) -> Array:
 		F.GETUP:
 			if f.key == "attack" and f.t > 12: p = struck(Vector2(0.55, 0.15), "ff", null)
 			else: p = mixed(stand({HY: 0.13, LEAN: 0.9, BOW: 0.2, AX: 0.26, AY: 0.06, BX: 0.10, BY: 0.05, CX: 0.10, DX: -0.20, TB: 0.9, FA: 0.1, FB: 0.1, HEAD: -0.5, ROLL: 1.0 * maxf(0.0, 1.0 - k * 2.4)}), p, smoothstep(0.2, 1.0, k))
-		F.LEDGE: p = stand({HY: 0.36, LEAN: 0.06, TWIST: 0.1, AX: 0.20, AY: 0.945, BX: 0.16, BY: 0.945, CX: 0.03 + 0.03 * w, CY: -0.06, DX: -0.05 + 0.04 * w, DY: -0.01, FA: 0.75, FB: 0.75, EA: 0.3, EB: 0.3, HEAD: -0.5, AZ: 0.04, BZ: -0.04})
+		F.LEDGE: p = stand({HY: 0.36, LEAN: 0.06, TWIST: 0.1, AX: 0.20, AY: 0.885, BX: 0.16, BY: 0.885, CX: 0.03 + 0.03 * w, CY: -0.06, DX: -0.05 + 0.04 * w, DY: -0.01, FA: 0.75, FB: 0.75, EA: 0.3, EB: 0.3, HEAD: -0.5, AZ: 0.04, BZ: -0.04})
 		F.CLIMB: p = tucked() if f.key in ["roll", "jump"] else mixed(stand({HY: 0.26, LEAN: 0.75, AX: 0.30, AY: 0.12, BX: 0.22, BY: 0.12, CX: 0.16, CY: 0.05, DX: -0.10, DY: -0.05, FA: 0.1, FB: 0.1, HEAD: -0.5}), p, smoothstep(0.5, 1.0, k))
 		F.BROKEN: p = stand({HY: 0.43, LEAN: -0.35, BOW: -0.35, AX: 0.32, AY: 0.96, BX: -0.32, BY: 0.94, CX: 0.18, CY: 0.12, DX: -0.20, DY: 0.10, HEAD: -0.7, FA: 0.0, FB: 0.0, EA: 0.8, EB: 0.8})
 		F.DIZZY:
@@ -135,14 +146,6 @@ func want(clock_: int, walk_: float) -> Array:
 		F.CLASH, F.LETGO: p = stand({HX: -0.10, HY: 0.39, LEAN: -0.28, BOW: -0.1, AX: 0.02, AY: 0.82, BX: -0.24, BY: 0.70, CX: 0.18, DX: -0.24, FA: 0.3, FB: 0.3, EA: 0.7, EB: 0.7, HEAD: 0.2})
 		F.REBIRTH: p = taunt(0.5)
 		F.ATTACK: p = attack()
-	return p if id != "pip" else small(p)
-
-# Short legs, a big head: the same poses, lower down.
-func small(q: Array) -> Array:
-	var p := q.duplicate()
-	p[HY] = p[HY] * 0.80
-	for i in [AY, BY]: p[i] = p[i] * 0.80 if p[i] > 0.0 else p[i]
-	for i in [CX, DX]: p[i] *= 0.85
 	return p
 
 # The rocket fist is away.
@@ -706,4 +709,187 @@ func mood() -> Dictionary:
 			F.DASH, F.RUN: out.merge({mad = 0.6, smile = 0.0, lookx = 0.5}, true)
 			F.GRAB, F.HOLD, F.THROW: out.merge({mad = 0.9, open = 0.25}, true)
 			F.AIR: out.merge({mad = 0.35, looky = -0.4 if f.v.y > 0.0 else 0.5}, true)
+	return out
+
+# ---- Captured motion ---------------------------------------------------------
+# Which clips a move is made of, one for each time it hits anew. "~" strikes with
+# the other side than the limb says, "<" is seen from the back, "palm" keeps the
+# hand open, "slow" keeps the clip's own pace on the way out.
+const ACT := {
+	kite = {jab1 = ["jab"], jab2 = ["cross"], jab3 = ["side"], dash = ["leap"], ftilt = ["side"], utilt = ["high"], dtilt = ["sweep"], fsmash = ["round"], usmash = ["flip"], dsmash = ["sweep"],
+		nair = ["fly"], fair = ["fly", "leap", "fly", "leap"], uair = ["flip"], dart = ["cross"]},
+	brick = {jab1 = ["cross"], jab2 = ["cross"], ftilt = ["hook"], utilt = ["rise"], dtilt = ["hook"], fsmash = ["swing"], fair = ["hammer"], fthrow = ["lunge"]},
+	sable = {jab1 = ["stab"], jab2 = ["backfist"], dash = ["stab"], ftilt = ["rise"], utilt = ["rise"], dtilt = ["stab"], fsmash = ["chop"], dsmash = ["heavy", ""], nair = ["swing", "leapcut"], fair = ["chop"], uair = ["rise"]},
+	juno = {jab1 = ["jab"], ftilt = ["side"], utilt = ["high"], dtilt = ["hook"], fsmash = ["lunge"], nair = ["fly"], ring = ["swing"]},
+	pepper = {jab1 = ["jab"], jab2 = ["cross"], jab3 = ["front"], ftilt = ["round"], utilt = ["rise"], dtilt = ["low"], fsmash = ["hook"], nair = ["leap"], fair = ["hammer"], uair = ["flip"], fthrow = ["swing"]},
+	mako = {jab1 = ["cross"], jab2 = ["cross"], ftilt = ["hook"], dtilt = ["sweep"], fair = ["hammer"], fthrow = ["swing"]},
+	wren = {jab1 = ["jab"], jab2 = ["high"], dash = ["leap"], ftilt = ["round"], utilt = ["high"], dtilt = ["sweep"], fair = ["whirl"], uair = ["flip"]},
+	pip = {jab1 = ["jab"], jab2 = ["cross"], ftilt = ["step"], dtilt = ["low"], fsmash = ["hook"], fair = ["fly", "leap", "fly"], uair = ["flip"], fthrow = ["lunge"]}}
+var act_opts: Array = []
+var plans := {}
+
+# The move as a list of [frame, clip, clip frame, far side, how it gets there].
+func plan(name: String) -> Array:
+	var tag := "%s %s" % [name, f.ground]
+	if plans.has(tag): return plans[tag]
+	var out: Array = []
+	var list: Array = ACT[id][name]
+	var hits: Array = f.move.get("hits", [])
+	if hits.is_empty(): hits = [{a = int(f.move.get("rel", 10)), b = int(f.move.get("rel", 10)) + 3, n = 0, limb = "hf"}]
+	var groups: Array = []
+	for q in hits:
+		if groups.is_empty() or groups[-1].n != q.n or groups[-1].limb != q.limb and list.size() > groups.size(): groups.append({n = q.n, a = q.a, b = q.b, limb = q.limb})
+		else: groups[-1].b = q.b
+	for g in groups.size():
+		var q: Dictionary = groups[g]
+		var clip: String = list[mini(g, list.size() - 1)]
+		var far: bool = q.limb in ["hb", "fb"]
+		if clip == "": out.append([(q.a + groups[g - 1].b) / 2, "", 0.0, false, 0.0]); continue
+		var m: Array = Motion.head[clip].marks
+		if g == 0:
+			# Coiled early, held there a moment, and then all of it at once.
+			var hold: float = f.move.get("chg", maxf(1.0, q.a * 0.55))
+			out.append([0.0, clip, maxf(0.0, m[0] - 5.0), far, 1.0])
+			out.append([hold, clip, float(m[0]), far, 0.6])
+			if q.a - hold > 3: out.append([q.a - 2.0, clip, lerpf(m[0], m[1], 0.22), far, 1.0])
+		else: out.append([maxf(groups[g - 1].b + 1.0, q.a - 5.0), clip, lerpf(m[0], m[1], 0.35), far, 0.0])
+		out.append([float(q.a), clip, float(m[1]), far, 1.7])
+		# Some of the follow-through happens while it still hits.
+		var stay: float = clampf((q.b - q.a) / 10.0, 0.0, 0.8)
+		out.append([float(q.b), clip, lerpf(m[1], m[2], 0.25 + stay * 0.5), far, 0.8])
+		if g == groups.size() - 1:
+			var end: float = maxf(q.b + 8.0, f.move.get("iasa", f.move.len))
+			var done := Motion.last(clip)
+			out.append([minf(q.b + 5.0, end - 2.0), clip, float(m[2]), far, 0.7])
+			out.append([end, clip, minf(done, m[2] + (end - q.b - 5.0) * 0.5 * Motion.head[clip].step + 2.0), far, 1.0])
+	plans[tag] = out
+	return out
+
+func act_rig(name: String) -> Motion.Rig:
+	var keys := plan(name)
+	var t: float = f.t if not f.charging else keys[1][0] + sin(clock * 0.9) * 0.12
+	var i := 0
+	while i < keys.size() - 2 and t > keys[i + 1][0]: i += 1
+	var a: Array = keys[i]
+	var b: Array = keys[i + 1]
+	if b[1] == "" and t > a[0] or a[1] == "": return null
+	var k := clampf((t - a[0]) / maxf(1.0, b[0] - a[0]), 0.0, 1.0)
+	var o: Motion.Rig
+	if a[1] == b[1] and a[3] == b[3]: o = body.a_clip(a[1], lerpf(a[2], b[2], pow(k, b[4]) if b[4] > 0.0 else k), a[3], aside(a[1]))
+	else:                       # from one blow into the next
+		o = body.a_clip(a[1], a[2] + k * 1.5, a[3], aside(a[1]))
+		o.toward(body.a_clip(b[1], b[2], b[3], aside(b[1])), smoothstep(0.0, 1.0, k))
+	if f.ground: Motion.stand_on(o, body.fig.ankle, 1.0, a[1] in ["flip", "whirl", "fly", "leap"])
+	else: afloat(o, 0.8)
+	o.hip.x = clampf(o.hip.x, -0.12, 0.16)
+	# And back on guard before it is over.
+	var end: float = keys[-1][0]
+	var from: float = keys[-2][0] + 1.0
+	if t > from: o.toward(body.of_pose(idle_shape()), smoothstep(from + (end - from) * 0.25, end, t))
+	return o
+
+# How far a clip is turned to the camera, so that faces are seen.
+func aside(clip: String) -> float: return {rise = 0.95, stab = 0.75, backfist = 0.9, chop = 0.55, heavy = 0.7, hook = 0.5, side = 0.2, round = 0.25, front = 0.3}.get(clip, 0.38)
+# In the air the middle of the body stays where the game has it.
+func afloat(o: Motion.Rig, k: float):
+	var mid: float = (o.hip + o.b[1] * Vector3(0, 0.10, 0)).y
+	var up: float = (body.fig.size.hip * 1.08 - mid) * k
+	o.hip.y += up
+	for i in 2: o.foot[i].y += up
+
+func name_of() -> String: return f.move.get("script", "") if f.move.get("script", "") != "" else f.key
+
+func rig_now(clock_: int, walk_: float) -> Motion.Rig:
+	clock = clock_
+	walk = walk_
+	var o := caught()
+	var p := want(clock_, walk_)
+	return o if o != null else body.of_pose(p)
+
+# The states that have captured motion; null for those that do not.
+func caught() -> Motion.Rig:
+	var S: Dictionary = body.fig.size
+	var k: float = clampf(f.t / float(maxi(1, f.lag)), 0.0, 1.0)
+	var o: Motion.Rig
+	if out_mode == "win":
+		if id == "brick": o = body.a_clip("fold", clock * 0.17, false, 0.75)
+		elif id == "pip": o = body.a_clip("dance", clock * 0.42, false, 0.8)
+		if o != null: Motion.stand_on(o, body.fig.ankle)
+		return o
+	if out_mode != "": return null
+	match f.state:
+		F.ATTACK, F.THROW:
+			var n := name_of()
+			return act_rig(n) if ACT[id].has(n) and f.move.len > 0 else null
+		F.WALK, F.DASH, F.RUN:
+			if id == "juno": return null
+			var run: bool = f.state != F.WALK
+			var clip: String = ("sprint" if id in ["kite", "wren", "sable", "pepper"] else "jog") if run else ("strut" if id in ["sable", "brick", "wren"] else "walk")
+			var c: Dictionary = Motion.head[clip]
+			var long: float = c.stride * (S.thigh + S.shin) * H * (1.25 if run else 1.0)
+			o = body.a_clip(clip, walk / long * (c.n - 1.0), false, 0.22)
+			var own: Motion.Rig = body.of_pose(stride(idle(), absf(f.v.x)))
+			# Arms and back after their own manner, the legs as they were captured.
+			var arms: float = {kite = 0.9, wren = 0.9, sable = 0.85, mako = 0.6, brick = 0.35, pip = 0.6}.get(id, 0.15) if run else ({sable = 0.8, mako = 0.6, brick = 0.4, pip = 0.4, kite = 0.4}.get(id, 0.1))
+			for i in 2:
+				o.hand[i] = Motion.around(o.hand[i], own.hand[i], arms); o.elbow[i] = (o.elbow[i] as Vector3).lerp(own.elbow[i], arms); o.curl[i] = lerpf(0.75, own.curl[i], arms); o.held[i] = 1.0 - arms
+			for i in range(1, 5): o.b[i] = Motion.turn(o.b[i], own.b[i], arms * 0.75)
+			if run:
+				o.hip.y -= {brick = 0.03, mako = 0.045, kite = 0.04}.get(id, 0.0)
+				for i in 2: o.foot[i] = (o.foot[i] as Vector3) + Vector3(0.02, 0, 0)
+			if f.state == F.DASH and f.t < 6:
+				var push: float = 1.0 - f.t / 6.0
+				for i in range(0, 4): o.b[i] = Quaternion(Vector3.BACK, -0.30 * push) * o.b[i]
+			return o
+		F.AIR:
+			if id in ["juno", "wren", "pip"] or f.fast: return null
+			var rise := clampf(f.v.y / 2.2, -1.0, 1.0)
+			if id in ["kite", "sable"]: o = body.a_clip("ninja", lerpf(20.0, 3.0, maxf(0.0, rise)) if rise > -0.1 else 20.0, false, 0.35)
+			else: o = body.a_clip("up", lerpf(13.0, 4.0, maxf(0.0, rise)) if rise > -0.1 else 13.0, false, 0.35)
+			if rise < -0.1: o.toward(body.of_pose(airborne()), smoothstep(0.1, 0.8, -rise) * 0.8)
+			afloat(o, 1.0)
+			return o
+		F.LAND:
+			if id == "juno": return null
+			o = body.a_clip("land", lerpf(1.0, 14.0, k), false, 0.38)
+			o.toward(body.of_pose(idle()), smoothstep(0.45, 1.0, k) * 0.8)
+			Motion.stand_on(o, body.fig.ankle)
+			return o
+		F.ROLL, F.TECH:
+			if f.dir.x == 0.0: return null
+			var on: bool = f.dir.x * f.face > 0.0
+			o = body.a_clip("roll", lerpf(2.0, 26.0, k) if on else lerpf(24.0, 9.0, k), false, 0.30)
+			o.toward(body.of_pose(idle()), smoothstep(0.8, 1.0, k) * 0.8)
+			return o
+		F.HURT:
+			if f.kb < 80.0: return null
+			o = body.a_clip("knock", 1.5 + minf(3.0, f.t * 0.12), false, 0.45)
+			afloat(o, 1.0)
+			return o
+		F.DOWN: return body.a_clip("kip", 0.0 + 1.5 * absf(sin(clock * 0.04)), false, 0.45)
+		F.GETUP:
+			if f.key == "attack" and f.t > 12: return null
+			o = body.a_clip("kip", lerpf(8.0, 44.0, k), false, 0.45)
+			o.toward(body.of_pose(idle()), smoothstep(0.7, 1.0, k) * 0.9)
+			return o
+		F.CLIMB:
+			if f.key in ["roll", "jump"]: return null
+			o = body.a_clip("climb", lerpf(2.0, 20.0, k), false, 0.35)
+			return o
+	return null
+
+# The limb that strikes is led to where the blow lands: in just before, out after.
+func aims() -> Dictionary:
+	if f.state != F.ATTACK or f.move.is_empty() or f.charging: return {}
+	var out := {}
+	for q in f.move.get("hits", []):
+		if q.limb in ["head", "body"]: continue
+		var k := smoothstep(q.a - 3.0, float(q.a), f.t) * (1.0 - smoothstep(q.b + 1.0, q.b + 7.0, f.t))
+		if k <= 0.0 or out.has(q.limb) and out[q.limb].k > k: continue
+		var at: Array = [place(q)]
+		if q.limb == "both":
+			for i in range(1, q.at.size()):
+				if absf(q.at[i][0] - q.at[0][0]) > 6.0: at.append(place(q, i)); break
+			if at.size() == 1 and at[0].x < 0.2 and at[0].y < 0.2: continue
+		out[q.limb] = {k = k, at = at}
 	return out
