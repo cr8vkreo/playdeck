@@ -1,6 +1,6 @@
 extends RefCounted
 # Keepsakes for the avatar: a piece from each game, opened by one of its
-# trophies. Seven to wear, seven that stand beside you. Built like the rest of the
+# trophies. Eight to wear, eight that stand beside you. Built like the rest of the
 # figure (persona.gd), so they need no files either.
 const PAPER := Color("f4f3ee")
 const GOLD := Color("ffc93f")
@@ -14,6 +14,7 @@ static func worn(p, which: int, k: float, belly: float, puff: float):
 		5: scarf(p, k, puff)
 		6: wreath(p, k, puff)
 		7: buttons(p, k, puff)
+		8: plates(p, k, puff)
 
 static func beside(p, which: int):
 	var at := Vector3(0.56, 0, 0.10)
@@ -25,6 +26,7 @@ static func beside(p, which: int):
 		5: pom(p, at + Vector3(0, 0, 0.04))
 		6: racer(p, at + Vector3(-0.06, 0, 0.10))
 		7: yarn(p, at + Vector3(0, 0, 0.04))
+		8: lantern(p, at + Vector3(0, 0, 0.02))
 
 static func block(p, at: Vector3, size: Vector3, ink: Color, kind := "gloss", turn := Basis.IDENTITY):
 	var m := BoxMesh.new()
@@ -328,3 +330,42 @@ static func yarn(p, c: Vector3):
 	var end := []
 	for i in 12: end.append(c + Vector3(0.10 + i * 0.020, 0.014, 0.12 + 0.045 * sin(i * 0.9)))
 	p.tube(end, 0.0125, pink, "cloth", 1.0, false)
+
+# Steel for the shoulders and the throat, with the edges of a keeper.
+static func plates(p, k: float, puff: float):
+	var steel := Color("a9b6c8")
+	var gold := Color("d9a944")
+	var loop := []
+	for i in 25:
+		var a := i * TAU / 24.0
+		loop.append(Vector3(sin(a) * (0.128 + puff * 0.5), 1.105 - 0.030 * cos(a), cos(a) * (0.122 + puff * 0.5)))
+	p.tube(loop, 0.036, steel.darkened(0.15), "metal", 1.0)
+	p.tube(loop.map(func (v): return v + Vector3(0, 0.030, 0)), 0.010, gold, "metal", 1.0)
+	for s in [-1.0, 1.0]:
+		for i in 3:
+			var turn := Basis(Vector3.BACK, s * (-0.35 - i * 0.40))
+			var o := Vector3((0.225 * k + puff + i * 0.034) * s, 1.030 - i * 0.040, -0.004)
+			var r := Vector3(0.106 - i * 0.008, 0.052, 0.122 - i * 0.010)
+			p.ball(o, r, steel.darkened(i * 0.10), "metal", turn)
+			var rim := []
+			for j in 21: rim.append(o + turn * Vector3(cos(j * TAU / 20.0) * r.x * 1.01, -0.004, sin(j * TAU / 20.0) * r.z * 1.01))
+			p.tube(rim, 0.0085, gold, "metal", 1.0)
+		p.tube([Vector3(0.115 * s, 1.075, 0.120 + puff), Vector3(0.060 * s, 1.000, 0.200 * k + puff), Vector3(0, 0.955, 0.232 * k + puff)], 0.013, Color("5a3a22"), "cloth", 0.6, false)
+	p.ball(Vector3(0, 0.950, 0.240 * k + puff), Vector3(0.034, 0.040, 0.014), gold, "metal")
+	p.ball(Vector3(0, 0.948, 0.252 * k + puff), Vector3(0.015, 0.020, 0.008), Color("ffb347"), "glow")
+
+# One of the lanterns that keep the night away.
+static func lantern(p, c: Vector3):
+	var iron := Color("23262f")
+	disc(p, c + Vector3(0, 0.030, 0), 0.115, 0.060, Color("5a6070"), "gloss", Basis.IDENTITY, 0.080)
+	p.tube([c + Vector3(0, 0.04, 0), c + Vector3(0, 0.56, 0)], 0.022, iron, "metal", 1.0, false)
+	for y in [0.10, 0.34, 0.54]: disc(p, c + Vector3(0, y, 0), 0.034, 0.018, Color("d9a944"), "metal")
+	disc(p, c + Vector3(0, 0.585, 0), 0.095, 0.024, iron, "metal", Basis.IDENTITY, 0.088)
+	p.ball(c + Vector3(0, 0.690, 0), Vector3(0.040, 0.062, 0.040), Color("ffcf70"), "glow")
+	p.ball(c + Vector3(0, 0.672, 0), Vector3(0.024, 0.036, 0.043), Color("fff4d0"), "glow")
+	for i in 6:
+		var a := i * TAU / 6.0
+		var w := Vector3(cos(a), 0, sin(a))
+		p.tube([c + w * 0.082 + Vector3(0, 0.590, 0), c + w * 0.094 + Vector3(0, 0.700, 0), c + w * 0.078 + Vector3(0, 0.800, 0)], 0.0075, iron, "metal", 1.0)
+	disc(p, c + Vector3(0, 0.840, 0), 0.112, 0.075, iron, "metal", Basis.IDENTITY, 0.028)
+	p.ball(c + Vector3(0, 0.890, 0), Vector3(0.018, 0.026, 0.018), Color("d9a944"), "metal")

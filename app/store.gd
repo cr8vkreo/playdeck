@@ -12,6 +12,7 @@ const SHELVES := [["games", "Games"], ["beta", "Beta"], ["mine", "My library"]]
 const PAGES := [["about", "About"], ["new", "What’s new"], ["keys", "Controls"], ["facts", "Details"]]
 const SIX := 6
 const PITCH := {
+	"vigil": "Light the lamp again. A drowned bell town, three weapons, breath that runs out and three great foes who punish every careless swing.",
 	"wheelies": "Kart racing through a toy box: eight little drivers and four worlds of felt, cardboard and string lights. Drift for a boost, throw yarn, bring friends.",
 	"redline": "Arcade racing with the gloves off. Slide through every bend, roll off the ramps, push your rivals into the wall and bring the road down on them, until the police decide they have seen enough.",
 	"scraps": "One to four friends in a world of felt and cardboard. Ten levels, a level maker with stickers and codes to give your levels away, and a board game with six small games in between.",
@@ -21,6 +22,7 @@ const PITCH := {
 	"clash": "Knock them off the stage. Eight original fighters, two stages, and all the movement a platform fighter should have.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
+	"vigil": [preload("shop/vigil_1.jpg"), preload("shop/vigil_2.jpg"), preload("shop/vigil_3.jpg")],
 	"wheelies": [preload("shop/wheelies_1.jpg"), preload("shop/wheelies_2.jpg"), preload("shop/wheelies_3.jpg")],
 	"redline": [preload("shop/redline_1.jpg"), preload("shop/redline_2.jpg"), preload("shop/redline_3.jpg")],
 	"scraps": [preload("shop/scraps_1.jpg"), preload("shop/scraps_2.jpg"), preload("shop/scraps_3.jpg")],
@@ -31,6 +33,7 @@ const SHOTS := {
 	"hoops": [preload("shop/hoops_1.jpg"), preload("shop/hoops_2.jpg"), preload("shop/hoops_3.jpg")]}
 # What came before the version the feed tells about. Later ones are kept as they pass.
 const PAST := {
+	"vigil": [["0.1.0", "First playable: the whole night, three weapons, three great foes and single fights."]],
 	"wheelies": [["0.1.0", "First playable: four tracks, eight drivers, ten items, cup, race and time trial."]],
 	"redline": [["0.1.0", "First playable: three roads, race, pursuit and time trial."]],
 	"scraps": [["0.1.0", "First playable: ten levels, the level maker and the party board."]],
@@ -318,7 +321,7 @@ func page():
 	var about: String = {games = "Everything you can install", beta = "Early versions to try. They keep their own saves, so nothing you have can break.", mine = "On this device"}[shelf]
 	var start := kinds()
 	if start < 900: about = {games = "Everything here", beta = "Early versions", mine = "On this device"}[shelf]
-	lib.label(45, 437, start - 55, 34, about, 18, lib.TEXT, true)
+	if start > 200: lib.label(45, 437, start - 55, 34, about, 18, lib.TEXT, true)
 	if list.is_empty():
 		lib.panel(45, 156, 1190, 268, lib.PANEL, 18)
 		lib.label(80, 190, 1100, 180, {games = "The store fills up as soon as this device is online.", beta = "Nothing to try right now. New betas show up here by themselves.", mine = "Nothing installed yet. Pick something under Games."}[shelf] if words == "" else "No game called “" + words + "”.", 22, lib.MUTED, false, true)
@@ -354,15 +357,23 @@ func kinds() -> int:
 	if list.size() < 2: return x
 	var all := [""] + list
 	all.reverse()
+	# A long row loses its air first, then the size of its words.
+	var size := 15
+	var air := 32
+	var wide := func (): return all.reduce(func (sum, k): return sum + lib.font.get_string_size(str(k).capitalize() if k != "" else "All", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + air + 8, 0.0)
+	while wide.call() > 1050 and size > 12:
+		if air > 20: air -= 4
+		else: size -= 1
+	if wide.call() > 1050: x = mini(1235, 45 + int(wide.call()))
 	for k in all:
 		var word: String = str(k).capitalize().replace("3d", "3D") if k != "" else "All"
-		var w := int(lib.font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 32
+		var w := int(lib.font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) + air
 		x -= w + 8
 		var b = lib.button(x, 437, w, 34, word, func ():
 			genre = k
 			turn = 0
 			lib.refresh(), genre == k)
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", size)
 	return x
 
 func card(e: Dictionary, x: int, y: int):

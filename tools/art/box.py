@@ -234,6 +234,27 @@ def wheelies():
     im = title(im, 'WHEELIES', 'lilita-one', 400, W / 2, 1330, body=[(0, 'f0ffff'), (.3, '7af0ff'), (.48, '1a9ae8'), (.52, '0a2a8a'), (.75, '2a7af0'), (1, 'a0f4ff')], rimc='ffffff', edge=(('1a0a4a', 30), ('ffc02a', 15)), side='0c1a6a', arc=60, bevel=20, shine=.5)
     print_(maker(im), 'wheelies', con=1.10, vig=.3)
 
+def vigil():
+    v = yy / H + (cloud(420, 6, 17, 1.7) - .5) * .30; im = ramp([(0, '04070f'), (.22, '0c1a34'), (.42, '27456e'), (.52, '6a86a8'), (.62, '16243c'), (1, '04060c')], v)
+    im += (halo(300, 330, 300) * .35)[..., None] * hx('a8c8f0'); im = mix(im, np.broadcast_to(hx('dfeaf6'), im.shape), ss(92, 87, np.hypot(xx - 300, yy - 300)) * (.80 + .3 * (cloud(60, 4, 6) - .5)))
+    tx, ty = 1010, 214; w = 62 + (yy - ty) * .070; t = ss(1, -1, np.abs(xx - tx) - w) * ss(ty, ty + 2, yy) * ss(1200, 900, yy)    # the lighthouse, and what it throws out
+    for a0, k in ((np.arctan2(330, -1010), 1.0), (np.arctan2(-90, 500), .8)): a = np.angle(np.exp(1j * (np.arctan2(yy - ty + 30, xx - tx) - a0))); im += (np.exp(-(a / .085) ** 2) * np.exp(-np.hypot(xx - tx, yy - ty) / 1300) * k * (.65 + .7 * cloud(170, 5, 9)))[..., None] * hx('ffd48a')
+    im = mix(im, ramp([(0, '0a1424'), (.45, '2c466a'), (1, '060a14')], np.clip((xx - tx + w) / (2 * w), 0, 1)) * (.7 + .5 * cloud(40, 4, 3, .4))[..., None], t)
+    L = Image.new('L', (W, H)); d = ImageDraw.Draw(L); g = np.random.default_rng(12); d.rectangle([tx - 84, ty - 6, tx + 84, ty + 14], 255); d.polygon([(tx - 58, ty - 78), (tx, ty - 150), (tx + 58, ty - 78)], 255); d.rectangle([tx - 3, ty - 190, tx + 3, ty - 120], 255)
+    for q in (-46, -16, 16, 46): d.rectangle([tx + q - 3, ty - 80, tx + q + 3, ty], 255)
+    x = -20
+    while x < W:                                                                # the town that went under
+        b = g.uniform(70, 170); h = g.uniform(690, 860); d.rectangle([x, h, x + b, H], 255); d.polygon([(x - 8, h), (x + b / 2, h - g.uniform(60, 240)), (x + b + 8, h)], 255); x += b * .8
+    m = blur(np.asarray(L).astype(np.float32) / 255, 1.5); im = mix(im, np.broadcast_to(hx('070d1a'), im.shape), m * ss(1300, 700, yy) * .94)
+    im = flare(im, tx, ty - 38, 'ffd890', 1.0, 380)
+    im = ghost(im, load('vg_1', h=1500), 690, 700, [(0, '03050b'), (.35, '1c3354'), (.7, '5a86b8'), (1, 'e0f0ff')], .80, (820, 1240))
+    k = load('vg_1', h=1500); c, a = place(k, 690, 700); hot = np.clip((c[..., 0] - c[..., 2] * 1.6 - .30) * 2.2, 0, 1) * a; im += (hot * 1.1 + blur(hot, 16) * 1.5 + blur(hot, 60) * 1.4)[..., None] * hx('ff7a22')
+    fog = ss(.42, .80, cloud(300, 6, 23, 2.4)) * ss(620, 1000, yy); im = mix(im, np.broadcast_to(hx('3c5a80'), im.shape), fog * .55)
+    im = stand(im, load('vg_0', h=1120), 700, 830, 'ffc070', '8ac0ff', (-1, -.5), 8, 1.0, .85, curve=.72, foot=(1050, 1390, '20304a'))
+    im = sparks(im, 150, 'ffb050', 6, (4, 34), way=-1.4, area=(0, 380, W, 1330)); im = floor_dark(im, 1080, 1360, '04060c', .94)
+    im = title(im, 'Vigil', 'grenze', 640, W / 2, 1380, body=[(0, 'fff4d0'), (.28, 'f0bc62'), (.48, 'a8661c'), (.52, '3a1c08'), (.72, '9a5a1c'), (1, 'ffdc90')], rimc='fff0c8', edge=(('05070e', 24),), side='2a1406', bevel=10, glow=('ff8a2a', .45), shine=.7)
+    print_(maker(im), 'vigil', (1.02, 1, 1.02), 1.14)
+
 def ropes(im, y, cols, tilt=0.0):
     for i, c in enumerate(cols):
         e = y + i * 150 + tilt * (xx - W / 2) * (1 - i * .6); d = np.abs(yy - e) / 17; m = np.clip((1 - d) * 9, 0, 1); im = im * (1 - .4 * np.exp(-np.clip(np.abs(yy - e - 22) / 30, 0, 9)))[..., None]; im = mix(im, hx(c) * (np.sqrt(np.clip(1 - d * d, 0, 1)) * .95 + .12)[..., None] + (np.exp(-((yy - e + 7) / 4) ** 2) * .5)[..., None], m)
@@ -264,5 +285,5 @@ def ring_two():
     im = title(im, 'RINGSIDE', 'b900i', 420, W / 2, 1360, rimc='bff0ff', edge=(('070214', 26), ('2a5ae0', 13)), side='0c1640', turn=.06, bevel=12, glow=('3a7aff', .5))
     im = words(im, 'AFTER DARK', 'disp', 92, 470, 1620, 'ffd0f0', 14, '070214'); print_(maker(im), 'two', con=1.15)
 
-ALL = dict(one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, wheelies=wheelies, redline=redline)
+ALL = dict(vigil=vigil, one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, wheelies=wheelies, redline=redline)
 for k in (sys.argv[4:] or ALL): ALL[k]()

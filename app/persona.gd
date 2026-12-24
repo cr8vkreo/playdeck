@@ -37,8 +37,8 @@ const ROWS := [
 	["BUILD", 5, ["Regular", "Slim", "Broad", "Big"]],
 	["POSE", 5, ["Easy", "Wave", "Guard up", "Arms crossed", "Peace", "Flex", "Hands on hips", "Champion"]],
 	["BACKGROUND", 5, "back"],
-	["TO WEAR", 6, ["None", "Title belt", "Champion’s cape", "Cut-down net", "Range vest", "Patchwork scarf", "Winner’s wreath", "Button string"]],
-	["TO STAND BESIDE YOU", 6, ["None", "Ring bell", "Battle flag", "Street ball", "Target", "Little Pom", "Little racer", "Yarn ball"]]]
+	["TO WEAR", 6, ["None", "Title belt", "Champion’s cape", "Cut-down net", "Range vest", "Patchwork scarf", "Winner’s wreath", "Button string", "Keeper’s plates"]],
+	["TO STAND BESIDE YOU", 6, ["None", "Ring bell", "Battle flag", "Street ball", "Target", "Little Pom", "Little racer", "Yarn ball", "Night lantern"]]]
 const PAGES := ["Face", "Hair", "Tops", "Bottoms", "Extras", "Style", "Keepsakes"]
 # The trophy that opens a keepsake: which game, which one, how to win it.
 const KEEPS := {
@@ -49,7 +49,8 @@ const KEEPS := {
 		4: ["recoil", "elite", "Run the course in under 31 seconds"],
 		5: ["scraps", "every_world", "Finish every level of the story"],
 		6: ["redline", "every_track", "Win on all three tracks"],
-		7: ["wheelies", "all_won", "Win on all four tracks"]},
+		7: ["wheelies", "all_won", "Win on all four tracks"],
+		8: ["vigil", "dawn", "Bring the lamp back"]},
 	BESIDE: {
 		1: ["ringside", "first_win", "Win a fight"],
 		2: ["clash", "first_win", "Win a match"],
@@ -57,7 +58,8 @@ const KEEPS := {
 		4: ["recoil", "course", "Finish the course"],
 		5: ["scraps", "first_level", "Finish a level"],
 		6: ["redline", "first_win", "Win a race"],
-		7: ["wheelies", "first_win", "Win a race"]}}
+		7: ["wheelies", "first_win", "Win a race"],
+		8: ["vigil", "bellward", "Beat the Bellward"]}}
 # The trophy level that opens a choice.
 const LEVELS := {HAT: {8: 4, 9: 6}, GLASSES: {4: 2}, EXTRA: {5: 5, 6: 3}, POSE: {7: 3}}
 const FIRST := [4, 0, 1, 1, 0, 0, 3, 0, 0, 0, 4, 0, 1, 11, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0]
