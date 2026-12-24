@@ -1,0 +1,22 @@
+extends Camera3D
+# The eye behind the car. It looks where you travel, not where the nose points, so a slide shows the side of the car.
+var yaw := 0.0; var high := 0.0; var wide := 64.0; var push := 0.0; var shake := 0.0; var time := 0.0; var tilt := 0.0; var fresh := true; var around := 0.0; var pick := 1.0; var side_ := 0.0
+func reset() -> void: fresh = true
+func kick(a: float) -> void: shake = minf(1.6, shake + a)
+func behind(road: RefCounted, c: RefCounted, dt: float, view: int, back_: bool, low := false) -> void:
+	time += dt; var t: Transform3D = c.where(); var f: Basis = road.frame(c.s); var on: Vector3 = road.vec(road.T, c.s + 5.0 + c.v * 0.16); var trav: Vector3 = f * Basis(Vector3.UP, -c.psi) * Vector3(0, 0, 1); var dir := (on * 0.52 + trav * 0.48).normalized(); var want := atan2(dir.x, dir.z); var fast := clampf(c.v / 90.0, 0.0, 1.15)
+	if fresh: yaw = want; high = t.origin.y; push = 0.0; tilt = 0.0; side_ = 0.0
+	yaw += wrapf(want - yaw, -PI, PI) * (1.0 - exp(-dt * 8.0)); high = lerpf(high, t.origin.y, 1.0 - exp(-dt * (22.0 if t.origin.y > high else 12.0))); high = clampf(high, t.origin.y - 1.2, t.origin.y + 1.6); var burn := 1.0 if c.burn == 2 else 0.55 if c.burn == 1 else 0.0; push = lerpf(push, burn, 1.0 - exp(-dt * 5.0)); shake = maxf(0.0, shake - dt * 2.2); side_ = lerpf(side_, c.slip * 0.9 + c.x * 0.18, 1.0 - exp(-dt * 4.0))
+	var h := Vector3(sin(yaw), 0, cos(yaw)); var slope := clampf(dir.y, -0.25, 0.25); var amp := (maxf(0.0, fast - 0.62) * 0.030 + push * 0.028) * (0.4 if low else 1.0) + shake * shake * 0.16; var j := Vector3(sin(time * 71.0) + sin(time * 43.7), sin(time * 83.0) + sin(time * 57.3), 0) * 0.5 * amp
+	if view == 2:
+		var b := t.basis; var look := b.z if not back_ else -b.z; global_position = t * Vector3(0, 1.05 + c.body.y, 0.35 if not back_ else -0.6) + b * j * 0.5; look_at(global_position + look, b.y.lerp(Vector3.UP, 0.4).normalized()); fov = lerpf(fov, 74.0 + 10.0 * fast + 9.0 * push, 1.0 - exp(-dt * 7.0)); near = 0.3; fresh = false; return
+	near = 0.1; var gap: float = [5.9, 4.7][view]; var up_: float = [1.95, 1.55][view]; gap += push * 0.75 - fast * 0.45 + (0.8 if c.air else 0.0); if back_: h = -h; slope = -slope
+	var p := Vector3(t.origin.x, high, t.origin.z); var r := Vector3(h.z, 0, -h.x); global_position = p - h * gap + Vector3.UP * (up_ - slope * gap * 0.9 + push * -0.12) + r * side_ * 0.5 * (1.0 if not back_ else -1.0); var floor_: float = road.at(c.s - gap * (1.0 if not back_ else -1.0), clampf(c.d, -road.half, road.half)).y + 0.7; global_position.y = maxf(global_position.y, floor_); global_position += r * j.x + Vector3.UP * j.y
+	tilt = lerpf(tilt, clampf(road.num(road.bank, c.s) * 0.45 - c.x * 0.022 - c.drifting * 0.022, -0.13, 0.13), 1.0 - exp(-dt * 5.0)); look_at(p + h * 7.0 + Vector3.UP * (0.95 + slope * 5.0), Vector3.UP.rotated(h, tilt * (1.0 if not back_ else -1.0))); var w := 58.0 + 15.0 * fast + 13.0 * push; wide = w if fresh else lerpf(wide, w, 1.0 - exp(-dt * 6.0)); fov = wide; fresh = false
+# Round something that is falling to pieces.
+func wreck(road: RefCounted, c: RefCounted, dt: float, first: bool) -> void:
+	time += dt; if first: around = atan2(road.vec(road.T, c.s).x, road.vec(road.T, c.s).z) + PI + randf_range(0.5, 1.0) * signf(c.d + 0.01) * -1.0; pick = randf_range(1.0, 1.9); high = c.where().origin.y
+	around += dt * 0.35; var p: Vector3 = c.where().origin; high = lerpf(high, p.y, 1.0 - exp(-dt * 6.0)); var here: Vector2 = c.near_(p); var o := Vector3(sin(around), 0, cos(around)) * 7.0; var q := p + o; var at: Vector2 = c.near_(q); if absf(at.y) > road.half - 0.5: q -= road.vec(road.R, at.x) * (at.y - signf(at.y) * (road.half - 0.5))
+	q.y = maxf(high + pick, road.at(here.x, 0).y + 0.8); global_position = q; near = 0.1; shake = maxf(0.0, shake - dt * 2.0); fov = 52.0; look_at(p + Vector3(sin(time * 60.0), cos(time * 49.0), 0) * 0.10 * shake + Vector3.UP * 0.4); fresh = true
+# Before the start: from beside the front wheel round to behind.
+func intro(road: RefCounted, c: RefCounted, u: float) -> void: var e := smoothstep(0.0, 1.0, u); var a := lerpf(0.55, PI, e); var t: Transform3D = c.where(); var b := road.frame(c.s) as Basis; var o := b * Vector3(-sin(a) * lerpf(3.6, 5.9, e), lerpf(0.55, 1.95, e), cos(a) * lerpf(4.4, 5.9, e)); global_position = t.origin + o; near = 0.1; look_at(t.origin + b * Vector3(0, 0.6 + 0.35 * e, 7.0 * smoothstep(0.55, 1.0, e))); fov = lerpf(42.0, 58.0, e); fresh = true
