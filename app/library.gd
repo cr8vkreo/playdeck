@@ -5,6 +5,9 @@ const Keep = preload("keep.gd")
 const Look = preload("look.gd")
 const Picture = preload("picture.gd")
 const Trophies = preload("trophies.gd")
+const KEEPS = preload("keeps.png")
+const CLOSET = preload("closet.png")
+const Wardrobe = preload("wardrobe.gd")
 const Persona = preload("persona.gd")
 const Booth = preload("booth.gd")
 const TEXT = Color("f3f6fa")
@@ -165,6 +168,7 @@ func _ready():
 	wifi.setup(vault)
 	trophies.setup(vault)
 	friends.trophies = trophies.told
+	trophies.out_now = func (game_): return releases.shelf.has(game_)
 	friends.card = profile.card
 	Look.setup(wifi.config)
 	emblem.paint()
@@ -1602,16 +1606,16 @@ func persona_editor():
 	label(46, 158, 780, 42, "This is you, on your profile, in parties and on your friends’ screens.", 18, MUTED)
 	panel(45, 262, 790, 496, PANEL, 14)
 	for i in Persona.PAGES.size():
-		var b = button(45 + i * 138, 208, 130, 44, Persona.PAGES[i], func ():
+		var b = button(45 + i * 114, 208, 106, 44, Persona.PAGES[i], func ():
 			persona_page = i
-			held_spot = Vector2(45 + i * 138, 208)
+			held_spot = Vector2(45 + i * 114, 208)
 			refresh(), i == persona_page)
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", 15)
 		if i == persona_page: focus_target = b
 	var lvl = trophy_level()
 	var y = 274
 	for row in Persona.ROWS.size():
-		if Persona.ROWS[row][1] != persona_page: continue
+		if Persona.ROWS[row][1] != persona_page or persona_page == 6: continue
 		badge(66, y, Persona.ROWS[row][0])
 		y += 25
 		var x = 64
@@ -1636,6 +1640,11 @@ func persona_editor():
 					on.draw_arc(Vector2(18, 18), 13, 0, TAU, 28, Color(1, 1, 1, 0.45), 1.2, true), 18)
 				x += 41
 			y += 44
+	match persona_page:
+		2: closet([["tops", 274]], 8, 92, 82)
+		3: closet([["legs", 274], ["shoes", 498]], 10, 73, 84)
+		4: closet([["hats", 274], ["eyewear", 532], ["extra", 632]], 10, 73, 73)
+		6: keepsakes_grid()
 	# The figure itself. It breathes, and turns with the right stick or a drag.
 	panel(855, 94, 380, 590, PANEL, 14)
 	var two = Look.swatch(persona_look[Persona.BACK])
@@ -1659,14 +1668,14 @@ func persona_editor():
 	persona_live.rotation.y = persona_turn
 	ui.add_child(room)
 	Booth.aim(cam, true)
-	cam.fov = 27 if persona_page in [3, 4] else 24
+	cam.fov = 27 if persona_page in [3, 5, 6] else 24
 	if persona_page < 2: cam.look_at_from_position(Vector3(0, 1.62, 4.5), Vector3(0, 1.40, 0))
 	var glass = image_at(room.get_texture(), 863, 102, 364, 574)
 	glass.mouse_filter = MOUSE_FILTER_STOP
 	glass.gui_input.connect(func (e):
 		if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: persona_turn += e.relative.x * 0.012)
 	button(855, 700, 184, 54, "Surprise me", hold_spot.bind(855, 700, func ():
-		persona_look = Persona.shuffled(trophy_level())
+		persona_look = Persona.shuffled(trophy_level(), trophies.has)
 		persona_touched = true))
 	button(1051, 700, 184, 54, "Done", func ():
 		persona_touched = true
@@ -1678,8 +1687,81 @@ func on_gradient(on, r, a, b):
 	on.draw_circle(Vector2.ZERO, 118, Color(0, 0, 0, 0.22), true, -1.0, true)
 	on.draw_set_transform(Vector2.ZERO)
 
+# Finished clothes, all in view. Press one to put it on.
+func closet(racks, across, w, h):
+	var word = []
+	for q in racks:
+		var rack = q[0]
+		badge(66, q[1], Wardrobe.RACKS[rack][0])
+		for i in Wardrobe.pieces(rack).size():
+			var need = Wardrobe.level(rack, i)
+			var open = need <= trophy_level()
+			var x = 62 + (i % across) * (w + 4)
+			var y = q[1] + 25 + int(i / across) * (h + 4)
+			var at = Wardrobe.picture(rack, i)
+			var side = h - 6
+			var b = pick_button(x, y, w, h, Wardrobe.wearing(persona_look, rack, i), dress.bind(rack, i, Vector2(x, y)), func (on):
+				on.draw_style_box(box(Color(0.80, 0.88, 1.0, 0.30 if open else 0.10), 12), Rect2(Vector2.ZERO, on.size))
+				if Wardrobe.pieces(rack)[i][0] == "Nothing":
+					on.draw_arc(on.size / 2, 15, 0, TAU, 40, MUTED, 2.5, true)
+					on.draw_line(on.size / 2 + Vector2(-10.5, 10.5), on.size / 2 + Vector2(10.5, -10.5), MUTED, 2.5, true)
+				else: on.draw_texture_rect_region(CLOSET, Rect2((w - side) / 2.0, 3 if open else 0, side, side), at, Color.WHITE if open else Color(0, 0, 0, 0.45))
+				if not open: on.draw_string(font, Vector2(0, h - 6), "Level %d" % need, HORIZONTAL_ALIGNMENT_CENTER, w, 12, TEXT))
+			var tell = func (): word[0].text = Wardrobe.pieces(rack)[i][0] + ("" if open else "   ·   opens at trophy level %d" % need)
+			b.focus_entered.connect(tell)
+			b.mouse_entered.connect(tell)
+	word.append(label(66, 726, 740, 28, "", 16, TEXT, true))
+
+func dress(rack, i, at):
+	if Wardrobe.level(rack, i) > trophy_level(): return
+	Wardrobe.put_on(persona_look, rack, i)
+	persona_touched = true
+	hold_spot(at.x, at.y, func (): pass)
+
+# A piece from every game, opened by its trophies.
+func keepsakes_grid():
+	var words = [null, null]
+	for part in 2:
+		var row = [Persona.WORN, Persona.BESIDE][part]
+		var top = 274 + part * 222
+		badge(66, top, Persona.ROWS[row][0])
+		for v in Persona.many(row):
+			var keep = Persona.keep(row, v)
+			var ours = keep.is_empty() or trophies.has(keep[0], keep[1])
+			var x = 62 + v * 109
+			var y = top + 25
+			var b = pick_button(x, y, 103, 184, persona_look[row] == v, wear.bind(row, v, Vector2(x, y)), func (on):
+				on.draw_style_box(box(Color(1, 1, 1, 0.10 if ours else 0.04), 12), Rect2(Vector2.ZERO, on.size))
+				if v: on.draw_texture_rect_region(KEEPS, Rect2(5, 8, 93, 93), Rect2((v - 1) * 144, part * 144, 144, 144), Color.WHITE if ours else Color(0, 0, 0, 0.45))
+				else:
+					on.draw_arc(Vector2(51, 54), 20, 0, TAU, 40, MUTED, 2.5, true)
+					on.draw_line(Vector2(37, 68), Vector2(65, 40), MUTED, 2.5, true))
+			label(x + 2, y + 97, 99, 46, Persona.ROWS[row][2][v], 14, TEXT if ours else Color(TEXT, 0.7), true, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			if v:
+				if not ours: cup_at(x + 51, y + 150, 8, "gold", false)
+				label(x + 2, y + 158, 99, 20, game_title(keep[0]).trim_prefix("CR8V "), 12, MINT if ours else MUTED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var tell = func ():
+				words[0].text = Persona.ROWS[row][2][v] if v else "Nothing"
+				words[1].text = "" if v == 0 else ("Yours from " if ours else keep[2] + " in ") + game_title(keep[0])
+			b.focus_entered.connect(tell)
+			b.mouse_entered.connect(tell)
+	words[0] = label(66, 720, 220, 30, "", 17, TEXT, true)
+	words[1] = label(290, 720, 540, 30, "Win trophies in the games to open these.", 16, MUTED)
+
+# What a game is called, also when it is not installed.
+func game_title(base) -> String:
+	if trophies.copy_of(base) != "": return studio.title_of(vault.installed[trophies.copy_of(base)])
+	if releases.shelf.has(base): return releases.shelf[base].title
+	for d in studio.betas.values():
+		if d.base == base: return studio.title_of(d)
+	return trophies.title_of(base)
+
 func wear(row, v, at):
 	if Persona.opens(row, v) > trophy_level(): return
+	var keep = Persona.keep(row, v)
+	if not keep.is_empty() and not trophies.has(keep[0], keep[1]):
+		chat.toast(Persona.ROWS[row][2][v], keep[2] + " in " + game_title(keep[0]))
+		return
 	persona_look[row] = v
 	persona_touched = true
 	hold_spot(at.x, at.y, func (): pass)
@@ -1700,7 +1782,7 @@ func trophies_won(ids):
 	var fresh = trophies.take(selected, ids)
 	if fresh.is_empty(): return
 	cheer.loud = not muted()
-	cheer.bring(fresh)
+	cheer.bring(fresh, trophies.base_of(selected))
 	friends.share_trophies()
 
 func trophies_by(who) -> Dictionary:
@@ -1783,7 +1865,7 @@ func trophies_page():
 	for g in all.slice(0, 4):
 		var n = 0
 		for t in trophies.list_of(g): n += int(t.id in whose.get(g, []))
-		var b = button(x, 348, 206, 46, "%s   %d / %d" % [vault.installed[g].title, n, trophies.list_of(g).size()], func ():
+		var b = button(x, 348, 206, 46, "%s   %d / %d" % [game_title(g), n, trophies.list_of(g).size()], func ():
 			trophy_game = g
 			trophy_page_at = 0
 			refresh(), g == trophy_game)
@@ -1806,7 +1888,8 @@ func trophies_page():
 		cup_at(at.x + 31, at.y + 35, 20, t.tier, got)
 		label(at.x + 62, at.y + 5, 220, 24, t.name, 16, TEXT if got else Color(TEXT, 0.72), true)
 		label(at.x + 62, at.y + 26, 222, 20, t.how, 12, MUTED)
-		if t.gives != "": label(at.x + 62, at.y + 44, 222, 20, ("Unlocked: " if got else "Unlocks: ") + t.gives, 12, MINT if got else Color(MINT, 0.75), true)
+		var brings = Trophies.brings(trophy_game, t)
+		if brings != "": label(at.x + 62, at.y + 44, 222, 20, ("Unlocked: " if got else "Unlocks: ") + brings, 12, MINT if got else Color(MINT, 0.75), true)
 	if pages > 1: button(1085, 712, 150, 42, "More  %d / %d" % [trophy_page_at + 1, pages], hold_spot.bind(1085, 712, func ():
 		trophy_page_at = (trophy_page_at + 1) % pages
 		refresh())).add_theme_font_size_override("font_size", 16)

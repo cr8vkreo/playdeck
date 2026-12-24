@@ -5,12 +5,14 @@ extends Node3D
 # shorter than ROWS counts as the first choice for what is missing.
 #
 # It stands on y = 0, looks along +Z and is about two units tall.
+const Keepsakes = preload("keepsakes.gd")
 const SKINS := ["ffdcc2", "f4c39f", "e2a579", "cd8a5c", "b57549", "9a5d37", "7d4729", "5f341d", "482615", "351b10", "8fd0ff", "9be59a", "c9a2ff"]
 const HAIRS := ["15121a", "2b1a14", "4b2c1a", "7d4a28", "b47a3c", "e2bd6d", "f3e6bd", "a33a1d", "e0662b", "9b9ba6", "f4f4f4", "2f6bff", "1fc4a8", "9a4bea", "ff5fa8", "e23636"]
 const COLORS := ["f4f3ee", "17181f", "4b5160", "9aa3b2", "d92f36", "ff7a2f", "ffc53a", "9bd93c", "1fa35a", "17bfa8", "35b6ff", "2360e8", "3a2c9c", "8d45e0", "f05aa6", "ffb1cf", "8a5a38", "d9bd8f"]
 const EYES := ["17120f", "5b3718", "3f6b3a", "2f72b8", "7f8b99", "b8761f"]
-enum {SKIN, HEAD, EYE, EYE_INK, BROW, MOUTH, HAIR, HAIR_INK, BEARD, HAT, HAT_INK, GLASSES, TOP, TOP_INK, TRIM, LEGS, LEGS_INK, SHOES, SHOES_INK, EXTRA, BODY, POSE, BACK}
-# [name, page, choices]
+enum {SKIN, HEAD, EYE, EYE_INK, BROW, MOUTH, HAIR, HAIR_INK, BEARD, HAT, HAT_INK, GLASSES, TOP, TOP_INK, TRIM, LEGS, LEGS_INK, SHOES, SHOES_INK, EXTRA, BODY, POSE, BACK, WORN, BESIDE}
+# [name, page, choices]. What is worn is on page 9: the closet (wardrobe.gd)
+# offers whole pieces instead.
 const ROWS := [
 	["SKIN", 0, "skin"],
 	["HEAD", 0, ["Round", "Square", "Long", "Heart"]],
@@ -21,24 +23,42 @@ const ROWS := [
 	["HAIR", 1, ["None", "Buzz", "Waves", "Short afro", "Big afro", "Curls", "High top", "Cornrows", "Locs", "Long braids", "Bun", "Ponytail", "Long", "Bob", "Mohawk", "Spikes", "Swept", "Two puffs"]],
 	["HAIR COLOUR", 1, "hair"],
 	["BEARD", 1, ["None", "Stubble", "Moustache", "Goatee", "Full", "Long"]],
-	["HEADWEAR", 2, ["None", "Cap", "Cap backwards", "Beanie", "Bucket hat", "Headphones", "Headband", "Durag", "Crown", "Halo"]],
-	["HEADWEAR COLOUR", 2, "color"],
-	["EYEWEAR", 2, ["None", "Shades", "Round glasses", "Visor", "Star shades"]],
-	["TOP", 3, ["Tee", "Hoodie", "Varsity jacket", "Tank", "Suit", "Boxing robe", "Puffer"]],
-	["TOP COLOUR", 3, "color"],
-	["SECOND COLOUR", 3, "color"],
-	["BOTTOMS", 3, ["Joggers", "Jeans", "Shorts", "Skirt"]],
-	["BOTTOMS COLOUR", 3, "color"],
-	["SHOES", 3, ["Low tops", "High tops", "Boots", "Slides"]],
-	["SHOES COLOUR", 3, "color"],
-	["EXTRA", 2, ["None", "Gold chain", "Boxing gloves", "Controller", "Backpack", "Diamond chain", "Gold gloves"]],
-	["BUILD", 4, ["Regular", "Slim", "Broad", "Big"]],
-	["POSE", 4, ["Easy", "Wave", "Guard up", "Arms crossed", "Peace", "Flex", "Hands on hips", "Champion"]],
-	["BACKGROUND", 4, "back"]]
-const PAGES := ["Face", "Hair", "Extras", "Clothes", "Style"]
+	["HEADWEAR", 9, ["None", "Cap", "Cap backwards", "Beanie", "Bucket hat", "Headphones", "Headband", "Durag", "Crown", "Halo", "Star cap", "Cowboy hat"]],
+	["HEADWEAR COLOUR", 9, "color"],
+	["EYEWEAR", 9, ["None", "Shades", "Round glasses", "Visor", "Star shades", "Aviators", "Clear frames"]],
+	["TOP", 9, ["Tee", "Hoodie", "Varsity jacket", "Tank", "Suit", "Boxing robe", "Puffer", "Striped tee", "Jersey", "Track jacket", "Flannel", "Denim jacket", "Leather jacket", "Turtleneck", "Island shirt"]],
+	["TOP COLOUR", 9, "color"],
+	["SECOND COLOUR", 9, "color"],
+	["BOTTOMS", 9, ["Joggers", "Jeans", "Shorts", "Skirt", "Cargos", "Track pants", "Ball shorts"]],
+	["BOTTOMS COLOUR", 9, "color"],
+	["SHOES", 9, ["Low tops", "High tops", "Boots", "Slides", "Runners", "Dress shoes"]],
+	["SHOES COLOUR", 9, "color"],
+	["EXTRA", 9, ["None", "Gold chain", "Boxing gloves", "Controller", "Backpack", "Diamond chain", "Gold gloves"]],
+	["BUILD", 5, ["Regular", "Slim", "Broad", "Big"]],
+	["POSE", 5, ["Easy", "Wave", "Guard up", "Arms crossed", "Peace", "Flex", "Hands on hips", "Champion"]],
+	["BACKGROUND", 5, "back"],
+	["TO WEAR", 6, ["None", "Title belt", "Champion’s cape", "Cut-down net", "Range vest", "Patchwork scarf", "Winner’s wreath"]],
+	["TO STAND BESIDE YOU", 6, ["None", "Ring bell", "Battle flag", "Street ball", "Target", "Little Pom", "Little racer"]]]
+const PAGES := ["Face", "Hair", "Tops", "Bottoms", "Extras", "Style", "Keepsakes"]
+# The trophy that opens a keepsake: which game, which one, how to win it.
+const KEEPS := {
+	WORN: {
+		1: ["ringside", "city", "Win all six fights of Last Bell"],
+		2: ["clash", "top_level", "Beat a level 9 opponent"],
+		3: ["hoops", "legend", "Beat the hardest crew"],
+		4: ["recoil", "elite", "Run the course in under 31 seconds"],
+		5: ["scraps", "every_world", "Finish every level of the story"],
+		6: ["redline", "every_track", "Win on all three tracks"]},
+	BESIDE: {
+		1: ["ringside", "first_win", "Win a fight"],
+		2: ["clash", "first_win", "Win a match"],
+		3: ["hoops", "first_win", "Win a game"],
+		4: ["recoil", "course", "Finish the course"],
+		5: ["scraps", "first_level", "Finish a level"],
+		6: ["redline", "first_win", "Win a race"]}}
 # The trophy level that opens a choice.
 const LEVELS := {HAT: {8: 4, 9: 6}, GLASSES: {4: 2}, EXTRA: {5: 5, 6: 3}, POSE: {7: 3}}
-const FIRST := [4, 0, 1, 1, 0, 0, 3, 0, 0, 0, 4, 0, 1, 11, 0, 0, 1, 1, 0, 0, 0, 0, 0]
+const FIRST := [4, 0, 1, 1, 0, 0, 3, 0, 0, 0, 4, 0, 1, 11, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0]
 const SIGNS := "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 static func many(row: int) -> int:
@@ -57,7 +77,10 @@ static func swatch(row: int, v: int):
 
 static func word(look: Array) -> String:
 	var s := "me:"
-	for v in look: s += SIGNS[v]
+	# Without keepsakes it stays the short word that older copies know too.
+	var end := look.size()
+	while end > WORN and look[end - 1] == 0: end -= 1
+	for i in end: s += SIGNS[look[i]]
 	return s
 
 # The rows of a word, or nothing when anything about it is off.
@@ -71,18 +94,26 @@ static func read(from) -> Array:
 	return out
 
 static func opens(row: int, v: int) -> int: return LEVELS.get(row, {}).get(v, 0)
+static func keep(row: int, v: int) -> Array: return KEEPS.get(row, {}).get(v, [])
 
-static func shuffled(level: int) -> Array:
+# What a trophy opens for the avatar, by name.
+static func gift(game: String, id: String) -> String:
+	for row in KEEPS:
+		for v in KEEPS[row]:
+			if KEEPS[row][v][0] == game and KEEPS[row][v][1] == id: return ROWS[row][2][v]
+	return ""
+
+# `has` says whether a keepsake is ours: it gets the game and the trophy.
+static func shuffled(level: int, has := func (_game, _id): return false) -> Array:
 	var out := []
 	for i in ROWS.size():
 		var v := randi() % many(i)
-		while opens(i, v) > level: v = randi() % many(i)
+		while opens(i, v) > level or not keep(i, v).is_empty() and not has.call(keep(i, v)[0], keep(i, v)[1]): v = randi() % many(i)
 		out.append(v)
 	if randf() < 0.85: out[SKIN] = randi() % 10
 	if randf() < 0.7: out[HAIR_INK] = randi() % 6
-	if randf() < 0.5: out[HAT] = 0
-	if randf() < 0.6: out[GLASSES] = 0
 	if randf() < 0.6: out[BEARD] = 0
+	load("res://wardrobe.gd").any(out, level)
 	return out
 
 # ---- Shapes ----------------------------------------------------------------
@@ -277,13 +308,22 @@ func body():
 	var flesh := ink(SKIN)
 	var top := ink(TOP_INK)
 	var trim := ink(TRIM)
-	var low := ink(LEGS_INK)
 	var kind: int = look[TOP]
 	var k: float = [1.0, 0.88, 1.12, 1.16][look[BODY]]        # shoulders
 	var belly: float = [1.0, 0.88, 1.02, 1.36][look[BODY]]
-	var puff := 0.05 if kind == 6 else 0.02 if kind in [1, 2, 5] else 0.0
+	var puff := 0.05 if kind == 6 else 0.02 if kind in [1, 2, 5, 9, 10, 11, 12] else 0.0
 	# Neck.
 	tube([Vector3(0, 0.98, -0.01), Vector3(0, 1.20, 0)], 0.085, flesh, "skin", 1.0, false)
+	legs(belly)
+	trunk(kind, k, belly, puff, flesh, top, trim)
+	arms(k, flesh, top, trim, kind)
+	extra(k, puff, top, trim)
+	Keepsakes.worn(self, look[WORN], k, belly, puff)
+	Keepsakes.beside(self, look[BESIDE])
+
+func legs(belly: float):
+	var flesh := ink(SKIN)
+	var low := ink(LEGS_INK)
 	# Legs: hip, knee, foot.
 	for side in [-1.0, 1.0]:
 		var hip := Vector3(0.105 * side * minf(belly, 1.12), 0.52, 0)
@@ -302,18 +342,33 @@ func body():
 				tube([hip, hip.lerp(knee, 0.95)], func (t): return fat * lerpf(1.10, 1.28, t), low, "cloth", 1.0, false)
 				tube([foot + Vector3(0, 0.12, 0), foot], fat * 0.68, Color("f4f3ee"), "cloth", 1.0, false)
 			3: tube([hip, knee, foot], func (t): return fat * lerpf(0.82, 0.58, t), flesh, "skin")
+			4:
+				tube([hip, knee, foot + Vector3(0, 0.05, 0)], func (t): return fat * lerpf(1.10, 1.00, t), low)
+				tube([foot + Vector3(0, 0.085, 0), foot + Vector3(0, 0.05, 0)], fat * 0.82, low.darkened(0.2), "cloth", 1.0, false)
+				ball(knee + Vector3(fat * 1.02 * side, 0.03, 0), Vector3(0.026, 0.062, 0.058), low.darkened(0.10))
+				ball(knee + Vector3(fat * 1.08 * side, 0.066, 0), Vector3(0.026, 0.016, 0.062), low.darkened(0.22))
+			5:
+				tube([hip, knee, foot + Vector3(0, 0.06, 0)], func (t): return fat * lerpf(1.06, 0.80, t), low, "gloss")
+				tube([hip + Vector3(fat * 1.02 * side, 0, 0), knee + Vector3(fat * 0.92 * side, 0, 0), foot + Vector3(fat * 0.78 * side, 0.06, 0)], 0.017, Color("f4f3ee"), "gloss", 1.0)
+			6:
+				tube([hip, knee, foot], func (t): return fat * lerpf(0.82, 0.60, t), flesh, "skin")
+				tube([hip, hip.lerp(foot, 0.60)], func (t): return fat * lerpf(1.10, 1.36, t), low, "gloss", 1.0, false)
+				tube([hip.lerp(foot, 0.585), hip.lerp(foot, 0.62)], fat * 1.37, Color("f4f3ee"), "gloss", 1.0, false)
+				tube([hip + Vector3(fat * 1.06 * side, 0, 0), hip.lerp(foot, 0.60) + Vector3(fat * 1.32 * side, 0, 0)], 0.018, Color("f4f3ee"), "gloss", 1.0, false)
+				tube([foot + Vector3(0, 0.15, 0), foot], fat * 0.68, Color("f4f3ee"), "cloth", 1.0, false)
 		shoe(foot, side)
 	if look[LEGS] == 3: turned([[0.17 * belly, 0.62], [0.21 * belly, 0.55], [0.27 * belly, 0.43], [0.33 * belly, 0.33], [0.32 * belly, 0.325]], low, "cloth", 0.85)
 	else: turned([[0.02, 0.43], [0.16 * belly, 0.44], [0.215 * belly, 0.53], [0.21 * belly, 0.62]], low, "cloth", 0.84)
-	# Trunk.
+
+func trunk(kind: int, k: float, belly: float, puff: float, flesh: Color, top: Color, trim: Color):
 	var w := puff
-	var trunk := [[0.20 * belly + w, 0.545], [0.225 * belly + w, 0.60], [0.222 * lerpf(1.0, belly, 0.8) + w, 0.74], [0.245 * k + w, 0.90], [0.235 * k + w, 0.99], [0.15 * k + w * 0.5, 1.06], [0.085, 1.10]]
+	var side := [[0.20 * belly + w, 0.545], [0.225 * belly + w, 0.60], [0.222 * lerpf(1.0, belly, 0.8) + w, 0.74], [0.245 * k + w, 0.90], [0.235 * k + w, 0.99], [0.15 * k + w * 0.5, 1.06], [0.085, 1.10]]
 	match kind:
 		0:
-			turned(trunk, top)
+			turned(side, top)
 			turned([[0.112, 1.062], [0.122, 1.082], [0.108, 1.10], [0.09, 1.095]], trim, "cloth", 0.9)
 		1:
-			turned(trunk, top)
+			turned(side, top)
 			turned([[0.205 * belly + w, 0.535], [0.232 * belly + w, 0.56], [0.225 * belly + w, 0.60]], top.darkened(0.14))
 			# The hood lies round the neck, strings hang in front.
 			tube([Vector3(0.10, 1.05, 0.13), Vector3(0.20, 1.09, 0.02), Vector3(0.13, 1.10, -0.16), Vector3(0, 1.09, -0.22), Vector3(-0.13, 1.10, -0.16), Vector3(-0.20, 1.09, 0.02), Vector3(-0.10, 1.05, 0.13)], 0.062, top.darkened(0.06))
@@ -332,7 +387,7 @@ func body():
 				for s in [-1.0, 1.0]: tube([Vector3(0.03 * s, 0.68, 0.22 * belly), Vector3(0.06 * s, 0.58, 0.24 * belly), Vector3(0.075 * s, 0.48, 0.24 * belly)], 0.026, trim, "gloss", 0.5)
 				for s in [-1.0, 1.0]: tube([Vector3(0.10 * s, 1.09, -0.02), Vector3(0.115 * s, 1.0, 0.155 * k), Vector3(0.085 * s, 0.86, 0.20 * k), Vector3(0.05 * s, 0.70, 0.205 * belly)], 0.034, trim, "gloss", 0.6)
 		3:
-			turned([[0.0, 0.55]] + trunk, flesh, "skin")
+			turned([[0.0, 0.55]] + side, flesh, "skin")
 			turned([[0.205 * belly, 0.54], [0.232 * belly, 0.60], [0.23 * lerpf(1.0, belly, 0.8), 0.74], [0.252 * k, 0.88], [0.246 * k, 0.93]], top)
 			for s in [-1.0, 1.0]: tube([Vector3(0.12 * s * k, 0.90, 0.19 * k), Vector3(0.125 * s * k, 1.03, 0.09), Vector3(0.125 * s * k, 1.055, -0.02), Vector3(0.12 * s * k, 0.95, -0.17 * k)], 0.030, top, "cloth", 0.7)
 			tube([Vector3(-0.15 * k, 0.76, 0.165 * lerpf(1.0, belly, 0.8)), Vector3(0, 0.76, 0.195 * lerpf(1.0, belly, 0.8)), Vector3(0.15 * k, 0.76, 0.165 * lerpf(1.0, belly, 0.8))], 0.022, trim, "cloth", 0.6)
@@ -349,7 +404,9 @@ func body():
 				turned([[r - 0.03, y - 0.055], [r + 0.018, y - 0.03], [r + 0.03, y], [r + 0.018, y + 0.03], [r - 0.03, y + 0.055]], top, "gloss")
 			turned([[0.13, 1.03], [0.155, 1.07], [0.15, 1.13], [0.12, 1.14]], top.darkened(0.1), "gloss", 0.95)
 			tube([Vector3(0, 1.12, 0.145), Vector3(0, 0.98, 0.225 * k), Vector3(0, 0.78, 0.232 * k), Vector3(0, 0.57, 0.228 * belly)], 0.013, trim, "gloss")
-	arms(k, flesh, top, trim, kind)
+	more_tops(kind, k, belly, w, side, flesh, top, trim)
+
+func extra(k: float, puff: float, top: Color, trim: Color):
 	match look[EXTRA]:
 		1, 5:
 			var ring := []
@@ -361,9 +418,89 @@ func body():
 				for q in 2: ball(ring[i].lerp(ring[i + 1], q * 0.5), Vector3.ONE * 0.0155, gold, "metal")
 			ball(ring[7] + Vector3(0, -0.035, 0.005), Vector3(0.036, 0.036, 0.014), gold, "metal")
 		4:
-			ball(Vector3(0, 0.82, -0.27 - puff), Vector3(0.20, 0.24, 0.13), trim if trim != top else top.darkened(0.4))
-			ball(Vector3(0, 0.74, -0.37 - puff), Vector3(0.13, 0.10, 0.06), (trim if trim != top else top.darkened(0.4)).darkened(0.15))
-			for s in [-1.0, 1.0]: tube([Vector3(0.14 * s * k, 0.66, -0.16), Vector3(0.185 * s * k, 0.72, 0.17), Vector3(0.155 * s * k, 0.94, 0.185 * k + puff), Vector3(0.145 * s * k, 1.055, 0.02), Vector3(0.13 * s * k, 0.98, -0.2)], 0.024, (trim if trim != top else top.darkened(0.4)).darkened(0.1), "cloth", 0.6)
+			ball(Vector3(0, 0.82, -0.27 - puff), Vector3(0.20, 0.24, 0.13), Color("d9601a"))
+			ball(Vector3(0, 0.74, -0.37 - puff), Vector3(0.13, 0.10, 0.06), Color("a84312"))
+			for s in [-1.0, 1.0]: tube([Vector3(0.14 * s * k, 0.66, -0.16), Vector3(0.185 * s * k, 0.72, 0.17), Vector3(0.155 * s * k, 0.94, 0.185 * k + puff), Vector3(0.145 * s * k, 1.055, 0.02), Vector3(0.13 * s * k, 0.98, -0.2)], 0.024, (Color("d9601a")).darkened(0.1), "cloth", 0.6)
+
+# The later tops. side is the outline of the trunk.
+func more_tops(kind: int, k: float, belly: float, w: float, side: Array, flesh: Color, top: Color, trim: Color):
+	var white := Color("f4f3ee")
+	var mid := lerpf(1.0, belly, 0.8)
+	var band := func (y: float, tall: float, tone: Color, out := 0.004, stuff_ := "cloth"):
+		var r := func (h: float) -> float:
+			for i in side.size() - 1:
+				if h <= side[i + 1][1]: return lerpf(side[i][0], side[i + 1][0], clampf((h - side[i][1]) / (side[i + 1][1] - side[i][1]), 0, 1)) + out
+			return side[-1][0]
+		turned([[r.call(y) - 0.004, y], [r.call(y + tall * 0.5), y + tall * 0.5], [r.call(y + tall) - 0.004, y + tall]], tone, stuff_)
+	match kind:
+		7:
+			turned(side, top)
+			for i in 5: band.call(0.60 + i * 0.082, 0.038, trim)
+			turned([[0.112, 1.062], [0.122, 1.082], [0.108, 1.10], [0.09, 1.095]], trim, "cloth", 0.9)
+		8:
+			turned([[0.0, 0.55]] + side, flesh, "skin")
+			turned([[0.215 * belly, 0.50], [0.240 * belly, 0.58], [0.236 * mid, 0.74], [0.256 * k, 0.88], [0.250 * k, 0.935]], top, "gloss")
+			turned([[0.222 * belly, 0.495], [0.246 * belly, 0.515], [0.246 * belly, 0.535]], trim, "gloss")
+			for s in [-1.0, 1.0]:
+				tube([Vector3(0.12 * s * k, 0.90, 0.195 * k), Vector3(0.13 * s * k, 1.03, 0.09), Vector3(0.13 * s * k, 1.055, -0.02), Vector3(0.12 * s * k, 0.95, -0.17 * k)], 0.036, top, "gloss", 0.7)
+				tube([Vector3(0.242 * s * belly, 0.52, 0), Vector3(0.240 * s * mid, 0.74, 0), Vector3(0.256 * s * k, 0.92, 0)], 0.026, trim, "gloss", 1.0)
+			tube([Vector3(-0.10 * k, 0.955, 0.195 * k), Vector3(0, 0.912, 0.215 * k), Vector3(0.10 * k, 0.955, 0.195 * k)], 0.015, trim, "gloss", 0.7)
+			# The number: an eight.
+			var z := 0.236 * mid * 0.8 + 0.008
+			for q in [[0.785, 0.040], [0.700, 0.048]]: tube(circle(Vector3(0, q[0], z + (0.004 if q[1] < 0.045 else 0.0)), q[1], Vector3.BACK), 0.0135, trim, "gloss", 1.0)
+		9:
+			turned(side, top, "gloss")
+			band.call(0.545, 0.055, top.darkened(0.25))
+			band.call(0.845, 0.034, trim, 0.006, "gloss")
+			turned([[0.135, 1.05], [0.142, 1.09], [0.118, 1.135], [0.105, 1.13]], top, "gloss", 0.95, 0.30)
+			tube([Vector3(0, 1.06, 0.165 * k + w), Vector3(0, 0.95, 0.222 * k), Vector3(0, 0.76, 0.212 * mid), Vector3(0, 0.57, 0.206 * belly)], 0.010, white, "metal")
+		10:
+			turned(side, top)
+			for i in 5: band.call(0.585 + i * 0.090, 0.030, trim)
+			for i in 12:
+				var a := i * TAU / 12.0 + 0.26
+				var line := []
+				for q in side.slice(0, 5): line.append(Vector3(sin(a) * (q[0] + 0.001), q[1], cos(a) * (q[0] + 0.001) * 0.8))
+				tube(line, 0.011, trim.lerp(top, 0.25), "cloth", 1.0)
+			tube([Vector3(0, 1.04, 0.180 * k), Vector3(0, 0.92, 0.212 * k), Vector3(0, 0.76, 0.204 * mid), Vector3(0, 0.57, 0.200 * belly)], 0.020, top.darkened(0.25), "cloth", 0.5)
+			for i in 4: ball(Vector3(0, 0.62 + i * 0.10, 0.222 * lerpf(belly, k, i / 3.0)), Vector3.ONE * 0.011, white, "gloss")
+			for s in [-1.0, 1.0]: tube([Vector3(0.115 * s, 1.09, -0.02), Vector3(0.105 * s, 1.075, 0.10), Vector3(0.045 * s, 1.03, 0.175 * k)], 0.030, top.darkened(0.12), "cloth", 0.6)
+		11, 12:
+			var hide := kind == 12
+			turned([[0.19 * belly, 0.56], [0.212 * belly, 0.62], [0.21, 0.76], [0.225 * k, 0.92], [0.15, 1.05], [0.10, 1.10]], white if not hide else Color("22242c"))
+			turned([[0.236 * belly + w, 0.545], [0.238 * belly + w, 0.64], [0.225 * mid + w, 0.76], [0.25 * k + w, 0.91], [0.235 * k + w, 1.0], [0.14, 1.075]], top, "gloss" if hide else "cloth", 0.82, 0.36 if not hide else 0.44)
+			turned([[0.236 * belly + w, 0.535], [0.250 * belly + w, 0.555], [0.244 * belly + w, 0.595]], top.darkened(0.16), "gloss" if hide else "cloth", 0.82, 0.36 if not hide else 0.44)
+			for s in [-1.0, 1.0]:
+				if hide:
+					tube([Vector3(0.115 * s, 1.095, -0.03), Vector3(0.140 * s, 1.03, 0.135 * k), Vector3(0.125 * s, 0.93, 0.205 * k), Vector3(0.100 * s, 0.82, 0.205 * mid)], func (t): return 0.046 * sin(PI * clampf(t * 0.8 + 0.18, 0, 1)) + 0.008, top.lightened(0.10), "gloss", 0.45)
+					tube([Vector3(0.095 * s, 0.80, 0.212 * mid), Vector3(0.095 * s, 0.57, 0.218 * belly)], 0.0075, Color("cfd9e4"), "metal", 1.0, false)
+					tube([Vector3(0.175 * s * k, 0.90, 0.175 * k + w), Vector3(0.130 * s * k, 0.86, 0.205 * k + w)], 0.007, Color("cfd9e4"), "metal", 1.0, false)
+				else:
+					tube([Vector3(0.105 * s, 1.10, -0.06), Vector3(0.130 * s, 1.075, 0.08), Vector3(0.075 * s, 1.005, 0.185 * k)], 0.036, top.darkened(0.08), "cloth", 0.5)
+					var at := Vector3(0.148 * s * k, 0.885, 0.178 * k + w * 0.8)
+					ball(at, Vector3(0.046, 0.040, 0.016), top.lightened(0.10), "cloth", Basis(Vector3.UP, 0.62 * s))
+					ball(at + Vector3(0, 0.022, 0.006), Vector3(0.048, 0.014, 0.018), top.darkened(0.14), "cloth", Basis(Vector3.UP, 0.62 * s))
+					for i in 4: ball(Vector3(0.078 * s, 0.60 + i * 0.10, 0.225 * lerpf(belly, k, i / 3.0)), Vector3.ONE * 0.010, Color("d9a944"), "metal")
+		13:
+			turned(side, top)
+			for i in 2: tube(circle(Vector3(0, 1.090 + i * 0.040, 0.0), 0.098 - i * 0.004), 0.030, top.lightened(0.04))
+			band.call(0.545, 0.045, top.darkened(0.12))
+		14:
+			turned(side, top)
+			tube([Vector3(0, 1.03, 0.18 * k), Vector3(0, 0.90, 0.205 * k), Vector3(0, 0.74, 0.186 * mid), Vector3(0, 0.56, 0.185 * belly)], 0.010, top.darkened(0.2), "cloth", 0.6)
+			for s in [-1.0, 1.0]: tube([Vector3(0.115 * s, 1.09, -0.02), Vector3(0.110 * s, 1.07, 0.10), Vector3(0.050 * s, 1.01, 0.185 * k)], 0.032, top.darkened(0.08), "cloth", 0.5)
+			for i in 16:
+				var a := i * 2.4 + 0.4
+				var y := 0.60 + 0.026 * i
+				var r := 0.0
+				for q in side.size() - 1:
+					if y <= side[q + 1][1]:
+						r = lerpf(side[q][0], side[q + 1][0], clampf((y - side[q][1]) / (side[q + 1][1] - side[q][1]), 0, 1))
+						break
+				var c := Vector3(sin(a) * r, y, cos(a) * r * 0.8)
+				var turn := Basis(Vector3.UP, a)
+				for q in 5: ball(c + turn * Vector3(cos(q * TAU / 5) * 0.020, sin(q * TAU / 5) * 0.020, 0.002), Vector3(0.014, 0.014, 0.006), trim if i % 2 else white, "cloth", turn)
+				ball(c + turn * Vector3(0, 0, 0.006), Vector3(0.009, 0.009, 0.006), Color("ffc53a"), "cloth", turn)
 
 func shoe(f: Vector3, side: float):
 	var c := ink(SHOES_INK)
@@ -387,6 +524,16 @@ func shoe(f: Vector3, side: float):
 			tube([f + Vector3(0, -0.055, -0.08), f + out * 2.0 + Vector3(0, -0.055, 0.12)], 0.080, c, "gloss", 0.35, false)
 			tube([f + Vector3(0, -0.018, -0.06), f + out * 2.0 + Vector3(0, -0.026, 0.10)], 0.062, Color("f4f3ee"), "cloth", 0.7, false)
 			tube([f + out + Vector3(-0.078, -0.035, 0.055), f + out + Vector3(0, 0.038, 0.055), f + out + Vector3(0.078, -0.035, 0.055)], 0.024, c, "gloss", 1.6)
+		4:
+			tube([f + Vector3(0, -0.052, -0.095), f + out + Vector3(0, -0.056, 0.03), f + out * 2.0 + Vector3(0, -0.050, 0.125)], func (t): return 0.092 - 0.008 * t, Color("f4f3ee"), "gloss", 0.46)
+			tube([f + Vector3(0, -0.076, -0.085), f + out * 2.0 + Vector3(0, -0.078, 0.105)], 0.084, c.lightened(0.15), "gloss", 0.18, false)
+			tube([f + Vector3(0, -0.006, -0.055), f + out + Vector3(0, -0.008, 0.03), f + out * 2.0 + Vector3(0, -0.020, 0.115)], func (t): return 0.074 + 0.006 * t, c, "cloth", 0.72)
+			for i in 3: tube([f + out + Vector3(-0.034, 0.046 - i * 0.006, 0.030 + i * 0.030), f + out + Vector3(0.034, 0.046 - i * 0.006, 0.030 + i * 0.030)], 0.0085, Color("f4f3ee"), "cloth", 1.0, false)
+			tube([f + Vector3(0.080 * side, -0.030, -0.045), f + Vector3(0.084 * side, 0.012, 0.0), f + Vector3(0.090 * side, -0.028, 0.055)], 0.0095, Color("f4f3ee"), "gloss")
+		5:
+			tube([f + Vector3(0, -0.062, -0.07), f + out * 2.0 + Vector3(0, -0.062, 0.12)], 0.078, Color("17120f"), "gloss", 0.28, false)
+			tube([f + Vector3(0, -0.018, -0.055), f + out + Vector3(0, -0.020, 0.03), f + out * 2.0 + Vector3(0, -0.034, 0.135)], func (t): return 0.072 - 0.004 * t, c, "gloss", 0.62)
+			for i in 2: tube([f + out + Vector3(-0.024, 0.026 - i * 0.006, 0.040 + i * 0.026), f + out + Vector3(0.024, 0.026 - i * 0.006, 0.040 + i * 0.026)], 0.006, Color("17120f"), "cloth", 1.0, false)
 
 # Elbow and hand of each arm, for the left one as we see it and the right one.
 func arms(k: float, flesh: Color, top: Color, trim: Color, kind: int):
@@ -405,26 +552,36 @@ func arms(k: float, flesh: Color, top: Color, trim: Color, kind: int):
 		var from := Vector3(0.195 * k * s, 0.985, 0)
 		var elbow: Vector3 = a[i][0] * Vector3(s * (0.55 + 0.45 * k), 1, 1)
 		var hand: Vector3 = a[i][1] * Vector3(s * (0.55 + 0.45 * k), 1, 1)
-		var bare := kind in [0, 3]
+		var bare := kind in [0, 3, 7, 8, 14]
 		var sleeve := top if kind != 2 else trim
 		var fat := 0.066 * (1.0 if look[BODY] != 2 else 1.14)
 		if bare:
 			tube([from, elbow, hand], func (t): return fat * lerpf(1.05, 0.74, t), flesh, "skin")
-			if kind == 0:
+			if kind in [0, 7, 14]:
 				tube([from, from.lerp(elbow, 0.85)], func (t): return fat * lerpf(1.36, 1.44, t), top, "cloth", 1.0, false)
+				if kind == 7: tube([from.lerp(elbow, 0.55), from.lerp(elbow, 0.72)], fat * 1.455, trim, "cloth", 1.0, false)
 		else:
 			var full := 1.62 if kind == 6 else 1.30 if kind in [1, 2] else 1.42 if kind == 5 else 1.18
-			tube([from, elbow, elbow.lerp(hand, 0.86)], func (t): return fat * (full + (0.10 * sin(t * 30.0) if kind == 6 else 0.0)) * lerpf(1.0, 0.86 if kind != 5 else 1.12, t), sleeve, "cloth" if kind != 6 else "gloss")
+			tube([from, elbow, elbow.lerp(hand, 0.86)], func (t): return fat * (full + (0.10 * sin(t * 30.0) if kind == 6 else 0.0)) * lerpf(1.0, 0.86 if kind != 5 else 1.12, t), sleeve, "cloth" if not kind in [6, 9, 12] else "gloss")
 			tube([elbow.lerp(hand, 0.84), elbow.lerp(hand, 0.92)], fat * (full * 0.86 if kind != 5 else full * 1.14), trim if kind in [2, 5] else Color("f4f3ee") if kind == 4 else sleeve.darkened(0.14), "cloth", 1.0, false)
+			if kind == 9:
+				var out := Vector3(s, 0, 0).slide((elbow - from).normalized()).normalized()
+				var out2 := Vector3(s, 0, 0).slide((hand - elbow).normalized()).normalized()
+				for q in [-0.022, 0.022]: tube([from + out * fat * 1.20 + Vector3(0, 0, q), elbow + (out + out2).normalized() * fat * 1.12 + Vector3(0, 0, q), elbow.lerp(hand, 0.84) + out2 * fat * 1.02 + Vector3(0, 0, q)], 0.011, trim, "gloss")
+			if kind == 10:
+				for q in 2: tube(circle(from.lerp(elbow, 0.45 + q * 0.38), fat * 1.13, (elbow - from).normalized()), 0.012, trim, "cloth", 1.0, false)
+				for q in 2: tube(circle(elbow.lerp(hand, 0.22 + q * 0.36), fat * 1.06, (hand - elbow).normalized()), 0.012, trim, "cloth", 1.0, false)
 		fist(hand, (hand - elbow).normalized(), s, flesh, i)
-	if look[EXTRA] == 3:
-		# Held with both hands.
-		var pad := Color("20222b")
-		ball(Vector3(0, 0.815, 0.40), Vector3(0.105, 0.052, 0.034), pad, "gloss", Basis(Vector3.RIGHT, -0.5))
-		for s in [-1.0, 1.0]:
-			tube([Vector3(0.075 * s, 0.82, 0.40), Vector3(0.108 * s, 0.77, 0.385)], 0.036, pad, "gloss", 1.0, false)
-			ball(Vector3(0.036 * s, 0.846, 0.436), Vector3(0.015, 0.010, 0.015), Color("4a4e5e"), "gloss")
-		for q in 4: ball(Vector3(0.076, 0.850, 0.424) + Vector3(0, 0.013, 0.007).rotated(Vector3.BACK, q * PI/2), Vector3.ONE * 0.0075, [Color("35b6ff"), Color("ff5fa8"), Color("ffc53a"), Color("5fe08a")][q], "glow")
+	if look[EXTRA] == 3: pad()
+
+# Held with both hands.
+func pad():
+	var shell_ := Color("20222b")
+	ball(Vector3(0, 0.815, 0.40), Vector3(0.105, 0.052, 0.034), shell_, "gloss", Basis(Vector3.RIGHT, -0.5))
+	for s in [-1.0, 1.0]:
+		tube([Vector3(0.075 * s, 0.82, 0.40), Vector3(0.108 * s, 0.77, 0.385)], 0.036, shell_, "gloss", 1.0, false)
+		ball(Vector3(0.036 * s, 0.846, 0.436), Vector3(0.015, 0.010, 0.015), Color("4a4e5e"), "gloss")
+	for q in 4: ball(Vector3(0.076, 0.850, 0.424) + Vector3(0, 0.013, 0.007).rotated(Vector3.BACK, q * PI/2), Vector3.ONE * 0.0075, [Color("35b6ff"), Color("ff5fa8"), Color("ffc53a"), Color("5fe08a")][q], "glow")
 
 func fist(h: Vector3, way: Vector3, s: float, flesh: Color, i: int):
 	if look[EXTRA] in [2, 6]:
@@ -570,7 +727,7 @@ static func line_at(side: float, front := 0.62, back := -0.45) -> float:
 
 func hair():
 	var kind: int = look[HAIR]
-	var under: bool = look[HAT] in [1, 2, 3, 4, 7]
+	var under: bool = look[HAT] in [1, 2, 3, 4, 7, 10, 11]
 	var tone := ink(HAIR_INK)
 	if not kind: return
 	# Under a hat the big styles lie flat; what hangs stays.
@@ -685,8 +842,8 @@ func puffy(thick: float, small: float, count: int, tone: Color):
 func hat():
 	var c := ink(HAT_INK)
 	match look[HAT]:
-		1, 2:
-			var way := 1.0 if look[HAT] == 1 else -1.0
+		1, 2, 10:
+			var way := 1.0 if look[HAT] != 2 else -1.0
 			shell(func (s): return 0.40 - 0.05 * cos(s) * way, func (_s, _u): return 0.052, c, "cloth")
 			# The brim.
 			var p := PackedVector3Array()
@@ -701,7 +858,19 @@ func hat():
 					p.append(MID + (q + Vector3(sin(side) * 0.35, -0.10 * t * t - 0.055 * pow(absf(side), 2.0) * t, cos(side * 0.6)) * Vector3(reach, 1, reach)) * Vector3(1, 1, way))
 					n.append(Vector3(0, 1, 0.12 * way).normalized())
 			grid(9, 25, idx)
-			put(surface(p, n, idx), c.darkened(0.12), "cloth")
+			put(surface(p, n, idx), c.darkened(0.12) if look[HAT] != 10 else Color("ffc53a"), "cloth")
+			if look[HAT] == 10:
+				var at := spot(0, 0.72, 0.135)
+				var turn := facing(0, 0.72)
+				var star := PackedVector3Array([at])
+				var up := PackedVector3Array([turn.z])
+				var tri := PackedInt32Array()
+				for i in 11:
+					var q := Vector2.UP.rotated(i * PI / 5) * (0.105 if i % 2 == 0 else 0.046)
+					star.append(at + turn * Vector3(q.x, -q.y, 0))
+					up.append(turn.z)
+					if i: tri.append_array(PackedInt32Array([0, i, i + 1]))
+				put(surface(star, up, tri), Color("ffc53a"), "gloss")
 			ball(MID + Vector3(0, wide.y * 1.13, 0), Vector3(0.024, 0.014, 0.024), c.darkened(0.2))
 		3:
 			shell(func (_s): return 0.34, func (s, u): return 0.060 + 0.006 * sin(s * 26.0), c, "cloth")
@@ -739,6 +908,22 @@ func hat():
 				var w := k * TAU / 6.0
 				ball(MID + Vector3(cos(w) * 0.332, y + 0.235, sin(w) * 0.332), Vector3.ONE * 0.026, Color("ffe08a"), "metal")
 				ball(MID + Vector3(cos(w + 0.52) * 0.302, y + 0.05, sin(w + 0.52) * 0.302), Vector3.ONE * 0.022, [Color("e23636"), Color("35b6ff")][k % 2], "gloss")
+		11:
+			shell(func (_s): return 0.46, func (_s, u): return 0.060 + 0.05 * smoothstep(0.7, 1.2, u), c, "cloth")
+			var p := PackedVector3Array()
+			var n := PackedVector3Array()
+			var idx := PackedInt32Array()
+			for i in 7:
+				for q in 57:
+					var a := q * TAU / 56.0
+					var t := i / 6.0
+					var r := lerpf(0.40, 0.70, t)
+					p.append(MID + Vector3(sin(a) * r * 0.94, 0.175 + 0.13 * t * t * pow(absf(sin(a)), 3.0) - 0.035 * t * pow(absf(cos(a)), 2.0), cos(a) * r))
+					n.append(Vector3(-sin(a) * 0.3 * t, 1, 0).normalized())
+			grid(7, 57, idx)
+			put(surface(p, n, idx), c.darkened(0.06), "cloth")
+			arc_round(0.49, 0.135, 0.026, c.darkened(0.45))
+			ball(spot(0, 0.49, 0.20), Vector3(0.036, 0.028, 0.012), Color("ffc93f"), "metal")
 		9: tube(circle(MID + Vector3(0, wide.y + 0.20 + bulk() * 0.4, 0), 0.23, Vector3(0, 1, 0.18).normalized()), 0.026, Color("ffdf72"), "glow")
 
 # How far the hair stands up, for what sits on top of it.
@@ -752,8 +937,8 @@ func arc_round(up: float, lift: float, thick: float, tone: Color):
 func glasses():
 	var kind: int = look[GLASSES]
 	if not kind: return
-	var rim := Color("15161d") if kind != 2 else Color("d9a944")
-	var stuff_ := "gloss" if kind != 2 else "metal"
+	var rim: Color = {2: Color("d9a944"), 5: Color("ffc93f"), 6: Color("dbe9f5")}.get(kind, Color("15161d"))
+	var stuff_ := "metal" if kind in [2, 5] else "gloss"
 	if kind == 3:
 		var p := PackedVector3Array()
 		var n := PackedVector3Array()
@@ -783,13 +968,13 @@ func glasses():
 			for i in 11: edge.append(p[i + 1])
 			tube(edge, 0.013, Color("ffd6ea"), "gloss", 1.0, false)
 		else:
-			var r := Vector2(0.112, 0.082) if kind == 1 else Vector2(0.098, 0.098)
+			var r := Vector2(0.112, 0.082) if kind in [1, 6] else Vector2(0.112, 0.100) if kind == 5 else Vector2(0.098, 0.098)
 			var ring := []
 			for i in 25:
 				var w := i * TAU / 24
-				var e := 0.65 if kind == 1 else 1.0
+				var e := 0.65 if kind in [1, 6] else 1.0
 				ring.append(c + turn * Vector3(signf(cos(w)) * pow(absf(cos(w)), e) * r.x, signf(sin(w)) * pow(absf(sin(w)), e) * r.y, 0))
-			if kind == 1: ball(c, Vector3(r.x, r.y, 0.012), Color("0b0c12"), "gloss", turn)
-			tube(ring, 0.0135 if kind == 1 else 0.010, rim, stuff_, 1.0, false)
+			if kind in [1, 5]: ball(c, Vector3(r.x, r.y, 0.012), Color("0b0c12") if kind == 1 else Color("3b2a12"), "gloss", turn)
+			tube(ring, 0.0135 if kind in [1, 6] else 0.010, rim, stuff_, 1.0, false)
 		tube([c + turn * Vector3(0.10 * s, 0.03, 0), spot(1.15 * s, 0.10, 0.13), spot(1.62 * s, 0.05, 0.06)], 0.011, rim if kind != 4 else Color("ffd6ea"), stuff_)
 	tube([spot(-0.16, 0.05, 0.155), spot(0, 0.08, 0.165), spot(0.16, 0.05, 0.155)], 0.011, rim if kind != 4 else Color("ffd6ea"), stuff_)

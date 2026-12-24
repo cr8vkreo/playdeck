@@ -246,6 +246,21 @@ func prizes():
 		check(lib.tab==10 and lib.focus_target!=null,"trophies page of "+("us" if who=="" else "a friend"))
 	check(lib.trophies.points(lib.friends.trophies_of(id))==60 and "Level 2" in lib.trophy_line(id),"theirs are counted")
 	check(lib.guide_rows("friend:"+id).any(func(r): return r.title=="Trophies"),"a friend's menu leads there")
+	# A game that is only out as a beta hands them out too, a copy to edit does not.
+	var v=lib.vault
+	var had=lib.trophies.won.duplicate(true)
+	var was=v.installed.duplicate()
+	v.installed["demo__next"]={"id":"demo__next","base":"demo","beta":true,"title":"Demo · Next","version":"0.1","build":1}
+	lib.trophies.lists["demo__next/1"]=T.read('[{"id":"one","name":"One","tier":"gold"}]')
+	check(lib.trophies.take("demo__next",["one"]).size()==1 and lib.trophies.has("demo","one") and lib.trophies.games().has("demo"),"a beta's trophies are kept for the game itself")
+	v.installed.erase("demo__next")
+	check(lib.trophies.list_of("demo").size()==1 and lib.trophies.points({"demo":["one"]})==60,"and still count when it is gone")
+	v.installed["demo__mine"]={"id":"demo__mine","base":"demo","beta":true,"local":true,"title":"Demo","version":"0.1","build":1}
+	lib.trophies.lists["demo__mine/1"]=T.read('[{"id":"two","tier":"crown"}]')
+	check(lib.trophies.take("demo__mine",["two"]).is_empty(),"a copy to edit hands out nothing")
+	v.installed=was
+	lib.trophies.won=had
+	lib.trophies.known.erase("demo")
 	lib.friends.peers.erase(id)
 	lib.refresh()
 	check(lib.trophy_who=="","a friend who is gone leaves our own page")
@@ -339,7 +354,7 @@ func waiting_update():
 func avatar():
 	var P=lib.Persona
 	var Picture=load("res://picture.gd")
-	for bad in ["me:","me:!!","me:"+"Z".repeat(23),"me:"+"a".repeat(24),"me",7]:
+	for bad in ["me:","me:!!","me:"+"Z".repeat(23),"me:"+"a".repeat(P.ROWS.size()+1),"me",7]:
 		check(P.read(bad).is_empty()!=(bad is String and bad=="me:") ,"avatar word %s"%str(bad).left(8))
 	var doll=P.new()
 	root.add_child(doll)
@@ -367,6 +382,33 @@ func avatar():
 	lib.wear(P.HAIR,4,Vector2.ZERO)
 	lib.wear(P.HAT,9,Vector2.ZERO)
 	check(lib.persona_look[P.HAIR]==4 and lib.persona_look[P.HAT]!=9,"what takes a higher level stays closed")
+	# Clothes are finished pieces; keepsakes wait for a trophy.
+	var W=lib.Wardrobe
+	var wrong:=0
+	var free:=0
+	for rack in W.ORDER:
+		for i in W.pieces(rack).size():
+			var look:Array=P.FIRST.duplicate()
+			W.put_on(look,rack,i)
+			if P.read(P.word(look))!=look or not W.wearing(look,rack,i): wrong+=1
+			free+=int(W.level(rack,i)==0)
+			if W.pieces(rack)[i][0]!="Nothing" and not Rect2(Vector2.ZERO,lib.CLOSET.get_size()).encloses(W.picture(rack,i)): wrong+=1
+	check(wrong==0 and free>=100,"%d pieces to wear from the start"%free)
+	lib.dress("tops",10,Vector2.ZERO)
+	lib.dress("hats",W.pieces("hats").size()-1,Vector2.ZERO)
+	check(lib.persona_look[P.TOP]==8 and lib.persona_look[P.HAT]!=9,"a shirt goes on, a halo has to be earned")
+	var had=lib.trophies.won.duplicate(true)
+	lib.trophies.won={}
+	lib.wear(P.WORN,1,Vector2.ZERO)
+	check(lib.persona_look[P.WORN]==0,"no belt without the title")
+	lib.trophies.won={"ringside":{"city":20000}}
+	lib.wear(P.WORN,1,Vector2.ZERO)
+	check(lib.persona_look[P.WORN]==1 and lib.persona_look[P.BESIDE]==0,"the title brings the belt")
+	for i in 40:
+		var look=P.shuffled(1,lib.trophies.has)
+		if look[P.WORN]>1 or look[P.BESIDE]!=0: check(false,"chance hands out no keepsakes")
+	lib.trophies.won=had
+	check(P.word(P.FIRST).length()==26 and P.gift("ringside","first_win")=="Ring bell","older copies can still read a plain avatar")
 	lib.change(5)
 	check(lib.friends.pic.begins_with("me:") and lib.own_avatar()==lib.friends.pic,"the avatar becomes the picture")
 	lib.friends.change_picture(was)

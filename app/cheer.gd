@@ -23,14 +23,14 @@ func _ready():
 	set_process(false)
 	hide()
 
-func bring(fresh: Array):
+func bring(fresh: Array, game := ""):
 	if fresh.size() > 3:
 		var best: Dictionary = fresh[0]
 		for f in fresh:
 			if Trophies.WORTH[f.tier] > Trophies.WORTH[best.tier]: best = f
 		waiting.append({tier = best.tier, name = "%d trophies" % fresh.size(), line = "For what you did already"})
 	else:
-		for f in fresh: waiting.append({tier = f.tier, name = f.name, line = "Unlocked: " + f.gives if f.gives != "" else f.how})
+		for f in fresh: waiting.append({tier = f.tier, name = f.name, line = "Unlocked: " + Trophies.brings(game, f) if Trophies.brings(game, f) != "" else f.how})
 	if t < 0.0: next()
 
 func next():
