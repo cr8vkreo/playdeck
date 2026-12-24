@@ -202,6 +202,28 @@ func _fits(e: Dictionary, mirror: bool) -> float:
 			best = i
 	return best / Moves.FPS
 var _foot_v := [Vector3.ZERO, Vector3.ZERO]
+# Seen from another frame from now on, without moving in the world.
+func reframe(to: Transform3D) -> void:
+	var d := to.affine_inverse() * place
+	var r := d.basis.get_rotation_quaternion()
+	for a: Array in [_was, _was2, q]: a[PELVIS] = (r * a[PELVIS]).normalized()
+	for i in N:
+		turn[i] = (r * turn[i]).normalized()
+		at[i] = d * at[i]
+	hip = d * hip
+	_hip1 = d * _hip1
+	_hip2 = d * _hip2
+	_foot_at = [d * (_foot_at[0] as Vector3), d * (_foot_at[1] as Vector3)]
+	_foot_v = [r * (_foot_v[0] as Vector3), r * (_foot_v[1] as Vector3)]
+	place = to
+# Where in the frame of a mount, a ledge or a partner the movement has the body
+# now. High up, the hips go where a body of 1.80 m would have them: the saddle
+# does not come lower for a shorter leg.
+func clip_place() -> Vector3:
+	if clip == "" or not info.has("place"): return Vector3.ZERO
+	var p := Moves.path_at(clip, time, flip) * 0.9
+	var h := Moves.hip_at(clip, time)
+	return Vector3((-info.place[0] if flip else info.place[0]) + p.x, (0.9 - leg) * h * smoothstep(1.05, 1.5, h), info.place[1] + p.y)
 # ---- One step --------------------------------------------------------------
 func step(dt: float) -> void:
 	if clip == "" or dt <= 0.0: return

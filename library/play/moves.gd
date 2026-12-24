@@ -87,6 +87,9 @@ static func sample(k: String, t: float, flip: bool, q: Array[Quaternion]) -> Vec
 		hip = hip.rotated(Vector3.UP, -way.z)
 	return hip
 # Where the path of the body is after a while: x, z in leg lengths, turn. Loops go on.
+static func hip_at(k: String, t: float) -> float:
+	var hips: PackedVector3Array = frames(k)[0]
+	return hips[clampi(int(t * FPS), 0, int(all[k].n) - 1) * 2].y
 static func path_at(k: String, t: float, flip: bool) -> Vector3:
 	var hips: PackedVector3Array = frames(k)[0]
 	var e: Dictionary = all[k]

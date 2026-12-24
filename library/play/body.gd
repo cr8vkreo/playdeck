@@ -86,6 +86,7 @@ var _face := Quaternion()
 var sole_at := 0.0                        # where the floor is in the skeleton's rest pose
 func _floor_of() -> float: return sole_at
 func step(dt: float) -> void:
+	if riding: _sit()
 	actor.place = global_transform * Transform3D(Basis(ROUND), Vector3.ZERO)
 	actor.step(dt)
 	motion = global_transform.basis * (ROUND * actor.moved)
@@ -95,6 +96,27 @@ func step(dt: float) -> void:
 		rotate_y(spin)
 		actor.place = global_transform * Transform3D(Basis(ROUND), Vector3.ZERO)
 	show_pose()
+# Goes with something: a horse's seat(), a motorcycle. Call it every frame with
+# where the thing stands; what is played says where on it he is.
+var _on := Transform3D()
+var riding := false
+func mount(frame: Transform3D) -> void:
+	_on = frame
+	carry = false
+	if riding: return
+	riding = true
+	_sit(true)
+func _sit(keep := false) -> void:
+	global_transform = _on * Transform3D(Basis(), ROUND * actor.clip_place())
+	if keep: actor.reframe(global_transform * Transform3D(Basis(ROUND), Vector3.ZERO))
+# Back on his own feet, where and as he stands.
+func dismount() -> void:
+	riding = false
+	carry = true
+	var a := actor.place * actor.at[0]
+	var f := actor.place.basis * (actor.turn[0] * Vector3.BACK)
+	global_transform = Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.z)), Vector3(a.x, _on.origin.y, a.z))
+	actor.reframe(global_transform * Transform3D(Basis(ROUND), Vector3.ZERO))
 func show_pose() -> void:
 	if bones == null: return
 	# the skeleton may stand turned or scaled under the body

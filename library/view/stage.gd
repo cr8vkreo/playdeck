@@ -16,7 +16,7 @@ func _go() -> void:
 	e.background_color = Color("#8b97a8")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("#a9b4c8")
-	e.ambient_light_energy = 0.75
+	e.ambient_light_energy = 0.5
 	e.fog_enabled = true
 	e.fog_light_color = Color("#8b97a8")
 	e.fog_density = 0.016
@@ -24,8 +24,8 @@ func _go() -> void:
 	env.environment = e
 	world.add_child(env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(-0.85, 0.7, 0)
-	sun.light_energy = 1.5
+	sun.rotation = Vector3(-0.85, float(OS.get_environment("SUN")) if OS.has_environment("SUN") else 0.7, 0)
+	sun.light_energy = 1.15
 	sun.light_color = Color("#ffe9cc")
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0
