@@ -22,8 +22,11 @@ var P: PackedVector3Array = []  # and where it is
 var q: Array[Quaternion] = []
 var q2: Array[Quaternion] = []
 var phase := 0.0
-var way := 0.0                  # which way the legs go, against which way it looks
-var back := false
+var gv := Vector2.ZERO          # how it goes over the ground against which way it looks: x to the right, y ahead
+var way := 0.0                  # the same as an angle
+var lean := Vector2.ZERO
+var feet := [0.0, 0.0]; var foot_t := [1.0, 1.0]; var foot_from := [0.0, 0.0]; var stood := false      # which way each foot points in the world while it stands
+var q3: Array[Quaternion] = []
 var pace := 0.0
 var duck := 0.0
 var raised := 0.0                # 1: weapon up and aimed
@@ -42,7 +45,7 @@ var links: Array = []
 var gun_v := Vector3.ZERO; var gun_w := Vector3.ZERO; var gun_floor := INF
 
 func setup(who: String, team: Color, field := Color(0.60, 0.53, 0.38)) -> void:
-	Folk.load_all(); for i in 22: G.append(Basis()); P.append(Vector3.ZERO); q.append(Quaternion()); q2.append(Quaternion())
+	Folk.load_all(); for i in 22: G.append(Basis()); P.append(Vector3.ZERO); q.append(Quaternion()); q2.append(Quaternion()); q3.append(Quaternion())
 	add_child(sk); var sn := Skin.new()
 	for i in 22: sk.add_bone(Folk.head.bones[i])
 	for i in 22:
@@ -58,32 +61,7 @@ func eye() -> Vector3: return global_transform * (P[HEAD] + G[HEAD] * Vector3(0,
 # One picture. go: how it moves over the ground, in the world.
 func pose(dt: float, go: Vector3, fine := true) -> void:
 	if limp: fall(dt); return
-	var v := global_basis.inverse() * Vector3(go.x, 0, go.z); var speed := Vector2(v.x, v.z).length(); pace = lerpf(pace, speed, 1.0 - exp(-dt * 11.0)); idle += dt
-	if speed > 0.25:
-		var a := atan2(-v.x, -v.z); if absf(a) > (1.75 if not back else 1.40): back = true
-		else: back = false
-		if back: a = wrapf(a + PI, -PI, PI)
-		way = lerp_angle(way, a, 1.0 - exp(-dt * 10.0))
-	else: way = lerp_angle(way, 0.0, 1.0 - exp(-dt * 6.0))
-	kick = move_toward(kick * exp(-dt * 11.0), 0.0, dt * 0.05); flinch_v += (-flinch * 190.0 - flinch_v * 17.0) * dt; flinch += flinch_v * dt
-	# legs
-	var hi := 1; while hi < 3 and pace > PACE[hi][1]: hi += 1
-	var A: Array = PACE[hi - 1]; var B: Array = PACE[hi]; var g := clampf((pace - A[1]) / (B[1] - A[1]), 0.0, 1.0); var la := Folk.length(A[0]); var lb := Folk.length(B[0]); var made: float = lerpf(A[2], B[2], g); var crouch_rate := maxf(pace, 0.0) / 1.15
-	var rate := pace / maxf(made, 0.8) / lerpf(la if hi > 1 else lb, lb, g); if duck > 0.5: rate = crouch_rate / Folk.length("Crouch_Fwd_Loop") * 1.5
-	phase = fposmod(phase + dt * rate * (-1.0 if back else 1.0), 1.0); var hips: Vector3
-	if g <= 0.01: hips = Folk.some(A[0], (idle if hi == 1 else phase * la), LOW, q)
-	elif g >= 0.99: hips = Folk.some(B[0], phase * lb, LOW, q)
-	else:
-		hips = Folk.some(A[0], (idle if hi == 1 else phase * la), LOW, q); hips = hips.lerp(Folk.some(B[0], phase * lb, LOW, q2), g)
-		for i in LOW: q[i] = q[i].slerp(q2[i], g)
-	if duck > 0.01:
-		var m := smoothstep(0.15, 0.9, pace); var h2 := Folk.some("Crouch_Idle_Loop", idle, LOW, q2); var d := smoothstep(0.0, 1.0, duck)
-		if m > 0.02: h2 = Folk.some("Crouch_Fwd_Loop", phase * 2.0, LOW, q2)
-		for i in LOW: q[i] = q[i].slerp(q2[i], d)
-		hips = hips.lerp(h2, d)
-	var turn := Basis(Vector3.UP, way * 0.52); var more := Basis(Vector3.UP, way * 0.48); P[0] = Basis(Vector3.UP, way) * Vector3(hips.x, 0, hips.z * 0.4) + Vector3(0, hips.y, 0); G[0] = turn * Basis(q[0])
-	for i: int in [TL, TR]: P[i] = P[0] + G[0] * Folk.local[i].origin; G[i] = more * G[0] * Basis(q[i])
-	for i: int in [KL, FL, BL, KR, FR, BR]: var p := i - 1; P[i] = P[p] + G[p] * Folk.local[i].origin; G[i] = G[p] * Basis(q[i])
+	idle += dt; kick = move_toward(kick * exp(-dt * 11.0), 0.0, dt * 0.05); spring(dt); legs(dt, go)
 	# trunk: what the legs did to it, then most of the way to where it aims
 	var n1 := G[0] * Basis(q[S1]); var n2 := n1 * Basis(q[S2]); var n3 := n2 * Basis(q[CHEST]); var long: bool = gun != "pistol"
 	var yaw := lerpf(-0.10, -0.42 if long else -0.12, raised) + rush * 0.10; var bend := 0.16 + 0.10 * duck + rush * 0.14 - pitch * 0.62 * raised
@@ -107,6 +85,55 @@ func pose(dt: float, go: Vector3, fine := true) -> void:
 		var m: Vector3 = t * (pts.mag as Vector3); var pouch := P[S1] + G[S1] * Vector3(-0.10, 0.02, -0.20); var k := reload; var to_mag := smoothstep(0.05, 0.22, k) * (1.0 - smoothstep(0.80, 0.98, k)); var to_belt := smoothstep(0.28, 0.44, k) * (1.0 - smoothstep(0.50, 0.68, k))
 		where = where.lerp(m.lerp(pouch, to_belt), to_mag); ly = ly.lerp(t.basis * Vector3(0.35, 0.75, -0.45), to_mag); lz = lz.lerp(t.basis * Vector3(0.2, -0.45, 0.85), to_mag)
 	limb(UL, LL, HL, frame(ly, lz), where, Vector3(-0.50, -0.85, 0.15)); finish(true)
+# What a hit does to the trunk. In small steps: a slow picture must not throw it out of balance.
+func spring(dt: float) -> void:
+	var n := clampi(ceili(dt / 0.012), 1, 24); var h := minf(dt, 0.28) / n
+	for i in n: flinch_v += (-flinch * 190.0 - flinch_v * 17.0) * h; flinch += flinch_v * h
+	flinch = flinch.limit_length(0.5); flinch_v = flinch_v.limit_length(9.0)
+# The legs. The recorded step goes straight ahead; for any other way the hips turn part of it and the feet are put down
+# along the way it really goes, as somebody does who walks sideways or backwards and keeps looking ahead.
+func legs(dt: float, go: Vector3) -> void:
+	var v := global_basis.inverse() * Vector3(go.x, 0, go.z); var was_v := gv; gv = gv.lerp(Vector2(v.x, -v.z), 1.0 - exp(-dt * 12.0)); pace = gv.length(); var push := ((gv - was_v) / maxf(dt, 0.001)).limit_length(12.0); lean = lean.lerp(push * 0.012, 1.0 - exp(-dt * 7.0))
+	if pace > 0.12: way = atan2(-gv.x, gv.y)
+	var hi := 1; while hi < 3 and pace > PACE[hi][1]: hi += 1
+	var A: Array = PACE[hi - 1]; var B: Array = PACE[hi]; var g := clampf((pace - A[1]) / (B[1] - A[1]), 0.0, 1.0); var la := Folk.length(A[0]); var lb := Folk.length(B[0]); var made: float = lerpf(A[2], B[2], g)
+	var short := lerpf(1.0, 0.76, absf(sin(way)))      # nobody steps as far to the side
+	var rate := pace / short / maxf(made, 0.8) / lerpf(la if hi > 1 else lb, lb, g); if duck > 0.5: rate = pace / short / 1.15 / Folk.length("Crouch_Fwd_Loop") * 1.5
+	phase = fposmod(phase + dt * rate, 1.0); var hips := Folk.some(A[0], idle if hi == 1 else phase * la, LOW, q)
+	if g > 0.01:
+		hips = hips.lerp(Folk.some(B[0], phase * lb, LOW, q2), g)
+		for i in LOW: q[i] = q[i].slerp(q2[i], g)
+	if duck > 0.01:
+		var m := smoothstep(0.1, 1.0, pace); var d := smoothstep(0.0, 1.0, duck); var h2 := Folk.some("Crouch_Idle_Loop", idle, LOW, q2)
+		if m > 0.01:
+			h2 = h2.lerp(Folk.some("Crouch_Fwd_Loop", phase * 2.0, LOW, q3), m)
+			for i in LOW: q2[i] = q2[i].slerp(q3[i], m)
+		for i in LOW: q[i] = q[i].slerp(q2[i], d)
+		hips = hips.lerp(h2, d)
+	var moving := smoothstep(0.15, 0.9, pace); var hy := sin(way) * 0.85 * moving; var off := feet_stand(dt, moving); var mid := (float(off[0]) + float(off[1])) * 0.5; var on_way := Basis(Vector3.UP, way)
+	var b0 := Basis(q[0]); var tilt := Basis.from_euler(Vector3(-lean.y * 0.6, 0, -lean.x * 0.6)); var level := Vector3(hips.x, hips.y, hips.z * 0.4)
+	G[0] = tilt * Basis(Vector3.UP, hy * 0.7 + mid * 0.6) * b0; P[0] = Basis(Vector3.UP, hy) * Vector3(level.x, 0, level.z) + Vector3(0, level.y - 0.012 * absf(sin(way)) * moving, 0)
+	for s in 2:
+		var t: int = TL if s == 0 else TR; var yaw := hy + float(off[s]); var turned := Basis(Vector3.UP, yaw); var warp := (1.0 - cos(way - hy)) * 0.5 * moving
+		# where the recording has hip, knee and ankle
+		var h0 := level + b0 * Folk.local[t].origin; var g0 := b0 * Basis(q[t]); var k0 := h0 + g0 * Folk.local[t + 1].origin; var g1 := g0 * Basis(q[t + 1]); var f0 := k0 + g1 * Folk.local[t + 2].origin; var g2 := g1 * Basis(q[t + 2])
+		var up := f0.y; if warp > 0.01 and up > 0.10: up = 0.10 + (up - 0.10) * lerpf(1.0, 0.55, warp)
+		var to := turned * Vector3(f0.x, 0, f0.z * (1.0 - moving)) + on_way * Vector3(0, 0, f0.z * moving * short) + Vector3(0, up + sin(foot_t[s] * PI) * 0.055 * (1.0 - moving), 0)
+		P[t] = P[0] + G[0] * Folk.local[t].origin; var pole := turned * ((k0 - h0.lerp(f0, 0.5)).normalized() + Vector3(0, 0, -0.25)); leg(t, turned, g0, g1, to, pole)
+		var flat := turned * Folk.rest[t + 2].basis; G[t + 2] = Basis((turned * g2).get_rotation_quaternion().slerp(flat.get_rotation_quaternion(), warp * 0.7)); P[t + 3] = P[t + 2] + G[t + 2] * Folk.local[t + 3].origin; G[t + 3] = G[t + 2] * Basis(q[t + 3])
+# Hip, knee, ankle: the ankle goes where the step wants it, the knee where knees go.
+func leg(t: int, turned: Basis, g0: Basis, g1: Basis, to: Vector3, pole: Vector3) -> void:
+	var a: float = Folk.local[t + 1].origin.length(); var b: float = Folk.local[t + 2].origin.length(); var d := to - P[t]; var far := clampf(d.length(), 0.25, a + b - 0.003); d = d.normalized(); var x := (a * a - b * b + far * far) / (2.0 * far); var y := sqrt(maxf(0.0, a * a - x * x)); var side := (pole - d * pole.dot(d)).normalized(); var k := P[t] + d * x + side * y; var w := P[t] + d * far
+	var ru := turned * g0; G[t] = Basis(turn_to(ru * Folk.local[t + 1].origin, k - P[t])) * ru; P[t + 1] = k; var rl := G[t] * (g0.inverse() * g1); G[t + 1] = Basis(turn_to(rl * Folk.local[t + 2].origin, w - k)) * rl; P[t + 2] = w
+# Somebody who stands and turns: the feet stay where they are until it gets uncomfortable, then one after the other steps round.
+func feet_stand(dt: float, moving: float) -> Array:
+	var yaw := global_basis.get_euler().y; if not stood or moving > 0.6: stood = true; feet = [yaw, yaw]; foot_t = [1.0, 1.0]
+	for s in 2:
+		var o := 1 - s; var gap := wrapf(yaw - float(feet[s]), -PI, PI)
+		if foot_t[s] >= 1.0 and foot_t[o] >= 1.0 and absf(gap) > (0.55 if absf(wrapf(yaw - float(feet[o]), -PI, PI)) <= absf(gap) else 9.0): foot_t[s] = 0.0; foot_from[s] = feet[s]
+		if absf(gap) > 1.25: feet[s] = yaw - signf(gap) * 1.25; foot_from[s] = feet[s]
+		if foot_t[s] < 1.0: foot_t[s] = minf(1.0, foot_t[s] + dt / 0.26); feet[s] = lerp_angle(foot_from[s], yaw + clampf(gap, -0.12, 0.12), smoothstep(0.1, 0.9, foot_t[s]))
+	return [wrapf(float(feet[0]) - yaw, -PI, PI), wrapf(float(feet[1]) - yaw, -PI, PI)]
 static func frame(y: Vector3, z: Vector3) -> Basis: y = y.normalized(); var x := y.cross(z).normalized(); return Basis(x, y, x.cross(y))
 # Shoulder, elbow, wrist: the wrist goes where the fist closes round what it holds.
 func limb(u: int, l: int, h: int, hand: Basis, fist: Vector3, pole: Vector3) -> void:
@@ -196,4 +223,4 @@ func lay() -> void:
 		b = G[l[0]] * Folk.local[l[1]].basis; G[l[1]] = Basis(turn_to(b.y, (d[l[4]] - P[l[1]]).normalized())) * b; P[l[2]] = P[l[1]] + G[l[1]] * Folk.local[l[2]].origin; G[l[2]] = G[l[1]] * Folk.local[l[2]].basis
 	for i: int in [BL, BR]: P[i] = P[i - 1] + G[i - 1] * Folk.local[i].origin; G[i] = G[i - 1] * Folk.local[i].basis
 	finish(true)
-func stand() -> void: limp = false; asleep = false; arm.top_level = false; reload = -1.0; kick = 0.0; flinch = Vector2.ZERO; flinch_v = Vector2.ZERO; mat.set_shader_parameter("fade", 0.0); mat.set_shader_parameter("hurt", 0.0)
+func stand() -> void: limp = false; stood = false; gv = Vector2.ZERO; lean = Vector2.ZERO; asleep = false; arm.top_level = false; reload = -1.0; kick = 0.0; flinch = Vector2.ZERO; flinch_v = Vector2.ZERO; mat.set_shader_parameter("fade", 0.0); mat.set_shader_parameter("hurt", 0.0)

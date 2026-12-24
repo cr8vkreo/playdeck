@@ -161,27 +161,64 @@ func weapon(m: Node3D) -> void:
 	var other: Dictionary = Arsenal.ALL[m.slots[1 - m.hand]]; txt(other.name, Vector2(x, 892), 20, Color(PAPER, 0.45), Kit.bold(), 2); var step := minf(11.0, 250.0 / full)
 	for i in full: draw_rect(Rect2(x - 176 - i * step, 1004, step * 0.55, 16), Color(HOT if not low else BAD, 0.95) if i < n else Color(1, 1, 1, 0.16))
 func keys(a: float) -> void:
-	var pad: bool = ring.man.o.pad or not Input.get_connected_joypads().is_empty(); var y := 640.0; box(Rect2(48, y - 44, 470, 372), Color(INK, 0.66 * a))
+	var pad: bool = ring.man.o.pad or not ring.Pads.all().is_empty(); var y := 640.0; box(Rect2(48, y - 44, 470, 372), Color(INK, 0.66 * a))
 	for q: Array in Menu.KEYS.slice(0, 10): txt(q[0] if pad else q[1], Vector2(74, y), 21, Color(HOT, a), Kit.bold()); txt(q[2].split("  /  ")[0].split(". ")[0], Vector2(270, y), 21, Color(PAPER, a), Kit.bold()); y += 33
 
 # ---- pages
-func logo(p: Vector2) -> void: txt("CR8V", p, 44, HOT, Kit.big()); txt("RECOIL", p + Vector2(-5, 100), 132, PAPER, Kit.big()); draw_rect(Rect2(p + Vector2(2, 122), Vector2(150, 7)), HOT); txt("HALCYON LANE  ·  BETA", p + Vector2(172, 131), 22, SOFT, Kit.bold())
+func logo(p: Vector2) -> void: txt("RECOIL", p, 168, PAPER, Kit.big()); tape(Rect2(p + Vector2(4, 24), Vector2(330, 14)), 1.0); out("HALCYON LANE  ·  BETA", p + Vector2(352, 41), 24, PAPER, Kit.bold(), 0, 8)
+func tape(r: Rect2, a: float) -> void:      # the yellow and black stripes that hang around every range
+	draw_rect(r, Color(HOT, a)); var s := r.size.y; var x := r.position.x - s
+	while x < r.end.x:
+		var l := PackedVector2Array(); for q: Vector2 in [Vector2(x, r.end.y), Vector2(x + s, r.position.y), Vector2(x + s * 2, r.position.y), Vector2(x + s, r.end.y)]: l.append(Vector2(clampf(q.x, r.position.x, r.end.x), q.y))
+		if l[2].x - l[1].x > 0.5 or l[3].x - l[0].x > 0.5: draw_polyline(PackedVector2Array([l[0], l[1]]), Color(INK, a), 0.1); quad(l, Color(INK, a))
+		x += s * 2.4
+func quad(l: PackedVector2Array, c: Color) -> void:
+	if absf((l[2] - l[0]).cross(l[3] - l[1])) > 1.0 and l[0].x < l[3].x and l[1].x < l[2].x: draw_colored_polygon(l, c)
+func cover(pic: Texture2D, r: Rect2, c := Color.WHITE) -> void:      # fills the frame, cut to fit
+	if pic == null: draw_rect(r, Color("1a1f27")); return
+	var s := pic.get_size(); var z := maxf(r.size.x / s.x, r.size.y / s.y); var part := r.size / z; draw_texture_rect_region(pic, r, Rect2((s - part) * 0.5, part), c)
+func tile(r: Rect2, q: Dictionary, sel: bool, pic: String, lead := false) -> void:
+	if sel: r.position.y -= 12.0 * minf(1.0, slide * 1.5); draw_rect(r.grow(6), HOT)
+	draw_rect(r, Color("14181f")); if pic != "": cover(Kit.picture(pic), r, Color.WHITE if sel else Color(0.62, 0.65, 0.70))
+	draw_polygon(PackedVector2Array([Vector2(r.position.x, r.end.y - 190), Vector2(r.end.x, r.end.y - 190), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([Color(INK, 0.0), Color(INK, 0.0), Color(INK, 0.94), Color(INK, 0.94)]))
+	txt(q.name, Vector2(r.position.x + 24, r.end.y - 52), 74 if lead else 44, HOT if sel else PAPER, Kit.big()); draw_string(Kit.plain(), Vector2(r.position.x + 26, r.end.y - 20), q.hint, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40, 22, SOFT)
+	if sel and lead: tape(Rect2(r.position, Vector2(r.size.x, 12)), 1.0)
+func bar_button(r: Rect2, s: String, sel: bool, danger := false) -> void: draw_rect(r, (BAD if danger else HOT) if sel else Color(INK, 0.84)); if not sel: draw_rect(Rect2(r.position, Vector2(5, r.size.y)), Color(1, 1, 1, 0.20))
+func answers(r: Rect2, i: int, q: Dictionary, sel: bool) -> void:      # all there is to choose from, side by side
+	var ink := Color(INK, 0.9) if sel else PAPER
+	if q.has("opts"):
+		var n: int = q.opts.size(); var cw := r.size.x / n
+		for j in n: var c := Rect2(r.position + Vector2(j * cw + 3, 0), Vector2(cw - 6, r.size.y)); var on: bool = j == q.on; draw_rect(c, (INK if sel else PAPER) if on else Color(INK, 0.16) if sel else Color(1, 1, 1, 0.08)); txt(q.opts[j], Vector2(c.get_center().x, c.get_center().y + 9), 24 if n < 5 else 22, (HOT if sel else INK) if on else Color(ink, 0.75), Kit.bold(), 1)
+	else:
+		var b := Rect2(r.position + Vector2(3, r.size.y * 0.5 - 7), Vector2(r.size.x - 110, 14)); var part := clampf(float(q.v - q.from) / float(q.to - q.from), 0.0, 1.0); draw_rect(b, Color(INK, 0.22) if sel else Color(1, 1, 1, 0.14)); draw_rect(Rect2(b.position, Vector2(b.size.x * part, 14)), INK if sel else PAPER); draw_rect(Rect2(b.position + Vector2(b.size.x * part - 4, -8), Vector2(8, 30)), INK if sel else HOT); txt(q.value, Vector2(r.end.x, r.get_center().y + 10), 28, ink, Kit.bold(), 2); r = b.grow_individual(0, 16, 0, 16)
+	hits.append([r, i, true])
 func page() -> void:
-	var m: RefCounted = ring.menu; var ti: Array = m.title(); var many: int = m.rows.size(); var n: String = m.name(); if n == "guns": guns(ti); return
-	var wide := 780.0 if n in ["keys", "how", "feel"] else 620.0; var e := 1.0 - pow(1.0 - slide, 3); var x := 96.0 - 60.0 * (1.0 - e); draw_rect(Rect2(0, 0, wide * 0.55, 1080), Color(INK, 0.90)); fade(Rect2(wide * 0.55, 0, wide * 0.45 + 460, 1080), Color(INK, 0.90), Color(INK, 0.0)); var y := 262.0
-	if n == "main": logo(Vector2(x, 170)); y = 420.0
-	else: txt(ti[0], Vector2(x - 3, 150), 74, PAPER, Kit.big()); txt(ti[1], Vector2(x, 190), 25, SOFT, Kit.plain()); draw_rect(Rect2(x, 206, 120, 6), HOT)
-	var step := 66.0 if many <= 10 else minf(66.0, 760.0 / many); if n == "how": step = 104.0
-	for i in many:
-		var q: Dictionary = m.rows[i]; var sel: bool = i == m.at; var r := Rect2(x - 24, y - step * 0.70, wide + 60, step * 0.92); hits.append([r, i])
-		if n == "how": if sel: box(r, Color(1, 1, 1, 0.08))
-		if n == "how": txt(q.name, Vector2(x, y - 34), 24, HOT if sel else PAPER); draw_multiline_string(Kit.plain(), Vector2(x, y - 6), q.text, HORIZONTAL_ALIGNMENT_LEFT, wide + 10, 21, 3, Color(PAPER, 0.88 if sel else 0.68)); y += step; continue
-		if sel: box(r, HOT)
-		var f := int(clampf(step * 0.52, 22, 38)); txt(q.name, Vector2(x, y), f, INK if sel else PAPER, Kit.big() if not q.has("value") else Kit.bold())
-		if q.has("value"): txt(("‹  %s  ›" % q.value) if sel and q.get("turns", false) else q.value, Vector2(x + wide, y), int(f * (0.92 if q.get("turns", false) else 0.8)), INK if sel else SOFT, Kit.bold(), 2)
-		y += step
-	if m.at < many and m.rows[m.at].get("hint", "") != "": txt(m.rows[m.at].hint, Vector2(x, minf(y + 6, 1000)), 25, SOFT, Kit.plain())
-	txt("A  choose      B  back" if n != "main" else "A  choose      B  leave", Vector2(x, 1044), 22, SOFT, Kit.plain())
+	var m: RefCounted = ring.menu; var ti: Array = m.title(); var n: String = m.name(); if n == "guns": guns(ti); return
+	var e := 1.0 - pow(1.0 - slide, 3); var l: Array = m.places(w); var from := Vector2(0, 46.0 * (1.0 - e))
+	if n in ["main", "training", "leave"]: fade_down(Rect2(0, 380, w, 700), 0.94); fade_down(Rect2(0, 0, w, 330), 0.60, true)
+	elif n == "pause": fade_down(Rect2(0, 700, w, 380), 0.94)
+	else: draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.84))
+	if n == "main": logo(Vector2(68, 208))
+	elif n != "pause": txt(ti[0], Vector2(68, 150), 92, PAPER, Kit.big()); tape(Rect2(72, 170, 190, 10), 1.0); txt(ti[1], Vector2(284, 184), 24, SOFT, Kit.plain())
+	if n == "pause":
+		if ring.fight: txt("PAUSED", Vector2(w / 2 - 490, 116), 60, PAPER, Kit.big()); var c: int = maxi(0, int(ring.war.left)); txt("%d:%02d" % [c / 60, c % 60], Vector2(w / 2 + 490, 116), 60, HOT, Kit.big(), 2); roll(Vector2(w / 2 - 490, 140), 980)
+		else: txt("PAUSED", Vector2(w / 2, 430), 120, PAPER, Kit.big(), 1); txt(ring.tally(), Vector2(w / 2, 480), 28, SOFT, Kit.plain(), 1)
+	if n == "guide": guide()
+	for i in l.size():
+		var q: Dictionary = m.rows[i]; var sel: bool = i == m.at; var r: Rect2 = l[i]; r.position += from; hits.append([r, i])
+		if n == "main" and i < 4 or n == "training": tile(r, q, sel, (["tile_fight", "tile_set", "foe", "card_" + str(ring.man.slots[0])] if n == "main" else ["foe", "friend", "card_" + str(ring.man.slots[0])])[i], i == 0 and n == "main"); continue
+		if n in ["set", "settings"]:
+			if q.has("turns"): draw_rect(r, HOT if sel else Color(1, 1, 1, 0.05)); txt(q.name, Vector2(r.position.x + 22, r.get_center().y + 10), 28, INK if sel else PAPER, Kit.bold()); var part := 0.32 if n == "set" else 0.46; answers(Rect2(r.position + Vector2(r.size.x * part, 9), Vector2(r.size.x * (1.0 - part) - 16, r.size.y - 18)), i, q, sel); continue
+			draw_rect(r, HOT if sel else Color(1, 1, 1, 0.10)); txt(q.name, Vector2(r.position.x + 22, r.get_center().y + (16 if q.key == "fight" else 11)), 46 if q.key == "fight" else 30, INK if sel else PAPER, Kit.big()); continue
+		bar_button(r, q.name, sel, q.key in ["leave_now", "quit"]); txt(q.name, Vector2(r.get_center().x, r.get_center().y + 13), 36 if r.size.x > 230 else 28, INK if sel else PAPER, Kit.big(), 1)
+	if n in ["set", "settings"]: txt(m.rows[m.at].get("hint", ""), Vector2(72, 1000 if n == "settings" else 960), 26, SOFT, Kit.plain())
+	txt("A  choose      B  " + ("back" if n != "pause" else "go on"), Vector2(w - 72, 1040), 22, SOFT, Kit.plain(), 2)
+func fade_down(r: Rect2, a: float, up := false) -> void: var c0 := Color(INK, a if up else 0.0); var c1 := Color(INK, 0.0 if up else a); draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([c0, c0, c1, c1]))
+func guide() -> void:      # everything worth knowing on one page: buttons on the left, habits on the right
+	var pad: bool = ring.pads.by_pad or not ring.Pads.all().is_empty(); var y := 262.0; var half := w * 0.44
+	for q: Array in Menu.KEYS:
+		var s: String = q[0] if pad else q[1]; var wide := maxf(66.0, Kit.bold().get_string_size(s, 0, -1, 22).x + 30.0); box(Rect2(72, y - 29, wide, 42), Color(1, 1, 1, 0.14), 9); txt(s, Vector2(72 + wide / 2, y), 22, HOT, Kit.bold(), 1); txt(q[2], Vector2(330, y), 24, PAPER, Kit.plain()); y += 55
+	var x := half + 90.0; y = 262.0; for q: Array in Menu.TIPS: txt(q[0], Vector2(x, y), 30, PAPER, Kit.big()); draw_multiline_string(Kit.plain(), Vector2(x, y + 32), q[1], HORIZONTAL_ALIGNMENT_LEFT, w - x - 72, 22, 2, SOFT); y += 92
 func guns(ti: Array) -> void:
 	var m: RefCounted = ring.menu; draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.66)); var all := 1500.0; var x0 := (w - all) / 2; txt(ti[0], Vector2(x0 - 3, 130), 74, PAPER, Kit.big()); txt(ti[1], Vector2(x0, 170), 25, SOFT, Kit.plain()); draw_rect(Rect2(x0, 186, 120, 6), HOT); var cw := 484.0; var ch := 336.0
 	for i in 5:

@@ -22,6 +22,7 @@ var yaw := 0.0; var pitch := 0.0; var vel := Vector3.ZERO; var low := false; var
 var foe: Object = null; var known := {}; var err := Vector2.ZERO; var wobble := Vector2.ZERO; var on_for := 0.0; var high := false; var hurt_by := {}
 var path := PackedVector3Array(); var leg := 0; var post := -1; var stay := 0.0; var look := Vector3.ZERO; var plan := "roam"; var plan_t := 0.0; var strafe := 0.0; var run := false
 var wait := 0.0; var clock := 0.0; var stuck := 0.0; var stuck_at := Vector3.ZERO; var step_at := 0.0; var skip := 0; var owed := 0.0; var turn_v := 0.0; var glance := 0.0
+var shove := Vector3.ZERO; var real := Vector3.ZERO
 var luck := RandomNumberGenerator.new()
 
 func build(w: Node3D, who: String, colour: Color, field: Color) -> void:
@@ -29,7 +30,7 @@ func build(w: Node3D, who: String, colour: Color, field: Color) -> void:
 	var c := CapsuleShape3D.new(); c.radius = 0.27; c.height = 1.7; shape.shape = c; shape.position.y = 0.88; body.collision_layer = 32; body.collision_mask = 0; body.set_meta("kind", "none"); body.add_child(shape); add_child(body); seen.aabb = AABB(Vector3(-1.2, -0.3, -1.2), Vector3(2.4, 2.4, 2.4)); add_child(seen); gone()
 func gone() -> void: visible = false; live = false; up = false; shape.disabled = true
 func put(where: Vector3, turn: float) -> void:
-	fig.stand(); fig.hold(gun); position = where; yaw = turn; pitch = 0.0; rotation = Vector3(0, yaw, 0); visible = true; live = true; up = true; shape.disabled = false; hp = 100.0; healed = 9.0; safe = 1.2; fresh = 0.0; vel = Vector3.ZERO; low = false; loaded = int(Arsenal.ALL[gun].mag); loading = -1.0; cool = 0.0; burst = 0; foe = null; known.clear(); hurt_by.clear(); path = PackedVector3Array(); leg = 0; stay = 0.0; plan = "roam"; plan_t = 0.0; streak = 0; stuck = 0.0; stuck_at = where; fig.raised = 0.0; fig.rush = 0.0; fig.duck = 0.0; fig.pace = 0.0; fig.pose(0.016, Vector3.ZERO)
+	fig.stand(); fig.hold(gun); position = where; yaw = turn; pitch = 0.0; rotation = Vector3(0, yaw, 0); visible = true; live = true; up = true; shape.disabled = false; hp = 100.0; healed = 9.0; safe = 1.2; fresh = 0.0; vel = Vector3.ZERO; real = Vector3.ZERO; shove = Vector3.ZERO; strafe = 0.0; low = false; loaded = int(Arsenal.ALL[gun].mag); loading = -1.0; cool = 0.0; burst = 0; foe = null; known.clear(); hurt_by.clear(); path = PackedVector3Array(); leg = 0; stay = 0.0; plan = "roam"; plan_t = 0.0; streak = 0; stuck = 0.0; stuck_at = where; fig.raised = 0.0; fig.rush = 0.0; fig.duck = 0.0; fig.pace = 0.0; fig.pose(0.016, Vector3.ZERO)
 # ---- what the rest wants to know about a body
 func feet() -> Vector3: return global_position
 func chest() -> Vector3: return fig.global_transform * fig.P[Figure.CHEST]
@@ -110,7 +111,15 @@ func moves() -> void:                 # what the feet do while the hands shoot
 	var far: float = foe.feet().distance_to(global_position); var r := luck.randf(); plan = "fight"; plan_t = luck.randf_range(0.5, 1.3); strafe = 0.0; low = false; path.clear()
 	if far > float(REACH[gun]) * 0.8 or (gun in ["smg", "shotgun"] and far > 9.0 and r < 0.35 + 0.5 * float(L.brave)) or r < 0.12 * float(L.brave): go(foe.feet()); run = false; plan_t = 0.9
 	elif far > 13.0 and r < 0.38 or gun == "sniper" and r < 0.7: low = true; plan_t *= 1.5
-	else: strafe = 1.0 if luck.randf() < 0.5 else -1.0
+	else:
+		var l := clear(-1.0); var c := clear(1.0); if maxf(l, c) < 0.8: plan_t = maxf(plan_t, 0.9); low = luck.randf() < 0.35      # no room either way: stand and shoot
+		else: strafe = -1.0 if l > c + 0.6 else 1.0 if c > l + 0.6 else (1.0 if luck.randf() < 0.5 else -1.0); plan_t = clampf((l if strafe < 0.0 else c) / 3.0 + 0.15, 0.45, 1.5)
+func clear(side: float) -> float:      # how far one could step that way
+	var d := Basis(Vector3.UP, yaw) * Vector3(side, 0, 0.15); var got := 0.0
+	for i in 5:
+		var p := position + d * (0.6 * (i + 1)); var ok: Vector3 = town.near(p); if absf(ok.y - p.y) > 0.7 or Vector2(ok.x - p.x, ok.z - p.z).length() > 0.05: break
+		got = 0.6 * (i + 1)
+	return got
 
 # ---- one picture
 func step(dt: float) -> void:
@@ -123,7 +132,7 @@ func step(dt: float) -> void:
 	walk(dt); turn(dt); trigger(dt)
 	# out of sight nobody needs the fingers, and not every picture
 	owed += dt; skip += 1; var shown := seen.is_on_screen() or DisplayServer.get_name() == "headless"; if not shown and skip % 3 != 0: return
-	fig.raised = move_toward(fig.raised, 0.0 if run and foe == null and vel.length() > 3.2 else 1.0 if foe or plan in ["seek", "wait"] or glance > 0.0 else 0.35, owed * 5.0); fig.rush = move_toward(fig.rush, 1.0 if run and foe == null and vel.length() > 3.2 and loading < 0.0 else 0.0, owed * 5.0); fig.duck = move_toward(fig.duck, 1.0 if low else 0.0, owed * 4.5); fig.pitch = pitch; fig.reload = loading / float(LOAD[gun]) if loading >= 0.0 else -1.0; fig.pose(owed, vel, shown and global_position.distance_to(war.lens()) < 45.0); owed = 0.0
+	fig.raised = move_toward(fig.raised, 0.0 if run and foe == null and vel.length() > 3.2 else 1.0 if foe or plan in ["seek", "wait"] or glance > 0.0 else 0.35, owed * 5.0); fig.rush = move_toward(fig.rush, 1.0 if run and foe == null and vel.length() > 3.2 and loading < 0.0 else 0.0, owed * 5.0); fig.duck = move_toward(fig.duck, 1.0 if low else 0.0, owed * 4.5); fig.pitch = pitch; fig.reload = loading / float(LOAD[gun]) if loading >= 0.0 else -1.0; fig.pose(owed, real, shown and global_position.distance_to(war.lens()) < 45.0); owed = 0.0
 func walk(dt: float) -> void:
 	var want := Vector3.ZERO; var p := position
 	if leg < path.size():
@@ -135,11 +144,13 @@ func walk(dt: float) -> void:
 	elif foe and strafe != 0.0: want = Basis(Vector3.UP, yaw) * Vector3(strafe, 0, 0.15); pace = 2.9 if level > 0 else 2.0
 	if low: pace = minf(pace, 1.5)
 	if loading >= 0.0 and foe: pace = maxf(pace, 2.4)
-	pace *= float(Arsenal.ALL[gun].walk); var apart: Vector3 = war.room(self); vel = vel.lerp(want * pace, 1.0 - exp(-dt * 9.0)); var go_ := vel + apart; if go_.length() < 0.02: vel = Vector3.ZERO; return
+	pace *= float(Arsenal.ALL[gun].walk); shove = shove.lerp(war.room(self), 1.0 - exp(-dt * 7.0)); var apart := shove; vel = vel.move_toward(want * pace, dt * (20.0 if want != Vector3.ZERO else 15.0)); var go_ := vel + apart; if go_.length() < 0.03: vel = Vector3.ZERO; real = real.lerp(Vector3.ZERO, 1.0 - exp(-dt * 14.0)); return
 	var next := p + go_ * dt
 	if strafe != 0.0 and leg >= path.size() or apart.length() > 0.05:      # off the known way: only where there is floor
-		var ok: Vector3 = town.near(next); if absf(ok.y - next.y) > 0.7 or Vector2(ok.x - next.x, ok.z - next.z).length() > 0.05: next = Vector3(ok.x, next.y, ok.z) if absf(ok.y - next.y) < 0.7 and Vector2(ok.x - next.x, ok.z - next.z).length() < 0.6 else p; if apart.length() <= 0.05: strafe = -strafe; plan_t = minf(plan_t, 0.35)
+		var ok: Vector3 = town.near(next); if absf(ok.y - next.y) > 0.7 or Vector2(ok.x - next.x, ok.z - next.z).length() > 0.05: var gap := Vector3(ok.x - next.x, 0, ok.z - next.z); var in_ := gap.normalized(); go_ -= in_ * minf(0.0, go_.dot(in_)); next = p + go_ * dt + (in_ * minf(gap.length(), 0.9 * dt) if absf(ok.y - next.y) < 0.7 else Vector3.ZERO); if strafe != 0.0 and leg >= path.size(): strafe = 0.0; plan_t = clampf(plan_t, 0.35, 0.8)
 	var down := PhysicsRayQueryParameters3D.create(next + Vector3(0, 0.75, 0), next + Vector3(0, -0.9, 0), 16); var h := get_world_3d().direct_space_state.intersect_ray(down); if h: next.y = lerpf(p.y, h.position.y, 1.0 - exp(-dt * 18.0))
+	var over := Vector2(next.x - p.x, next.z - p.z).limit_length(6.6 * dt); next.x = p.x + over.x; next.z = p.z + over.y      # never a leap
+	var did := (next - p) / maxf(dt, 0.001); did.y = 0.0; real = real.lerp(did, 1.0 - exp(-dt * 16.0)); if did.length() < vel.length() * 0.5: vel = vel.lerp(did, 1.0 - exp(-dt * 10.0))
 	position = next; stuck += dt
 	if stuck > 1.0:
 		if want != Vector3.ZERO and leg < path.size() and stuck_at.distance_to(position) < 0.35: path.clear(); stay = 0.0; plan = "roam" if foe == null else plan

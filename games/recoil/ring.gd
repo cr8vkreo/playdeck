@@ -213,6 +213,7 @@ func play(dt: float, wish: Dictionary) -> void:
 
 # ---- Pressing things outside play
 func _input(e: InputEvent) -> void:
+	Pads.meet(e)
 	if e is InputEventMouseMotion and mode == "game": if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: pads.mouse += e.relative
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1; var btn: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1
@@ -227,17 +228,18 @@ func mouse(e: InputEvent) -> void:
 	var p: Vector2 = hud.get_local_mouse_position() / hud.k
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: menu.move(Vector2i(0, -1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)); return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: menu.back(); return
-	for h: Array in hud.hits:
-		if not h[0].has_point(p): continue
+	for n in range(hud.hits.size() - 1, -1, -1):
+		var h: Array = hud.hits[n]; if not h[0].has_point(p): continue
 		if menu.at != h[1]: menu.at = h[1]; sounds.pick()
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			if menu.rows[menu.at].get("turns", false): menu.turn(-1 if p.x < h[0].position.x + h[0].size.x * 0.72 else 1)
+			if h.size() > 2: menu.touch(h[1], clampf((p.x - h[0].position.x) / h[0].size.x, 0.0, 0.999))
+			elif menu.rows[menu.at].get("turns", false): pass
 			else: menu.press()
 		return
 func steer_menu() -> void:
 	if mode == "game": nav = {}; return
 	var d := Vector2i.ZERO
-	for j in Input.get_connected_joypads():
+	for j: int in Pads.all():
 		var s := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))
 		if absf(s.y) > 0.6 and absf(s.y) > absf(s.x): d.y = int(signf(s.y))
 		elif absf(s.x) > 0.6: d.x = int(signf(s.x))
