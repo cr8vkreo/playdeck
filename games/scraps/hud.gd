@@ -148,7 +148,7 @@ func logo(p: Vector2, sz: float) -> void:
 func page() -> void:
 	var m: Variant = ring.menu; var p: String = m.name(); var t: Array = m.title()
 	if ring.mode == "menu" and not p in ["main", "who"]: draw_rect(Rect2(0, 0, w, 1600), Color(INK, 0.5))
-	if p == "main": draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(900, 0), Vector2(900, 1300), Vector2(0, 1300)]), PackedColorArray([Color(INK, 0.6), Color(INK, 0), Color(INK, 0), Color(INK, 0.6)])); logo(Vector2(100, 190), 150.0); txt("BETA", Vector2(196, 74), 28, GOLD)
+	if p == "main": draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(900, 0), Vector2(900, 1300), Vector2(0, 1300)]), PackedColorArray([Color(INK, 0.6), Color(INK, 0), Color(INK, 0), Color(INK, 0.6)])); logo(Vector2(100, 190), 150.0); txt("BETA", Vector2(100 + Kit.bold().get_string_size("CR8V", 0, -1, 45).x + 26.0, 71), 28, GOLD)
 	else:
 		if p == "who": fade_top()
 		out(t[0], Vector2(w * 0.5, 120 if p != "palette" else 90), fit(t[0], w - 200, 76) if p != "palette" else 52, PAPER, 1, 14); if t[1] != "": txt(t[1], Vector2(w * 0.5, 172), 32, Color(PAPER, 0.92), 1, Kit.plain())
