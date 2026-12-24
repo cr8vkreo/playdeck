@@ -7,4 +7,5 @@ Magazines, bolts, shells and slides: the gun reload, assault rifle reload,
 shotgun cocking, clip loading and single bullet recordings, and the
 equipment clicks by Jahalo.
 Menu music: a lofi hip hop loop by omfgdude.
-Steps, cloth, hits and signals were made with the same tool.
+Steps, cloth, hits and signals were made with the same tool, passing bullets
+and the heart with tools/recoil/sounds_town.py.

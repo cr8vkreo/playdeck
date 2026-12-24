@@ -16,6 +16,7 @@ void bumped(vec3 v, float h, float much, inout vec3 n) { vec3 dx = dFdx(v), dy =
 void fragment() {
 	vec3 p = rest * 1000.0; float f = noise(p * 1.6), g = noise(p * 0.12); vec3 c = texture(photo, UV).rgb * tone; c *= 0.94 + 0.10 * f + 0.08 * (g - 0.5);
 	ALBEDO = c * mix(vec3(0.45, 0.30, 0.26), vec3(1.0), COLOR.r); ROUGHNESS = 0.52 + 0.12 * f; SPECULAR = 0.4; AO = mix(0.2, 1.0, COLOR.r); AO_LIGHT_AFFECT = 0.3; bumped(VERTEX, f, 0.00010, NORMAL);
+	if (lens > 0.0) { float z = clamp(NORMAL.z, 0.0, 1.0); EMISSION += (ALBEDO * (0.10 + 0.22 * z) + vec3(0.050, 0.060, 0.075) * pow(1.0 - z, 3.0) * 0.3) * mix(0.3, 1.0, COLOR.r); }      // what the ground throws back at something this close
 }
 void light() {
 	float d = dot(NORMAL, LIGHT);

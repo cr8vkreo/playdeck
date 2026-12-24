@@ -219,8 +219,9 @@ func find_ways() -> void:
 	map = NavigationServer3D.map_create(); NavigationServer3D.map_set_cell_size(map, 0.10); NavigationServer3D.map_set_cell_height(map, 0.05); NavigationServer3D.map_set_active(map, true); region = NavigationServer3D.region_create(); NavigationServer3D.region_set_map(region, map); NavigationServer3D.region_set_navigation_mesh(region, n)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and map.is_valid(): NavigationServer3D.free_rid(region); NavigationServer3D.free_rid(map)
-func way(from: Vector3, to: Vector3) -> PackedVector3Array: return NavigationServer3D.map_get_path(map, from, to, true)
-func near(p: Vector3) -> Vector3: return NavigationServer3D.map_get_closest_point(map, p)
+func way(from: Vector3, to: Vector3) -> PackedVector3Array: return PackedVector3Array() if NavigationServer3D.map_get_iteration_id(map) == 0 else NavigationServer3D.map_get_path(map, from, to, true)
+func near(p: Vector3) -> Vector3: return p if NavigationServer3D.map_get_iteration_id(map) == 0 else NavigationServer3D.map_get_closest_point(map, p)
 static func settings(n: NavigationMesh) -> void:
 	n.cell_size = 0.10; n.cell_height = 0.05; n.agent_radius = 0.40; n.agent_height = 1.75; n.agent_max_climb = 0.20; n.agent_max_slope = 44.0; n.region_min_size = 40.0; n.edge_max_length = 6.0; n.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS; n.geometry_collision_mask = LAYER; n.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_ROOT_NODE_CHILDREN
 func floor_kind(p: Vector3) -> String: return "stone" if absf(p.z) < 5.4 or p.y > 0.05 or (p.x > 8 and p.z < -5) else "dirt"
+func step(_dt: float) -> void: pass      # the fight moves its own people

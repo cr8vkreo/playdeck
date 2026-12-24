@@ -99,8 +99,8 @@ func menus() -> void:
 		seen[path[-1]] = true; g.menu.open("main"); for p: String in path.slice(1): g.menu.go(p)
 		ok(not g.menu.rows.is_empty(), "page %s is empty" % path[-1]); ok(g.menu.title().size() == 2, "page %s has no title" % path[-1])
 		for i in g.menu.rows.size(): var q: Dictionary = g.menu.rows[i]; if q.get("turns", false): g.menu.at = i; var before: String = str(g.menu.rows[i].value); g.menu.turn(1); ok(str(g.menu.rows[i].value) != before or q.key in ["bob"], "%s does not change" % q.key); g.menu.turn(-1)
-		for q: Dictionary in g.menu.rows: if q.key in ["guns", "keys", "how", "options", "feel", "leave"]: todo.append(path + [q.key])
-	ok(seen.size() == 7, "saw %d pages" % seen.size()); g.menu.open("main"); g.menu.go("guns"); var got := {}
+		for q: Dictionary in g.menu.rows: if q.key in ["guns", "keys", "how", "options", "feel", "leave", "set", "training"]: todo.append(path + [q.key])
+	ok(seen.size() == 9, "saw %d pages" % seen.size()); g.menu.open("main"); g.menu.go("guns"); var got := {}
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, 1)]: got[g.menu.at] = true; g.menu.move(d); ok(g.menu.at >= 0 and g.menu.at < 5, "off the grid")
 	ok(got.size() >= 4, "the grid does not reach everything"); g.menu.at = 3; g.menu.press(); ok(man.id() == "sniper", "choosing the sniper gave " + man.id()); g.to_line(); ok(man.id() == "sniper", "the choice was lost"); await run(0.3); g.pause(); ok(g.mode == "pause", "does not pause"); g.menu.back(); ok(g.mode == "game", "does not go on"); g.pause(); g.menu.go("guns"); g.menu.at = 0; g.menu.press(); ok(g.mode == "game" and man.id() == "rifle", "no weapon change in the pause")
 	g.set_.stick = 9; g.keep_save(); g.set_.stick = 3; g.keep_load(); ok(g.set_.stick == 9, "settings are not kept"); ok(not g.menu.KEYS.any(func (k: Array) -> bool: return k[0].contains("3")), "something sits on a stick click"); g.to_menu(); g.leave()

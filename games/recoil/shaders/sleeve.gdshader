@@ -20,4 +20,5 @@ void fragment() {
 	c *= 0.86 + 0.16 * fine + 0.10 * twill; c *= mix(0.80, 1.12, COLOR.g); float hem = smoothstep(0.12, 0.0, abs(COLOR.b - 0.5)); c *= 1.0 - 0.45 * hem;
 	ALBEDO = c * mix(0.35, 1.0, COLOR.r); ROUGHNESS = 0.94; SPECULAR = 0.25; AO = mix(0.12, 1.0, COLOR.r); AO_LIGHT_AFFECT = 0.35; RIM = 0.2; RIM_TINT = 0.7;
 	bumped(VERTEX, twill * 0.25 + fine * 0.35, 0.00025, NORMAL);
+	if (lens > 0.0) { float z = clamp(NORMAL.z, 0.0, 1.0); EMISSION += (ALBEDO * (0.18 + 0.4 * z) + vec3(0.050, 0.060, 0.075) * pow(1.0 - z, 3.0) * 0.3) * mix(0.3, 1.0, COLOR.r); }      // what the ground throws back at something this close
 }

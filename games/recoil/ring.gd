@@ -1,6 +1,8 @@
 extends Node3D
-# CR8V Recoil. A yard to shoot in, somebody to do it, and a clock for those who want one.
+# CR8V Recoil. A town to fight in, a yard to practise in, and a clock for those who want one.
 const Yard := preload("yard.gd")
+const Town := preload("town.gd")
+const War := preload("war.gd")
 const Man := preload("soldier.gd")
 const Effects := preload("effects.gd")
 const Hud := preload("hud.gd")
@@ -14,9 +16,14 @@ const MISS := 2.0
 const WRONG := 5.0
 const RANKS := [[25.0, "GHOST"], [31.0, "ELITE"], [38.0, "SHARP"], [48.0, "STEADY"], [9999.0, "ROOKIE"]]
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
-var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", best = 0.0, plates = 0.0, seen = false}
+var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6}
+const GOALS := {true: [20, 35, 60], false: [10, 20, 30]}
 var mode := "menu"
-var yard := Yard.new()
+var yard: Node3D                 # where you are: the town, or the yard with the range
+var lane := Town.new()
+var plot: Node3D                 # built when somebody asks for it
+var war := War.new()
+var fight := false
 var man := Man.new()
 var fx := Effects.new()
 var sounds := Sounds.new()
@@ -35,14 +42,23 @@ var smooth_before := 0
 var scale_before := 1.0
 var foes := 0
 func _ready() -> void:
-	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(yard); yard.build(); man.yard = yard; man.fx = fx; man.sounds = sounds; add_child(man); man.slots = [set_.one, set_.two]; man.build(); add_child(fx); fx.build(yard, man.cam, man.view, sounds); man.did.connect(note)
-	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; foes = yard.cast.filter(func (t: Node3D) -> bool: return t.kind == "foe").size(); apply(); cups.wake(self); to_menu()
-func _exit_tree() -> void: get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(lane); lane.build(); yard = lane; man.yard = yard; man.fx = fx; man.sounds = sounds; add_child(man); man.slots = [set_.one, set_.two]; man.build(); add_child(fx); fx.build(yard, man.cam, man.view, sounds); man.did.connect(note)
+	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; add_child(war); war.build(self, lane); apply(); cups.wake(self); to_menu()
+func _exit_tree() -> void: let_go(); get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "game" and DisplayServer.get_name() != "headless": pause()
+func let_go() -> void: for y: Node3D in [lane, plot]: if y and not y.is_inside_tree(): y.free()
+func place(where: String) -> void:       # one of the two at a time; the other one waits outside
+	var to: Node3D = lane if where == "town" else plot
+	if to == null: plot = Yard.new(); add_child(plot); plot.build(); to = plot; foes = plot.cast.filter(func (t: Node3D) -> bool: return t.kind == "foe").size()
+	if where != "town" and war.on: war.close()
+	fight = where == "town"
+	if to == yard: return
+	remove_child(yard); if not to.is_inside_tree(): add_child(to)
+	yard = to; man.yard = to; fx.yard = to; fx.wipe(); near = ""; apply()
 func keep_load() -> void:
 	var f := ConfigFile.new(); if f.load(SAVE) != OK: return
 	for k: String in set_: var v: Variant = f.get_value("set", k, set_[k]); if typeof(v) == typeof(set_[k]): set_[k] = v
-	for q: Array in [["stick", 1, 20], ["mouse", 1, 20], ["ads", 30, 150], ["fov", 64, 110], ["bob", 0, 10], ["sound", 0, 100], ["music", 0, 100], ["cross", 0, 3]]: set_[q[0]] = clampi(set_[q[0]], q[1], q[2])
+	for q: Array in [["stick", 1, 20], ["mouse", 1, 20], ["ads", 30, 150], ["fov", 64, 110], ["bob", 0, 10], ["sound", 0, 100], ["music", 0, 100], ["cross", 0, 3], ["many", 2, 6], ["level", 0, 3], ["goal", 0, 2], ["minutes", 3, 15]]: set_[q[0]] = clampi(set_[q[0]], q[1], q[2])
 	if not set_.one in Arsenal.ORDER: set_.one = "rifle"
 	if not set_.two in Arsenal.ORDER or set_.two == set_.one: set_.two = "pistol" if set_.one != "pistol" else "rifle"
 	for k: String in ["best", "plates"]: if is_nan(set_[k]) or set_[k] < 0.0: set_[k] = 0.0
@@ -52,7 +68,7 @@ func keep_save() -> void:
 	f.save(SAVE)
 func apply() -> void:
 	for k: String in man.set_: man.set_[k] = set_[k]
-	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; fx.low = set_.low; yard.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if set_.low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; yard.sun.directional_shadow_max_distance = 22.0 if set_.low else 46.0
+	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; fx.low = set_.low; if yard: yard.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if set_.low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; yard.sun.directional_shadow_max_distance = 22.0 if set_.low else 46.0
 func leave() -> void:
 	keep_save(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if launcher.has("home"): launcher.home.call()
@@ -66,27 +82,40 @@ static func rank(t: float) -> String:
 func tally() -> String: return "%d of %d shots hit  ·  %d%%  ·  %d down  ·  %d to the head" % [man.hits, man.shots, roundi(100.0 * man.hits / maxf(1.0, man.shots)), man.downs, man.heads] if man.shots > 0 else "Nothing fired yet"
 
 # ---- where you are
-func to_menu() -> void: mode = "menu"; stop_run(); eye.make_current(); man.view.visible = false; menu.open("main"); hud.slide = 0.0; wipe = 1.0; loose()
+func to_menu() -> void: mode = "menu"; stop_run(); place("town"); scene(); eye.make_current(); man.view.visible = false; menu.open("main"); hud.slide = 0.0; wipe = 1.0; loose()
 func into() -> void:
-	mode = "game"; man.cam.make_current(); man.view.visible = true; hud.fresh(); pads.forget(); man.punch = Vector2.ZERO; man.bank = Vector2.ZERO; keep_save()
+	mode = "game"
+	if not fight or war.me.live: man.cam.make_current(); man.view.visible = true
+	else: eye.make_current(); man.view.visible = false
+	hud.fresh(); pads.forget(); man.punch = Vector2.ZERO; man.bank = Vector2.ZERO; keep_save()
 	if DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not set_.seen: set_.seen = true; hud.legend = 14.0
 func loose() -> void: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+func sides() -> String: return "%d against %d" % [set_.many, set_.many] if set_.teams else "%d, everybody alone" % (set_.many * 2)
+func scene() -> void: man.position = Vector3(0, -50, 0); war.open({teams = true, bots = 2 if set_.low else 3, level = 2, limit = 9999, minutes = 99.0}, true)      # others at it, behind the menu
+func to_fight() -> void:
+	stop_run(); place("town"); fx.wipe(); man.shots = 0; man.hits = 0; man.heads = 0; man.downs = 0; war.open({teams = set_.teams, bots = set_.many - 1 if set_.teams else set_.many * 2 - 1, level = set_.level, limit = GOALS[set_.teams][set_.goal], minutes = float(set_.minutes)}); wipe = 1.0; into(); hud.shout("%d AGAINST %d" % [set_.many, set_.many] if set_.teams else "EVERYBODY FOR THEMSELVES", "You are with the blue ones" if set_.teams else "Nobody here is your friend")
+func alive(yes: bool) -> void:
+	man.view.visible = yes; near = ""
+	if yes: man.cam.make_current(); pads.forget()
+	else: eye.global_transform = man.cam.global_transform; eye.fov = man.cam.fov; eye.make_current(); buzz(0.8, 1.0, 0.35)
 func fresh_range() -> void:
 	for t: Node3D in yard.range_: t.raise(); t.score.clear()
 	fx.wipe(); man.shots = 0; man.hits = 0; man.heads = 0; man.downs = 0; rack = {on = false, time = 0.0}
-func to_line() -> void: stop_run(); fresh_range(); man.put(yard.SPOTS.line[0], yard.SPOTS.line[1]); man.arm(man.slots[0], man.slots[1]); wipe = 1.0; into(); hud.shout("THE RANGE", "Weapons are on the wall behind you, the course is to your right")
-func to_gate() -> void: stop_run(); fresh_range(); man.put(yard.SPOTS.gate[0], yard.SPOTS.gate[1]); man.arm(man.slots[0], man.slots[1]); wipe = 1.0; into(); hud.shout("THE COURSE", "The clock starts when you walk through the gate")
+func to_line() -> void: place("range"); stop_run(); fresh_range(); man.put(yard.SPOTS.line[0], yard.SPOTS.line[1]); man.arm(man.slots[0], man.slots[1]); wipe = 1.0; into(); hud.shout("THE RANGE", "Weapons are on the wall behind you, the course is to your right")
+func to_gate() -> void: place("range"); stop_run(); fresh_range(); man.put(yard.SPOTS.gate[0], yard.SPOTS.gate[1]); man.arm(man.slots[0], man.slots[1]); wipe = 1.0; into(); hud.shout("THE COURSE", "The clock starts when you walk through the gate")
 func pause() -> void: mode = "pause"; menu.open("pause"); hud.slide = 0.0; sounds.pick(); loose()
 func resume() -> void: into(); sounds.pick(true)
 func choose(g: String) -> void:
 	man.give(g); keep_save()
 	if mode == "menu": menu.back(); return
-	if mode == "over": to_gate(); return
+	if mode == "over": if fight: menu.back()
+	if mode == "over": if not fight: to_gate()
+	if mode == "over" or mode == "game": return
 	into()
 
 # ---- the course
-func stop_run() -> void: run = {state = "off", time = 0.0, up = 0, wrong = 0, heads = 0, hits = 0, shots = 0, down = 0}; for t: Node3D in yard.cast: t.hide_()
+func stop_run() -> void: run = {state = "off", time = 0.0, up = 0, wrong = 0, heads = 0, hits = 0, shots = 0, down = 0}; if plot: for t: Node3D in plot.cast: t.hide_()
 func raise_group(n: int) -> void:
 	var some := false
 	for t: Node3D in yard.cast: if t.group == n and not t.live and not t.get_meta("done", false): t.raise(); t.set_meta("done", true); some = true
@@ -117,7 +146,7 @@ func course(dt: float) -> void:
 
 func note(what: String, more: Variant) -> void:
 	match what:
-		"shot": var k: float = {rifle = 0.45, smg = 0.35, pistol = 0.45, shotgun = 1.0, sniper = 1.0}[more]; buzz(k * 0.7, k, 0.07 + 0.09 * k); hud.fired()
+		"shot": var k: float = {rifle = 0.45, smg = 0.35, pistol = 0.45, shotgun = 1.0, sniper = 1.0}[more]; buzz(k * 0.7, k, 0.07 + 0.09 * k); hud.fired(); if fight: war.me.last_shot = war.clock; war.me.safe = 0.0; war.noise(war.me, man.position, 34.0)
 		"land": if more > 0.8: buzz(0.2, 0.5, 0.12)
 		"use": if near != "": man.give(near); sounds.pick(true); keep_save(); hud.tell(Arsenal.ALL[near].name, hud.HOT)
 		"hit": struck(more)
@@ -129,11 +158,12 @@ func struck(e: Dictionary) -> void:
 		return
 	if e.live or k == "gong": sounds.play("head" if e.head else "hit", -9.0 if not e.head else -8.0)
 	if e.killed:
-		if k in ["foe", "plate"]:
+		if k in ["foe", "plate", "soldier"]:
 			if cups.add("downs") >= 250: cups.win("regular")
 			if e.get("bash", false): cups.win("up_close")
 			elif cups.one_of("guns", man.id()) >= 5: cups.win("whole_wall")
 			cups.keep()
+		if k == "soldier" and cups.add("people") >= 100: cups.win("hundred")
 		sounds.play("down", -7.0); buzz(0.0, 0.35, 0.08); if k == "foe" and run.state == "on": run.down += 1
 		if k == "foe" and set_.words: hud.tell("%s   %d m" % ["HEADSHOT" if e.head else "UP CLOSE" if e.get("bash", false) else "DOWN", roundi(e.far)], hud.HOT if e.head else hud.PAPER, 34 if e.head else 28)
 		if k == "plate":
@@ -156,12 +186,26 @@ func buzz(a: float, b: float, t: float) -> void: if set_.rumble: pads.rumble(a, 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05); clock += dt; steer_menu(); wipe = maxf(0.0, wipe - dt * 2.4); ease_off(dt); sounds.mood(mode == "menu"); sounds.step(dt)
 	if mode == "game": play(dt, pads.read(dt))
-	elif mode == "menu": yard.step(dt); fx.step(dt)
+	elif mode == "menu" or mode == "over" and fight: yard.step(dt); war.step(dt if mode == "menu" else dt * 0.0); fx.step(dt)
 	if mode == "menu":
-		if menu.name() == "guns": eye.fov = 60; eye.look_at_from_position(Vector3(0, 1.70, 3.1), Vector3(0, 1.55, 7.2))
-		else: eye.fov = 46; var s := sin(clock * 0.05); eye.look_at_from_position(Vector3(-5.4 + s * 2.2, 1.55 + 0.25 * sin(clock * 0.08), 1.4 + 0.8 * cos(clock * 0.05)), Vector3(3.5 + s * 3.0, 1.35, -14.0))
+		if menu.name() == "guns": eye.fov = 60; pass
+		eye.fov = 52; var v: Array = VIEWS[int(clock / 11.0) % VIEWS.size()]; var u := fmod(clock, 11.0) / 11.0; eye.look_at_from_position((v[0] as Vector3).lerp(v[1], u), (v[2] as Vector3).lerp(v[3], u)); if u < 0.03 and clock > 1.0: wipe = maxf(wipe, 0.5 - u * 12.0)
 	hud.tick(dt)
+const VIEWS := [[Vector3(-13, 2.6, 7.5), Vector3(-7, 2.4, 7.0), Vector3(6, 1.4, -2), Vector3(12, 1.4, -3)], [Vector3(7, 4.6, 12), Vector3(1, 4.2, 12.5), Vector3(-4, 0.6, -4), Vector3(-9, 0.6, -3)], [Vector3(24, 1.7, -3.4), Vector3(18, 1.9, -4.2), Vector3(0, 1.3, 2), Vector3(-6, 1.3, 3)], [Vector3(-26, 5.5, -9), Vector3(-22, 5.0, -4), Vector3(0, 0.5, 0), Vector3(2, 0.5, 2)]]
+func battle(dt: float, wish: Dictionary) -> void:
+	near = ""; if war.over > 0.0: dt *= 0.35
+	if war.count_in > 0.0: for k: String in wish: if k not in ["look", "mouse", "pad", "table", "slot", "swapped", "show"]: wish[k] = Pads.blank()[k]
+	if war.me.live:
+		if war.over <= 0.0:
+			var f := -man.cam.global_basis.z
+			for b: Node3D in war.bots:
+				if b.live or not b.visible or b.fig.gun in man.slots: continue
+				var to: Vector3 = b.fig.arm.global_position - man.cam.global_position; if to.length() < 2.5 and f.angle_to(to) < 0.42: near = b.fig.gun
+		man.alone = near != ""; war.me.gun = man.id(); man.step(dt, wish)
+	else: war.watch(eye, dt); if wish.fired or wish.jumped or wish.reloaded: war.hurry()
+	war.step(dt); fx.step(dt); if war.over > 0.95 and mode == "game": mode = "over"; menu.open("over"); hud.slide = 0.0; keep_save(); loose()
 func play(dt: float, wish: Dictionary) -> void:
+	hud.table = wish.table and fight; if fight: battle(dt, wish); return
 	near = ""; var f := -man.cam.global_basis.z
 	for g: String in yard.shelf: var to: Vector3 = yard.shelf[g] - man.cam.global_position; if to.length() < 2.6 and f.angle_to(to) < 0.30 and not g in man.slots: near = g
 	man.alone = near != ""; yard.step(dt); man.step(dt, wish); fx.step(dt); course(dt)

@@ -6,4 +6,8 @@ The weapons are made up. No maker's names, marks or models are used.
 Hands and arms were shaped from the MakeHuman base mesh and its skin
 textures, which their makers gave to the public domain (CC0).
 
+How the soldiers walk, run and crouch comes from the Universal Animation
+Library by Quaternius (CC0). The soldiers, the town and everything in it were
+made for this game with tools/recoil. The town is not a real place.
+
 Lettering: Barlow, see fonts/LICENSE.txt. Sounds and music: sfx/LICENSE-SOUNDS.txt.

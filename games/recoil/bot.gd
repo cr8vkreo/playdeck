@@ -1,0 +1,169 @@
+extends Node3D
+# One of the others: sees what is in front of the eyes, hears shots, needs a moment to react, and aims with a hand that
+# has to settle. Nothing here knows more than somebody standing in that place could know.
+const Figure := preload("figure.gd")
+const Arsenal := preload("arsenal.gd")
+# react: seconds until something seen is understood. off: how far wrong the first aim is, still: what is left of it (degrees)
+const LEVELS := [
+	{react = 0.72, off = 9.0, still = 3.0, calm = 1.5, turn = 190.0, hurts = 0.50, brave = 0.25, hear = 0.35, head = 0.02},
+	{react = 0.44, off = 6.0, still = 1.75, calm = 2.2, turn = 260.0, hurts = 0.72, brave = 0.45, hear = 0.60, head = 0.08},
+	{react = 0.29, off = 4.0, still = 1.10, calm = 3.2, turn = 340.0, hurts = 0.88, brave = 0.60, hear = 0.85, head = 0.18},
+	{react = 0.19, off = 2.6, still = 0.68, calm = 4.6, turn = 440.0, hurts = 1.0, brave = 0.75, hear = 1.0, head = 0.30}]
+const LOAD := {rifle = 2.2, smg = 1.8, shotgun = 2.9, sniper = 2.7, pistol = 1.6}
+const REACH := {rifle = 60.0, smg = 34.0, shotgun = 15.0, sniper = 90.0, pistol = 30.0}
+const THINK := 0.12
+var war: Node3D; var town: Node3D
+var fig := Figure.new(); var body := StaticBody3D.new(); var shape := CollisionShape3D.new(); var seen := VisibleOnScreenNotifier3D.new()
+var team := 0; var tag := ""; var gun := "rifle"; var level := 1; var L: Dictionary = LEVELS[1]
+var kind := "soldier"; var live := false; var up := false; var a := 0.0      # what the aim help wants to know
+var hp := 100.0; var healed := 9.0; var back_in := 0.0; var safe := 0.0; var fresh := 0.0
+var kills := 0; var deaths := 0; var points := 0; var streak := 0
+var yaw := 0.0; var pitch := 0.0; var vel := Vector3.ZERO; var low := false; var loaded := 30; var loading := -1.0; var cool := 0.0; var burst := 0; var pause := 0.0; var last_shot := -9.0
+var foe: Object = null; var known := {}; var err := Vector2.ZERO; var wobble := Vector2.ZERO; var on_for := 0.0; var high := false; var hurt_by := {}
+var path := PackedVector3Array(); var leg := 0; var post := -1; var stay := 0.0; var look := Vector3.ZERO; var plan := "roam"; var plan_t := 0.0; var strafe := 0.0; var run := false
+var wait := 0.0; var clock := 0.0; var stuck := 0.0; var stuck_at := Vector3.ZERO; var step_at := 0.0; var skip := 0; var owed := 0.0; var turn_v := 0.0; var glance := 0.0
+var luck := RandomNumberGenerator.new()
+
+func build(w: Node3D, who: String, colour: Color, field: Color) -> void:
+	war = w; luck.randomize(); clock = luck.randf() * 9.0; wait = luck.randf() * THINK; add_child(fig); fig.setup(who, colour, field); fig.hold(gun)
+	var c := CapsuleShape3D.new(); c.radius = 0.27; c.height = 1.7; shape.shape = c; shape.position.y = 0.88; body.collision_layer = 32; body.collision_mask = 0; body.set_meta("kind", "none"); body.add_child(shape); add_child(body); seen.aabb = AABB(Vector3(-1.2, -0.3, -1.2), Vector3(2.4, 2.4, 2.4)); add_child(seen); gone()
+func gone() -> void: visible = false; live = false; up = false; shape.disabled = true
+func put(where: Vector3, turn: float) -> void:
+	fig.stand(); fig.hold(gun); position = where; yaw = turn; pitch = 0.0; rotation = Vector3(0, yaw, 0); visible = true; live = true; up = true; shape.disabled = false; hp = 100.0; healed = 9.0; safe = 1.2; fresh = 0.0; vel = Vector3.ZERO; low = false; loaded = int(Arsenal.ALL[gun].mag); loading = -1.0; cool = 0.0; burst = 0; foe = null; known.clear(); hurt_by.clear(); path = PackedVector3Array(); leg = 0; stay = 0.0; plan = "roam"; plan_t = 0.0; streak = 0; stuck = 0.0; stuck_at = where; fig.raised = 0.0; fig.rush = 0.0; fig.duck = 0.0; fig.pace = 0.0; fig.pose(0.016, Vector3.ZERO)
+# ---- what the rest wants to know about a body
+func feet() -> Vector3: return global_position
+func chest() -> Vector3: return fig.global_transform * fig.P[Figure.CHEST]
+func eyes() -> Vector3: return global_position + Vector3(0, lerpf(1.62, 1.02, fig.duck), 0)
+func motion() -> Vector3: return vel
+func middle() -> Vector3: return chest()
+func size_() -> float: return 0.30
+func aim() -> Vector3: return Basis.from_euler(Vector3(pitch, yaw, 0)) * Vector3.FORWARD
+func ray(from: Vector3, dir: Vector3, far: float) -> Dictionary:
+	if not live or war.friends(war.me, self): return {}
+	var r := fig.find(from, dir, far); if r.is_empty(): return r
+	r.kind = "flesh"; r.head = r.spot == "head"; r.front = true; return r
+func hit(much: float, h: Dictionary, dir: Vector3) -> Dictionary:      # by the one behind the screen
+	if h.get("spot", "body") == "limb": much *= 0.85
+	return take(much, war.me, dir, h.get("spot", "body"), war.man.id(), h.get("d", 1.0))
+func take(much: float, by: Object, dir: Vector3, spot: String, with: String, far: float) -> Dictionary:
+	if not live or safe > 0.0: return {killed = false, points = 0, live = false}
+	hp -= much; healed = 0.0; fig.hurt(dir, much / 60.0); hurt_by[by] = hurt_by.get(by, 0.0) + much
+	if hp <= 0.0:
+		live = false; up = false; shape.set_deferred("disabled", true); back_in = 4.2; fig.drop(vel, dir, spot, clampf(much / 45.0, 0.7, 2.6)); war.downed(self, by, with, spot == "head", far); return {killed = true, points = 100, live = true}
+	if by.live: var k := know(by); k.see = maxf(k.see, 0.75); k.t = clock; k.at = by.feet(); if foe == null: look = by.chest(); glance = 1.2; stay = 0.0
+	if hp < 38.0 and luck.randf() < 0.55 and plan != "away": hide_from(by)
+	return {killed = false, points = 0, live = true}
+func know(e: Object) -> Dictionary:
+	if not known.has(e): known[e] = {see = 0.0, t = -99.0, at = Vector3.ZERO, on = false, heard = -99.0}
+	return known[e]
+func hear(e: Object, where: Vector3, loud: float) -> void:
+	if not live or foe != null or global_position.distance_to(where) > loud: return
+	var k := know(e); k.heard = clock; k.at = where + Vector3(luck.randf_range(-2, 2), 0, luck.randf_range(-2, 2)); if luck.randf() < 0.5 * float(L.hear): look = where + Vector3(0, 1.2, 0); glance = 0.9
+	if plan == "roam" and luck.randf() < 0.22 * float(L.hear): plan = "seek"; plan_t = 7.0; go(k.at)
+
+# ---- deciding
+func think() -> void:
+	var from := eyes(); var fwd := aim(); var best: Object = null; var score := INF; var last: Object = null; var fresh_t := -99.0
+	for e: Object in war.against(self):
+		if not e.live: known.erase(e); if foe == e: drop_foe()
+		if not e.live: continue
+		var k := know(e); var c: Vector3 = e.chest(); var to := c - from; var far := to.length(); var ang := fwd.angle_to(to); var sees := false
+		if far < 80.0 and (ang < 1.05 or far < 2.2 or e == foe or clock - k.t < 0.5): sees = not war.wall(from, c) or not war.wall(from, e.eyes())
+		k.on = sees
+		if sees: k.t = clock; k.at = e.feet(); k.see = minf(1.0, k.see + THINK / (float(L.react) * (0.55 + far / 38.0) * (1.0 + 0.7 * ang)))
+		else: k.see = maxf(0.0, k.see - THINK * 0.22)
+		if sees and k.see >= 1.0: var s := far * (0.55 if e == foe else 1.0) * (0.6 if hurt_by.has(e) else 1.0); if s < score: score = s; best = e
+		if k.t > fresh_t and clock - k.t < 6.0: fresh_t = k.t; last = e
+	if best and best != foe:
+		foe = best; on_for = 0.0; var w := luck.randf() * TAU; err = Vector2(cos(w), sin(w) * 0.6) * float(L.off) * luck.randf_range(0.7, 1.2); high = luck.randf() < float(L.head); burst = 0; pause = 0.0; plan = "fight"; plan_t = 0.0
+	elif best == null and foe != null:
+		if not known.has(foe) or clock - known[foe].t > 1.1: drop_foe(); if last and plan != "away": plan = "seek"; plan_t = 5.0; go(known[last].at)
+	if foe: moves()
+	elif plan == "away":
+		if plan_t <= 0.0 or arrived(): plan = "wait"; plan_t = 2.6 + luck.randf() * 1.4; low = luck.randf() < 0.6
+	elif plan == "wait":
+		if plan_t <= 0.0: plan = "roam"; path.clear(); low = false
+	elif plan == "seek":
+		if plan_t <= 0.0 or arrived(): plan = "roam"; stay = 0.4; path.clear()
+	elif arrived():
+		if stay <= 0.0: roam()
+	if loaded < int(Arsenal.ALL[gun].mag) * 0.55 and foe == null and loading < 0.0 and clock - fresh_t > 1.0: loading = 0.0
+func drop_foe() -> void: foe = null; low = false; plan = "roam"; path.clear(); stay = 0.35
+func arrived() -> bool: return leg >= path.size()
+func roam() -> void:
+	var best := -1; var score := -INF; var spots: Array = town.posts; var pull: Vector3 = war.heat(self)
+	for t in 9:
+		var i := luck.randi() % spots.size(); var p: Vector3 = spots[i][0]; var d := p.distance_to(global_position); if i == post or d < 5.0 or war.taken(self, i): continue
+		var s := luck.randf() * 14.0 - absf(d - 17.0) * 0.5 - p.distance_to(pull) * (0.25 + 0.55 * float(L.brave)); if s > score: score = s; best = i
+	if best < 0: go(town.ELSE[luck.randi() % town.ELSE.size()]); post = -1; run = true; return
+	post = best; go(spots[best][0]); run = luck.randf() < 0.75; stay = luck.randf_range(0.8, 3.6) if luck.randf() < 0.6 else 0.05
+func go(to: Vector3) -> void: path = town.way(global_position, town.near(to)); leg = 1; run = true; stuck = 0.0
+func hide_from(e: Object) -> void:
+	var best := Vector3.INF; var score := INF; var from: Vector3 = e.eyes()
+	for q: Array in town.posts:
+		var p: Vector3 = q[0]; var d := p.distance_to(global_position); if d > 16.0 or d < 2.0 or d >= score: continue
+		if war.wall(from, p + Vector3(0, 1.1, 0)): score = d; best = p
+	if best != Vector3.INF: plan = "away"; plan_t = 3.4; go(best); low = false
+func moves() -> void:                 # what the feet do while the hands shoot
+	if plan == "away": if plan_t <= 0.0 or arrived(): plan = "fight"; plan_t = 0.0
+	if plan == "away" or plan_t > 0.0: return
+	var far: float = foe.feet().distance_to(global_position); var r := luck.randf(); plan = "fight"; plan_t = luck.randf_range(0.5, 1.3); strafe = 0.0; low = false; path.clear()
+	if far > float(REACH[gun]) * 0.8 or (gun in ["smg", "shotgun"] and far > 9.0 and r < 0.35 + 0.5 * float(L.brave)) or r < 0.12 * float(L.brave): go(foe.feet()); run = false; plan_t = 0.9
+	elif far > 13.0 and r < 0.38 or gun == "sniper" and r < 0.7: low = true; plan_t *= 1.5
+	else: strafe = 1.0 if luck.randf() < 0.5 else -1.0
+
+# ---- one picture
+func step(dt: float) -> void:
+	clock += dt; fresh += dt
+	if not live:
+		if visible: fig.fall(dt); fig.mat.set_shader_parameter("fade", smoothstep(0.7, 0.1, back_in))
+		return
+	safe = maxf(0.0, safe - dt); healed += dt; plan_t -= dt; stay = stay - dt if arrived() else stay; glance -= dt; if healed > 5.0: hp = minf(100.0, hp + dt * 30.0)
+	wait -= dt; if wait <= 0.0: wait += THINK; think()
+	walk(dt); turn(dt); trigger(dt)
+	# out of sight nobody needs the fingers, and not every picture
+	owed += dt; skip += 1; var shown := seen.is_on_screen() or DisplayServer.get_name() == "headless"; if not shown and skip % 3 != 0: return
+	fig.raised = move_toward(fig.raised, 0.0 if run and foe == null and vel.length() > 3.2 else 1.0 if foe or plan in ["seek", "wait"] or glance > 0.0 else 0.35, owed * 5.0); fig.rush = move_toward(fig.rush, 1.0 if run and foe == null and vel.length() > 3.2 and loading < 0.0 else 0.0, owed * 5.0); fig.duck = move_toward(fig.duck, 1.0 if low else 0.0, owed * 4.5); fig.pitch = pitch; fig.reload = loading / float(LOAD[gun]) if loading >= 0.0 else -1.0; fig.pose(owed, vel, shown and global_position.distance_to(war.lens()) < 45.0); owed = 0.0
+func walk(dt: float) -> void:
+	var want := Vector3.ZERO; var p := position
+	if leg < path.size():
+		var to := path[leg] - p; to.y = 0.0
+		if to.length() < 0.22 or (leg + 1 < path.size() and (path[leg + 1] - path[leg]).dot(p - path[leg]) > 0.0 and to.length() < 0.6): leg += 1
+		if leg < path.size(): to = path[leg] - p; to.y = 0.0; want = to.normalized()
+	var pace := 0.0
+	if want != Vector3.ZERO: pace = 3.1 if foe and plan != "away" else 5.9 if run and plan in ["away"] else 5.2 if run and glance <= 0.0 else 2.6 if plan != "seek" else 3.4
+	elif foe and strafe != 0.0: want = Basis(Vector3.UP, yaw) * Vector3(strafe, 0, 0.15); pace = 2.9 if level > 0 else 2.0
+	if low: pace = minf(pace, 1.5)
+	if loading >= 0.0 and foe: pace = maxf(pace, 2.4)
+	pace *= float(Arsenal.ALL[gun].walk); var apart: Vector3 = war.room(self); vel = vel.lerp(want * pace, 1.0 - exp(-dt * 9.0)); var go_ := vel + apart; if go_.length() < 0.02: vel = Vector3.ZERO; return
+	var next := p + go_ * dt
+	if strafe != 0.0 and leg >= path.size() or apart.length() > 0.05:      # off the known way: only where there is floor
+		var ok: Vector3 = town.near(next); if absf(ok.y - next.y) > 0.7 or Vector2(ok.x - next.x, ok.z - next.z).length() > 0.05: next = Vector3(ok.x, next.y, ok.z) if absf(ok.y - next.y) < 0.7 and Vector2(ok.x - next.x, ok.z - next.z).length() < 0.6 else p; if apart.length() <= 0.05: strafe = -strafe; plan_t = minf(plan_t, 0.35)
+	var down := PhysicsRayQueryParameters3D.create(next + Vector3(0, 0.75, 0), next + Vector3(0, -0.9, 0), 16); var h := get_world_3d().direct_space_state.intersect_ray(down); if h: next.y = lerpf(p.y, h.position.y, 1.0 - exp(-dt * 18.0))
+	position = next; stuck += dt
+	if stuck > 1.0:
+		if want != Vector3.ZERO and leg < path.size() and stuck_at.distance_to(position) < 0.35: path.clear(); stay = 0.0; plan = "roam" if foe == null else plan
+		stuck = 0.0; stuck_at = position
+	step_at += Vector2(next.x - p.x, next.z - p.z).length(); if step_at > (1.35 if vel.length() < 4.0 else 1.95): step_at = 0.0; if not low: war.steps(self, vel.length())
+func turn(dt: float) -> void:
+	var to := Vector3.ZERO; var most := deg_to_rad(float(L.turn)); wobble = Vector2(sin(clock * 1.9 + tag.length()) + 0.6 * sin(clock * 4.3), cos(clock * 1.6) + 0.5 * sin(clock * 3.7)) * 0.62
+	if foe:
+		var k: Dictionary = known.get(foe, {}); var v: Vector3 = foe.motion(); var e: Vector3 = foe.eyes() + Vector3(0, 0.02, 0) if high else foe.chest() + Vector3(0, -0.06, 0); var far := e.distance_to(eyes()); on_for = on_for + dt if k.get("on", false) else 0.0
+		if not k.get("on", false): e = k.at + Vector3(0, 1.25, 0)
+		var side := (v - vel).slide((e - eyes()).normalized()).length() / maxf(far, 2.0); var still: float = float(L.still) * (0.40 if gun == "sniper" else 1.0) * (1.0 + 9.0 * side) * (1.25 if vel.length() > 1.0 else 1.0) * (0.8 if low else 1.0); err = err.lerp(wobble * still, 1.0 - exp(-dt * float(L.calm))); to = e - eyes()
+	elif glance > 0.0: to = look - eyes()
+	elif leg < path.size():
+		var i := mini(leg + (1 if path[leg].distance_to(position) < 2.0 else 0), path.size() - 1); to = path[i] - position; to.y = 0.0; to = to.normalized() + Vector3(0, clampf((path[i].y - position.y) * 0.12, -0.2, 0.2), 0); err = Vector2(sin(clock * 0.9) * 11.0, 0) if not run else Vector2.ZERO
+	elif post >= 0: to = town.posts[post][1] - position; to.y = 0.0; err = Vector2(sin(clock * 0.7) * 24.0, 0)
+	if to.length() < 0.05: return
+	var wy := atan2(-to.x, -to.z) + deg_to_rad(err.x); var wp := asin(clampf(to.normalized().y, -1.0, 1.0)) + deg_to_rad(err.y); var dy := wrapf(wy - yaw, -PI, PI); var fast := clampf(dy * (13.0 if foe else 6.0), -most, most); turn_v = lerpf(turn_v, fast, 1.0 - exp(-dt * 22.0)); if absf(turn_v * dt) > absf(dy): turn_v = dy / maxf(dt, 0.001)
+	yaw = wrapf(yaw + turn_v * dt, -PI, PI); pitch = lerpf(pitch, clampf(wp, -1.1, 1.1), 1.0 - exp(-dt * 12.0)); rotation.y = yaw
+func trigger(dt: float) -> void:
+	cool -= dt; pause -= dt; var it: Dictionary = Arsenal.ALL[gun]
+	if loading >= 0.0: loading += dt; if loading >= float(LOAD[gun]): loading = -1.0; loaded = int(it.mag)
+	if loading >= 0.0 or foe == null or plan == "away" and run: return
+	if loaded <= 0: loading = 0.0; war.click(self); return
+	var k: Dictionary = known.get(foe, {}); if not k.get("on", false) or fig.raised < 0.85 or cool > 0.0 or pause > 0.0: return
+	var to: Vector3 = foe.chest() - eyes(); var far := to.length(); var off := aim().angle_to(to); var wide := atan(0.42 / far) + deg_to_rad(float(L.still)) * (0.5 if gun == "sniper" else 1.3); if off > wide or far > float(REACH[gun]) * 1.25 or on_for < (0.42 if gun == "sniper" else 0.0): return
+	war.shoot(self, eyes(), aim(), gun, 0.35 + 0.5 * float(vel.length() > 1.0)); fig.shot(); last_shot = clock; loaded -= 1; cool = 60.0 / float(it.rate) * (1.0 if it.auto else 1.45 if level < 2 else 1.15); burst += 1; err += Vector2(luck.randf_range(-0.35, 0.35), 0.30) * float(it.view) * 1.4
+	if it.auto and burst >= (3 if far > 26.0 else 5 if far > 11.0 else 11): burst = 0; pause = luck.randf_range(0.16, 0.42) * (1.5 - 0.3 * level)

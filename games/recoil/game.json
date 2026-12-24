@@ -1,10 +1,10 @@
 {
   "id": "recoil",
-  "version": "0.1.1",
-  "build": 2,
+  "version": "0.2.0",
+  "build": 3,
   "title": "CR8V Recoil",
   "genre": "FIRST-PERSON SHOOTER",
   "players": "1 PLAYER",
-  "notes": "Fourteen trophies, and two of them open a target and a range vest for your avatar. First playable. A shooting range with targets from ten to a hundred metres, and a course of rooms and corners against the clock. Five weapons, each with its own weight, kick and full reload: assault rifle, submachine gun, pump shotgun, bolt-action rifle and sidearm. Run, slide, climb over walls, aim down the sights and hold your breath in the scope.",
-  "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes a weapon off the wall, Y switches, A jumps or climbs, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 hits, D-pad up looks the weapon over. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V hits, T looks it over. Esc pauses."
+  "notes": "A town to fight in. Halcyon Lane is a made-up test town with two houses you can go through from the front door to the balcony, a filling station, a trailer court and one street between them. Fight four against four, or everybody alone, against others who see, hear, take cover, reload and miss like people do. Four levels, from easy to brutal, and you choose how many, how long and to how many. You take hits now: red marks show where from, and a few seconds out of sight make you whole again. A small map, a scoreboard, words for good shots, and the weapon of whoever fell is yours if you want it. New hands on all five weapons, the pistol most of all. The range and the course are still there under TRAINING. Five new trophies.",
+  "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes the weapon you look at, Y switches, A jumps or climbs, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 hits, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V hits, T looks it over, Tab shows who is ahead. Esc pauses."
 }

@@ -39,6 +39,12 @@ func fired(size: float, scoped: bool) -> void:
 func tracer(to: Vector3) -> void:
 	var p := out(view.muzzle_at); var d := to - p; var n := d.length(); if n < 7.0: return
 	d /= n; puff(p + d * 2.0, d * 330.0, (n - 2.0) / 330.0, 0.010, 0.013, 1.0, Color(1.0, 0.78, 0.42, 0.55), 0.0, 0.0, 190.0)
+func streak(from: Vector3, to: Vector3) -> void:      # somebody else's bullet
+	var d := to - from; var n := d.length(); if n < 6.0: return
+	d /= n; puff(from + d * 1.5, d * 260.0, (n - 1.5) / 260.0, 0.012, 0.015, 1.0, Color(1.0, 0.74, 0.40, 0.70), 0.0, 0.0, 150.0)
+func flare(at: Vector3, dir: Vector3, size: float) -> void:
+	var big := clampf(cam.global_position.distance_to(at) / 14.0, 1.0, 2.2); puff(at + dir * 0.08, Vector3.ZERO, 0.045, 0.13 * size * big, 0.19 * size * big, 3.0, Color(1.0, 0.76, 0.42, 1.0), 0.0, 0.0)
+	if not low: puff(at + dir * 0.15, dir * 1.4 + r3(0.2), 0.4, 0.03, 0.15 * size, 0.0, Color(0.72, 0.70, 0.66, 0.14), -0.4, 4.0)
 func struck(r: Dictionary, dir: Vector3) -> void:      # what jumps out of what was hit
 	var n: Vector3 = r.normal; var p: Vector3 = r.at + n * 0.02; var back := (dir - 2.0 * dir.dot(n) * n).normalized(); var near := cam.global_position.distance_to(p); var big := clampf(near / 22.0, 1.0, 2.6)
 	match r.kind:
@@ -56,6 +62,9 @@ func struck(r: Dictionary, dir: Vector3) -> void:      # what jumps out of what 
 			puff(p, Vector3.ZERO, 0.09, 0.10 * big, 0.16 * big, 3.0, Color(1.0, 0.72, 0.36, 0.9), 0.0, 0.0)
 			for i in 9: puff(p, back * luck.randf_range(2, 8) + n * luck.randf_range(0, 3) + r3(3.0), luck.randf_range(0.12, 0.34), 0.006 * big, 0.003 * big, 1.0, Color(1.0, luck.randf_range(0.55, 0.85), 0.30), 9.0, 1.4, 8.0)
 			puff(p, n * 0.6, 0.6, 0.03 * big, 0.14 * big, 0.0, Color(0.6, 0.6, 0.6, 0.30), -0.4, 3.0)
+		"flesh":
+			for i in 3: puff(p, n * luck.randf_range(0.3, 1.5) + dir * 0.8 + r3(0.5), luck.randf_range(0.28, 0.45), 0.03 * big, luck.randf_range(0.10, 0.20) * big, 0.0, Color(0.34, 0.09, 0.07, 0.50), 2.5, 4.0)
+			for i in 3: puff(p, n * luck.randf_range(0.6, 2.2) + r3(0.8), 0.35, 0.007 * big, 0.005 * big, 2.0, Color(0.30, 0.05, 0.04), 9.8, 0.6)
 		"paper": for i in 3: puff(p, n * luck.randf_range(0.3, 1.2) + r3(0.4), 0.7, 0.008, 0.006, 2.0, Color(0.93, 0.91, 0.85), 3.0, 3.0)
 	if r.target == null and r.kind in ["stone", "wood", "steel"]:
 		var up := Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT; var b := Basis.looking_at(-n, up) * Basis(Vector3(0, 0, 1), luck.randf() * TAU); var s := 0.075 if r.kind == "stone" else 0.055; var i := marked % MARKS; marked += 1; marks.visible_instance_count = mini(marked, MARKS); marks.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * s), r.at + n * 0.004)); marks.set_instance_color(i, Color({stone = 0.0, wood = 0.34, steel = 0.67}[r.kind], luck.randf(), 0, 1))

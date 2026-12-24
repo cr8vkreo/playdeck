@@ -13,6 +13,7 @@ func go() -> void:
 	var from := OS.get_environment("FROM")
 	var to := OS.get_environment("TO")
 	var raw := StreamPeerBuffer.new()
+	var wanted := CLIPS if OS.get_environment("CLIPS") == "" else Array(OS.get_environment("CLIPS").split(","))
 	var clips := {}
 	var frames := 0
 	var rest: Array = []
@@ -31,7 +32,8 @@ func go() -> void:
 			body(n, sk, ap, id, rest, turn, to)
 		for a in ap.get_animation_list():
 			var name := a.get_slice("|", a.get_slice_count("|") - 1)
-			if not name in CLIPS: continue
+			if OS.get_environment("LIST") != "": print(name, " ", snappedf(ap.get_animation(a).length, 0.01))
+			if not name in wanted: continue
 			var many := int(round(ap.get_animation(a).length * 30.0)) + 1
 			ap.play(a)
 			clips[name] = [frames, many, int(name.ends_with("_Loop") or name == "Sword_Idle")]

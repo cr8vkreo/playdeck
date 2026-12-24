@@ -38,5 +38,6 @@ void fragment() {
 	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX); float keep = 1.0 - smoothstep(0.35, 1.4, length(fwidth(p)));
 	float hx = dFdx(bump), hy = dFdy(bump); vec3 r1 = cross(dy, NORMAL), r2 = cross(NORMAL, dx); float det = dot(dx, r1);
 	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2) * 0.00005 * keep);
+	if (lens > 0.0) { float z = clamp(NORMAL.z, 0.0, 1.0); EMISSION += (ALBEDO * (0.35 + 1.0 * z) + vec3(0.050, 0.060, 0.075) * pow(1.0 - z, 3.0) * 1.0) * mix(0.3, 1.0, ao); }      // what the ground throws back at something this close
 	if (heat > 0.0 && kind < 0.5) EMISSION += vec3(1.0, 0.16, 0.02) * heat * smoothstep(0.10, 0.0, rest.z - muzzle) * smoothstep(0.028, 0.0, length(rest.xy)) * 0.7;
 }

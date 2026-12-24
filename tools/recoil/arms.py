@@ -78,8 +78,9 @@ for s in "RL":
     def even(V, F_, along, goal):      # the hem runs straight round the arm
         b = np.unique(C.border(tri(F_))); b = b[np.abs(goal - along[b]) < 0.045]; V = V.copy(); V[b] += np.outer((goal - along[b]), ax); return V
     G = even(G, F[fg], (X - el) @ ax, 0.805 * L)
-    part("glove", lip(G, F[fg], 0.0035), F[fg], U[fg], np.stack([np.ones(len(X)), np.maximum(hard, pads * 0.6), sm(0.30, 0.65, palm) * (hand > 0.5), cuff * (np.abs(gm) > 0)], 1), W)
-    part("skin", X, F[ks], U[ks], np.ones((len(X), 4)), W)
+    part("glove", lip(G, F[fg], 0.0024), F[fg], U[fg], np.stack([np.ones(len(X)), np.maximum(hard, pads * 0.6), sm(0.30, 0.65, palm) * (hand > 0.5), cuff * (np.abs(gm) > 0)], 1), W)
+    under = X - N * (0.0055 * (t > 0.815) * (t < 0.90))[:, None]      # the arm dips under the hem, so the edge of the glove is the edge you see
+    part("skin", under, F[ks], U[ks], np.ones((len(X), 4)), W)
     # sleeve: pushed up below the elbow, folds piling up at the cuff
     st = np.where(tu < 1.0, tu - 1, t); d = (X - el) @ ax; ph = np.arctan2((X - el - np.outer(d, ax)) @ np.cross(ax, [0, 1, 0.0]), (X - el - np.outer(d, ax)) @ np.cross(ax, np.cross(ax, [0, 1, 0.0])))
     z = np.where(tu < 1, (tu - 1) * 0.3, t * L); wave = np.sin(z * 210 + 1.6 * np.sin(ph * 2 + z * 40) + ph) * 0.5 + 0.5; pile = sm(-0.14, 0.05, z); fold = 0.0052 * pile * wave ** 1.4 + 0.0030 * (np.sin(z * 95 + 2.2 * np.sin(ph + 1.0)) * 0.5 + 0.5)

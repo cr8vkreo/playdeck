@@ -227,12 +227,12 @@ func fire() -> void:
 func land(h: Dictionary, dir: Vector3, it: Dictionary, pellets := 1) -> Dictionary:
 	var far: float = h.d; var r: Array = it.range; var dam: Array = it.damage; var x: float = dam[0] if far <= r[0] else lerpf(dam[0], dam[1], clampf((far - r[0]) / maxf(1.0, (r[1] - r[0]) * 0.35), 0, 1)) if far <= r[1] else dam[2]; if h.head: x *= float(it.head)
 	var t: Node3D = h.target; var res: Dictionary = t.hit(x, h, dir); res.merge({head = h.head, far = far, kind = t.kind, target = t, at = h.at, damage = x}, true); if h.head and res.live: heads += 1
-	if res.killed and t.kind == "foe": downs += 1
-	sounds.at({steel = "steel", wood = "wood", paper = "wood"}[h.kind], h.at, cam.global_position, -3.0 if h.kind == "steel" else -10.0, 1.0 if t.kind != "plate" else 1.35); did.emit("hit", res); return res
+	if res.killed and t.kind in ["foe", "soldier"]: downs += 1
+	sounds.at({steel = "steel", wood = "wood", paper = "wood", flesh = "flesh"}[h.kind], h.at, cam.global_position, -3.0 if h.kind == "steel" else -10.0, 1.0 if t.kind != "plate" else 1.35); did.emit("hit", res); return res
 func bash() -> void:
 	var from := cam.global_position; var dir := -cam.global_basis.z; var h: Dictionary = yard.trace(from, dir, 2.3)
 	if h.target == null: for a: float in [-0.25, 0.25]: var q: Dictionary = yard.trace(from, dir.rotated(Vector3.UP, a), 2.2); if q.target: h = q; break
-	if h.target: sounds.play("butt", 0.0); fx.struck(h, dir); var res: Dictionary = h.target.hit(135.0, h, dir); res.merge({head = false, far = h.d, kind = h.target.kind, target = h.target, at = h.at, damage = 135.0, bash = true}, true); if res.killed and h.target.kind == "foe": downs += 1
+	if h.target: sounds.play("butt", 0.0); fx.struck(h, dir); var res: Dictionary = h.target.hit(135.0, h, dir); res.merge({head = false, far = h.d, kind = h.target.kind, target = h.target, at = h.at, damage = 135.0, bash = true}, true); if res.killed and h.target.kind in ["foe", "soldier"]: downs += 1
 	if h.target: did.emit("hit", {killed = not h.target.up, live = true, points = 0, head = false, far = h.d, kind = h.target.kind, target = h.target, at = h.at, damage = 135.0, bash = true})
 	elif h.kind != "" and h.kind != "none": sounds.play("butt", -5.0, 1.2); fx.struck(h, dir)
 

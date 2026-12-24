@@ -1,13 +1,13 @@
 extends Node
 # What it sounds like. Far things are heard later than they are seen.
-const TAKES := {rifle = 4, smg = 4, pistol = 3, shotgun = 3, sniper = 3, step = 4, steel = 3, wood = 3, dirt = 3, case = 3, hull = 2}
+const TAKES := {rifle = 4, smg = 4, pistol = 3, shotgun = 3, sniper = 3, step = 4, steel = 3, wood = 3, dirt = 3, case = 3, hull = 2, whip = 3, flesh = 3, hurt = 2}
 var clips := {}; var pool: Array = []; var places: Array = []; var turn := 0; var spot := 0; var last := {}; var luck := RandomNumberGenerator.new(); var loud := 1.0; var song := 0.5; var later: Array = []; var music := AudioStreamPlayer.new(); var wind := AudioStreamPlayer.new()
 func _ready() -> void:
 	luck.randomize()
-	for f in ["mag_out", "mag_in", "mag_touch", "bolt_back", "bolt_home", "slide_back", "slide_home", "pump_back", "pump_home", "shell_in", "shell_touch", "bolt_up", "bolt_down", "dry", "switch", "cloth", "draw", "grab", "swing", "slide", "butt", "land", "magfall", "hit", "head", "down", "beep", "go", "bad", "done", "pick", "yes", "motor", "wind", "menu"]: take(f)
+	for f in ["mag_out", "mag_in", "mag_touch", "bolt_back", "bolt_home", "slide_back", "slide_home", "pump_back", "pump_home", "shell_in", "shell_touch", "bolt_up", "bolt_down", "dry", "switch", "cloth", "draw", "grab", "swing", "slide", "butt", "land", "magfall", "hit", "head", "down", "beep", "go", "bad", "done", "pick", "yes", "motor", "wind", "menu", "heart"]: take(f)
 	for k: String in TAKES: for i: int in TAKES[k]: take(k + str(i + 1))
 	for i in 26: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
-	for i in 12: var p := AudioStreamPlayer3D.new(); p.unit_size = 9.0; p.max_db = 3.0; p.attenuation_filter_cutoff_hz = 9000.0; add_child(p); places.append(p)
+	for i in 22: var p := AudioStreamPlayer3D.new(); p.unit_size = 9.0; p.max_db = 3.0; p.attenuation_filter_cutoff_hz = 9000.0; add_child(p); places.append(p)
 	add_child(music); add_child(wind); for p: AudioStreamPlayer in [music, wind]: p.finished.connect(func () -> void: if loud > 0.0: p.play())
 	music.stream = clips.get("menu"); wind.stream = clips.get("wind")
 func take(file: String) -> void:

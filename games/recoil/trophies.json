@@ -12,5 +12,10 @@
   {"id": "regular", "name": "Range Regular", "how": "Knock down 250 targets.", "tier": "silver"},
   {"id": "elite", "name": "Elite", "how": "Finish the course in under 31 seconds.", "tier": "gold"},
   {"id": "ghost", "name": "Ghost", "how": "Finish the course in under 25 seconds.", "tier": "gold"},
-  {"id": "everything", "name": "Master of the Range", "how": "Win every other trophy.", "tier": "crown"}
+  {"id": "first_fight", "name": "Holds the Lane", "how": "Win a fight in the town.", "tier": "bronze"},
+  {"id": "triple", "name": "Three in a Row", "how": "Three down, each within four seconds of the last.", "tier": "silver"},
+  {"id": "five_alive", "name": "Still Standing", "how": "Five down without falling once.", "tier": "silver"},
+  {"id": "hundred", "name": "Neighborhood Watch", "how": "Bring down 100 in the town.", "tier": "silver"},
+  {"id": "brutal", "name": "No Mercy Asked", "how": "Win a fight against BRUTAL ones.", "tier": "gold"},
+  {"id": "everything", "name": "Master of the Lane", "how": "Win every other trophy.", "tier": "crown"}
 ]

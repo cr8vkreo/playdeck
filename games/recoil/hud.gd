@@ -8,7 +8,7 @@ const CROSS := [Color("ffffff"), Color("ffd21f"), Color("4dff7c"), Color("ff6ad5
 const BARS := ["DAMAGE", "FIRE RATE", "ACCURACY", "MOBILITY", "RANGE"]
 var ring: Node
 var k := 1.0; var w := 1920.0; var clock := 0.0; var slide := 0.0; var words: Array = []; var call_ := {text = "", sub = "", age = 9.0}; var hits: Array = []; var legend := 0.0
-var hit := 9.0; var hit_big := false; var hit_head := false; var gap := 0.0; var pop := 0.0; var numbers := 9.0; var shown := [0.0, 0.0, 0.0, 0.0, 0.0]
+var table := false; var chart: ImageTexture; var chart_for: Node3D; var hit := 9.0; var hit_big := false; var hit_head := false; var gap := 0.0; var pop := 0.0; var numbers := 9.0; var shown := [0.0, 0.0, 0.0, 0.0, 0.0]
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE
 func fresh() -> void: words.clear(); hit = 9.0; pop = 0.0
 func tell(text: String, tone: Color, size_ := 30) -> void:
@@ -35,15 +35,16 @@ func _draw() -> void:
 	if size.y < 10: return
 	k = size.y / 1080.0; w = size.x / k; hits.clear(); draw_set_transform(Vector2.ZERO, 0, Vector2(k, k)); if ring == null: return
 	match ring.mode:
-		"game": field()
+		"game": field(ring.fight)
 		"pause": draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.45)); page()
 		"menu": page()
-		"over": draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.55)); result()
+		"over": draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.55)); outcome()
 	if ring.wipe > 0.0: draw_rect(Rect2(0, 0, w, 1080), Color(INK, ring.wipe))
 
 # ---- while you shoot
-func field() -> void:
-	var m: Node3D = ring.man; var c := Vector2(w / 2, 540); if m.scoped > 0.5: scope(c, m)
+func field(fight := false) -> void:
+	var m: Node3D = ring.man; var c := Vector2(w / 2, 540); if fight: under_fire(c); if not ring.war.me.live or ring.war.over > 0.0: around(c, m); return
+	if m.scoped > 0.5: scope(c, m)
 	else: cross(c, m)
 	if hit < 0.32:
 		var t := hit / (0.32 if hit_big else 0.22); if t < 1.0: var a := 1.0 - t * t; var r0 := 11.0 + 7.0 * t * (1.6 if hit_big else 1.0); var r1 := r0 + (15.0 if hit_big else 11.0); var tone := BAD if hit_big else HOT if hit_head else PAPER; for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: draw_line(c + d * r0 * 0.74, c + d * r1 * 0.74, Color(INK, a * 0.55), 6.0); draw_line(c + d * r0 * 0.74, c + d * r1 * 0.74, Color(tone, a), 3.2, true)
@@ -58,7 +59,84 @@ func field() -> void:
 		box(Rect2(c.x - 170, 38, 340, 92), Color(INK, 0.72)); txt(ring.clocked(r.time), Vector2(c.x, 98), 60, HOT if r.state == "done" else PAPER, Kit.big(), 1); txt("%d OF %d DOWN" % [r.down, ring.foes] + ("   ·   %d WRONG" % r.wrong if r.wrong > 0 else ""), Vector2(c.x, 122), 20, SOFT, Kit.bold(), 1)
 	elif ring.rack.on: out("%.2f" % ring.rack.time, Vector2(c.x, 92), 54, PAPER, Kit.big(), 1)
 	if call_.age < 2.8 and call_.text != "": var t: float = call_.age; var a := clampf(minf(t * 8.0, (2.8 - t) * 2.0), 0, 1); out(call_.text, Vector2(c.x, 262), int(74 + 40 * exp(-t * 14.0)), Color(HOT, a), Kit.big(), 1, 9); out(call_.sub, Vector2(c.x, 304), 27, Color(PAPER, a), Kit.bold(), 1, 6)
+	if fight: around(c, m); return
 	if legend > 0.0: keys(clampf(legend, 0, 1))
+# ---- a fight
+func under_fire(c: Vector2) -> void:
+	var war: Node3D = ring.war; var low: float = clampf(1.0 - war.me.hp / 60.0, 0.0, 1.0) if war.me.live else 0.45; var a := clampf(low * 0.62 + war.flash * 0.40 + 0.06 * low * sin(clock * 7.3), 0.0, 0.85); if a < 0.01: return
+	var red := Color(0.55, 0.02, 0.01, a); var no := Color(0.55, 0.02, 0.01, 0.0); var d := 250.0; var x0 := 0.0; var x1 := w      # four edges that run out towards the middle
+	for q: Array in [[Vector2(x0, 0), Vector2(x1, 0), Vector2(x1 - d * 1.3, d), Vector2(x0 + d * 1.3, d)], [Vector2(x0, 1080), Vector2(x1, 1080), Vector2(x1 - d * 1.3, 1080 - d), Vector2(x0 + d * 1.3, 1080 - d)], [Vector2(x0, 0), Vector2(x0, 1080), Vector2(x0 + d * 1.3, 1080 - d), Vector2(x0 + d * 1.3, d)], [Vector2(x1, 0), Vector2(x1, 1080), Vector2(x1 - d * 1.3, 1080 - d), Vector2(x1 - d * 1.3, d)]]: draw_polygon(PackedVector2Array(q), PackedColorArray([red, red, no, no]))
+	if not war.me.live: return
+	for q: Dictionary in war.marks:
+		var to: Vector3 = q.from - ring.man.position; var ang: float = wrapf(atan2(-to.x, -to.z) - ring.man.yaw, -PI, PI); var up := -PI / 2 - ang; var t: float = q.age / 1.6; draw_arc(c, 190.0, up - 0.30, up + 0.30, 18, Color(INK, 0.5 * (1.0 - t)), 24.0, true); draw_arc(c, 190.0, up - 0.27, up + 0.27, 18, Color(0.95, 0.10, 0.05, 1.0 - t * t), 14.0, true)
+func around(c: Vector2, m: Node3D) -> void:
+	var war: Node3D = ring.war; chart_(Vector2(172, 172), m); bar(c)
+	var y := 60.0
+	for q: Dictionary in war.feed:
+		var a := clampf(minf(q.age * 10.0, (5.5 - q.age) * 2.0), 0, 1); var f := Kit.bold(); var mid := "  %s%s  " % [Arsenal.ALL[q.gun].name, "  HEAD" if q.head else ""]; var l0 := f.get_string_size(q.by, 0, -1, 23).x; var l1 := f.get_string_size(mid, 0, -1, 18).x; var l2 := f.get_string_size(q.who, 0, -1, 23).x; var x := w - 60 - l0 - l1 - l2
+		draw_rect(Rect2(x - 14, y - 25, l0 + l1 + l2 + 28, 34), Color(INK, (0.72 if q.mine else 0.42) * a)); if q.mine: draw_rect(Rect2(x - 14, y - 25, 4, 34), Color(HOT, a))
+		txt(q.by, Vector2(x, y), 23, Color((q.by_c as Color).lerp(PAPER, 0.35), a)); txt(mid, Vector2(x + l0, y - 1), 18, Color(HOT if q.head else SOFT, a * 0.9)); txt(q.who, Vector2(x + l0 + l1, y), 23, Color((q.who_c as Color).lerp(PAPER, 0.35), a)); y += 40
+	y = 432.0
+	for q: Dictionary in war.pops:
+		var t: float = q.age; var a := clampf(minf(t * 14.0, (2.1 - t) * 2.5), 0, 1); out(q.text, Vector2(c.x + 150, y), int(44 + 26 * exp(-t * 16.0)), Color(HOT, a), Kit.big(), 0, 8); out(q.sub, Vector2(c.x + 150, y + 30), 24, Color(PAPER, a), Kit.bold(), 0, 6); var yy := y + 60
+		for s: String in q.words: out(s, Vector2(c.x + 150, yy), 23, Color(HOT, a), Kit.bold(), 0, 6); yy += 28
+		y = yy + 36
+	if war.count_in > 0.0 and ring.wipe < 0.5: var n := ceili(war.count_in); var t := 1.0 - fmod(war.count_in, 1.0); out(str(n), Vector2(c.x, 560), int(150 + 60 * exp(-t * 9.0)), Color(HOT, 1.0 - t * 0.6), Kit.big(), 1, 12)
+	if not war.me.live and war.over <= 0.0:
+		var a := clampf(war.dead_t * 4.0, 0, 1); fade(Rect2(0, 700, w * 0.5, 200), Color(INK, 0.0), Color(INK, 0.66 * a)); fade(Rect2(w * 0.5, 700, w * 0.5, 200), Color(INK, 0.66 * a), Color(INK, 0.0)); var who: Object = war.killer
+		out("%s GOT YOU" % (who.tag if who else "SOMEBODY"), Vector2(c.x, 772), 64, Color(BAD, a), Kit.big(), 1, 8); out("%s  ·  %d of 100 left" % [Arsenal.ALL[war.killer_gun].name, maxi(1, roundi(who.hp))] if who and who.live else Arsenal.ALL[war.killer_gun].name if war.killer_gun != "" else "", Vector2(c.x, 812), 26, Color(PAPER, a), Kit.bold(), 1); out("A  BACK IN" if war.dead_t > 1.1 else "BACK IN %d" % ceili(war.me.back_in), Vector2(c.x, 860), 26, Color(HOT, a), Kit.bold(), 1)
+	if war.over > 0.0: var r: int = war.result(); out(["LOST", "EVEN", "WON"][r + 1], Vector2(c.x, 500), 190, HOT if r >= 0 else BAD, Kit.big(), 1, 16)
+	if call_.age < 2.8 and call_.text != "" and (not war.me.live or war.over > 0.0) and war.over <= 0.0: var t: float = call_.age; out(call_.text, Vector2(c.x, 262), 60, Color(HOT, clampf((2.8 - t) * 2.0, 0, 1)), Kit.big(), 1, 9)
+	if table: draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.45)); roll(Vector2(c.x - 640, 210), 1280)
+func bar(c: Vector2) -> void:           # the count and the clock
+	var war: Node3D = ring.war; var t := "%d:%02d" % [int(war.left / 60.0), int(fmod(war.left, 60.0))]; box(Rect2(c.x - 78, 30, 156, 62), Color(INK, 0.78), 10); txt(t, Vector2(c.x, 76), 42, BAD if war.left < 30.0 and fmod(war.left, 1.0) > 0.5 else PAPER, Kit.big(), 1); var q := []
+	if war.teams: q = [[war.score[0], war.BLUE], [war.score[1], war.ORANGE]]
+	else: var l: Array = war.order(); var lead: Object = l[0] if l[0] != war.me else l[1]; q = [[war.me.kills, war.BLUE], [lead.kills, war.ORANGE]]
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0; var r := Rect2(c.x + (-298 if i == 0 else 86), 38, 212, 46); draw_rect(r, Color(INK, 0.66)); var full: float = r.size.x * clampf(float(q[i][0]) / war.limit, 0, 1); draw_rect(Rect2(r.end.x - full if i == 0 else r.position.x, r.position.y, full, r.size.y), Color(q[i][1], 0.80)); txt(str(q[i][0]), Vector2(c.x + s * 112, 74), 36, PAPER, Kit.big(), 1)
+	txt("%s  ·  FIRST TO %d" % ["BLUE AND ORANGE" if war.teams else "YOU ARE %s" % ordinal(war.place_()), war.limit], Vector2(c.x, 116), 18, SOFT, Kit.bold(), 1)
+static func ordinal(n: int) -> String: return "%d%s" % [n, "TH" if n % 100 in [11, 12, 13] else {1: "ST", 2: "ND", 3: "RD"}.get(n % 10, "TH")]
+const DOT := 4.0
+func chart_(at: Vector2, m: Node3D) -> void:      # the town from above, turned the way you look
+	var town: Node3D = ring.lane; if chart == null: chart = ImageTexture.create_from_image(drawing(town))
+	var r := 128.0; var k_ := 4.6; draw_rect(Rect2(at - Vector2(r + 4, r + 4), Vector2(r * 2 + 8, r * 2 + 8)), Color(INK, 0.80)); var yaw: float = m.yaw; var fwd := Vector2(-sin(yaw), -cos(yaw)); var right := Vector2(cos(yaw), -sin(yaw)); var me := Vector2(m.position.x, m.position.z); if not ring.war.me.live and ring.war.doll: me = Vector2(ring.war.doll.position.x, ring.war.doll.position.z)
+	var big := Vector2(chart.get_width(), chart.get_height()); var pts := PackedVector2Array(); var uv := PackedVector2Array()
+	for q: Vector2 in [Vector2(-r, -r), Vector2(r, -r), Vector2(r, r), Vector2(-r, r)]: pts.append(at + q); var g := me + (right * q.x - fwd * q.y) / k_; uv.append((g * DOT + big * 0.5) / big)
+	draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, chart); var war: Node3D = ring.war
+	for b: Object in war.all:
+		if b == war.me or not b.live: continue
+		var mate: bool = war.friends(war.me, b); var since: float = war.clock - b.last_shot; if not mate and since > 1.7: continue
+		var g := Vector2(b.position.x, b.position.z) - me; var p := Vector2(g.dot(right), -g.dot(fwd)) * k_; if maxf(absf(p.x), absf(p.y)) > r - 6.0: if mate: continue
+		p = p.clamp(Vector2(-r + 7, -r + 7), Vector2(r - 7, r - 7)); if mate: arrow(at + p, yaw - b.yaw, 8.5, Color("7db4ff"))
+		else: draw_circle(at + p, 8.0, Color(INK, 0.6)); draw_circle(at + p, 6.2, Color(1.0, 0.24, 0.12, clampf((1.7 - since) * 1.6, 0, 1)))
+	arrow(at, 0.0, 11.0, HOT); draw_rect(Rect2(at - Vector2(r, r), Vector2(r * 2, r * 2)), Color(1, 1, 1, 0.22), false, 2.0)
+func arrow(p: Vector2, turn: float, s: float, c: Color) -> void: draw_colored_polygon(PackedVector2Array([p + Vector2(0, -1.25).rotated(turn) * s, p + Vector2(0.85, 0.95).rotated(turn) * s, p + Vector2(0, 0.45).rotated(turn) * s, p + Vector2(-0.85, 0.95).rotated(turn) * s]), c)
+static func drawing(town: Node3D) -> Image:
+	var e: Vector2 = town.EDGE; var W := int((e.x * 2 + 4) * DOT); var H := int((e.y * 2 + 4) * DOT); var im := Image.create(W, H, false, Image.FORMAT_RGBA8); im.fill(Color(0, 0, 0, 0)); im.fill_rect(Rect2i(8, 8, W - 16, H - 16), Color(0.20, 0.23, 0.20, 0.92)); im.fill_rect(Rect2i(8, H / 2 - 18, W - 16, 36), Color(0.31, 0.32, 0.34, 0.95))
+	for q: Array in town.plan:
+		var r: Rect2 = q[0]; var c := [Color(0.80, 0.77, 0.70), Color(0.66, 0.70, 0.72), Color(0.50, 0.50, 0.47)][q[1]] as Color; var yaw: float = q[2] if q.size() > 2 else 0.0; var m := r.get_center(); var far := r.size.length() * 0.5
+		for y in range(int((m.y - far) * DOT) - 1, int((m.y + far) * DOT) + 2): for x in range(int((m.x - far) * DOT) - 1, int((m.x + far) * DOT) + 2):
+			var p := (Vector2(x, y) / DOT - m).rotated(yaw); if absf(p.x) > r.size.x * 0.5 or absf(p.y) > r.size.y * 0.5: continue
+			var i := Vector2i(x + W / 2, y + H / 2); if i.x >= 0 and i.y >= 0 and i.x < W and i.y < H: im.set_pixelv(i, c)
+	return im
+func roll(at: Vector2, wide: float) -> float:      # everybody, best first
+	var war: Node3D = ring.war; var y := at.y; var groups := [[war.order(), PAPER, "EVERYBODY"]] if not war.teams else [[war.order().filter(func (x: Object) -> bool: return x.team == 0), Color("6aa6ff"), "BLUE   %d" % war.score[0]], [war.order().filter(func (x: Object) -> bool: return x.team == 1), Color("ff8a4a"), "ORANGE   %d" % war.score[1]]]
+	for g: Array in groups:
+		draw_rect(Rect2(at.x, y, wide, 42), Color(INK, 0.92)); draw_rect(Rect2(at.x, y, 6, 42), g[1]); txt(g[2], Vector2(at.x + 26, y + 31), 28, g[1], Kit.big()); for q: Array in [["DOWN", 0.62], ["FELL", 0.76], ["POINTS", 0.97]]: txt(q[0], Vector2(at.x + wide * q[1], y + 28), 19, SOFT, Kit.bold(), 2)
+		y += 42
+		for x: Object in g[0]:
+			var mine: bool = x == war.me; draw_rect(Rect2(at.x, y, wide, 37), Color(HOT, 0.90) if mine else Color(INK, 0.70)); var c := INK if mine else PAPER if x.live else Color(PAPER, 0.5); txt(x.tag, Vector2(at.x + 26, y + 27), 24, c); for q: Array in [[x.kills, 0.62], [x.deaths, 0.76], [x.points, 0.97]]: txt(str(q[0]), Vector2(at.x + wide * q[1], y + 27), 25, c, Kit.bold(), 2)
+			y += 39
+		y += 14
+	return y
+func outcome() -> void:
+	if not ring.fight: result(); return
+	if ring.menu.name() != "over": page(); return
+	var war: Node3D = ring.war; var m: Node3D = ring.man; var r: int = war.result(); var e := 1.0 - pow(1.0 - slide, 3); var x := w / 2 - 760; var y0 := 70.0 + 40 * (1.0 - e); box(Rect2(x, y0, 1520, 940), Color(INK, 0.90), 26); txt(["LOST", "EVEN", "WON"][r + 1], Vector2(x + 52, y0 + 128), 124, HOT if r >= 0 else BAD, Kit.big()); txt("%d : %d" % war.score if war.teams else ordinal(war.place_()) + " OF %d" % war.all.size(), Vector2(x + 1468, y0 + 128), 108, PAPER, Kit.big(), 2); draw_rect(Rect2(x + 52, y0 + 152, 1416, 3), Color(1, 1, 1, 0.14)); roll(Vector2(x + 52, y0 + 176), 880)
+	var y := y0 + 206.0
+	for q: Array in [["SHOTS THAT HIT", "%d%%" % roundi(100.0 * m.hits / maxf(1.0, m.shots))], ["HEADSHOTS", str(war.stats.heads)], ["FARTHEST", "%d m" % roundi(war.stats.far)], ["MOST WITHOUT FALLING", str(war.stats.streak)]]: txt(q[0], Vector2(x + 984, y), 23, SOFT); txt(q[1], Vector2(x + 1468, y), 28, PAPER, Kit.bold(), 2); y += 40
+	var most: Array = war.medals.keys(); most.sort_custom(func (a: String, b: String) -> bool: return war.medals[a] > war.medals[b]); for s: String in most.slice(0, 6): txt("%s  x%d" % [s, war.medals[s]] if war.medals[s] > 1 else s, Vector2(x + 984, y + 12), 22, HOT); y += 31
+	for i in ring.menu.rows.size(): var b := Rect2(x + 984, y0 + 640 + i * 68, 484, 58); hits.append([b, i]); box(b, HOT if i == ring.menu.at else Color(1, 1, 1, 0.08)); txt(ring.menu.rows[i].name, b.position + Vector2(24, 40), 30, INK if i == ring.menu.at else PAPER, Kit.big())
 func prompt(s: String, tone := PAPER) -> void: out(s, Vector2(w / 2, 690), 28, tone, Kit.bold(), 1, 7)
 func cross(c: Vector2, m: Node3D) -> void:
 	var a: float = 1.0 - smoothstep(0.35, 0.8, m.ads); a *= 1.0 - clampf(m.view.run + m.view.dash, 0, 1); if not m.climb.is_empty() or m.view.clip in ["away", "melee", "inspect"]: a = 0.0
@@ -87,7 +165,7 @@ func keys(a: float) -> void:
 	for q: Array in Menu.KEYS.slice(0, 10): txt(q[0] if pad else q[1], Vector2(74, y), 21, Color(HOT, a), Kit.bold()); txt(q[2].split("  /  ")[0].split(". ")[0], Vector2(270, y), 21, Color(PAPER, a), Kit.bold()); y += 33
 
 # ---- pages
-func logo(p: Vector2) -> void: txt("CR8V", p, 44, HOT, Kit.big()); txt("RECOIL", p + Vector2(-5, 100), 132, PAPER, Kit.big()); draw_rect(Rect2(p + Vector2(2, 122), Vector2(150, 7)), HOT); txt("SHOOTING RANGE  ·  BETA", p + Vector2(172, 131), 22, SOFT, Kit.bold())
+func logo(p: Vector2) -> void: txt("CR8V", p, 44, HOT, Kit.big()); txt("RECOIL", p + Vector2(-5, 100), 132, PAPER, Kit.big()); draw_rect(Rect2(p + Vector2(2, 122), Vector2(150, 7)), HOT); txt("HALCYON LANE  ·  BETA", p + Vector2(172, 131), 22, SOFT, Kit.bold())
 func page() -> void:
 	var m: RefCounted = ring.menu; var ti: Array = m.title(); var many: int = m.rows.size(); var n: String = m.name(); if n == "guns": guns(ti); return
 	var wide := 780.0 if n in ["keys", "how", "feel"] else 620.0; var e := 1.0 - pow(1.0 - slide, 3); var x := 96.0 - 60.0 * (1.0 - e); draw_rect(Rect2(0, 0, wide * 0.55, 1080), Color(INK, 0.90)); fade(Rect2(wide * 0.55, 0, wide * 0.45 + 460, 1080), Color(INK, 0.90), Color(INK, 0.0)); var y := 262.0

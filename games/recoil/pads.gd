@@ -6,23 +6,23 @@ var by_pad := false
 var _was := {}
 var _tap := -9.0
 var clock := 0.0
-static func blank() -> Dictionary: return {move = Vector2.ZERO, look = Vector2.ZERO, mouse = Vector2.ZERO, fire = false, aim = false, run = false, crouch = false, jump = false, reload = false, fired = false, jumped = false, crouched = false, reloaded = false, swapped = false, dashed = false, hit = false, show = false, slot = -1, pad = false}
+static func blank() -> Dictionary: return {move = Vector2.ZERO, look = Vector2.ZERO, mouse = Vector2.ZERO, fire = false, aim = false, run = false, crouch = false, jump = false, reload = false, fired = false, jumped = false, crouched = false, reloaded = false, swapped = false, dashed = false, hit = false, show = false, table = false, slot = -1, pad = false}
 static func clean(v: Vector2) -> Vector2:
 	var n := v.length(); return Vector2.ZERO if n < DEAD else v / n * clampf(remap(n, DEAD, 0.96, 0.0, 1.0), 0.0, 1.0)
 func read(dt: float) -> Dictionary:
 	clock += dt; var o := blank()
 	var keys := func (n: Key) -> bool: return Input.is_physical_key_pressed(n)
 	var button := func (n: MouseButton) -> bool: return Input.is_mouse_button_pressed(n) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	var held := {fire = button.call(MOUSE_BUTTON_LEFT), aim = button.call(MOUSE_BUTTON_RIGHT), crouch = keys.call(KEY_C) or keys.call(KEY_CTRL), jump = keys.call(KEY_SPACE), reload = keys.call(KEY_R) or keys.call(KEY_E), swap = keys.call(KEY_Q), run = keys.call(KEY_SHIFT), hit = keys.call(KEY_V) or keys.call(KEY_F), show = keys.call(KEY_T), dash = false, one = keys.call(KEY_1), two = keys.call(KEY_2)}
+	var held := {fire = button.call(MOUSE_BUTTON_LEFT), aim = button.call(MOUSE_BUTTON_RIGHT), crouch = keys.call(KEY_C) or keys.call(KEY_CTRL), jump = keys.call(KEY_SPACE), reload = keys.call(KEY_R) or keys.call(KEY_E), swap = keys.call(KEY_Q), run = keys.call(KEY_SHIFT), hit = keys.call(KEY_V) or keys.call(KEY_F), show = keys.call(KEY_T), table = keys.call(KEY_TAB), dash = false, one = keys.call(KEY_1), two = keys.call(KEY_2)}
 	o.move = Vector2(float(keys.call(KEY_D)) - float(keys.call(KEY_A)), float(keys.call(KEY_W)) - float(keys.call(KEY_S))).limit_length(1.0); if o.move != Vector2.ZERO or mouse != Vector2.ZERO or held.fire: by_pad = false
 	for d in Input.get_connected_joypads():
 		var l := clean(Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), -Input.get_joy_axis(d, JOY_AXIS_LEFT_Y))); var r := clean(Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y)))
 		if l != Vector2.ZERO: o.move = l
 		if r != Vector2.ZERO: o.look = r
 		var t := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.25; var u := Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.25; if l != Vector2.ZERO or r != Vector2.ZERO or t or u: by_pad = true
-		for q: Array in [["fire", t], ["aim", u], ["crouch", Input.is_joy_button_pressed(d, JOY_BUTTON_B)], ["jump", Input.is_joy_button_pressed(d, JOY_BUTTON_A)], ["reload", Input.is_joy_button_pressed(d, JOY_BUTTON_X)], ["swap", Input.is_joy_button_pressed(d, JOY_BUTTON_Y)], ["dash", Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER)], ["hit", Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)], ["show", Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)]]: held[q[0]] = held[q[0]] or q[1]
+		for q: Array in [["fire", t], ["aim", u], ["crouch", Input.is_joy_button_pressed(d, JOY_BUTTON_B)], ["jump", Input.is_joy_button_pressed(d, JOY_BUTTON_A)], ["reload", Input.is_joy_button_pressed(d, JOY_BUTTON_X)], ["swap", Input.is_joy_button_pressed(d, JOY_BUTTON_Y)], ["dash", Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER)], ["hit", Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)], ["show", Input.is_joy_button_pressed(d, JOY_BUTTON_DPAD_UP)], ["table", Input.is_joy_button_pressed(d, JOY_BUTTON_BACK)]]: held[q[0]] = held[q[0]] or q[1]
 	var new := func (k: String) -> bool: return held[k] and not _was.get(k, false)
-	o.fire = held.fire; o.aim = held.aim; o.run = held.run or held.dash; o.crouch = held.crouch; o.jump = held.jump; o.reload = held.reload; o.fired = new.call("fire"); o.jumped = new.call("jump"); o.crouched = new.call("crouch"); o.reloaded = new.call("reload"); o.swapped = new.call("swap"); o.hit = new.call("hit"); o.show = new.call("show"); o.dashed = new.call("dash")
+	o.fire = held.fire; o.aim = held.aim; o.run = held.run or held.dash; o.crouch = held.crouch; o.jump = held.jump; o.reload = held.reload; o.table = held.table; o.fired = new.call("fire"); o.jumped = new.call("jump"); o.crouched = new.call("crouch"); o.reloaded = new.call("reload"); o.swapped = new.call("swap"); o.hit = new.call("hit"); o.show = new.call("show"); o.dashed = new.call("dash")
 	if new.call("run"): if clock - _tap < 0.35: o.dashed = true
 	if new.call("run"): _tap = clock
 	if new.call("one"): o.slot = 0
