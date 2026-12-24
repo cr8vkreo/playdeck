@@ -1,10 +1,10 @@
 {
   "id": "wheelies",
-  "version": "0.2.0",
-  "build": 4,
+  "version": "0.2.1",
+  "build": 5,
   "title": "Wheelies",
   "genre": "KART RACER",
   "players": "1-4 PLAYERS",
-  "notes": "A menu of its own: big wheels on the road, and the one you choose starts to spin. The pause is a signpost, the speed is picked on dials, and everything else is number plates. One guide instead of a page of controls, every answer in the settings is open to see, new lettering, a feedback button in the pause, and a chequered flag between pages.",
+  "notes": "Karts are solid. Each one now touches with its real shape, long and narrow, turned the way it is turned, and with its real size when it is shrunk or giant. They bump, lean on each other and slide off instead of driving through one another, in packs too.",
   "controls": "Left stick steers. Right trigger or A is the gas, left trigger or B brakes. Right bumper hops: hold it in a corner to drift, let go for a boost, press it off a ramp for a trick. Left bumper or X uses your item, stick down throws a yarn ball behind you. Y looks back, Start pauses. On keyboard: WASD or arrows, Space hops and drifts, F or J uses an item, Q looks back, Esc pauses. Friends join under Who is driving."
 }

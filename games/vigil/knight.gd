@@ -17,7 +17,8 @@ var flasks_max := 3
 var light := 0
 var lock: Node3D
 var guard := false
-var guard_age := 9.0
+var guard_age := 9.0                 # since the shield went up by a press of yours
+var guard_down := false
 var want := ""                       # the next press, kept a moment
 var want_t := 0.0
 var chain := 0
@@ -85,6 +86,10 @@ func tick(dt: float) -> void:
 	if rest <= 0.0 and state != "act": wind = minf(wind_max, wind + (46.0 if not guard else 16.0) * dt)
 	if spent and wind > wind_max * 0.25: spent = false
 	for k: String in ["light", "heavy", "roll", "heal", "swap", "use"]: if wish.get(k, false): press(k)
+	# A parry is a press at the right moment. The button held down since before a blow only blocks.
+	var g: bool = wish.get("guard", false)
+	guard_age = 0.0 if g and not guard_down else guard_age + dt
+	guard_down = g
 	if state == "act" and wish.get("heavy", false): held = true
 	if not wish.get("heavy_down", false): held = false
 	safe = false
@@ -159,9 +164,7 @@ func walk(dt: float, most: float) -> void:
 	elif guard and Moves.ARMS[arm].left == "": fig.over_time = 0.35
 func stand(dt: float) -> void:
 	var g: bool = wish.get("guard", false) and wind > 0.0
-	if g and not guard: guard_age = 0.0
 	guard = g
-	guard_age += dt
 	walk(dt, RUN if not guard else 2.1)
 	if want == "": return
 	var go := take()
@@ -236,6 +239,8 @@ func strike(dt: float) -> void:
 	if mt >= m.out and want == "heal":
 		unbind()
 		return
+	# The blow is done and only the arm still swings out: you may walk on or raise the shield, nobody stands there waiting.
+	if mt >= m.out and (heading().length() > 0.3 or wish.get("guard", false)): more = false
 	if not more:
 		chain_t = 0.45
 		var keep := chain

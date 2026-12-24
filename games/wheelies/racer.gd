@@ -35,6 +35,7 @@ var spin_all := 1.0
 var safe := 0.0
 var gold := 0.0
 var small := 0.0
+var size := 1.0          # as big as it is right now
 var wrap := 0.0
 var draft := 0.0
 var rescue := 0.0
@@ -96,6 +97,7 @@ func hurt(how: String, long := 1.1) -> bool:
 func step(dt: float, w: Dictionary) -> void:
 	asked = w
 	for q: String in ["boost", "safe", "gold", "small", "wrap", "burnt"]: set(q, maxf(0.0, get(q) - dt))
+	size = lerpf(size, 0.55 if small > 0.0 else 1.0, 1.0 - exp(-9.0 * dt))
 	if rescue > 0.0:
 		rescue -= dt
 		p = road.at(s, d, 0.3 + 5.0 * clampf(rescue / 1.3, 0.0, 1.0))

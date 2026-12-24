@@ -156,7 +156,7 @@ func ghostly(a: float) -> void:
 func follow(c: RefCounted, dt: float, t: float) -> void:
 	var away: bool = c.safe > 0.0 and c.spin <= 0.0 and c.rescue <= 0.0 and fmod(t, 0.14) < 0.05
 	visible = not away
-	size = lerpf(size, 0.55 if c.small > 0.0 else 1.0, 1.0 - exp(-9.0 * dt))
+	size = c.size
 	var f: Vector3 = c.road.vec(c.road.T, c.s)
 	var climb := atan2(f.y, Vector2(f.x, f.z).length()) if not c.air else clampf(c.vy * 0.045, -0.4, 0.5)
 	nose = lerpf(nose, climb, 1.0 - exp(-12.0 * dt))

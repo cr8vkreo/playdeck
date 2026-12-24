@@ -3,6 +3,7 @@ CR8V Vigil
 Figures, weapons, town, sounds and music were made for this game (tools/vigil).
 
 Movement: Universal Animation Library 1 and 2 by Quaternius (CC0).
+The keeper's sword: Arming Sword by Vairek (CC0).
 Stone, brick, cobble, tile and wood pictures: Medieval Village MegaKit by Quaternius (CC0).
 Letters: Grenze Gotisch, copyright 2020 The Grenze Gotisch Project Authors, and
 Alegreya Sans, copyright 2013 The Alegreya Sans Project Authors, both under the

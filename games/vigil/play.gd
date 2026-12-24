@@ -415,7 +415,7 @@ func tick(dt: float, turn: Vector2) -> void:
 		if f.state == "dead" and not f.visible: continue
 		if f.position.distance_squared_to(you.position) < 3600.0 or f.awake: f.tick(dt)
 		else: f.fig.visible = false
-	apart()
+	apart(dt)
 	blows(dt)
 	if you.lock and (not is_instance_valid(you.lock) or not you.lock.alive() or you.lock.position.distance_to(you.position) > 24.0): relock()
 	for f: Node3D in folk:
@@ -431,17 +431,41 @@ func tick(dt: float, turn: Vector2) -> void:
 		var before := over_t
 		over_t += dt
 		if before < 3.6 and over_t >= 3.6: told.emit("woken", null)
-func apart() -> void:
+func apart(dt: float) -> void:
 	for f: Node3D in foes:
 		if not f.alive() or not f.visible or f.off_ground or f.hidden > 0.0: continue
 		var d: Vector3 = you.position - f.position
 		if absf(d.y) > 1.6 or not you.alive(): continue
 		d.y = 0.0
-		var need: float = f.wide + you.wide
-		if d.length() < need and d.length() > 0.001 and not (you.state == "roll" and f.size < 1.2 and you.safe):
+		var need: float = f.wide + you.wide + f.girth()
+		if you.state == "roll" and f.size < 1.2 and you.safe:          # a roll goes past somebody, close by, not through them
+			var on: float = d.dot(you.dir)
+			var room := need * 0.95
+			if on > room or on < -room - 0.9: continue
+			var off: Vector3 = d - you.dir * on
+			var way: Vector3 = off.normalized() if off.length() > 0.03 else you.dir.cross(Vector3.UP)
+			var least := sqrt(maxf(0.0, room * room - on * on)) if on > -room * 0.7 else room * 0.8
+			if off.length() < least: you.slide(way * minf(least - off.length(), 6.5 * dt))
+			continue
+		if d.length() < need and d.length() > 0.001:
 			var push := d.normalized() * (need - d.length())
 			you.slide(push * clampf(f.weight / (f.weight + you.weight), 0.3, 1.0))
 			if not f.boss: f.slide(-push * 0.3)
+	# and they do not stand in each other either
+	for i in foes.size():
+		var a: Node3D = foes[i]
+		if not a.awake or not a.alive() or not a.visible or a.off_ground or a.hidden > 0.0: continue
+		for j in range(i + 1, foes.size()):
+			var b: Node3D = foes[j]
+			if not b.awake or not b.alive() or not b.visible or b.off_ground or b.hidden > 0.0: continue
+			var d: Vector3 = a.position - b.position
+			if absf(d.y) > 1.6: continue
+			d.y = 0.0
+			var need: float = a.wide + b.wide
+			if d.length() >= need: continue
+			var push := (d.normalized() if d.length() > 0.001 else Vector3.RIGHT) * (need - d.length())
+			a.slide(push * b.weight / (a.weight + b.weight))
+			b.slide(-push * a.weight / (a.weight + b.weight))
 func look_around(dt: float) -> void:
 	near = {}
 	hint = ""

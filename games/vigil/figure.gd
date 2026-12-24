@@ -2,6 +2,8 @@ extends Node3D
 # Somebody in Vigil: a skeleton, what they wear, and what is in their hands.
 const Rig := preload("res://rig.gd")
 const SHADE := preload("res://figure.gdshader")
+const ARMING := preload("res://arming.gdshader")
+const Kit := preload("res://kit.gd")
 const UPPER := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(0.0, 0.085, 0.02))
 static var grain: ImageTexture
@@ -43,9 +45,12 @@ static func noise() -> ImageTexture:
 	im.generate_mipmaps()
 	grain = ImageTexture.create_from_image(im)
 	return grain
-static func paint() -> ShaderMaterial:
+static func paint(thing := "") -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADE
+	if thing == "sword":
+		m.shader = ARMING
+		for q: Array in [["colour", "arming"], ["relief", "arming_n"], ["made_of", "arming_m"]]: m.set_shader_parameter(q[0], Kit.picture(q[1]))
 	m.set_shader_parameter("grain", noise())
 	return m
 func setup(who: String, size := 1.0) -> void:
@@ -85,7 +90,7 @@ func hold(side: String, thing: String) -> void:
 	bones.add_child(h)
 	var m := MeshInstance3D.new()
 	m.mesh = Rig.made(thing, true)
-	var p := paint()
+	var p := paint(thing)
 	m.material_override = p
 	h.add_child(m)
 	hands[side] = [h, m, p, thing]

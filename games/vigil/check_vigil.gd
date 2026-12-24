@@ -149,6 +149,33 @@ func rules() -> void:
 	await steps(1.6)
 	ok(y.hp < y.hp_max and y.hp > 0, "standing still hurts, health %.0f" % y.hp)
 	await steps(1.5)
+	alone()
+	# a blow is meant: the shield does not break it off, and afterwards nobody stands there waiting
+	for arm: String in Moves.ORDER:
+		y.equip(arm)
+		for way: String in ["walk", "guard"]:
+			y.hp = y.hp_max
+			y.wind = y.wind_max
+			y.position = Vector3(0, 5, -54)
+			y.yaw = 0.0
+			f = put("knight", 1.7)
+			f.hp = 1.0
+			script_hands.light = true
+			await until(func () -> bool: return y.state == "act", 0.5)
+			if way == "guard": script_hands.guard = true
+			else: script_hands.move = Vector2(1, 0)
+			await until(func () -> bool: return y.state != "act", 3.0)
+			ok(not f.alive(), "%s: the blow lands although you already want to %s" % [arm, way])
+			ok(y.mt >= y.move.out and y.mt < y.move.out + 0.10, "%s: free to %s %.2f s after the blow" % [arm, way, y.mt - y.move.out])
+			if way == "guard":          # held down since before: it blocks, it is not a parry
+				f = put("soldier", 1.7)
+				await steps(0.03)
+				ok(y.guard and y.struck(f, 10.0, 0.0, y.chest()) == "block", "%s: a shield held down since the blow blocks" % arm)
+			script_hands.guard = false
+			script_hands.move = Vector2.ZERO
+			await steps(0.6)
+	alone()
+	y.equip("sword")
 	# the shield
 	y.hp = y.hp_max
 	y.wind = y.wind_max

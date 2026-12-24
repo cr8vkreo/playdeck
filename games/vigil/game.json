@@ -1,10 +1,10 @@
 {
   "id": "vigil",
-  "version": "0.2.1",
-  "build": 3,
+  "version": "0.3.0",
+  "build": 4,
   "title": "Vigil",
   "genre": "SOULS-LIKE",
   "players": "1 PLAYER",
-  "notes": "There is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the game. A menu of its own: candles on a stone ledge, and the one you choose burns. Resting, pausing, weapons, levels and lanterns follow the same look, without boxes. Controls and advice are now one guide, all settings one page. Controllers that only show up once a button is pressed are found.",
+  "notes": "A new sword in the keeper's hand: a real arming sword of steel with a leather grip. Your blows are meant now: the shield no longer turns the end of a swing into a parry, a parry is a press at the right moment, and holding the shield down simply blocks. When a blow is done you can walk on or raise the shield at once, so nobody stands frozen after a kill. Nobody stands inside anybody any more: foes keep apart, and a roll goes past an enemy, not through them.",
   "controls": "Left stick moves, right stick looks. RB quick cut, RT heavy blow (hold for more), LB shield: raise it late to throw a blow back, then RB goes deep. LT keeps your eyes on one foe, flick the right stick for the next. B rolls, hold it to run. X drinks, Y changes weapon, A rests, takes and opens. On keyboard: WASD and mouse, left button cuts, F heavy, right button shield, Q looks at a foe, Space rolls, Shift runs, R drinks, Tab weapon, E uses, Esc pauses."
 }

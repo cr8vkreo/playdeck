@@ -256,25 +256,64 @@ func fly(dt: float) -> void:
 				said.emit(null, "broke", a)
 				said.emit(null, "broke", b)
 	things = things.filter(func (o: Dictionary) -> bool: return not o.get("dead", false))
-func bumps(dt: float) -> void:
+# How long and how wide each kart is, from its middle: [nose, tail, half the width], wheels and all.
+const SHAPES := [[1.24, 1.24, 0.74], [1.05, 0.94, 0.76], [0.97, 1.25, 0.73], [1.25, 1.28, 0.86]]
+# Where a kart is on the ground, as a box that turns with what you see of it: middle, which way it looks, half as long, half as wide.
+func box(c: RefCounted) -> Array:
+	var f: Array = SHAPES[c.kart]
+	var k: float = c.size
+	var way: float = c.yaw + c.lean
+	if c.spin > 0.0: way += (1.0 - c.spin / c.spin_all) * TAU * 2.0
+	if c.trick: way += clampf(c.air_t * 2.4, 0.0, 1.0) * TAU
+	var on := Vector2(cos(way), sin(way))
+	return [Vector2(c.p.x, c.p.z) + on * (f[0] - f[1]) * 0.5 * k, way, (f[0] + f[1]) * 0.5 * k, f[2] * k]
+# Two boxes: the shortest way out of each other, seen from the first, and how deep. Empty when there is air between them.
+static func meet(a: Array, b: Array) -> Array:
+	var ax := Vector2(cos(a[1]), sin(a[1]))
+	var bx := Vector2(cos(b[1]), sin(b[1]))
+	var c: Vector2 = b[0] - a[0]
+	var best := 1e9
+	var way := Vector2.ZERO
+	for n: Vector2 in [ax, Vector2(-ax.y, ax.x), bx, Vector2(-bx.y, bx.x)]:
+		var far: float = absf(ax.dot(n)) * a[2] + absf(ax.cross(n)) * a[3] + absf(bx.dot(n)) * b[2] + absf(bx.cross(n)) * b[3]
+		var q := c.dot(n)
+		if far - absf(q) <= 0.0: return []
+		if far - absf(q) < best:
+			best = far - absf(q)
+			way = n if q >= 0.0 else -n
+	return [way, best]
+func close(a: RefCounted, b: RefCounted) -> Array:
+	if a.rescue > 0.0 or b.rescue > 0.0 or absf(a.p.y - b.p.y) > 1.3 or absf(a.p.x - b.p.x) > 3.2 or absf(a.p.z - b.p.z) > 3.2: return []
+	return meet(box(a), box(b))
+# Moved by somebody else: still on this side of the wall, and it knows where it is.
+func moved(c: RefCounted, by: Vector2) -> void:
+	c.p += Vector3(by.x, 0, by.y)
+	var q: Vector2 = road.find(c.p, c.s)
+	var edge: float = road.side(q.x) - 0.75
+	if absf(q.y) > edge and not road.open(q.x):
+		c.p -= road.vec(road.R, q.x) * signf(q.y) * (absf(q.y) - edge)
+		q.y = signf(q.y) * edge
+	c.gone += road.gap(c.s, q.x)
+	c.s = q.x
+	c.d = q.y
+	if not c.air:
+		var low: float = road.ground(c.s, c.d)
+		if low > -900.0 and absf(low - c.p.y) < 0.6: c.p.y = low
+func bumps(_dt: float) -> void:
 	for i in racers.size():
 		for j in range(i + 1, racers.size()):
 			var a: RefCounted = racers[i]
 			var b: RefCounted = racers[j]
-			if a.rescue > 0.0 or b.rescue > 0.0 or absf(a.p.y - b.p.y) > 1.3: continue
-			var q := Vector2(b.p.x - a.p.x, b.p.z - a.p.z)
-			var far := q.length()
-			var wide := 1.55 * (0.75 if a.small > 0.0 or b.small > 0.0 else 1.0)
-			if far > wide or far < 0.001: continue
+			var o := close(a, b)
+			if o.is_empty(): continue
 			if a.gold > 0.0 and b.gold <= 0.0 or b.small > 0.0 and a.small <= 0.0:
 				if b.hurt("gold" if a.gold > 0.0 else "squash", 1.1): hear(a, "struck", {who = b, how = "gold"})
 			elif b.gold > 0.0 and a.gold <= 0.0 or a.small > 0.0 and b.small <= 0.0:
 				if a.hurt("gold" if b.gold > 0.0 else "squash", 1.1): hear(b, "struck", {who = a, how = "gold"})
-			var u := q / far
-			var over := (wide - far) * 0.5
+			var u: Vector2 = o[0]
 			var wa: float = b.weight / (a.weight + b.weight)
-			a.p -= Vector3(u.x, 0, u.y) * over * 2.0 * wa
-			b.p += Vector3(u.x, 0, u.y) * over * 2.0 * (1.0 - wa)
+			moved(a, -u * o[1] * wa)
+			moved(b, u * o[1] * (1.0 - wa))
 			var ra: Vector3 = road.vec(road.R, a.s)
 			var side := Vector2(ra.x, ra.z).dot(u)
 			var va: Vector2 = Vector2(cos(a.yaw), sin(a.yaw)) * a.v
@@ -292,6 +331,20 @@ func bumps(dt: float) -> void:
 			if clock - float(a.get_meta("knock", -1.0)) > 0.3:
 				a.set_meta("knock", clock)
 				hear(a, "knock", {who = b, hard = hard, at = (a.p + b.p) * 0.5})
+	# In a crowd one push makes the next one: goes on until everybody has room.
+	for turn in 6:
+		var again := false
+		for i in racers.size():
+			for j in range(i + 1, racers.size()):
+				var o := close(racers[i], racers[j])
+				if o.is_empty() or o[1] < 0.004: continue
+				again = true
+				var wa: float = racers[j].weight / (racers[i].weight + racers[j].weight)
+				var was: Vector3 = racers[i].p
+				moved(racers[i], -o[0] * (o[1] + 0.002) * wa)
+				var got: float = Vector2(was.x - racers[i].p.x, was.z - racers[i].p.z).dot(o[0])
+				moved(racers[j], o[0] * maxf(0.0, o[1] + 0.002 - got))          # what the wall did not let one do, the other does
+		if not again: break
 # In the wake of another kart.
 func slip(c: RefCounted, dt: float) -> void:
 	var in_ := false

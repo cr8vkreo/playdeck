@@ -50,6 +50,24 @@ static func things(file: String) -> Dictionary:
 	var h: Dictionary = JSON.parse_string(f.get_line())
 	for k: String in h.things: out[k] = [h.things[k], f.get_line()]
 	return out
+# The arming sword comes from a model with pictures on it (tools/vigil/sword.py).
+static func arming() -> ArrayMesh:
+	var f := FileAccess.open("res://arming.txt", FileAccess.READ)
+	var h: Array = JSON.parse_string(f.get_line())
+	var n := int(h[0])
+	var d := Marshalls.base64_to_raw(f.get_line()).decompress(int(h[2]), FileAccess.COMPRESSION_DEFLATE)
+	var v := d.slice(0, n * 12).to_float32_array()
+	var w := d.slice(n * 12, n * 24).to_float32_array()
+	var u := d.slice(n * 24, n * 32).to_float32_array()
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n:
+		s.set_normal(Vector3(w[i * 3], w[i * 3 + 1], w[i * 3 + 2]))
+		s.set_uv(Vector2(u[i * 2], u[i * 2 + 1]))
+		s.add_vertex(Vector3(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]))
+	for i in d.slice(n * 32, n * 32 + int(h[1]) * 12).to_int32_array(): s.add_index(i)
+	s.generate_tangents()
+	return s.commit()
 static func made(name: String, thing: bool) -> ArrayMesh:
 	var store := arms if thing else folk
 	if store.is_empty():
@@ -57,6 +75,9 @@ static func made(name: String, thing: bool) -> ArrayMesh:
 		if thing: arms = store
 		else: folk = store
 	if store[name] is ArrayMesh: return store[name]
+	if thing and name == "sword":
+		store[name] = arming()
+		return store[name]
 	var h: Array = store[name][0]
 	var n := int(h[0])
 	var m := int(h[1])

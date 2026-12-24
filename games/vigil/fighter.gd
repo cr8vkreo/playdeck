@@ -35,6 +35,8 @@ func body(who: String, s: float) -> void:
 	add_child(fig)
 func ahead() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 func chest() -> Vector3: return position + Vector3(0, 1.25 * size, 0)
+# A big one takes up more room while it swings: arms, knees and the turning hip, not only the trunk.
+func girth() -> float: return (0.30 if state == "act" else 0.12) if size > 1.3 else 0.0
 func tall() -> float: return 1.78 * size
 func alive() -> bool: return state != "dead"
 static func turned(d: Vector3) -> float: return atan2(-d.x, -d.z)
