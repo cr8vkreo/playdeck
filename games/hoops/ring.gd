@@ -99,7 +99,7 @@ func fill(crews_: Array, looks: Array):
 	for s in shades: s.queue_free()
 	bodies.clear(); shades.clear(); minds.clear(); world = World.new(); world.setup(crews_, luck.randi()); world.rules.window = [0.7, 1.0, 1.4][set_.green]
 	for b in world.men:
-		var q := Brain.new(); q.setup(world, b, set_.level, luck.randi() % 9999); minds.append(q); var bo := Body.new(); men_node.add_child(bo); bo.build(b, world, Menu.CREWS[looks[b.team]], 0); bodies.append(bo)
+		var q := Brain.new(); q.setup(world, b, set_.level, luck.randi() % 9999); minds.append(q); var bo := Body.new(); men_node.add_child(bo); bo.build(b, world, Menu.CREWS[looks[b.team]], 0); bodies.append(bo); bo.bodies = bodies
 		var s := MeshInstance3D.new(); var m := QuadMesh.new(); m.size = Vector2(1.15, 1.15); s.mesh = m; s.rotation.x = -PI / 2; var k := StandardMaterial3D.new(); k.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; k.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; k.albedo_texture = Place.disc(); k.albedo_color = Color(0, 0, 0, 0.42); s.material_override = k; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; men_node.add_child(s); shades.append(s)
 	before.clear(); snap(); ball0 = world.ball.p; acc = 0.0; slow = 0.0; eye.fresh = true
 func to_menu():
@@ -281,7 +281,7 @@ func show_(dt: float, real: float):
 	var lit_: bool = world.lights.team >= 0; dark = move_toward(dark, 1.0 if lit_ and mode != "menu" else 0.0, real * 2.8); place.dim(dark); var g := Color(0.1, 1.0, 0.45, 0.0)
 	if world.ball.mode == "shot" and world.ball.get("green", false) and (world.ball.p.y > 2.5 or world.ball.v.y > 0): g.a = 1.0
 	elif lit_: g = Color(hud.tone_of(world.lights.team), 0.9)
-	place.show_ball(p, world.ball.v if world.ball.mode != "held" else Vector3(world.men[world.ball.by].vel.x, 0, world.men[world.ball.by].vel.y) + Vector3(0, 0, -3), dt, g, 1.0 if g.a > 0.5 and world.ball.mode in ["shot", "pass"] else 0.0)
+	place.show_ball(p, world.ball, bodies[world.ball.by].holding() if world.ball.mode == "held" else [], bodies[world.ball.by].square() if world.ball.mode == "held" else null, dt * (0.34 if slow > 0.0 else 1.0), g, 1.0 if g.a > 0.5 and world.ball.mode in ["shot", "pass"] else 0.0)
 	under(real)
 	match mode:
 		"menu":

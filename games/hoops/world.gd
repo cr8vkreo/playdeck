@@ -106,7 +106,7 @@ func give(b, live := true):
 func shove():
 	for i in men.size():
 		for j in range(i + 1, men.size()):
-			var a = men[i]; var b = men[j]; var d: Vector2 = b.pos - a.pos; var n := d.length(); var room := 0.70
+			var a = men[i]; var b = men[j]; var d: Vector2 = b.pos - a.pos; var n := d.length(); var room := 0.77
 			if a.state == "fall" or b.state == "fall": continue
 			if absf(a.air - b.air) > 1.3: continue
 			if n >= room or n < 0.0001: continue
@@ -199,10 +199,10 @@ func pass_from(b, lob: bool):
 	ball.merge({mode = "pass", to = q.seat, age = 0, lob = lob, rolled = {}, oop = false}, true)
 	if lob and cleared and q.dist() < 6.2 and q.kit.dunk >= 60 and q.state == "move" and q.air <= 0.0:
 		var time := clampf((q.dist() - 0.5) / 5.6 + 0.30, 0.72, 1.25); ball.oop = true; send_up(q, time); var at := Vector3(q.shot.to.x, C.RIM.y + 0.22, q.shot.to.y)
-		ball.p = from; ball.v = C.reach_in(from, at, time - 0.03); ball.time = int(time * 60); say("lob", {seat = b.seat}); style(b, "LOB", 10); return
+		ball.p = from; ball.v = C.reach_in(from, at, time - 0.03); ball.w = back(ball.v) * 7.0; ball.time = int(time * 60); say("lob", {seat = b.seat}); style(b, "LOB", 10); return
 	var gap: float = from.distance_to(Vector3(q.pos.x, 1.3, q.pos.y)); var time := clampf(gap / (8.0 if lob else lerpf(9.6, 12.6, b.r("passing"))), 0.16, 1.4) + (0.22 if lob else 0.0)
 	var lead: Vector2 = q.pos + q.vel * time * 0.85; lead.x = clampf(lead.x, -C.SIDE, C.SIDE); lead.y = clampf(lead.y, C.BASE_Z, C.TOP_Z)
-	ball.p = from; ball.v = C.reach_in(from, Vector3(lead.x, q.tall * 0.66, lead.y), time); ball.time = int(time * 60)
+	ball.p = from; ball.v = C.reach_in(from, Vector3(lead.x, q.tall * 0.66, lead.y), time); ball.w = back(ball.v) * 8.0; ball.time = int(time * 60)
 	say("pass", {seat = b.seat})
 
 # A dunk that starts without the ball: it meets him up there.
@@ -282,6 +282,7 @@ func launch(b, let: int):
 	ball.merge({mode = "shot", p = p, by = b.seat, age = 0, sure = sure, green = green, outside = outside, from = b.pos, live = false, touched = false, kind = k, bank = {}, through = false, lip = false}, true)
 	if sure: way_in(b, p, aim, angle, bank)
 	else: ball.v = C.throw_(p, aim, angle)
+	ball.w = back(ball.v) * (3.0 if k in ["layup", "euro", "prohop", "reverse"] else 9.0 if k == "floater" else 14.0)
 	b.stats.taken += 1; last_touch = b.team; b.picked_up = false; b.triple = false
 	if green: b.stats.greens += 1
 	b.shot.result = {e = e, green = green, c = con.c, q = q, w = w}
@@ -337,7 +338,7 @@ func slam(b):
 	b.stats.taken += 1; b.picked_up = false; last_touch = b.team
 	var good: bool = luck.randf() < q or lights.team == b.team
 	var from: Vector3 = b.ball_at(); if from.y < C.RIM.y + 0.16 or from.distance_to(C.RIM) > 0.75: from = C.RIM + Vector3(0, 0.20, 0)
-	ball.merge({mode = "shot", p = from, by = b.seat, age = 0, sure = good, green = good, outside = false, from = b.pos, live = false, touched = false, kind = "dunk", bank = {}, through = false}, true)
+	ball.merge({mode = "shot", p = from, by = b.seat, age = 0, sure = good, green = good, outside = false, from = b.pos, live = false, touched = false, kind = "dunk", bank = {}, through = false, w = Vector3.ZERO}, true)
 	if good:
 		ball.v = (C.RIM - from).normalized() * 7.5; b.stats.dunks += 1; b.hang = 26 if b.shot.flashy or lights.team == b.team else 12
 		var oop: bool = b.shot.get("oop", false)
@@ -345,6 +346,11 @@ func slam(b):
 	else: ball.v = Vector3(luck.randf_range(-2, 2), 4.0, luck.randf_range(2, 4)); ball.touched = true; ball.live = true; say("clank", {power = 6.0})
 
 # ---------------------------------------------------------------- the ball
+# Backspin, once round a second is 6.3; a jump shot has a good two of them.
+func back(v: Vector3) -> Vector3: var f := Vector3(v.x, 0, v.z); return -Vector3.UP.cross(f.normalized()) if f.length() > 0.1 else Vector3.ZERO
+# What a touch does to the spin, and the spin to the way it goes: a hollow ball that grips for a moment.
+func rub(n: Vector3, into: float):
+	var w: Vector3 = ball.get("w", Vector3.ZERO); var r := -n * C.BALL_R; var v: Vector3 = ball.v; var slip := v - n * v.dot(n) + w.cross(r); var push := (-slip * 0.4).limit_length(0.5 * absf(into) * 1.7); ball.v = v + push; ball.w = (w + r.cross(push) * 1.5 / (C.BALL_R * C.BALL_R)).limit_length(40.0)
 func loose(p: Vector3, v: Vector3): ball.merge({mode = "loose", p = p, v = v, age = 0, live = true, sure = false, from_shot = ball.mode == "shot"}, true)
 
 func fly():
@@ -364,7 +370,7 @@ func fly():
 			if absf(ball.p.y - C.RIM.y) > 0.17 or ball.mode != "shot": ball.lip = false
 			elif ball.p.y < C.RIM.y and Vector2(ball.p.x, ball.p.z).length() < C.RIM_R - 0.03 and ball.v.y < 0: ball.lip = false; through()
 		floor_()
-	if ball.get("through", false) and ball.p.y > 2.45 and ball.p.y < C.RIM.y: ball.v.x *= 0.80; ball.v.z *= 0.80; ball.v.y *= 0.93
+	if ball.get("through", false) and ball.p.y > 2.45 and ball.p.y < C.RIM.y: ball.v.x *= 0.80; ball.v.z *= 0.80; ball.v.y *= 0.93; ball.w = ball.get("w", Vector3.ZERO) * 0.90      # the net takes the spin out
 	if ball.mode == "shot" and not ball.through and ((ball.live and (ball.p.y < 2.95 or ball.touched)) or (ball.p.y < 2.7 and ball.v.y < 0 and ball.age > 12)): ball.mode = "loose"; ball.from_shot = true
 	if ball.mode == "loose" and phase == "live": hands()
 
@@ -383,12 +389,14 @@ func iron(inside: bool):
 
 func bump(u: Vector3, deep: float, bounce: float, noise: String):
 	ball.p += u * deep; var into: float = ball.v.dot(u); if into >= 0.0: return
-	ball.v -= u * into * bounce; ball.v *= 0.98; ball.touched = true
+	ball.v -= u * into * bounce; ball.v *= 0.98; ball.touched = true; rub(u, into)
 	if noise != "" and into < -0.7: say(noise, {power = -into})
 
 func floor_():
 	if ball.p.y < C.BALL_R and ball.v.y < 0:
-		ball.p.y = C.BALL_R; var hit: float = -ball.v.y; ball.v.y = hit * 0.74 if hit > 0.7 else 0.0; ball.v.x *= 0.92; ball.v.z *= 0.92
+		ball.p.y = C.BALL_R; var hit: float = -ball.v.y; ball.v.y = hit * 0.74 if hit > 0.7 else 0.0
+		if hit > 0.7: rub(Vector3.UP, hit); ball.v.x *= 0.95; ball.v.z *= 0.95
+		else: ball.v.x *= 0.985; ball.v.z *= 0.985; ball.w = Vector3.UP.cross(Vector3(ball.v.x, 0, ball.v.z)) / C.BALL_R      # it rolls
 		if hit > 0.8: say("thud", {power = hit, p = ball.p})
 	# the fence
 	var out := Vector2(ball.p.x, ball.p.z)

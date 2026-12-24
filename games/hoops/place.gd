@@ -25,7 +25,7 @@ var clock := 0.0
 var dark := 0.0
 var now := "golden"
 var flash := Color.BLACK
-var spin := Basis.IDENTITY
+var turn := preload("spin.gd").new()
 var trail: Array = []
 var ribbon := MeshInstance3D.new()
 var ribbon_skin := StandardMaterial3D.new()
@@ -148,10 +148,8 @@ func dim(v: float):
 	for m in neon: m.emission_enabled = v > 0.01; m.emission = Color("33ffc0") if m != rim.material_override else Color("ff5a20"); m.emission_energy_multiplier = 1.3 * v
 	for m in lamps: m.emission_energy_multiplier = (5.0 if now == "night" else 0.9) * (1.0 - v)
 
-func show_ball(p: Vector3, v: Vector3, dt: float, glow: Color, tail: float):
-	clock += dt; ball.position = p; var ax := Vector3(v.z, 0, -v.x)
-	if ax.length() > 0.2: spin = Basis(ax.normalized(), clampf(ax.length() * dt * 3.2, 0, 0.8)) * spin
-	ball.basis = spin.orthonormalized(); shade.position = Vector3(p.x, 0.012, p.z); var s := 0.30 + p.y * 0.10; shade.scale = Vector3(s, s, s); shade.material_override.albedo_color.a = clampf(0.62 - p.y * 0.17, 0.10, 0.62)
+func show_ball(p: Vector3, was_held: Dictionary, hands: Array, square: Variant, dt: float, glow: Color, tail: float):
+	clock += dt; ball.position = p; turn.step(was_held, p, hands, dt, square); ball.basis = Basis(turn.q); shade.position = Vector3(p.x, 0.012, p.z); var s := 0.30 + p.y * 0.10; shade.scale = Vector3(s, s, s); shade.material_override.albedo_color.a = clampf(0.62 - p.y * 0.17, 0.10, 0.62)
 	ball_skin.set_shader_parameter("glow", Vector3(glow.r, glow.g, glow.b) * glow.a); kick *= exp(-4.2 * dt); bend *= exp(-5.0 * dt); var close := clampf(1.0 - Vector2(p.x, p.z).length() / 0.30, 0, 1) * (1.0 if p.y < 3.2 and p.y > 2.3 else 0.0)
 	net.set_shader_parameter("ball", Vector4(p.x, p.y - C.RIM.y, p.z, close)); net.set_shader_parameter("kick", kick); net.set_shader_parameter("time_", clock); flash = flash.lerp(Color.BLACK, 1.0 - exp(-3.0 * dt)); net.set_shader_parameter("flash", flash); rim.rotation.x = bend * 0.20 * cos(clock * 30.0) + bend * 0.10; board.rotation.x = bend * 0.02 * cos(clock * 26.0)
 	trail.push_front(p); if trail.size() > 16: trail.pop_back()

@@ -6,6 +6,7 @@ const Clips = preload("clips.gd")
 const C = preload("court.gd")
 const H = preload("handles.gd")
 const Baller = preload("baller.gd")
+const Form = preload("form.gd")
 const UP := Vector3.UP
 var b                       # baller.gd
 var world
@@ -57,8 +58,37 @@ func build(baller, w, look: Dictionary, crew_side: int):
 	for s: String in ["L", "R"]:
 		var up: Vector3 = off[ix["fore" + s]] + off[ix["armt" + s]]; var fo: Vector3 = off[ix["foret" + s]] + off[ix["hand" + s]]; var tip: Array = person.info.tips["hand" + s]; var h: Vector3 = Vector3(tip[0], tip[1], tip[2]) - person.joints[ix["hand" + s]]; var thumb: Vector3 = off[ix["thumb" + s]]
 		rest[s] = {up = up, fo = fo, bend = up.cross(fo).normalized(), hand = h.normalized(), palm = h.cross(thumb).normalized() * (1.0 if s == "L" else -1.0), th = off[ix["shin" + s]], sh = off[ix["foot" + s]], la = up.length(), lf = fo.length(), lt = off[ix["shin" + s]].length(), ls = off[ix["foot" + s]].length()}
+		rest[s].fingers = know_fingers(s)
 	var q: Dictionary = b.kit.look; person.dress(look, b.kit.number, {shoe = Color(q.shoe), lace = Color(q.lace), sole = Color(q.sole), sleeve = q.sleeve, sleeve_tint = look.get("sleeve", Color(0.05, 0.05, 0.06)), sock = look.get("sock", Color(0.93, 0.93, 0.94))})
 
+# Every finger: its joints, how long its parts are, and which way it goes when the hand opens wide.
+func know_fingers(s: String) -> Array:
+	var out := []; var r: Dictionary = rest[s]; var mid: Vector3 = off[ix["fing" + s]]; var across: Vector3 = r.hand.cross(r.palm).normalized()
+	for k: Array in [["f2", 0.26, 0.85], ["fing", 0.05, 1.0], ["f4", 0.13, 1.12], ["f5", 0.36, 1.25], ["thumb", 0.30, 0.45]]:
+		var a: int = ix[k[0] + s]; var c: int = ix[k[0] + "t" + s]; var tip: Array = person.info.tips[k[0] + "t" + s]; var end := Vector3(tip[0], tip[1], tip[2]) - person.joints[c]; var way := signf((off[a] - mid).dot(across)) if k[0] != "fing" else 0.0
+		var q := Quaternion(r.palm, 0.1) * (r.hand as Vector3); var turns := signf(q.dot(across)); out.append({a = a, c = c, base = off[a], one = off[c], two = end, open = k[1] * way * turns, more = k[2], thumb = k[0] == "thumb"})
+	return out
+# The hand closes: each finger on its own until its pad lies on the ball.
+var hold := [0.0, 0.0]
+func fingers(s: int, r: Dictionary, ih: int, w: float, dt: float) -> void:
+	var g: Quaternion = G[ih]; var c := g.inverse() * (shown_ball_here() - Vector3(0, shown_air, 0) - P[ih]); var gap: float = absf((c - r.hand * 0.085).length() - C.BALL_R)
+	hold[s] = lerpf(hold[s], 1.0 if on_ball[s] and w > 0.5 and gap < 0.06 else 0.0, damp(26.0, dt)); var hs: Vector3 = r.hand.cross(r.palm).normalized(); var cu: float = lerpf(0.4, curl[s], w); var h: float = hold[s]; var near_: bool = c.length() < 0.42
+	for f: Dictionary in r.fingers:
+		var b0: float = cu * (1.1 * f.more if not f.thumb else 0.35); var q1 := Quaternion(hs, b0) * Quaternion(r.palm, f.open * 0.25); var q2 := q1 * Quaternion(hs, cu * (1.2 * f.more if not f.thumb else 0.25))
+		h = hold[s]
+		if h > 0.02 or near_:
+			var open := Quaternion(r.palm, f.open); var one: Vector3 = open * (f.one as Vector3); var two: Vector3 = open * (f.two as Vector3); var to: Vector3 = c - f.base; var ax := one.cross(to); ax = ax.normalized() if ax.length() > 0.0001 else hs
+			var lo := -0.75; var hi := 1.7; var skin_ := C.BALL_R + (0.011 if f.thumb else 0.009)
+			for k in 8:
+				var a := (lo + hi) * 0.5; var j: Vector3 = f.base + Quaternion(ax, a) * one; var e := j + Quaternion(ax, a + bent(a)) * two
+				if minf((j - c).length() - 0.002, minf((e - c).length(), (j.lerp(e, 0.5) - c).length())) > skin_: lo = a
+				else: hi = a
+			if h < 0.98:                               # a hand that is not there yet, or is leaving: no finger through it all the same
+				var e0: Vector3 = f.base + q1 * (f.one as Vector3); var e1: Vector3 = e0 + q2 * (f.two as Vector3)
+				if minf((e1 - c).length(), (e0.lerp(e1, 0.5) - c).length()) < skin_: h = 1.0
+			q1 = q1.slerp(Quaternion(ax, lo) * open, h); q2 = q2.slerp(Quaternion(ax, lo + bent(lo)) * open, h)
+		G[f.a] = (g * q1).normalized(); G[f.c] = (g * q2).normalized(); P[f.a] = P[ih] + g * f.base; P[f.c] = P[f.a] + G[f.a] * f.one
+static func bent(a: float) -> float: return 0.42 + 0.35 * clampf(a, 0.0, 1.2)
 func aura(c: Color):
 	if c.is_equal_approx(aura_): return
 	aura_ = c
@@ -75,25 +105,25 @@ func walk_tree():
 
 # alpha: between the last step of the rules and the next; dt in seconds
 func show_(alpha: float, dt: float, was_: Dictionary):
-	clock += dt; shown = was_.pos.lerp(b.pos, alpha); shown_air = lerpf(was_.air, b.air, alpha); shown_face = lerp_angle(was_.face, b.face, alpha); var t: float = b.t - 1.0 + alpha
+	now_dt = dt; clock += dt; shown = was_.pos.lerp(b.pos, alpha); shown_air = lerpf(was_.air, b.air, alpha); shown_face = lerp_angle(was_.face, b.face, alpha); var t: float = b.t - 1.0 + alpha
 	var st: String = b.state; var key: String = st + (b.move if st == "dribble" else str(b.shot.get("kind", "")) if st == "shot" else "")
 	if key != state:
 		var quick := {"dribble": 0.10, "shot": 0.13, "reach": 0.07, "jump": 0.08, "fall": 0.16}; ease = 0.0 if state != "" else 1.0; ease_len = quick.get(st, 0.17); from = G.duplicate(); from_hip = hip; state = key
 	ease = minf(1.0, ease + dt / ease_len)
 	var sum := blank.duplicate(); var base := [Vector3.ZERO, 0.0, 0.0]; var sf := sin(shown_face); var cf := cos(shown_face); var v: Vector2 = b.vel; var f := v.x * sf + v.y * cf; var l := v.x * cf - v.y * sf; var sp := v.length(); var own: bool = b.has(); var low := 0.0
-	var tw := 0.0; var bow := 0.0; var side := 0.0; var shot_now := false
+	var tw := 0.0; var bow := 0.0; var side := 0.0; var shot_now := false; var wide_to := 0.0
 	# ---- what the body does
 	match st:
 		"shot":
 			var q: Dictionary = b.shot; shot_now = true
 			if q.is_empty(): Clips.add(sum, base, "stand", 0, 1.0)
 			else:
-				var k: String = q.kind; var clip := "layup" if (k in Baller.FINISH or k == "dunk") and not q.get("oop", false) else "leap" if q.get("oop", false) else "shot"; var keys := [[0.0, 12.0], [float(q.lift), 27.0], [float(q.at), 30.0], [float(q.at) + 14.0, 35.0], [float(q.at) + 34.0, 44.0]]
+				var k: String = q.kind; var clip := "layup" if (k in Baller.FINISH or k == "dunk") and not q.get("oop", false) else "leap" if q.get("oop", false) else "shot"; var keys := [[0.0, 12.0], [float(q.lift) * 0.5, 17.0], [float(q.lift), 27.0], [float(q.at), 30.0], [float(q.at) + 14.0, 35.0], [float(q.at) + 34.0, 44.0]]
 				if clip == "layup": keys = [[0.0, 22.0], [float(q.lift), 40.0], [float(q.at), 48.0], [float(q.at) + 16.0, 57.0], [float(q.at) + 40.0, 63.0]]
 				elif clip == "leap": keys = [[0.0, 0.0], [float(q.lift), 15.0], [float(q.at), 25.0], [float(q.at) + 20.0, 36.0], [float(q.at) + 40.0, 46.0]]
 				var x := 0.0
-				if q.get("fake", false): x = lerpf(12.0, 22.0, sin(clampf(t / float(q.end), 0, 1) * PI))
-				else:
+				if q.get("fake", false): t = b.fake_t()
+				if true:
 					x = keys[-1][1]
 					for i in range(1, keys.size()):
 						if t <= keys[i][0]: x = remap(t, keys[i - 1][0], keys[i][0], keys[i - 1][1], keys[i][1]); break
@@ -107,8 +137,9 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 				if run > 0.0: stride(sum, base, f, l, sp, run, dt)
 				# he loads his legs over the ball, then goes up through it
 				var load_: float = smoothstep(0.0, float(q.lift) * 0.62, t) * (1.0 - smoothstep(float(q.lift) - 3.0, float(q.lift) + 3.0, t))
-				if q.get("fake", false): load_ = 0.8 * sin(clampf(t / float(q.end), 0, 1) * PI)
-				if clip == "shot": low = 0.150 * load_; bow = 0.20 * load_
+				if clip == "shot":
+					var lg: Array = Form.legs(q, t); low = 0.205 * lg[0] * leg; bow = 0.22 * lg[1] - 0.03 * smoothstep(float(q.lift), float(q.at), t); tw = 0.20 * b.hand * lg[2]
+				elif clip == "shot": low = 0.150 * load_; bow = 0.20 * load_
 				elif clip == "layup": low = 0.110 * load_; bow = 0.34 * smoothstep(0.0, 8.0, t) * (1.0 - smoothstep(float(q.lift) - 2.0, float(q.lift) + 8.0, t)); side = 0.10 * b.hand * load_
 				if k == "euro": side += 0.30 * float(q.side) * sin(clampf(t / 22.0, 0, 1) * PI) - 0.26 * float(q.side) * sin(clampf((t - 22.0) / 20.0, 0, 1) * PI)
 				if k == "prohop": low += 0.17 * sin(clampf((t - 16.0) / 20.0, 0, 1) * PI); bow += 0.16 * sin(clampf((t - 12.0) / 24.0, 0, 1) * PI)
@@ -133,7 +164,7 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 			stride(sum, base, f, l, sp, 1.0 - act, dt)
 			if st == "dribble":
 				var k: Dictionary = H.ALL[b.move]; var r: Array = H.smooth(k.body, t); var m: float = (-b.hand if b.swapped else b.hand)
-				side = -r[1] * m; tw = -r[2] * m; low = r[3] * lerpf(0.85, 0.45, act) + 0.05; bow = r[4] * lerpf(1.0, 0.6, act) + 0.04
+				side = -r[1] * m; tw = -r[2] * m; low = r[3] * lerpf(1.0, 0.78, act) + 0.05; bow = r[4] * lerpf(1.0, 0.85, act) + 0.04; wide_to = clampf(r[3] / 0.25, 0.0, 1.0) * (0.0 if k.has("turn") or k.get("split", false) else 1.0)
 			elif own and b.triple: low = 0.10; bow = 0.17; tw = -0.16 * b.hand
 			elif own and not b.picked_up:
 				low = lerpf(0.05, 0.11, world.pressure(b)) * (1.0 - clampf(sp / 7.0, 0, 0.7)); bow = 0.08 + 0.05 * sp / 6.0; tw = -0.14 * b.hand; dribbled(t)
@@ -155,12 +186,14 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 	if split > 0.0:
 		var u := smoothstep(2.0, 8.0, t) * (1.0 - smoothstep(16.0, 23.0, t)); foot[0].z += 0.24 * u * (1.0 if b.hand > 0 else -1.0); foot[1].z -= 0.24 * u * (1.0 if b.hand > 0 else -1.0)
 	if st == "dribble" or (own and sp < 1.0 and not b.picked_up and st == "move"): foot[0].x += 0.05; foot[1].x -= 0.05
+	wide = lerpf(wide, wide_to, damp(14.0, dt)); foot[0].x += 0.11 * wide; foot[1].x -= 0.11 * wide
 	if st == "dribble" and H.ALL[b.move].get("held", false):
 		# the free foot stabs out to the side of the stick and comes back
 		var w := signf(b.jab_way) if absf(b.jab_way) > 0.3 else -float(b.hand); var s := 1 if w > 0.0 else 0; var u := smoothstep(1.0, 8.0, t) * (1.0 - smoothstep(14.0, 23.0, t)); foot[s] += Vector3(-w * 0.20, 0.07 * sin(u * PI), 0.34) * u
 		if u > 0.02 and u < 0.98: touch[s] = 0.0
 	if st == "shot" and shown_air > 0.0 and b.shot.has("at"): in_the_air(foot, touch, t)
 	if st == "fall": var u := clampf(drop / (0.62 * leg), 0, 1); foot[0] += Vector3(0.10, 0.02, 0.62) * u; foot[1] += Vector3(-0.10, 0.10, 0.48) * u; hip.z -= 0.22 * u
+	var give := meet(dt, sp, own); side += give.x; bow += give.y; tw += give.z
 	var tilt := Quaternion(Vector3(0, 0, 1), -side - lean.x) * Quaternion(Vector3(1, 0, 0), lean.y)
 	var body_turn := Quaternion(UP, tw * 0.35) * tilt
 	hip += Vector3(side * 0.30 + lean.x * 0.55, -drop, lean.y * 0.4)
@@ -175,6 +208,7 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 		for k in n: G[k] = from[k].slerp(G[k], e)
 		hip = from_hip.lerp(hip, e)
 	walk_tree()
+	see_others(); trunk_clear(dt)
 	for s in 2: leg_to(s, foot[s], touch[s], dt, st)
 	arms(st, t, own, dt)
 	finish()
@@ -207,6 +241,92 @@ func stride(sum: Array[Quaternion], base: Array, f: float, l: float, sp: float, 
 	for q in parts: var c: Dictionary = Clips.all[q[0]]; rate += q[1] / maxf(0.2, c.speed * k * c.len); all += q[1]
 	cyc = fposmod(cyc + dt * sp * rate / maxf(all, 0.001) * w, 1.0)
 	for q in parts: Clips.add(sum, base, q[0], cyc, go * q[1] / all, q[2])
+
+# ---- Man against man
+# near: the nearest opponent as this one sees him; jar: how far a knock has put
+# the trunk out, which swings back like a spring with some weight on it.
+var wide := 0.0
+var near := {on = false, at = Vector3.ZERO, gap = 9.0, w = 0.0, man = null}
+var jar := Vector2.ZERO
+var jar_v := Vector2.ZERO
+func knock(push: Vector2, how: float) -> void:
+	var r := local(Vector3(push.x + shown.x, 0, push.y + shown.y)); jar_v += Vector2(r.x, r.z).limit_length(1.0) * how
+func meet(dt: float, _sp: float, own: bool) -> Vector3:
+	var best := 9.0; var man = null
+	for d in world.foes(b):
+		var g: float = d.pos.distance_to(b.pos); if g < best and d.state != "fall" and absf(d.air - b.air) < 0.7: best = g; man = d
+	var w := 1.0 - smoothstep(0.80, 1.12, best) if man and b.state in ["move", "dribble", "shot", "jump", "land"] else 0.0
+	if man:
+		near.at = local(Vector3(man.pos.x, 0, man.pos.y)); near.gap = best; near.man = man; var u: Vector2 = (man.pos - b.pos).normalized(); var closing: float = (b.vel - man.vel).dot(u)
+		if best < 0.86 and not near.on and closing > 0.8:
+			near.on = true; var share := lerpf(1.25, 0.7, b.r("strength")) * (0.65 if own else 1.0) * (0.75 if b.stance else 1.0); knock(-u, clampf(closing, 0.0, 6.0) * 0.62 * share)
+		elif best > 1.0: near.on = false
+	near.w = lerpf(near.w, w, damp(12.0, dt))
+	jar_v += (-jar * 120.0 - jar_v * 13.0) * dt; jar += jar_v * dt; jar = jar.limit_length(0.40)
+	# leaning on each other: the one with the ball gets a shoulder in, the other sits down against it
+	var to := Vector3(near.at.x, 0, near.at.z).normalized(); var press: float = near.w * (0.05 if own else -0.34 if b.stance else -0.20)
+	var turn := 0.0
+	if own and b.state != "shot": turn = lerpf(0.55, 0.15, clampf(absf(to.x), 0, 1)) * b.hand * near.w * clampf(to.z + 0.3, 0.0, 1.0)      # shoulder first, the ball behind it
+	return Vector3(jar.x + to.x * press + away.x, jar.y + to.z * press + away.y, turn)
+# ---- Solid bodies
+# Everybody is made of capsules. Arms, hands, shins and heads are put outside
+# those of whoever is near, after the pose is made and before it is shown.
+const SOLID := [["hips", "chest", 0.118], ["chest", "neck", 0.108], ["neck", "head", 0.078], ["head", "top", 0.090], ["armL", "foreL", 0.045], ["armR", "foreR", 0.045], ["foreL", "handL", 0.038], ["foreR", "handR", 0.038], ["thighL", "shinL", 0.066], ["thighR", "shinR", 0.066], ["shinL", "footL", 0.050], ["shinR", "footR", 0.050]]
+var others: Array = []                    # theirs, as this one sees them: [from, to, how thick]
+var bodies: Array = []                    # everybody on the court, set by whoever made them
+var away := Vector2.ZERO                  # how the trunk keeps clear: to the side, ahead
+func at_(n: String) -> Vector3: return P[ix[n]] if n != "top" else P[ix.head] + G[ix.head] * Vector3(0, 0.10, 0.02)
+func solid() -> Array:
+	var out := []; var up := Vector3(0, shown_air, 0)
+	for k: Array in SOLID: out.append([globe(at_(k[0])) + up, globe(at_(k[1])) + up, k[2]])
+	return out
+func see_others() -> void:
+	others.clear(); mids.clear(); var up := Vector3(0, shown_air, 0)
+	var by := []
+	for o in bodies:
+		if o != self and o.visible and o.b != null and o.shown.distance_to(shown) < 1.45: by.append([o.shown.distance_to(shown), o])
+	if by.size() > 3: by.sort_custom(func(x, y): return x[0] < y[0]); by.resize(3)
+	for q in by:
+		var o = q[1]
+		mids.append(local(o.globe(Vector3.ZERO)))
+		for k: Array in o.solid(): var p0 := local(k[0]) - up; var p1 := local(k[1]) - up; others.append([p0, p1, k[2], k[2] + p0.distance_to(p1) * 0.5])
+# Only those parts of them that this limb can reach at all: from p, as far as r.
+var pool: Array = []
+func reach_of(p: Vector3, r: float, from: int, to: int) -> bool:
+	pool.clear()
+	for m in mids.size():
+		for k in range(m * 12 + from, m * 12 + to):
+			var o: Array = others[k]; if ((o[0] + o[1]) * 0.5).distance_to(p) < r + o[3]: pool.append(o)
+	return not pool.is_empty()
+# How far a limb from a to b has to move to be out of them, and which way.
+func out_of(a: Vector3, c: Vector3, r: float) -> Vector3:
+	var sum := Vector3.ZERO
+	for o: Array in pool:
+		var pts := Geometry3D.get_closest_points_between_segments(a, c, o[0], o[1]); var d := pts[0] - pts[1]; var n := d.length(); var need: float = r + o[2] - n
+		if need > 0.0: sum += (d / n if n > 0.0005 else Vector3(0, 0, -1)) * need
+	return sum.limit_length(0.30)
+func cut(a: Vector3, e: Vector3, c: Vector3) -> float: return out_of(a, e, 0.045).length() + out_of(e, c, 0.038).length()
+var swivel := [0.0, 0.0]                  # how far each elbow is turned out of the way
+# The trunk leans out of the other's trunk and head; it takes a moment, and lets go slowly.
+func trunk_clear(dt: float) -> void:
+	var go_ := Vector2.ZERO
+	for m in mids.size():
+		var k := m * 12; var need := maxf(maxf(into(P[ix.chest], P[ix.neck], 0.115, k, 6), into(P[ix.armL], P[ix.armR], 0.060, k, 6)), maxf(into(P[ix.neck], P[ix.head], 0.080, k, 6), into(P[ix.head], at_("top"), 0.098, k, 8)))
+		if need > 0.0: go_ -= Vector2(mids[m].x, mids[m].z).normalized() * need
+	# it is made good at once, and let go of slowly
+	away = (away * exp(-2.0 * dt) + go_.limit_length(0.10) * 0.55).limit_length(0.55)
+var mids: Array = []
+# How deep this part of him is in parts k.. of the one who starts at k.
+func into(a: Vector3, c: Vector3, r: float, k: int, count: int) -> float:
+	var most := 0.0
+	for i in range(k, k + count):
+		var o: Array = others[i]; var pts := Geometry3D.get_closest_points_between_segments(a, c, o[0], o[1]); most = maxf(most, r + o[2] - pts[0].distance_to(pts[1]))
+	return most
+# The arm between them: a bar against the other's chest, a hand on his hip.
+func arm_bar(s: int, dt: float, high: float) -> void:
+	var sg := -1.0 if s == 1 else 1.0; var u := Vector3(near.at.x, 0, near.at.z).normalized(); var across := Vector3(-u.z, 0, u.x) * sg * -1.0
+	var p: Vector3 = u * maxf(0.24, near.gap - 0.30) + across * -0.10; hand_goal(s, Vector3(p.x, b.tall * high, p.z), (across * 0.55 + u * 0.35 + Vector3(0, 0.45, 0)).normalized(), (u + Vector3(0, -0.15, 0)).normalized(), near.w * 0.95, dt, 15.0, 0.2)
+	elbow[s] = Vector3(0.75 * sg, -0.35, 0.15); elbow_w[s] = move_toward(elbow_w[s], near.w, dt * 8.0)
 
 # He works with the ball: down with the push, up as it comes back.
 var pulse := 0.0
@@ -243,6 +363,8 @@ func look_at_(st: String, dt: float):
 	var q := Quaternion(UP, glance.x) * Quaternion(Vector3(1, 0, 0), glance.y); G[ix.head] = G[ix.head].slerp(q, 0.75); G[ix.neck] = G[ix.neck].slerp(Quaternion.IDENTITY.slerp(q, 0.45) * G[ix.neck], 0.7)
 
 # ---- Legs
+var leg_out := [Vector3.ZERO, Vector3.ZERO]
+var knee_out := [Vector3.ZERO, Vector3.ZERO]
 func leg_to(s: int, at: Vector3, touch: float, dt: float, st: String):
 	var side := "L" if s == 0 else "R"; var f: Dictionary = feet[s]; var r: Dictionary = rest[side]; var sole := at; var here := globe(at)
 	# a shoe that is down stays where it is
@@ -259,6 +381,22 @@ func leg_to(s: int, at: Vector3, touch: float, dt: float, st: String):
 	if n1 > far: d = d / n1 * far; n1 = far
 	var knee_way: Vector3 = (G[ix["thigh" + side]] * r.th).normalized(); var fwd: Vector3 = (P[ix["shin" + side]] - h) - d * ((P[ix["shin" + side]] - h).dot(d) / maxf(d.length_squared(), 0.0001)); fwd = fwd.normalized() * 0.5 + (G[ix.hips] * Vector3(0.10 if s == 0 else -0.10, 0, 1)) * 0.8
 	bend(side, "thigh", "shin", h, d, r.lt, r.ls, fwd, r.th, r.sh, Vector3(0, 0, 1))
+	if not others.is_empty() and reach_of(h + d * 0.7, 0.34, 8, 12):
+		for _k in 2:
+			var push := out_of(P[ix["shin" + side]], h + d, 0.050); push.y = 0.0
+			if push.length() < 0.004: break
+			d += push * (0.6 if f.on else 1.0); d = d.limit_length(far); bend(side, "thigh", "shin", h, d, r.lt, r.ls, fwd + push * 6.0, r.th, r.sh, Vector3(0, 0, 1))
+			if f.on: f.at = globe(h + d) - Vector3(0, globe(h + d).y - f.at.y, 0)
+	# his own legs make room for the ball as it comes past
+	var room := Vector3.ZERO; var kn := Vector3.ZERO; var mine: bool = b.has() and st != "shot"
+	if mine:
+		var ball_ := shown_ball_here() - Vector3(0, shown_air, 0); var knee: Vector3 = P[ix["shin" + side]]
+		var a1 := Geometry3D.get_closest_point_to_segment(ball_, knee, h + d) - ball_; var a2 := Geometry3D.get_closest_point_to_segment(ball_, h, knee) - ball_
+		var n_ := C.BALL_R + 0.068 - a1.length(); if n_ > 0.0: a1.y = 0.0; room = a1.normalized() * n_
+		n_ = C.BALL_R + 0.080 - a2.length(); if n_ > 0.0: a2.y = 0.0; kn = a2.normalized() * n_
+	leg_out[s] = (leg_out[s] * exp(-7.0 * dt) + room * 0.85).limit_length(0.34); knee_out[s] = (knee_out[s] * exp(-7.0 * dt) + kn * 0.85).limit_length(0.30)
+	if leg_out[s].length() > 0.004 or knee_out[s].length() > 0.004:
+		d = (d + leg_out[s]).limit_length(far); bend(side, "thigh", "shin", h, d, r.lt, r.ls, fwd + (knee_out[s] + leg_out[s] * 0.5) * 5.0, r.th, r.sh, Vector3(0, 0, 1))
 	var k: int = ix["foot" + side]; P[k] = P[ix["shin" + side]] + G[ix["shin" + side]] * off[k]; P[ix["toe" + side]] = P[k] + G[k] * off[ix["toe" + side]]
 	# never into the ground
 	var tip: float = P[ix["toe" + side]].y; if tip < 0.045 and st != "fall": G[k] = Quaternion((G[k] * Vector3(1, 0, 0)).normalized(), -clampf((0.045 - tip) / 0.17, 0, 0.6)) * G[k]
@@ -268,6 +406,12 @@ func bend(side: String, a: String, c: String, root: Vector3, d: Vector3, la: flo
 	G[ia] = between(ra, rr, knee, p if rr.z > 0.5 else knee.cross(u * m - knee)); G[ic] = between(rb, rr, u * m - knee, p if rr.z > 0.5 else knee.cross(u * m - knee)); P[ic] = root + knee
 
 # ---- Arms and hands
+# Where the elbow has to point, when it matters (else ZERO), and what is left of a shot in the arms after it.
+var elbow := [Vector3.ZERO, Vector3.ZERO]
+var elbow_w := [0.0, 0.0]
+var tuck := [false, false]       # in the plane of the shot: behind the ribs, then under the ball, then in front
+var after := {}
+var on_ball := [false, false]
 func hand_goal(s: int, wrist: Vector3, d: Vector3, palm: Vector3, w: float, dt: float, rate := 22.0, grip := 0.3):
 	var k := damp(rate, dt)
 	if hand_w[s] < 0.03: hands[s] = P[ix["handL" if s == 0 else "handR"]] + Vector3(0, shown_air, 0)
@@ -276,22 +420,47 @@ func hand_goal(s: int, wrist: Vector3, d: Vector3, palm: Vector3, w: float, dt: 
 func arms(st: String, t: float, own: bool, dt: float):
 	var bp := local(world.ball.p if not own else shown_ball); var lead := 1 if b.hand > 0 else 0; var off_ := 1 - lead; var sx := -1.0 if lead == 1 else 1.0; var set_ := [false, false]; var y0 := shown_air
 	var shot: Dictionary = b.shot if st == "shot" else {}; var gone: bool = shot.has("gone") or (shot.get("kind", "") == "dunk" and t > float(shot.get("at", 0)))
+	elbow_w[0] = move_toward(elbow_w[0], 0.0, dt * 6.0); elbow_w[1] = move_toward(elbow_w[1], 0.0, dt * 6.0); on_ball = [false, false]; tuck = [false, false]
+	var jumper: bool = st == "shot" and shot.has("at") and not shot.kind in Baller.FINISH and shot.kind != "dunk"
+	if jumper and shot.get("fake", false): t = b.fake_t()
+	if jumper and gone and after.is_empty(): after = {t = 0.0, lead = lead}
+	if not after.is_empty():
+		after.t += dt * 60.0
+		if own or not st in ["shot", "land", "move"] or after.t > 48.0: after = {}
 	var gripped: bool = b.triple or (st == "dribble" and H.ALL[b.move].get("held", false))
 	if own and st in ["move", "dribble"] and not b.picked_up and world.phase != "check" and not gripped:
-		var floor_h: float = b.tall * 0.36
+		var wait_at := 0.0; var carried := false
+		if st == "dribble":
+			# the hand waits as high as the ball will come, or takes it along
+			var rows: Array = H.ALL[b.move].path; var i := 1
+			while i < rows.size() - 1 and t > rows[i][0]: i += 1
+			var a: float = rows[i - 1][2]; var c: float = rows[i][2]; wait_at = maxf(a, c) * b.tall / 1.95 - (0.07 if a > c else 0.0); carried = minf(a, c) > 0.3
 		for s in 2:
 			var mine := bp.x * (-1.0 if s == 1 else 1.0) > -0.04
 			if st == "move" and b.crossing <= 0: mine = s == lead
 			elif st == "move": mine = s == (lead if b.crossing < 7 else off_)
 			if mine:
-				var near: Vector3 = bp; var top: float = maxf(bp.y, floor_h + 0.16 if st == "dribble" else (b.tall * 0.40)); near.y = top; var out := Vector3(0.12 * (-1.0 if s == 1 else 1.0), -0.10, 1.0)
+				var meet_: Vector3 = bp; var top: float = maxf(bp.y, wait_at if st == "dribble" else (b.tall * 0.40)); meet_.y = top; var out := Vector3(0.12 * (-1.0 if s == 1 else 1.0), -0.10, 1.0)
 				var palm := Vector3(-0.22 * (-1.0 if s == 1 else 1.0), -1, 0.12)
 				if bp.z < -0.05: out = Vector3(0.25 * (-1.0 if s == 1 else 1.0), -0.75, -0.55); palm = Vector3(-0.75 * (-1.0 if s == 1 else 1.0), -0.35, 0.35)
-				reach_ball(s, near, out, palm, 1.0, dt, 34.0 if bp.y > top - 0.12 else 15.0); set_[s] = true
+				if carried: out = Vector3(0.05 * (-1.0 if s == 1 else 1.0), -0.40, 1.0); palm = Vector3(-0.80 * (-1.0 if s == 1 else 1.0), -0.70, 0.10)
+				reach_ball(s, meet_, out, palm, 1.0, dt, 60.0 if carried else 34.0 if bp.y > top - 0.12 else 15.0); set_[s] = true
 			elif st == "dribble" or b.crossing > 0:
-				var sg := -1.0 if s == 1 else 1.0; hand_goal(s, Vector3(0.40 * sg, b.tall * 0.50, 0.26), Vector3(0.1 * sg, 0.15, 1), Vector3(-0.5 * sg, -0.8, 0), 0.8, dt, 11.0); set_[s] = true
+				var sg := -1.0 if s == 1 else 1.0; hand_goal(s, Vector3(0.52 * sg, b.tall * 0.46 - drop * 0.8, 0.34), Vector3(0.05 * sg, -0.35, 1), Vector3(-0.95 * sg, -0.25, 0.1), 0.9, dt, 13.0, 0.15); set_[s] = true
+		if not set_[off_] and near.w > 0.15 and near.at.z > -0.35: arm_bar(off_, dt, 0.63); set_[off_] = true
 		if not set_[off_]:
-			var near: float = world.pressure(b); var sg := -sx; hand_goal(off_, Vector3(0.36 * sg, b.tall * lerpf(0.52, 0.60, near), lerpf(0.10, 0.34, near)), Vector3(0.25 * sg, 0.45, 0.8), Vector3(-0.1 * sg, -0.35, 0.9), 0.75 * near * (1.0 - clampf(b.vel.length() / 6.0, 0, 0.8)), dt, 10.0); set_[off_] = true
+			var tight: float = world.pressure(b); var sg := -sx; hand_goal(off_, Vector3(0.36 * sg, b.tall * lerpf(0.52, 0.60, tight), lerpf(0.10, 0.34, tight)), Vector3(0.25 * sg, 0.45, 0.8), Vector3(-0.1 * sg, -0.35, 0.9), 0.75 * tight * (1.0 - clampf(b.vel.length() / 6.0, 0, 0.8)), dt, 10.0); set_[off_] = true
+	elif own and jumper and not gone:
+		var f: Dictionary = Form.at(shot, t); var h: Array = f.shoot; var g: Array = f.guide; var e: Array = f.elbow; var sg := sx      # x: to the other side is -sx
+		reach_ball(lead, bp, Vector3(h[0] * -sg, h[1], h[2]), Vector3(h[3] * -sg, h[4], h[5]), 1.0, dt, 60.0); set_[lead] = true; elbow[lead] = Vector3(e[0] * sg, 0, 0); tuck[lead] = true; elbow_w[lead] = move_toward(elbow_w[lead], 1.0, dt * 14.0)
+		elbow[off_] = Vector3(-0.75 * sg, -0.60, 0.25); elbow_w[off_] = move_toward(elbow_w[off_], 1.0, dt * 14.0); set_[off_] = true
+		if f.go < 0.25: reach_ball(off_, bp, Vector3(g[0] * -sg, g[1], g[2]), Vector3(g[3] * -sg, g[4], g[5]), 1.0, dt, 60.0)
+		else: hand_goal(off_, Vector3(-0.17 * sg, b.tall * 1.02 + y0, 0.24), Vector3(0, 1, 0.12), Vector3(sg, 0, 0.1), 1.0, dt, 16.0, 0.15)      # the other hand stays where it was, open
+	elif not after.is_empty():
+		# the arm stays up and the wrist is through until he is down again
+		var u: float = after.t; var sg := -1.0 if after.lead == 1 else 1.0; var s: int = after.lead; var h: Array = Form.HOLD; var w: float = 1.0 - smoothstep(30.0, 47.0, u); var down := smoothstep(24.0, 46.0, u)
+		hand_goal(s, Vector3(0.10 * sg, lerpf(b.reach - 0.165, b.tall * 0.72, down) + y0, lerpf(0.42, 0.34, down)), Vector3(0, h[1], h[2]), Vector3(0, h[4], h[5]), w, dt, 26.0, 0.22); set_[s] = true; elbow[s] = Vector3(0.10 * sg, 0, 0); tuck[s] = true; elbow_w[s] = w
+		var o := 1 - s; hand_goal(o, Vector3(-0.19 * sg, lerpf(b.tall * 1.00, b.tall * 0.66, down) + y0, 0.26), Vector3(0, 1, 0.2), Vector3(sg, 0, 0.1), w * 0.95, dt, 14.0, 0.15); set_[o] = true
 	elif own and st == "shot" and not gone or (own and (b.picked_up or gripped or world.phase == "check" or st == "pass")):
 		var k: String = shot.get("kind", ""); var u := 0.0
 		if st == "shot" and shot.has("at") and not shot.get("fake", false): u = clampf((t - float(shot.gather)) / maxf(1.0, float(shot.at) - float(shot.gather)), 0, 1)
@@ -333,7 +502,15 @@ func arms(st: String, t: float, own: bool, dt: float):
 		for s in 2: var sg := -1.0 if s == 1 else 1.0; hand_goal(s, Vector3(0.21 * sg, b.tall * 0.52, 0.02), Vector3(-0.5 * sg, -0.8, 0.1), Vector3(-0.7 * sg, 0, -0.5), 0.9, dt, 7.0, 0.3); set_[s] = true
 	elif b.stance:
 		var low_ := clampf(b.vel.length() / 3.0, 0, 1)
-		for s in 2: var sg := -1.0 if s == 1 else 1.0; hand_goal(s, Vector3(0.58 * sg, b.tall * 0.50 + 0.03 * sin(clock * 3.0 + s), 0.34), Vector3(0.45 * sg, 0.25, 0.85), Vector3(-0.35 * sg, 0.25, 0.85), 0.80, dt, 9.0, 0.1); set_[s] = true
+		# one hand mirrors the ball, the other is out in the lane, or on the hip of a man who leans in
+		var hb := local(shown_ball); var on_it := 0 if hb.x > 0.0 else 1; var close_: bool = b == world.guard_of(world.holder()) and hb.length() < 3.0 if world.holder() else false
+		for s in 2:
+			var sg := -1.0 if s == 1 else 1.0; var q := Vector3(0.58 * sg, b.tall * 0.50 + 0.03 * sin(clock * 3.0 + s), 0.34); var fd := Vector3(0.45 * sg, 0.25, 0.85); var pd := Vector3(-0.35 * sg, 0.25, 0.85)
+			if close_ and s == on_it: q = Vector3(clampf(hb.x * 0.8, -0.62, 0.62), clampf(hb.y + 0.02, b.tall * 0.34, b.tall * 0.60), 0.46); fd = Vector3(0.15 * sg, 0.10, 1.0); pd = Vector3(-0.15 * sg, 0.75, 0.55)
+			elif close_: q = Vector3(0.62 * sg, b.tall * 0.60, 0.22); fd = Vector3(0.75 * sg, 0.45, 0.4); pd = Vector3(0.0, 0.1, 1.0)
+			if near.w > 0.3 and s != on_it: arm_bar(s, dt, 0.52)
+			else: hand_goal(s, q, fd, pd, 0.85, dt, 10.0, 0.1)
+			set_[s] = true
 	elif world.ball.mode == "pass" and world.ball.to == b.seat and not world.ball.oop:
 		for s in 2: var sg := -1.0 if s == 1 else 1.0; hand_goal(s, Vector3(0.13 * sg, b.tall * 0.66, 0.42), Vector3(0.1 * sg, 0.6, 0.7), Vector3(-0.5 * sg, 0, 0.8), 1.0, dt, 16.0, 0.1); set_[s] = true
 	for s in 2:
@@ -341,9 +518,22 @@ func arms(st: String, t: float, own: bool, dt: float):
 		arm_to(s)
 
 var shown_ball := Vector3.ZERO
+var now_dt := 0.016
 # Puts the palm on the ball: d is where the fingers point, palm the way it faces.
 func reach_ball(s: int, ball: Vector3, d: Vector3, palm: Vector3, w: float, dt: float, rate: float):
 	var pn := palm.normalized(); var dn := (d - pn * d.dot(pn)).normalized(); hand_goal(s, ball - pn * (C.BALL_R + 0.022) - dn * 0.085, dn, pn, w, dt, rate, 0.28)
+	on_ball[s] = ball.distance_to(shown_ball_here()) < 0.02
+func shown_ball_here() -> Vector3: return local(shown_ball)
+# Before a jump shot the seams go across.
+func square() -> Variant: return Quaternion(UP, shown_face) if b.state == "shot" and not b.shot.is_empty() and not b.shot.kind in Baller.FINISH and b.shot.kind != "dunk" else null
+# The hands that have the ball now, and how they are turned in the world.
+func holding() -> Array:
+	var out := []
+	for s in 2:
+		if not on_ball[s] or hand_w[s] < 0.5: continue
+		var side := "L" if s == 0 else "R"; var h: int = ix["hand" + side]; var palm: Vector3 = P[h] + Vector3(0, shown_air, 0) + (hand_d[s] as Vector3) * 0.085 + (hand_n[s] as Vector3) * (C.BALL_R + 0.022)
+		if palm.distance_to(shown_ball_here()) < 0.075: out.append([s, (Quaternion(UP, shown_face) * G[h]).normalized()])
+	return out
 
 func arm_to(s: int):
 	var side := "L" if s == 0 else "R"; var sg := 1.0 if s == 0 else -1.0; var r: Dictionary = rest[side]; var ia: int = ix["arm" + side]; var iff: int = ix["fore" + side]; var ih: int = ix["hand" + side]; var w: float = hand_w[s]
@@ -354,7 +544,7 @@ func arm_to(s: int):
 		var far_: float = (r.la + r.lf) * 0.98; var fingers := globe(hand_d[s].normalized() * 0.15 * w) - globe(Vector3.ZERO); var from := globe(root) + up; var wrist := globe(target) + up
 		for k in 6:                               # out of the iron, and still where the arm gets to
 			var was := wrist; wrist = from + (wrist - from).limit_length(far_)
-			var tip := wrist + fingers; wrist += C.clear_of(tip, 0.045, b.pos, not free_ring) - tip; wrist = C.clear_of(wrist, 0.06, b.pos, not free_ring)
+			var tip := wrist + fingers; wrist += C.clear_of(tip, 0.058, b.pos, not free_ring) - tip; wrist = C.clear_of(wrist, 0.06, b.pos, not free_ring)
 			if wrist.distance_squared_to(was) < 0.0001: break
 		target = local(wrist - up)
 	# the shoulder follows a long reach
@@ -363,13 +553,30 @@ func arm_to(s: int):
 		var c: int = ix["clav" + side]; var u := (root - P[c]).normalized(); var want := (target - P[c]).normalized(); G[c] = Quaternion.IDENTITY.slerp(Quaternion(u, want), clampf((d.length() / far - 0.86) * 1.6, 0, 0.42) * w) * G[c]; walk_arm(side); root = P[ia]; d = target - root
 	var up_ := clampf(d.normalized().y, -1, 1)
 	var pole := (P[iff] - root).normalized() * (1.0 - w) + (G[ix.chest] * Vector3(0.55 * sg, -0.55, -0.55 + maxf(0.0, up_) * 1.3)) * w
+	if elbow_w[s] > 0.0: pole = pole.lerp(G[ix.chest] * (elbow[s] as Vector3) if not tuck[s] else Vector3(1, 0, 0).cross(d.normalized()) + Vector3(elbow[s].x, 0, 0), elbow_w[s])
 	bend(side, "arm", "fore", root, d, r.la, r.lf, pole, r.up, r.fo, r.bend)
+	# no palm in the ball, whoever's it is
+	if w > 0.02 and target.y + shown_air < 2.3:
+		var ball_ := shown_ball_here() - Vector3(0, shown_air, 0); var palm_: Vector3 = root + d + (hand_d[s] as Vector3) * 0.085; var gap := palm_ - ball_; var need := C.BALL_R + 0.020 - gap.length()
+		if need > 0.0 and gap.length() > 0.001: d = (d + gap.normalized() * need).limit_length(far * 0.995); bend(side, "arm", "fore", root, d, r.la, r.lf, pole, r.up, r.fo, r.bend)
+	if not others.is_empty() and reach_of(root + d * 0.55, 0.42, 0, 12):
+		var axis := d.normalized(); var best := 0.0; var cost := cut(root, P[iff], root + d) * 40.0
+		if cost > 0.1 or absf(swivel[s]) > 0.02:
+			var flat := (pole - axis * pole.dot(axis)).normalized(); var x: float = clampf((r.la * r.la - r.lf * r.lf + d.length_squared()) / (2.0 * d.length()), 0.0, r.la); var y := sqrt(maxf(0.0, r.la * r.la - x * x))
+			for a: float in [0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.1, -1.1, 1.5, -1.5]:
+				var e := root + axis * x + flat.rotated(axis, a) * y; var c := cut(root, e, root + d) * 40.0 + absf(a) * 0.25 + absf(a - swivel[s]) * 0.15
+				if c < cost: cost = c; best = a
+			swivel[s] = lerpf(swivel[s], best, damp(28.0, now_dt)); pole = flat.rotated(axis, swivel[s]); bend(side, "arm", "fore", root, d, r.la, r.lf, pole, r.up, r.fo, r.bend)
+		for _k in 4:
+			var tip: Vector3 = root + d + (hand_d[s] as Vector3) * 0.15 * w; var push := out_of(P[iff], root + d, 0.038) + out_of(root + d, tip, 0.030); var elbow_ := out_of(root, P[iff], 0.045)
+			if push.length() < 0.004 and elbow_.length() < 0.004: break
+			d = (d + push * (0.9 if not on_ball[s] else 0.25)).limit_length(far * 0.995); bend(side, "arm", "fore", root, d, r.la, r.lf, pole.normalized() + (elbow_ + push * 0.5) * 7.0, r.up, r.fo, r.bend)
 	var free := G[ih]; var goal := between(r.hand, r.palm, hand_d[s], hand_n[s]); G[ih] = free.slerp(goal, w)
 	G[ix["armt" + side]] = G[ia]
 	# half of the wrist's turn happens along the forearm
 	var ax: Vector3 = r.fo.normalized(); var rel := G[iff].inverse() * G[ih]; var along := Vector3(rel.x, rel.y, rel.z).dot(ax); var tw := Quaternion(ax.x * along, ax.y * along, ax.z * along, rel.w); tw = tw.normalized() if tw.length_squared() > 0.0001 else Quaternion.IDENTITY; G[ix["foret" + side]] = G[iff] * Quaternion.IDENTITY.slerp(tw, 0.55)
-	var hs: Vector3 = r.hand.cross(r.palm).normalized(); var cu: float = lerpf(0.4, curl[s], w); var f1 := Quaternion(hs, cu * 1.1); G[ix["fing" + side]] = G[ih] * f1; G[ix["fingt" + side]] = G[ih] * f1 * Quaternion(hs, cu * 1.3); G[ix["thumb" + side]] = G[ih] * Quaternion(hs, cu * 0.35); G[ix["thumbt" + side]] = G[ih] * Quaternion(hs, cu * 0.6)
-	for k: String in ["armt", "fore", "foret", "hand", "fing", "fingt", "thumb", "thumbt"]: var i: int = ix[k + side]; P[i] = P[par[i]] + G[par[i]] * off[i]
+	for k: String in ["armt", "fore", "foret", "hand"]: var i: int = ix[k + side]; P[i] = P[par[i]] + G[par[i]] * off[i]
+	fingers(s, r, ih, w, now_dt)
 
 func walk_arm(side: String):
 	for k: String in ["clav", "arm", "armt", "fore", "foret", "hand"]:

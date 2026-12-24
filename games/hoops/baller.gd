@@ -2,6 +2,7 @@ extends RefCounted
 # One player: what hands ask for becomes movement, handles, shots and defence.
 # Sixty steps a second, no pictures, always the same outcome for the same hands.
 const C = preload("court.gd")
+const Form = preload("form.gd")
 const H = preload("handles.gd")
 const DT := 1.0 / 60.0
 const FLICK := 13             # a flick is back in the middle within this
@@ -126,6 +127,14 @@ func step():
 		if air <= 0.0: air = 0.0; vy = 0.0; landed()
 	pos += vel * DT
 	hold_in()
+	# from one thing to the next the ball goes on from where it is: it never skips
+	var key := state + move + str(triple) + str(picked_up); eased *= 0.80
+	if has() and state != "shot":
+		var now := ball_way()
+		if key != was_key and was_has: eased = ball_seen + vel_3() * DT - now; if eased.length() > 0.6: eased = Vector3.ZERO
+		ball_seen = now + eased; was_has = true
+	else: was_has = has(); eased = Vector3.ZERO; ball_seen = shot_ball() if has() else world.ball.p
+	was_key = key
 	if side_lock > 0: side_lock -= 1
 	if planted > 0: planted -= 1
 	if has() and state in ["move"] and not picked_up and not triple: carry()
@@ -368,8 +377,24 @@ func dribbling():
 
 # Where the ball is while he has it, in the world.
 func ball_at() -> Vector3:
-	var p := ball_way(); if p.y < 2.35: return p
+	var p := ball_way() + eased
+	if p.y < 2.35: return shielded(p) if state == "move" or (state == "dribble" and not H.ALL[move].get("nut", false)) else p
 	return C.clear_of(p, C.BALL_R + 0.004, pos)
+var eased := Vector3.ZERO
+var ball_seen := Vector3.ZERO
+var was_key := ""
+var was_has := false
+func vel_3() -> Vector3: return Vector3(vel.x, 0, vel.y)
+# He keeps his body between the ball and whoever is on him: it does not go through them.
+func shielded(p: Vector3) -> Vector3:
+	for d in world.foes(self):
+		if d.state == "fall" or d.air > 0.3: continue
+		var off: Vector2 = Vector2(p.x, p.z) - d.pos; var n: float = off.length(); var room := 0.50
+		if n >= room: continue
+		# round the side it is on, not back through his own body
+		var line: Vector2 = d.pos - pos; var u := line.normalized() if line.length() > 0.05 else ahead(); var out := Vector2(-u.y, u.x); out *= 1.0 if out.dot(right() * hand) > 0.0 else -1.0
+		var to := (off / maxf(n, 0.01) * 0.5 + out * 0.9 - u * 0.35).normalized(); var need := room - n; p += Vector3(to.x, 0, to.y) * need * 1.25
+	return p
 func ball_way() -> Vector3:
 	match state:
 		"dribble":
@@ -459,7 +484,7 @@ func shooting():
 	if shot.by == "button" and not pad.shoot and not shot.has("let"): shot.let = t
 	# let go at once: a fake
 	if shot.has("let") and shot.let <= 9 and t <= lift - 4 and k in ["jumper", "pullup", "fade", "hop", "stepback"] and not shot.get("fake", false):
-		shot.fake = true; shot.end = t + 20; world.say("fake", {seat = seat})
+		shot.fake = true; shot.fake_at = float(t); shot.end = t + 22; world.say("fake", {seat = seat})
 	if shot.get("fake", false):
 		slow(0.85); turn_to(yaw_of(h), 0.2)
 		if t == int(shot.end) - 12: world.faked(self)
@@ -538,10 +563,14 @@ func change_hands(side: Vector2):
 
 # The ball on its way from the dribble to where it leaves the hand.
 func shot_ball() -> Vector3:
-	var k: String = shot.kind; var gather: float = shot.gather; var a: Vector3 = shot.ball0; var pocket := place(0.14, tall * 0.60 + air, 0.30)
+	var k: String = shot.kind; var gather: float = shot.gather; var a: Vector3 = shot.ball0 + Vector3(pos.x - shot.from.x, 0, pos.y - shot.from.y); var pocket := place(0.14, tall * 0.60 + air, 0.30)
 	if shot.get("fake", false):
-		var u := sin(clampf(t / float(shot.end), 0, 1) * PI); return pocket.lerp(place(0.12, tall * 0.98, 0.22), u * 0.9)
+		# the same way up as the real one, as far as the brow, and down again into both hands
+		var q1: Array = Form.at(shot, fake_t()).place; var down := smoothstep(float(shot.end) - 9.0, float(shot.end), t); return a.lerp(place(q1[0], q1[1] * tall + air, q1[2]).lerp(pocket, down), smoothstep(0.0, gather, t))
 	var fs: float = shot.get("fs", float(hand))
+	if not k in FINISH and k != "dunk":
+		# into both hands on the way, then the form has it
+		var f0: Dictionary = Form.at(shot, t); var q0: Array = f0.place; var there := place(q0[0], q0[1] * tall + air, q0[2]).lerp(place(0.055, reach + air - 0.035, 0.35), f0.go); var in_ := smoothstep(0.0, gather, t); return a.lerp(there, in_)
 	if t < gather:
 		var u := t / gather; u = u * u * (3 - 2 * u)
 		var q := pocket
@@ -560,7 +589,11 @@ func shot_ball() -> Vector3:
 			var out := from.lerp(hi, u)
 			if shot.has("clutch"): out.y -= 0.34 * sin(clampf((t - int(shot.clutch)) / 14.0, 0, 1) * PI)
 			return out
-	var u2 := clampf((t - gather) / float(int(shot.at) - gather - 5), 0, 1); u2 = u2 * u2 * (3 - 2 * u2); var up := clampf((t - (int(shot.at) - 6)) / 6.0, 0, 1)
-	return pocket.lerp(place(0.12, tall * 1.03 + air, 0.20), u2).lerp(place(0.10, reach + air - 0.06, 0.30), up)
+	return pocket
+
+# Where in the jump shot a fake is: on to the brow quickly, a moment there, and back.
+func fake_t() -> float:
+	var s: float = shot.fake_at; var top: float = float(shot.lift) - 3.0; var u := clampf((t - s) / 10.0, 0.0, 1.0); var v := clampf((t - s - 13.0) / 9.0, 0.0, 1.0)
+	return lerpf(s, top, u * u * (3.0 - 2.0 * u)) * (1.0 - v) + lerpf(s, float(shot.gather), 0.5) * v
 
 func meter() -> float: return float(t) / float(shot.at) if state == "shot" and shot.has("at") else 0.0
