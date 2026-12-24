@@ -93,7 +93,7 @@ def make(m):
         # looks and goes where the table says
         if go in GO and np.linalg.norm((Q.hip[-1] - Q.hip[0])[[0, 2]]) > .05: d = Q.hip[-1] - Q.hip[0]; ang = GO[go] - np.arctan2(d[0], d[2])
         else: f = Q.facing(); ang = -np.arctan2(np.sin(f).mean(), np.cos(f).mean()) if not turn else -f[0]
-        ang += np.radians(float(o.get("face", 0))); Q = Q.turned(ang, (Q.hip[0, 0], Q.hip[0, 2]))
+        ang += np.radians(float(o.get("face", 0))); Q = Q.turned(ang, (Q.hip[0, 0], Q.hip[0, 2])); m["ang"] = float(ang)
     else:
         pad = 6; x, y = max(0, a - pad), min(len(P) - 1, b + pad); W = P.cut(x, y)
         if ual and go: W = walk_on(W, go)
@@ -101,17 +101,18 @@ def make(m):
         f = Q.facing(); ang = -np.arctan2(np.sin(f[:5]).mean(), np.cos(f[:5]).mean())
         if "hit" in o and limb and o.get("aim", "1") != "0" and "at" not in o: h = int(o["hit"]) - a; J = Q.joints(); d = J[h, I[limb]] - J[0, 0]; ang = -np.arctan2(d[0], d[2])
         elif go in GO: d = Q.hip[-1] - Q.hip[0]; ang = GO[go] - np.arctan2(d[0], d[2])
-        ang += np.radians(float(o.get("face", 0))); Q = Q.turned(ang, (Q.hip[0, 0], Q.hip[0, 2]))
+        ang += np.radians(float(o.get("face", 0))); Q = Q.turned(ang, (Q.hip[0, 0], Q.hip[0, 2])); m["ang"] = float(ang)
     if "lift" in o: Q.hip[:, 1] += float(o["lift"]) / K.LEG
     return finish(m, Q, on, info, looped, yaw if looped else 0.0, a, ual and not rg, limb, turn)
 def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
-    o = m["o"]; limb = o.get("limb", ""); n = len(Q) - 1; Q = Q.moved(-Q.hip[0] * [1, 0, 1]).steady(); f = Q.facing()
+    o = m["o"]; limb = o.get("limb", ""); n = len(Q) - 1; was = [float(Q.hip[0, 0]), float(Q.hip[0, 2]), m.get("ang", 0.0)]; Q = Q.moved(-Q.hip[0] * [1, 0, 1]).steady(); f = Q.facing()
     # The path of the whole body, apart from how it sways over it.
     if looped: d = Q.hip[n] - Q.hip[0]; t = np.arange(n + 1) / n; root = np.stack([d[0] * t, d[2] * t, (yaw if turn else 0) * t], 1); off = (Q.hip - np.stack([root[:, 0], 0 * t, root[:, 1]], 1)).mean(0); root[:, 0] += 0; Q.hip -= [off[0], 0, off[2]]
     else: s = soft(Q.hip, 3, axis=0, mode="nearest"); w = np.clip(np.minimum(np.arange(n + 1), np.arange(n, -1, -1)) / 5, 0, 1)[:, None]; s = Q.hip * (1 - w) + s * w; root = np.stack([s[:, 0], s[:, 2], soft(f - f[0], 3, mode="nearest") if turn else 0 * f], 1)
     if turn and looped: root[:, :2] = np.stack([Q.hip[:, 0], Q.hip[:, 2]], 1)
     J = Q.joints(); sp = np.linalg.norm(np.gradient(Q.hip[:, [0, 2]], axis=0), axis=1) * 30 * K.LEG if n > 1 else np.zeros(n + 1); bad = {k: v for k, v in C.broken(Q).items() if v > 6}
     e = {"n": n + 1, "tags": m["tags"], "loop": looped, "sec": round(n / 30, 3), "go": [round(float((Q.hip[n] - Q.hip[0])[i]) * K.LEG, 3) for i in (0, 2)], "yaw": round(float(root[n, 2]), 3), "on": {s[1]: v for s, v in on.items()}, "start": posture(Q, 0), "end": posture(Q, n), "low": round(float(J[:, 0, 1].min()), 2), "high": round(float(J[:, 0, 1].max()), 2), "in": round(float(sp[:3].mean()), 2), "out": round(float(sp[-3:].mean()), 2), "src": m["src"], "slide": round(C.slide(Q, {s: v for s, v in on.items()}), 2)}
+    if "with" in o and "ang" in m: e["was"] = was
     for k in ("place", "live"):
         if k in m: e[k] = m[k]
     if looped: e["speed"] = round(float(np.hypot(*e["go"])) / (n / 30), 2); e["seam"] = info.get("seam", 0)
@@ -130,10 +131,17 @@ def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
     for k in ("with", "hands", "prop", "note", "gap", "carry"):
         if k in o: e[k] = o[k].replace("_", " ") if k == "note" else o[k]
     return m["name"], m["family"], e, Q, root
+def local(t, back=False):                                # turns as seen from the bone above; that is what blends well
+    out = np.empty_like(t)
+    for i in range(K.N):
+        p = K.PARENT[i]
+        if p < 0: out[:, i] = t[:, i]
+        else: out[:, i] = (R.from_quat(out[:, p]) * R.from_quat(t[:, i])).as_quat() if back else (R.from_quat(t[:, p]).inv() * R.from_quat(t[:, i])).as_quat()
+    return out
 def pack(Q, root):                                       # hip and path in 1/8000 leg lengths, turns as three numbers
-    t = Q.turn / np.linalg.norm(Q.turn, axis=-1, keepdims=True); t = t * np.where(t[..., 3:] < 0, -1, 1); r = np.concatenate([np.round(Q.hip * 8000), np.round(root * [8000, 8000, 5000]), np.round(t[..., :3] * 32767).reshape(len(t), -1)], 1); return np.clip(r, -32767, 32767).astype("<i2")
+    t = local(Q.turn); t = t / np.linalg.norm(Q.turn, axis=-1, keepdims=True); t = t * np.where(t[..., 3:] < 0, -1, 1); r = np.concatenate([np.round(Q.hip * 8000), np.round(root * [8000, 8000, 5000]), np.round(t[..., :3] * 32767).reshape(len(t), -1)], 1); return np.clip(r, -32767, 32767).astype("<i2")
 def unpack(r):
-    r = r.astype(float); v = r[:, 6:].reshape(len(r), K.N, 3) / 32767; w = np.sqrt(np.maximum(0, 1 - (v ** 2).sum(-1, keepdims=True))); return Pose(r[:, :3] / 8000, np.concatenate([v, w], -1)), r[:, 3:6] / [8000, 8000, 5000]
+    r = r.astype(float); v = r[:, 6:].reshape(len(r), K.N, 3) / 32767; w = np.sqrt(np.maximum(0, 1 - (v ** 2).sum(-1, keepdims=True))); return Pose(r[:, :3] / 8000, local(np.concatenate([v, w], -1), True)), r[:, 3:6] / [8000, 8000, 5000]
 def load(path):
     a, b = open(path).read().split("\n")[:2]; h = json.loads(a); W = h["width"]; d = np.frombuffer(zlib.decompress(base64.b64decode(b)), "<i2").reshape(-1, W); out = {}
     for k, e in h["clips"].items(): out[k] = (e, *unpack(np.cumsum(d[e["at"]:e["at"] + e["n"]].astype(np.int32), 0).astype(np.int16)))
@@ -141,16 +149,34 @@ def load(path):
 def work(m):
     try: return make(m)
     except Exception as x: return m["name"], m["family"], {"error": f"{type(x).__name__}: {x}"}, None, None
+def feet(Q, root):                                       # where the feet are under the body, 2 cm a step: to join clips on the right foot
+    J = Q.joints(); q = yturn(-root[:, 2]); o = np.stack([root[:, 0], 0 * root[:, 0], root[:, 1]], 1) * K.LEG; f = np.stack([q.apply(J[:, I[b]] - o)[:, k] for b in ("foot_l", "foot_r") for k in (0, 1, 2)], 1); return base64.b64encode(np.clip(np.round(f / .02), -127, 127).astype(np.int8).tobytes()).decode()
 def write(out, fam, rows):
     at = 0; clips = {}; data = []
     for name, _, e, Q, root in rows:
-        r = pack(Q, root); d = np.diff(r.astype(np.int32), axis=0, prepend=np.zeros((1, r.shape[1]), np.int32)).astype("<i2"); clips[name] = {"at": at, **e}; at += len(r); data.append(d)
+        e["feet"] = feet(Q, root); r = pack(Q, root); d = np.diff(r.astype(np.int32), axis=0, prepend=np.zeros((1, r.shape[1]), np.int32)).astype("<i2"); clips[name] = {"at": at, **e}; at += len(r); data.append(d)
     head = {"format": 1, "family": fam, "fps": FPS, "bones": K.BONES, "width": 6 + 3 * K.N, "clips": clips}
     open(f"{out}/{fam}.txt", "w").write(json.dumps(head, separators=(",", ":")) + "\n" + base64.b64encode(zlib.compress(np.concatenate(data).tobytes(), 9)).decode() + "\n")
+def leg_of(name):                                        # as this person was measured
+    w, L = "", {}
+    for l in open(f"{K.CMU}/{name}.bvh"):
+        p = l.split()
+        if p[0] == "MOTION": break
+        if p[0] in ("ROOT", "JOINT"): w = p[1]
+        elif p[0] == "OFFSET" and w: L[w] = float(np.linalg.norm([float(v) for v in p[1:]])); w = ""
+    return (L["LeftLeg"] + L["LeftFoot"] + L["RightLeg"] + L["RightFoot"]) / 2
+def together(rows):                                      # two people recorded at once: where the second stands, seen from the first
+    E = {r[0]: r[2] for r in rows}
+    for k, e in E.items():
+        if "was" not in e or not k.endswith("_a"): continue
+        f = E[e["with"]]; la, lb = (leg_of(x["src"].split("@")[0]) for x in (e, f)); d = (np.array(f["was"][:2]) * lb - np.array(e["was"][:2]) * la) * K.LEG * 2 / (la + lb); c, s = np.cos(e["was"][2]), np.sin(e["was"][2])
+        e["place"] = [0, 0]; f["place"] = [round(float(d[0] * c + d[1] * s), 3), round(float(d[1] * c - d[0] * s), 3)]; f["face"] = round(float((e["was"][2] - f["was"][2] + np.pi) % (2 * np.pi) - np.pi), 3)
+    for e in E.values(): e.pop("was", None)
 if __name__ == "__main__":
     out = sys.argv[1]; os.makedirs(out, exist_ok=True); T = table(os.path.dirname(os.path.abspath(__file__)) + "/moves.txt"); only = sys.argv[2:]; t0 = time.time()
     T = [m for m in T if not only or m["family"] in only]; T.sort(key=lambda m: m["family"])
     with ProcessPoolExecutor(2) as ex: res = list(ex.map(work, T, chunksize=4))
+    together([r for r in res if r[3] is not None])
     fails = [(r[0], r[2]["error"]) for r in res if r[3] is None]
     for fam in dict.fromkeys(m["family"] for m in T): rows = [r for r in res if r[1] == fam and r[3] is not None]; rows and write(out, fam, rows)
     for r in res:
