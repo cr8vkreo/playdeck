@@ -1,0 +1,22 @@
+[
+  {"id": "first_race", "name": "Wound Up", "how": "Finish a race.", "tier": "bronze"},
+  {"id": "first_win", "name": "First Across", "how": "Win a race.", "tier": "bronze"},
+  {"id": "start", "name": "On the Second Beep", "how": "Make a perfect start.", "tier": "bronze"},
+  {"id": "ten", "name": "Button Box", "how": "Carry ten buttons at once.", "tier": "bronze"},
+  {"id": "yarn", "name": "Loose Thread", "how": "Hit somebody with a yarn ball.", "tier": "bronze"},
+  {"id": "cup_done", "name": "Four in a Row", "how": "Drive a cup to the end.", "tier": "bronze"},
+  {"id": "together", "name": "Shared Sofa", "how": "Finish a race with a friend on the same screen.", "tier": "bronze"},
+  {"id": "tricks", "name": "Show-off", "how": "Land fifty tricks.", "tier": "silver"},
+  {"id": "pink", "name": "Pink Thread", "how": "Let go of forty pink drifts.", "tier": "silver"},
+  {"id": "clean", "name": "Spotless", "how": "Win a race without being hit and without falling.", "tier": "silver"},
+  {"id": "needle", "name": "Right on Point", "how": "Hit the leader with the needle.", "tier": "silver"},
+  {"id": "comeback", "name": "Last to First", "how": "Win after starting the last lap in sixth or worse.", "tier": "silver"},
+  {"id": "ghost", "name": "Faster Than Me", "how": "Beat your own ghost.", "tier": "silver"},
+  {"id": "cup_won", "name": "The Whole Spool", "how": "Win a cup.", "tier": "silver"},
+  {"id": "all_won", "name": "Every Corner of the House", "how": "Win on all four tracks.", "tier": "gold"},
+  {"id": "everybody", "name": "Toy Box", "how": "Finish a race with each of the eight drivers.", "tier": "gold"},
+  {"id": "four_times", "name": "Tailor-Made", "how": "Have silver or better in the time trial of every track.", "tier": "gold"},
+  {"id": "gold_time", "name": "Not a Stitch Wasted", "how": "Set a gold time.", "tier": "gold"},
+  {"id": "cup_wild", "name": "Wild Thing", "how": "Win a cup on wild.", "tier": "gold"},
+  {"id": "everything", "name": "Sewn Up", "how": "Win every other trophy.", "tier": "platinum"}
+]

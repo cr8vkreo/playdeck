@@ -1,0 +1,8 @@
+CR8V Wheelies
+
+Drivers, karts, tracks, objects and cloth were made for this game: the
+shapes are built in the game itself, the tracks with tools/wheelies/tracks.py.
+
+Sounds and music were made for this game with tools/wheelies/sounds.py.
+
+Lettering: Fredoka, see fonts/OFL-fredoka.txt (SIL Open Font License).

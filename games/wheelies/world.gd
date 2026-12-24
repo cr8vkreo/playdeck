@@ -428,7 +428,7 @@ func laid() -> void:
 	for q: Array in road.laid.pads:
 		var b := Make.new()
 		b.add(Make.block(Vector3(3.2, 0.06, 4.2), 0.03, 1), Transform3D.IDENTITY, Color("2a2a38"), 0)
-		for i in 3: b.add(Make.cut(PackedVector2Array([Vector2(-1.2, -0.5), Vector2(0, 0.35), Vector2(1.2, -0.5), Vector2(1.2, 0.1), Vector2(0, 0.95), Vector2(-1.2, 0.1)]), 0.03), Make.at(Vector3(0, 0.05, -1.3 + i * 1.2), Vector3.ONE, Vector3(PI / 2, 0, 0)), [Color("ffb02e"), Color("ffd23d"), Color("fff08a")][i], 4)
+		for i in 3: b.add(Make.cut(PackedVector2Array([Vector2(-1.2, -0.5), Vector2(0, 0.35), Vector2(1.2, -0.5), Vector2(1.2, 0.1), Vector2(0, 0.95), Vector2(-1.2, 0.1)]), 0.03), Make.at(Vector3(0, 0.05, -1.3 + i * 1.2), Vector3.ONE, Vector3(-PI / 2, PI, 0)), [Color("ffb02e"), Color("ffd23d"), Color("fff08a")][i], 4)
 		var n := put(b.done(), road.at(q[0], q[1], 0.03))
 		n.basis = road_basis(q[0])
 	for m: Array in road.laid.movers: movers.append([put(Props.mesh(m[0], Color({yarn = "ff5d8f", mouse = "9aa4b4", biscuit = "d9a05a", tube = "c99a66", star = "ffd98a"}[m[0]])), Vector3.ZERO, 0.0, m[4]), m])

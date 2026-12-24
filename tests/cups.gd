@@ -168,3 +168,29 @@ func redline():
 		g.earned("finish", 1)
 	has("every_track")
 	g.clear_race()
+func wheelies():
+	g.job = "race"; g.track = "park"; g.gather(); g.begin("park")
+	var r = g.show_.race; var me = g.show_.seen[0]; var foe = r.racers.filter(func (c): return c != me)[0]
+	r.said.emit(me, "started", 0.35); none("start"); r.said.emit(me, "started", 1.0); has("start")
+	me.coins = 9; r.said.emit(me, "coin", r.coins[0]); none("ten"); me.coins = 10; r.said.emit(me, "coin", r.coins[0]); has("ten")
+	r.said.emit(foe, "struck", {who = me, how = "yarn"}); none("yarn"); r.said.emit(me, "struck", {who = foe, how = "yarn"}); has("yarn")
+	foe.place = 2; r.said.emit(me, "struck", {who = foe, how = "needle"}); none("needle"); foe.place = 1; r.said.emit(me, "struck", {who = foe, how = "needle"}); has("needle")
+	for i in 39: r.said.emit(me, "drift3", 1.0)
+	none("pink"); r.said.emit(me, "drift3", 1.0); has("pink")
+	for i in 49: r.said.emit(me, "tricked", 1.0)
+	none("tricks"); r.said.emit(me, "tricked", 1.0); has("tricks")
+	r.said.emit(me, "hurt", {how = "yarn", lost = 0}); me.place = 3; r.said.emit(me, "lap", 3); me.place = 1; r.said.emit(me, "finish", 1); has("first_race"); has("first_win"); none("clean"); none("comeback")
+	for t in ["kitchen", "canyon", "lantern"]:
+		none("all_won"); g.begin(t); r = g.show_.race; me = g.show_.seen[0]; me.place = 7; r.said.emit(me, "lap", 3); me.place = 1; r.said.emit(me, "finish", 1)
+	has("clean"); has("comeback"); has("all_won"); none("everybody")
+	for i in 8: g.seats[0].look.kind = i; g.gather(); g.begin("park"); g.show_.seen[0].place = 5; g.show_.race.said.emit(g.show_.seen[0], "finish", 5)
+	has("everybody"); none("together")
+	g.seats.append({dev = 1, look = {kind = 1, tone = 1, hat = 0}, kart = 0}); g.gather(); g.begin("park"); g.show_.race.said.emit(g.show_.seen[0], "finish", 5); has("together"); g.seats.pop_back()
+	# Cups: lost, won, won on wild.
+	g.job = "cup"; g.gather(); g.points["s0"] = -1; g.end_cup(); has("cup_done"); none("cup_won")
+	g.set_.pace = 1; g.gather(); g.points["s0"] = 60; g.end_cup(); has("cup_won"); none("cup_wild"); g.set_.pace = 2; g.gather(); g.points["s0"] = 60; g.end_cup(); has("cup_wild")
+	# Times.
+	g.job = "trial"; g.best.clear(); g.ghosts.clear()
+	for t in ["park", "kitchen", "canyon", "lantern"]:
+		none("four_times"); g.track = t; g.solo(); me = g.show_.seen[0]; me.done = g.medal(t, 1); me.laps = [30.0, 30.0, 30.0]; g.finish()
+	has("four_times"); none("gold_time"); none("ghost"); g.track = "park"; g.solo(); me = g.show_.seen[0]; me.done = g.medal("park", 0) - 0.1; me.laps = [28.0, 28.0, 28.0]; g.finish(); has("ghost"); has("gold_time")

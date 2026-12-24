@@ -303,3 +303,8 @@ func slip(c: RefCounted, dt: float) -> void:
 	if c.draft > 1.5:
 		c.draft = 0.0
 		c.push(1.1, "slipped")
+# Karts, their drivers and what they threw all know each other: untie them, or they stay in memory.
+func _exit_tree() -> void:
+	for c: RefCounted in racers: for q: Dictionary in c.said.get_connections(): c.said.disconnect(q.callable)
+	minds.clear()
+	things.clear()

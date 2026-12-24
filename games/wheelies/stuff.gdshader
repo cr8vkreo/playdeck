@@ -1,7 +1,7 @@
 shader_type spatial;
 // Everything that is made: the corners carry the colour and what it is made of (UV2.x: 0 felt, 1 plastic, 2 metal, 3 card or wood, 4 glowing, 5 thread).
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
-uniform float spin = 0.0; uniform float sway = 0.0; uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0); uniform vec4 tint : source_color = vec4(1.0);
+uniform float thin = 0.0; uniform float spin = 0.0; uniform float sway = 0.0; uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0); uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 o; varying vec3 n; varying flat vec4 mine;
 void vertex() {
 	o = VERTEX; n = NORMAL; mine = INSTANCE_CUSTOM;
@@ -9,6 +9,7 @@ void vertex() {
 	if (sway != 0.0) { float h = max(0.0, VERTEX.y); VERTEX.x += sin(TIME * 1.7 + INSTANCE_CUSTOM.x * 6.28) * sway * h * h; }
 }
 void fragment() {
+	if (thin > 0.0 && fract(dot(floor(FRAGCOORD.xy), vec2(0.5, 0.25)) + 0.1) < thin) discard;
 	int k = int(UV2.x + 0.5); vec3 c = COLOR.rgb * tint.rgb; vec3 a = abs(n); vec2 q = a.z > max(a.x, a.y) ? o.xy : a.y > a.x ? o.xz : o.zy; float fine = texture(noise, q * 1.1).r; vec3 v = VIEW; float rim = pow(1.0 - clamp(dot(NORMAL, v), 0.0, 1.0), 2.6);
 	ROUGHNESS = 1.0; SPECULAR = 0.1; METALLIC = 0.0;
 	if (k == 0) { c *= 0.80 + 0.40 * fine; NORMAL = normalize(NORMAL + (vec3(fine, texture(noise, q * 1.1 + 0.4).r, 0.5) - 0.5) * 0.5); EMISSION = c * rim * 0.38; }

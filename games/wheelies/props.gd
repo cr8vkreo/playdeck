@@ -51,10 +51,20 @@ static func mesh(id: String, tone := Color.WHITE) -> ArrayMesh:
 		"tube": b.add(Make.rod(0.95, 0.95, 2.2, 24), at(0, 0, 0, Vector3.ONE, Vector3(0, 0, PI / 2)), tone, 3); for s: int in [-1, 1]: b.add(Make.rod(0.74, 0.74, 0.04, 24), at(s * 1.1, 0, 0, Vector3.ONE, Vector3(0, 0, PI / 2)), col("5b3a2c"), 3)
 		"parcel": # what the items come in
 			b.add(Make.block(Vector3(1.15, 1.15, 1.15), 0.10, 2), at(0, 0, 0), tone, 0); b.add(Make.block(Vector3(1.19, 1.19, 0.24), 0.05, 1), at(0, 0, 0), col("fff1d6"), 5); b.add(Make.block(Vector3(0.24, 1.19, 1.19), 0.05, 1), at(0, 0, 0), col("fff1d6"), 5); for s: int in [-1, 1]: b.add(Make.ball(0.22, 10), at(s * 0.2, 0.68, 0, Vector3(1.2, 0.7, 0.6), Vector3(0, 0, s * 0.4)), col("fff1d6"), 0)
-		"coin": b.add(Make.rod(0.42, 0.42, 0.12, 22), at(0, 0, 0, Vector3.ONE, Vector3(PI / 2, 0, 0)), tone, 2); b.add(Make.hoop(0.32, 0.45, 22), at(0, 0, 0, Vector3(1, 1.5, 1), Vector3(PI / 2, 0, 0)), tone.lightened(0.2), 2); for i in 4: b.add(Make.ball(0.06, 6), at(cos(i * PI / 2 + 0.8) * 0.14, sin(i * PI / 2 + 0.8) * 0.14, 0, Vector3(1, 1, 1.4)), col("7a4a12"), 1)
+		"coin": b.add(Make.rod(0.42, 0.42, 0.12, 22), at(0, 0, 0, Vector3.ONE, Vector3(PI / 2, 0, 0)), tone, 1); b.add(Make.hoop(0.32, 0.45, 22), at(0, 0, 0, Vector3(1, 1.5, 1), Vector3(PI / 2, 0, 0)), tone.lightened(0.25), 1); for i in 4: b.add(Make.ball(0.06, 6), at(cos(i * PI / 2 + 0.8) * 0.14, sin(i * PI / 2 + 0.8) * 0.14, 0, Vector3(1, 1, 1.4)), col("7a4a12"), 1)
+		"fizz": can(b, 0.0, 1.0)
+		"fizz3": for i in 3: can(b, (i - 1) * 0.62, 0.82)
+		"wrap": b.add(Make.block(Vector3(1.5, 1.5, 0.08), 0.1, 2), at(0, 0, 0), col("9fdcff"), 1); for i in 16: b.add(Make.ball(0.16, 12), at(-0.54 + (i % 4) * 0.36, -0.54 + (i / 4) * 0.36, 0.06, Vector3(1, 1, 0.7)), col("d9f4ff"), 1)
+		"gold":
+			for y: float in [-0.55, 0.55]: b.add(Make.rod(0.62, 0.62, 0.2, 24), at(0, y, 0), col("d9a566"), 3)
+			b.add(Make.rod(0.46, 0.46, 0.95, 24), at(0, 0, 0), col("ffc21f"), 2); for i in 7: b.add(Make.hoop(0.42, 0.53, 24), at(0, -0.42 + i * 0.14, 0), col("ffd84a"), 2)
+		"wash":
+			b.add(Make.block(Vector3(1.4, 1.5, 0.9), 0.14, 3), at(0, 0, 0), col("f7fbff"), 1); b.add(Make.hoop(0.36, 0.54, 26), at(0, -0.12, 0.45, Vector3.ONE, Vector3(PI / 2, 0, 0)), col("c9d2dc"), 2); b.add(Make.rod(0.40, 0.40, 0.06, 24), at(0, -0.12, 0.46, Vector3.ONE, Vector3(PI / 2, 0, 0)), col("ff5a4a"), 4)
+			for i in 3: b.add(Make.ball(0.09, 10), at(-0.45 + i * 0.26, 0.58, 0.46), [col("e5484d"), col("ffc53d"), col("3fa7f0")][i], 1)
+		"buttons": for i in 2: b.add(Make.rod(0.5, 0.5, 0.18, 26), at(-0.3 + i * 0.6, 0.18 - i * 0.36, i * 0.2, Vector3.ONE, Vector3(PI / 2, 0, 0)), [col("ffc53d"), col("ff5d8f")][i], 1); b.add(Make.hoop(0.38, 0.54, 26), at(-0.3 + i * 0.6, 0.18 - i * 0.36, 0.06 + i * 0.2, Vector3.ONE, Vector3(PI / 2, 0, 0)), [col("ffd97a"), col("ff94b6")][i], 1); for j in 4: b.add(Make.ball(0.075, 8), at(-0.3 + i * 0.6 + cos(j * PI / 2 + 0.8) * 0.17, 0.18 - i * 0.36 + sin(j * PI / 2 + 0.8) * 0.17, 0.10 + i * 0.2), col("4a2f1a"), 1)
 		"marbles": for i in 5: b.add(Make.ball(0.24, 12), at(cos(i * 1.3) * 0.5 * (1 if i else 0), 0.24, sin(i * 1.3) * 0.5 * (1 if i else 0)), [col("3fa7f0"), col("ff5d8f"), col("58c04c"), col("ffc53d"), col("7a5cff")][i], 1)
 		"plane":
-			for s: int in [-1, 1]: wing(b, [Vector3(0, 0.05, 0.9), Vector3(s * 0.7, 0.16, -0.7), Vector3(0, 0.05, -0.7)], col("fbfbff")); wing(b, [Vector3(0, 0.05, 0.9), Vector3(s * 0.03, -0.3, -0.7), Vector3(0, 0.05, -0.7)], col("cfd8ea"))
+			for s: int in [-1, 1]: wing(b, [Vector3(0, 0.05, 0.9), Vector3(s * 0.7, 0.16, -0.7), Vector3(0, 0.05, -0.7)], [col("ffffff"), col("d5e6ff")][(s + 1) / 2]); wing(b, [Vector3(0, 0.05, 0.9), Vector3(s * 0.03, -0.3, -0.7), Vector3(0, 0.05, -0.7)], col("5aa0e8"))
 		"needle": b.add(Make.rod(0.02, 0.13, 3.0, 12), at(0, 0, 0, Vector3.ONE, Vector3(-PI / 2, 0, 0)), col("e9eef4"), 2); b.add(Make.hoop(0.12, 0.24, 14), at(0, 0, -1.6, Vector3(1, 1, 1.6), Vector3(0, 0, PI / 2)), col("e9eef4"), 2); b.add(Make.pill(0.05, 1.6), at(0, 0.0, -2.5, Vector3.ONE, Vector3(PI / 2, 0, 0)), col("ff3d5a"), 4)
 	return b.done()
 static func points(n: int, a: float, c: float) -> PackedVector2Array:
@@ -68,3 +78,8 @@ static func wing(b: RefCounted, p: Array, c: Color) -> void:
 		var from: int = b.v.size()
 		for q: Vector3 in p: b.v.append(q); b.n.append(n * side); b.c.append(c); b.m.append(Vector2(3, 0))
 		b.idx.append_array(PackedInt32Array([from, from + 2, from + 1] if side > 0 else [from, from + 1, from + 2]))
+static func can(b: RefCounted, x: float, s: float) -> void:
+	b.add(Make.rod(0.38 * s, 0.38 * s, 1.15 * s, 22), at(x, 0, 0), col("ff4f5e"), 2)
+	b.add(Make.rod(0.385 * s, 0.385 * s, 0.34 * s, 22), at(x, 0, 0), col("fff1d6"), 1)
+	for q: int in [-1, 1]: b.add(Make.rod(0.38 * s if q > 0 else 0.29 * s, 0.29 * s if q > 0 else 0.38 * s, 0.12 * s, 22), at(x, q * 0.63 * s, 0), col("dfe6ef"), 2)
+	for i in 5: b.add(Make.ball(0.07 * s, 8), at(x + sin(i * 2.4) * 0.22 * s, (0.86 + 0.1 * i) * s, cos(i * 2.4) * 0.12), col("bfeaff"), 1)

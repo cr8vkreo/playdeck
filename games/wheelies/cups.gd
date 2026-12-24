@@ -52,3 +52,5 @@ func one_of(what: String, which: String) -> int:
 	if not sets.has(what): sets[what] = []
 	if not which in sets[what]: sets[what].append(which)
 	return sets[what].size()
+# Adds up, and wins the trophy when there are enough.
+func count(what: String, n: int, id: String, enough: int) -> void: if add(what, n) >= enough: win(id)
