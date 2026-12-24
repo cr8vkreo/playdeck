@@ -1,0 +1,8 @@
+CR8V Scraps
+
+Characters, levels, objects, cloth and board were made for this game: the
+shapes are built in the game itself, the levels with tools/scraps/levels.py.
+
+Sounds and music were made for this game with tools/scraps/sounds.py.
+
+Lettering: Fredoka, see fonts/OFL-fredoka.txt (SIL Open Font License).
