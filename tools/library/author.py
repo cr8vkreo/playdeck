@@ -10,6 +10,9 @@
 #   A.foot("l", (t, x, y, z, yaw, tip), ...)  ankle; tip = toes down, degrees
 #   A.elbow / A.knee("l", (t, x, y, z)..)     which way it points
 #   A.steps("l", (x, z, yaw), (t0, t1, x, z, yaw[, lift]), ...)   feet that walk
+#   A.own("foot_l", (t, x, y, z, share), ...)  the same but carried along with the body:
+#       feet from the hips in the pelvis' frame, hands from the breastbone in the chest's
+#   A.wave("hip", (x, y, z), (axis, how much, cycles, when), ...)  for what repeats
 #   A.weapon((t, grip xyz, blade xyz[, gap]), ...)  one or two hands on a handle:
 #       the weapon's own path is written down, hands and elbows follow it
 #   A.gun((t, grip xyz, muzzle xyz), ...)   a rifle, both hands
@@ -32,6 +35,14 @@ class Act:
         if name in ("hand", "foot", "elbow", "knee", "palm", "wrist"): return lambda side, *k: s.k.__setitem__(name + "_" + side, list(k)) or s
         raise AttributeError(name)
     def get(s, name, default): return curve(s.k[name] if name in s.k else [(0, *default)], s.t)
+    def own(s, name, *k): s.k["own_" + name] = list(k); return s
+    def wave(s, name, base, *w):
+        v = np.tile(np.array(base, float), (len(s.t), 1))
+        for ax, much, times, when in w: v[:, ax] += much * np.sin(2 * np.pi * (times * s.t / s.sec + when))
+        s.k[name] = [(t, *x) for t, x in zip(s.t, v)]; return s
+    def mix(s, name, T, q, at):
+        if "own_" + name not in s.k: return T
+        v = curve(s.k["own_" + name], s.t); w = np.clip(v[:, 3:4], 0, 1); return T * (1 - w) + (at + q.apply(v[:, :3])) * w
     def steps(s, side, at, *w):
         k = [(0, at[0], K.SOLE, at[1], at[2], 0)]
         for v in w:
@@ -41,7 +52,7 @@ class Act:
             k.append((t1, x, K.SOLE, z, yaw, 0))
         s.k["foot_" + side] = k; return s
     def weapon(s, *keys, gap=.21, lead="r"):             # gap: how far the other hand is behind the leading one, along the blade
-        k = [(*x[:7], x[7] if len(x) > 7 else gap) for x in keys]; v = curve(k, s.t); b = unit(v[:, 3:6]); o = "l" if lead == "r" else "r"; s.blade = (v[:, :3], b)
+        k = [(*x[:7], x[7] if len(x) > 7 else gap or 0) for x in keys]; v = curve(k, s.t); b = unit(v[:, 3:6]); o = "l" if lead == "r" else "r"; s.blade = (v[:, :3], b)
         s.arm[lead] = lambda n, f: s.fist(lead, v[:, :3], b, f); s.arm[o] = (lambda n, f: s.fist(o, v[:, :3] - b * v[:, 6:7], b, f)) if gap is not None else None
         if gap is None: s.arm.pop(o)
         return s
@@ -63,16 +74,38 @@ class Act:
         def f(n_, fo):
             if was: p, h = was(n_, fo)
             else: p, h = None, None
-            g = 1 if side == "l" else -1; th = unit(np.tile(np.array(thumb, float), (n, 1)) - fo * (np.array(thumb) * fo).sum(1, keepdims=True)); hh = R.from_matrix(np.stack([fo * g, np.cross(th, fo * g), th], 2)); at = J - hh.apply(np.array([.06 * g, -.03, 0])); p = at if p is None else p; base = curve([x[:4] for x in s.k["hand_" + side]], s.t) if "hand_" + side in s.k else (p if was else at)
+            g = 1 if side == "l" else -1; th = unit(np.tile(np.array(thumb, float), (n, 1)) - fo * (np.array(thumb) * fo).sum(1, keepdims=True)); hh = R.from_matrix(np.stack([fo * g, np.cross(th, fo * g), th], 2)); at = J - hh.apply(np.array([.06 * g, -.03, 0])); p = at if p is None else p; base = s.rest[side] if s.rest.get(side) is not None else (p if was else at)
             return base + (at - base) * w[:, None], hh
         s.arm[side] = f; return s
     def short(s, what, by):
         over = np.nonzero(by > .012)[0]
         if len(over): s.miss[what] = (round(float(by.max()), 3), round(float(s.t[by.argmax()]), 2), round(float(s.t[over[0]]), 2), round(float(s.t[over[-1]]), 2))
     def elb(s, side, top, sh, T, g):
-        S = "_" + side; d = T - sh; L = np.linalg.norm(d, axis=1); u = unit(d); pole = s.get("elbow_" + side, None) if "elbow_" + side in s.k else top.apply([.55 * g, -1.0, -.45]); el = unit(pole - u * (pole * u).sum(1, keepdims=True)); la, lb = .285, .26; L = np.clip(L, .08, (la + lb) * .999); ca = np.clip((la * la + L * L - lb * lb) / (2 * la * L), -1, 1); return sh + (u * ca[:, None] + el * np.sqrt(1 - ca ** 2)[:, None]) * la
+        S = "_" + side; d = T - sh; L = np.linalg.norm(d, axis=1); u = unit(d); pole = s.get("elbow_" + side, None) if "elbow_" + side in s.k else top.apply([.55 * g, -1.0, -.45]); el = unit(pole - u * (pole * u).sum(1, keepdims=True)); la, lb = .285, .26; L = np.clip(L, .156, (la + lb) * .999); ca = np.clip((la * la + L * L - lb * lb) / (2 * la * L), -1, 1); return sh + (u * ca[:, None] + el * np.sqrt(1 - ca ** 2)[:, None]) * la
+    def bones(s, sh, T, pole, g, turn=0.0):              # two bones of an arm; turn swings the elbow round the line to the hand
+        la, lb = .285, .26; d = T - sh; L = np.linalg.norm(d, axis=1); u = unit(d); el = unit(pole - u * (pole * u).sum(1, keepdims=True)); el = R.from_rotvec(u * np.broadcast_to(np.asarray(turn, float) * g, (len(u),))[:, None]).apply(el); L = np.clip(L, .156, (la + lb) * .999); ca = np.clip((la * la + L * L - lb * lb) / (2 * la * L), -1, 1)
+        e = sh + (u * ca[:, None] + el * np.sqrt(1 - ca ** 2)[:, None]) * la; w = sh + u * L[:, None]; x = unit(e - sh) * g; z = unit(-el - x * (-el * x).sum(1, keepdims=True)); qu = R.from_matrix(np.stack([x, np.cross(z, x), z], 2)); return qu, arc(x, unit(w - e) * g) * qu, unit(w - e)
+    def swivel(s, sh, pole, aim, g, given, top):         # the elbow goes where forearm and wrist have least to do, without jumps
+        A = np.radians(np.arange(-40, 41, 10) if given else np.arange(-60, 131, 10)); n = len(sh); cost = np.zeros((n, len(A))); say = np.zeros((n, len(A)))
+        def one(a):
+            f = top.apply(np.tile(unit(np.array([0, -.2, 1.0])), (n, 1)))
+            for _ in range(5): T, hq = aim(f); qu, lo, f = s.bones(sh, T, pole, g, a)
+            r = lo.inv() * hq; tw = C.twist(r, [1, 0, 0]); swing = np.degrees((r * C.spin("x", -tw)).magnitude()); return qu, lo, hq, tw, swing
+        for i, a in enumerate(A): qu, lo, hq, tw, swing = one(a); say[:, i] = tw; cost[:, i] = (np.degrees(tw) / 78) ** 4 + (swing / 58) ** 4 + (np.degrees(a) / 85) ** 2
+        move = ((np.degrees(A)[:, None] - np.degrees(A)[None]) / 14) ** 2; best = cost[0].copy(); back = []
+        for k in range(1, n):
+            jump = (((say[k][None] - say[k - 1][:, None])) / .8) ** 2; c = best[:, None] + move + jump; back.append(c.argmin(0)); best = c.min(0) + cost[k]
+        w = [int(best.argmin())]
+        for b in reversed(back): w.append(int(b[w[-1]]))
+        turn = soft(A[np.array(w[::-1])], 1.5, mode="nearest"); qu, lo, hq, tw, _ = one(turn); tw = np.clip(tw, -1.75, 1.75); lo = lo * C.spin("x", tw * .85); r = lo.inv() * hq; t2 = C.twist(r, [1, 0, 0]); r = r * C.spin("x", np.clip(t2, -.5, .5) - t2); v = r.as_rotvec(); m = np.linalg.norm(v, axis=1, keepdims=True); return qu, lo, lo * R.from_rotvec(v * np.minimum(1, 1.35 / np.maximum(m, 1e-6)))
+    def heel(s, F, ft, hp):                              # a leg too short for its step comes up on the ball of the foot
+        F, ft = F.copy(), ft.copy(); b = K.OFF[I["ball_l"]]; low = F[:, 1] < .30; far = np.linalg.norm(F - hp, axis=1) > .893; tip = np.zeros(len(F))
+        for g in range(4, 64, 4):
+            q0, q1 = (R.from_euler("YX", np.stack([ft[:, 3], ft[:, 4] + e], 1), degrees=True) for e in (0, g)); A = F + q0.apply(np.tile(b, (len(F), 1))) - q1.apply(np.tile(b, (len(F), 1))); near = np.linalg.norm(A - hp, axis=1) <= .893; tip = np.where(low & far & (tip == 0) & (near | (g >= 60)), g, tip)
+        if tip.max() == 0: return F, ft
+        tip = np.maximum(tip, soft(tip, 1.6, mode="nearest")); q0, q1 = (R.from_euler("YX", np.stack([ft[:, 3], ft[:, 4] + e], 1), degrees=True) for e in (0 * tip, tip)); bb = np.tile(b, (len(F), 1)); F = F + q0.apply(bb) - q1.apply(bb); ft[:, 4] += tip; return F, ft
     def pose(s, tidy=True):
-        s.hands = {}; n = len(s.t); P = Pose(s.get("hip", (0, .93, 0)) / K.LEG, np.tile(np.array([0, 0, 0, 1.0]), (n, K.N, 1))); pel = eul(s.get("pelvis", (0, 0, 0))); P.put("pelvis", pel); ch = s.get("chest", (0, 0, 0)); hd = s.get("head", (0, 0, 0)); q = pel
+        s.hands = {}; s.rest = {}; n = len(s.t); P = Pose(s.get("hip", (0, .93, 0)) / K.LEG, np.tile(np.array([0, 0, 0, 1.0]), (n, K.N, 1))); pel = eul(s.get("pelvis", (0, 0, 0))); P.put("pelvis", pel); ch = s.get("chest", (0, 0, 0)); hd = s.get("head", (0, 0, 0)); q = pel
         for b, w in (("spine_01", .3), ("spine_02", .35), ("spine_03", .35)): q = q * eul(ch * w); P.put(b, q)
         top = q
         for b, w in (("neck_01", .45), ("Head", .55)): q = q * eul(hd * w); P.put(b, q)
@@ -80,26 +113,26 @@ class Act:
             S = "_" + side
             for b in ("clavicle", "upperarm", "lowerarm", "hand"): P.put(b + S, top)
             J = P.joints(); sh = J[:, I["upperarm" + S]]; T = s.get("hand_" + side, None) if "hand_" + side in s.k else sh + top.apply([.08 * g, -.53, .06])
+            T = s.mix("hand_" + side, T, top, J[:, I["spine_03"]]); s.rest[side] = T.copy() if "hand_" + side in s.k or "own_hand_" + side in s.k else None
             if s.arm.get(side):                          # the hand is wherever what it holds says
                 fo = unit(top.apply(np.tile([0, -.2, 1.0], (n, 1))))
                 for _ in range(6):
                     T, hq_ = s.arm[side](n, fo); el_ = s.elb(side, top, sh, T, g); fo = unit(T - el_)
                 s.hands[side] = hq_
             d = top.inv().apply(T - sh); L = np.linalg.norm(d, axis=1); most = K.OFF[I["lowerarm" + S]][0] * g + K.OFF[I["hand" + S]][0] * g
-            hq = None
             # the shoulder goes along with a long or a high reach
             up = np.clip(d[:, 1] / .55, 0, 1) * 24; fw = np.clip((d[:, 2]) / .55, -.6, 1) * 16 * np.clip(L / most, 0, 1); cl = R.from_euler("ZY", np.stack([up * g, -fw * g], 1), degrees=True); P.put("clavicle" + S, top * cl); J = P.joints(); sh = J[:, I["upperarm" + S]]
-            d = T - sh; L = np.linalg.norm(d, axis=1); s.short("hand " + side, L - most); u = unit(d)
-            pole = s.get("elbow_" + side, None) if "elbow_" + side in s.k else top.apply([.55 * g, -1.0, -.45]); el = unit(pole - u * (pole * u).sum(1, keepdims=True))
-            la, lb = K.OFF[I["lowerarm" + S]][0] * g, K.OFF[I["hand" + S]][0] * g; L = np.clip(L, .08, (la + lb) * .999); ca = np.clip((la * la + L * L - lb * lb) / (2 * la * L), -1, 1); e = sh + (u * ca[:, None] + el * np.sqrt(1 - ca ** 2)[:, None]) * la; w = sh + u * L[:, None]
-            x = unit(e - sh) * g; bendto = -el; z = unit(bendto - x * (bendto * x).sum(1, keepdims=True)); y = np.cross(z, x); qu = R.from_matrix(np.stack([x, y, z], 2)); P.put("upperarm" + S, qu); lo = arc(x, unit(w - e) * g) * qu; P.put("lowerarm" + S, lo)
-            if s.arm.get(side): T2, hq = s.arm[side](n, unit(w - e)); hq_ = hq
-            if hq is None and "palm_" + side in s.k:
-                k = s.k["palm_" + side]; fi = curve([(a, *b) for a, b, c in k], s.t); pa = curve([(a, *c) for a, b, c in k], s.t); x = unit(fi) * g; y = -unit(pa); y = unit(y - x * (y * x).sum(1, keepdims=True)); hq = R.from_matrix(np.stack([x, y, np.cross(x, y)], 2))
-            if hq is not None:
-                r = (lo.inv() * hq); tw = C.twist(r, [1, 0, 0]); half = np.clip(tw * .8, -np.radians(95), np.radians(95)); lo = lo * C.spin("x", half); over = C.twist(qu.inv() * lo, [1, 0, 0]); lo = lo * C.spin("x", np.clip(over, -1.7, 1.7) - over); r = lo.inv() * hq; tw = C.twist(r, [1, 0, 0]); r = C.spin("x", np.clip(tw, -.5, .5)) * C.spin("x", -tw) * r if False else r * C.spin("x", np.clip(tw, -.6, .6) - tw); v = r.as_rotvec(); a = np.linalg.norm(v, axis=1, keepdims=True); r = R.from_rotvec(v * np.minimum(1, 1.35 / np.maximum(a, 1e-6))); P.put("lowerarm" + S, lo); P.put("hand" + S, lo * r)
-            else: P.put("hand" + S, lo)
-            ft = s.get("foot_" + side, None) if "foot_" + side in s.k else np.concatenate([np.tile([.10 * g, K.SOLE, 0], (n, 1)), np.zeros((n, 2))], 1); hp = P.joints()[:, I["thigh" + S]]; F = ft[:, :3]; d = F - hp; L = np.linalg.norm(d, axis=1); a, b = .455, .445; s.short("foot " + side, L - a - b); u = unit(d); L = np.clip(L, .2, (a + b) * .9992)
-            fq = R.from_euler("YX", ft[:, 3:5], degrees=True); pole = s.get("knee_" + side, None) if "knee_" + side in s.k else pel.apply([.12 * g, 0, 1.0]) + fq.apply([0, 0, .6]); kn = unit(pole - u * (pole * u).sum(1, keepdims=True)); ca = np.clip((a * a + L * L - b * b) / (2 * a * L), -1, 1); k_ = hp + (u * ca[:, None] + kn * np.sqrt(1 - ca ** 2)[:, None]) * a; an = hp + u * L[:, None]
+            s.short("hand " + side, np.linalg.norm(T - sh, axis=1) - most); pole = s.get("elbow_" + side, None) if "elbow_" + side in s.k else top.apply([.55 * g, -1.0, -.45])
+            if s.arm.get(side): aim = lambda f: s.arm[side](n, f)
+            elif "palm_" + side in s.k:
+                k = s.k["palm_" + side]; fi = curve([(a, *b) for a, b, c in k], s.t); pa = curve([(a, *c) for a, b, c in k], s.t); x = unit(fi) * g; y = -unit(pa); y = unit(y - x * (y * x).sum(1, keepdims=True)); hh = R.from_matrix(np.stack([x, y, np.cross(x, y)], 2)); aim = lambda f: (T, hh)
+            else: aim = None
+            if aim is None: qu, lo, _ = s.bones(sh, T, pole, g); hq = lo
+            else: qu, lo, hq = s.swivel(sh, pole, aim, g, "elbow_" + side in s.k, top)
+            P.put("upperarm" + S, qu); P.put("lowerarm" + S, lo); P.put("hand" + S, hq)
+            ft = s.get("foot_" + side, None) if "foot_" + side in s.k else np.concatenate([np.tile([.10 * g, K.SOLE, 0], (n, 1)), np.zeros((n, 2))], 1); hp = P.joints()[:, I["thigh" + S]]; F = s.mix("foot_" + side, ft[:, :3], pel, P.hip * K.LEG); F, ft = s.heel(F, ft, hp); d = F - hp; L = np.linalg.norm(d, axis=1); a, b = .455, .445; s.short("foot " + side, L - a - b); u = unit(d); L = np.clip(L, .2, (a + b) * .9992)
+            fq = R.from_euler("YX", ft[:, 3:5], degrees=True)
+            if "own_foot_" + side in s.k: w_ = np.clip(s.get("own_foot_" + side, None)[:, 3:4], 0, 1); own = pel * R.from_euler("x", 35, degrees=True); fq = R.from_rotvec((own * fq.inv()).as_rotvec() * w_) * fq
+            pole = s.get("knee_" + side, None) if "knee_" + side in s.k else pel.apply([.12 * g, 0, 1.0]) + fq.apply([0, 0, .6]); kn = unit(pole - u * (pole * u).sum(1, keepdims=True)); ca = np.clip((a * a + L * L - b * b) / (2 * a * L), -1, 1); k_ = hp + (u * ca[:, None] + kn * np.sqrt(1 - ca ** 2)[:, None]) * a; an = hp + u * L[:, None]
             y = -unit(k_ - hp); z = unit(kn - y * (kn * y).sum(1, keepdims=True)); P.put("thigh" + S, R.from_matrix(np.stack([np.cross(y, z), y, z], 2))); P.put("calf" + S, arc(-y, unit(an - k_)) * P.q("thigh" + S)); r_ = P.q("calf" + S).inv() * fq; v = np.degrees(np.arcsin(np.clip(r_.apply([0, 0, 1])[:, 1], -1, 1))); fq = P.q("calf" + S) * r_ * R.from_euler("x", (v - np.clip(v, -52, 40))[:, None], degrees=True); P.put("foot" + S, fq); low = np.clip(ft[:, 4], 0, 50) * (F[:, 1] + fq.apply(K.OFF[I["ball" + S]])[:, 1] < K.SOLE_BALL + .02); P.put("ball" + S, fq * R.from_euler("x", -low[:, None], degrees=True))
         P.steady(); return P.smooth(.8) if tidy else P

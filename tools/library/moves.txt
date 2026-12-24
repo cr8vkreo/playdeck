@@ -110,6 +110,13 @@ climb_bars_up | 01_03@86-170 | climb up bars frame | level=0 pin=0 hands=grip
 hang_lean | 01_03@980-1030 | hang lean swing out bars | level=0 pin=0 hands=grip
 hang_pull_up | 01_09@110-215 | climb pull up onto bar | level=0 pin=0 hands=grip
 hang_swing_drop | 01_09@378-500 | hang swing drop land bar | level=0 pin=0 hands=grip
+vault_hand | a:climb.vault_hand | vault wall over one hand run waist high | go=fwd carry=wall
+vault_dive | a:climb.vault_dive | vault wall over two hands dive run waist high | go=fwd carry=wall
+ledge_hang | a:climb.ledge_hang | hang ledge idle | loop calm hands=grip carry=ledge
+ledge_left | a:climb.ledge_side | hang ledge move sideways left shimmy | loop go=left hands=grip carry=ledge
+ledge_right | a:climb.ledge_side | hang ledge move sideways right shimmy | loop go=right mirror hands=grip carry=ledge
+ledge_up | a:climb.ledge_up | hang ledge climb up pull up | hands=grip carry=ledge
+
 [acro]
 roll_forward | u:Roll | roll forward dodge | pin=0 carry=3.2
 dive_roll | 127_23@9-60 | roll dive run forward dodge | go=fwd pin=0
@@ -229,6 +236,16 @@ shield_dash | u:Shield_Dash | shield dash bash charge | hands=grip prop=shield c
 shield_bash | u:Shield_OneShot | shield bash strike | hit=9 limb=hand_l hands=grip prop=shield
 bow_shoot | 79_86@30-146 | bow draw aim shoot arrow | let=112 hands=grip prop=bow
 claw | u:Zombie_Scratch | claw scratch creature attack | hit=22 limb=hand_r hands=open
+great_idle | a:arms.great_idle | guard idle stance greatsword two hands | loop calm hands=both prop=greatsword
+great_over | a:arms.great_over | attack greatsword overhead heavy step two hands | hands=both prop=greatsword
+great_diag | a:arms.great_diag | attack greatsword diagonal down right to left step two hands | hands=both prop=greatsword
+great_back | a:arms.great_back | attack greatsword across left to right backhand two hands combo | hands=both prop=greatsword
+great_thrust | a:arms.great_thrust | attack greatsword thrust stab lunge two hands | hands=both prop=greatsword
+great_block | a:arms.great_block | block guard greatsword two hands | hands=both prop=greatsword hold=8
+spear_idle | a:arms.spear_idle | guard idle stance spear two hands | loop calm hands=both prop=spear
+spear_thrust | a:arms.spear_thrust | attack spear thrust stab lunge two hands | hands=both prop=spear
+spear_sweep | a:arms.spear_sweep | attack spear sweep across right to left two hands | hands=both prop=spear
+
 [gun]
 pistol_idle | u:Pistol_Idle_Loop | gun pistol aim idle stance | loop hands=grip prop=pistol
 pistol_aim_up | u:Pistol_Aim_Up | gun pistol aim up | hands=grip prop=pistol
@@ -239,6 +256,12 @@ pistol_reload | u:Pistol_Reload | gun pistol reload | hands=grip prop=pistol
 pistol_draw | 139_05 | gun pistol draw pull out holster | hands=grip prop=pistol
 rifle_hold | 79_96@46-108 | gun rifle long shoulder aim | hands=grip prop=rifle
 grenade | u:OverhandThrow | throw overhand grenade ball | let=17 hands=grip prop=grenade
+rifle_aim | a:arms.rifle_aim | rifle aim shoulder idle | loop calm hands=both prop=rifle
+rifle_low | a:arms.rifle_low | rifle low ready idle | loop calm hands=both prop=rifle
+rifle_up | a:arms.rifle_up | rifle raise shoulder | hands=both prop=rifle
+rifle_shot | a:arms.rifle_shot | rifle shoot recoil | hands=both prop=rifle
+rifle_reload | a:arms.rifle_reload | rifle reload magazine | hands=both prop=rifle
+
 [ball]
 dribble_stand | 06_13@400-620 | basketball dribble low handle fast | loop=16-60 hands=open prop=ball
 dribble_walk | 06_02@60-160 | basketball dribble walk forward right | loop=26-50 go=fwd hands=open prop=ball
@@ -346,3 +369,26 @@ bump_a | 22_12 | stumble bump pair | with=bump_b
 bump_b | 23_12 | stumble bump pair | with=bump_a
 threaten_a | 22_20 | strike stool threaten pair | with=threaten_b
 threaten_b | 23_20 | strike stool threaten pair | with=threaten_a
+hip_throw_a | a:grips.hip_throw_a | throw hip judo grab | with=hip_throw_b
+hip_throw_b | a:grips.hip_throw_b | throw hip judo thrown | with=hip_throw_a
+clinch_knee_a | a:grips.clinch_knee_a | clinch knee neck grab attack | with=clinch_knee_b limb=calf_r hit=16
+clinch_knee_b | a:grips.clinch_knee_b | clinch knee neck grabbed hurt body | with=clinch_knee_a
+stab_back_a | a:grips.stab_back_a | backstab stab behind sword grab execute | with=stab_back_b prop=sword
+stab_back_b | a:grips.stab_back_b | backstab stab behind stabbed die | with=stab_back_a
+
+[ride]
+# On a mount: the frame is the mount's, see ride.py for its sizes. "at" in the file is where the hips start.
+horse_on | a:ride.horse_on | horse mount get on ride from the left | carry=horse
+horse_on_right | a:ride.horse_on | horse mount get on ride from the right | mirror carry=horse
+horse_off | a:ride.horse_off | horse dismount get off to the left | carry=horse
+horse_off_right | a:ride.horse_off | horse dismount get off to the right | mirror carry=horse
+horse_sit | a:ride.horse_sit | horse ride sit idle | loop calm carry=horse
+horse_walk | a:ride.horse_walk | horse ride walk | loop carry=horse
+horse_trot | a:ride.horse_trot | horse ride trot posting | loop carry=horse
+horse_gallop | a:ride.horse_gallop | horse ride gallop run two point | loop carry=horse
+horse_halt | a:ride.horse_halt | horse ride stop rein in | carry=horse
+bike_on | a:ride.bike_on | motorcycle bike mount get on | carry=bike
+bike_off | a:ride.bike_on | motorcycle bike dismount get off | rev carry=bike
+bike_sit | a:ride.bike_sit | motorcycle bike ride sit | loop calm carry=bike
+bike_lean_left | a:ride.bike_lean | motorcycle bike ride lean turn left | loop calm carry=bike
+bike_lean_right | a:ride.bike_lean | motorcycle bike ride lean turn right | loop calm mirror carry=bike

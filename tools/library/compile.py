@@ -67,8 +67,19 @@ def posture(P, k):
     if hip < .30: return "floor"
     if hip < .62: return "low"
     return "stand"
+def told(m):                                             # a movement from author.py; it stands where it was told to
+    import importlib
+    o = m["o"]; mod, fn = m["src"][2:].split("."); A = getattr(importlib.import_module(mod), fn)(); P = A.pose(); C.bound(P)
+    if "mirror" in o: P = P.mirrored()
+    if "rev" in o: P = Pose(P.hip[::-1].copy(), P.turn[::-1].copy())
+    if "loop" in o: P, _ = close(P)
+    h = getattr(A, "hits", None)
+    if h: o.setdefault("hit", str(round(h[0][0] * 30))); m["live"] = [round(h[0][1] * 30), round(h[0][2] * 30)]
+    at = P.hip[0] * [1, 0, 1]; m["place"] = [round(float(v) * K.LEG, 3) for v in at[[0, 2]]]; return P, C.stands(P), {k: v for k, v in A.miss.items() if v[0] > .10}
 def make(m):
-    o = m["o"]; src, _, rg = m["src"].partition("@"); P = K.take(src)
+    o = m["o"]
+    if m["src"].startswith("a:"): Q, on, far = told(m); return finish(m, Q, on, {}, "loop" in o, 0.0, 0, False, "")
+    src, _, rg = m["src"].partition("@"); P = K.take(src)
     a, b = [int(x) for x in rg.split("-")] if rg else (0, len(P) - 1); b = min(b, len(P) - 1); looped = "loop" in o; ual = src.startswith("u:"); info = {}
     if "mirror" in o: P = P.mirrored()
     if "smooth" in o: P = P.smooth(float(o["smooth"]))
@@ -92,20 +103,24 @@ def make(m):
         elif go in GO: d = Q.hip[-1] - Q.hip[0]; ang = GO[go] - np.arctan2(d[0], d[2])
         ang += np.radians(float(o.get("face", 0))); Q = Q.turned(ang, (Q.hip[0, 0], Q.hip[0, 2]))
     if "lift" in o: Q.hip[:, 1] += float(o["lift"]) / K.LEG
-    n = len(Q) - 1; Q = Q.moved(-Q.hip[0] * [1, 0, 1]).steady(); f = Q.facing()
+    return finish(m, Q, on, info, looped, yaw if looped else 0.0, a, ual and not rg, limb, turn)
+def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
+    o = m["o"]; limb = o.get("limb", ""); n = len(Q) - 1; Q = Q.moved(-Q.hip[0] * [1, 0, 1]).steady(); f = Q.facing()
     # The path of the whole body, apart from how it sways over it.
     if looped: d = Q.hip[n] - Q.hip[0]; t = np.arange(n + 1) / n; root = np.stack([d[0] * t, d[2] * t, (yaw if turn else 0) * t], 1); off = (Q.hip - np.stack([root[:, 0], 0 * t, root[:, 1]], 1)).mean(0); root[:, 0] += 0; Q.hip -= [off[0], 0, off[2]]
     else: s = soft(Q.hip, 3, axis=0, mode="nearest"); w = np.clip(np.minimum(np.arange(n + 1), np.arange(n, -1, -1)) / 5, 0, 1)[:, None]; s = Q.hip * (1 - w) + s * w; root = np.stack([s[:, 0], s[:, 2], soft(f - f[0], 3, mode="nearest") if turn else 0 * f], 1)
     if turn and looped: root[:, :2] = np.stack([Q.hip[:, 0], Q.hip[:, 2]], 1)
     J = Q.joints(); sp = np.linalg.norm(np.gradient(Q.hip[:, [0, 2]], axis=0), axis=1) * 30 * K.LEG if n > 1 else np.zeros(n + 1); bad = {k: v for k, v in C.broken(Q).items() if v > 6}
     e = {"n": n + 1, "tags": m["tags"], "loop": looped, "sec": round(n / 30, 3), "go": [round(float((Q.hip[n] - Q.hip[0])[i]) * K.LEG, 3) for i in (0, 2)], "yaw": round(float(root[n, 2]), 3), "on": {s[1]: v for s, v in on.items()}, "start": posture(Q, 0), "end": posture(Q, n), "low": round(float(J[:, 0, 1].min()), 2), "high": round(float(J[:, 0, 1].max()), 2), "in": round(float(sp[:3].mean()), 2), "out": round(float(sp[-3:].mean()), 2), "src": m["src"], "slide": round(C.slide(Q, {s: v for s, v in on.items()}), 2)}
-    if looped: e["speed"] = round(float(np.hypot(*e["go"])) / (n / 30), 2); e["seam"] = info["seam"]
+    for k in ("place", "live"):
+        if k in m: e[k] = m[k]
+    if looped: e["speed"] = round(float(np.hypot(*e["go"])) / (n / 30), 2); e["seam"] = info.get("seam", 0)
     if "climb" in o: e["rise"] = round(float(Q.hip[n, 1] - Q.hip[0, 1]) * K.LEG, 3)
     if "from" in info: e["from"] = info["from"]
     if bad: e["bad"] = bad
     if limb: e["limb"] = limb
     for k in ("hit", "hit2", "hit3", "hold", "let"):
-        if k in o: e[k] = int(o[k]) - (0 if ual and not rg else a)
+        if k in o: e[k] = int(o[k]) - (0 if whole else a)
     if "hit" in e and limb:                              # when the blow becomes one and when it stops being one
         lb = [limb]; tip = J[:, I[limb]] - J[:, 0]; v = np.linalg.norm(np.gradient(tip, axis=0), axis=1) * 30; h = min(e["hit"], n); top = v[max(0, h - 8):h + 2].max(); i = h
         while i > 0 and v[i - 1] > top * .45: i -= 1
