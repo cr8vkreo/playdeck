@@ -9,8 +9,8 @@ one() {
 	godot --headless --path "$d" --import >/dev/null 2>&1 || true
 	GAME=$1 XDG_DATA_HOME="$d/home" timeout 60 godot --headless --path "$d" -s check_cups.gd > "$d/log" 2>&1
 }
-for g in ${GAMES:-clash hoops recoil scraps redline wheelies}; do while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done; one "$g" & done; wait
-for g in ${GAMES:-clash hoops recoil scraps redline wheelies}; do
+for g in ${GAMES:-clash hoops recoil scraps redline wheelies vigil}; do while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done; one "$g" & done; wait
+for g in ${GAMES:-clash hoops recoil scraps redline wheelies vigil}; do
 	grep -E "WRONG|SCRIPT ERROR" -A2 "$work/$g/log" | head -12
 	if grep -q "CUPS $g GOOD" "$work/$g/log" && ! grep -q "SCRIPT ERROR" "$work/$g/log"; then echo "$g good"; else echo "NOT GOOD: $g"; tail -3 "$work/$g/log"; bad=1; fi
 done

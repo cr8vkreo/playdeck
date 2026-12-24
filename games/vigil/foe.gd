@@ -1,0 +1,390 @@
+extends "res://fighter.gd"
+# Those who stayed. Husks shuffle, the garrison keeps its guard, and the three
+# who still have a name fight with everything the town left them.
+var kind := "husk"
+var k := {}
+var home := Vector3.ZERO
+var home_yaw := 0.0
+var awake := false
+var boss := false
+var poise := 10.0
+var poise_t := 0.0
+var wait := 1.0
+var plan := "come"                   # come, circle, back
+var plan_t := 0.0
+var side := 1.0
+var cool := {}                       # blow -> until it may come again
+var phase := 1
+var guard := false
+var turned_over := false
+var opened := false                  # staggered: open for a deep thrust
+var hidden := 0.0
+var bar := 0.0                       # how long its health shows
+var ghost := 1.0                     # health bar that follows slowly
+var sit := false
+var lost := 0.0
+var turn_after := false
+var said := false
+var dealt := 0
+var close := 9.0                     # notices you from here
+var leap_from := Vector3.ZERO
+var leap_to := Vector3.ZERO
+var stuck := 0.0
+func setup(g: Node, what: String, at: Vector3, y: float, more := {}) -> void:
+	game = g
+	kind = what
+	k = Moves.KIND[what]
+	boss = k.has("under")
+	home = at
+	home_yaw = y
+	sit = more.get("sit", false)
+	close = more.get("near", k.get("sees", 30.0))
+	weight = 3.0 if boss else 1.6 if kind == "knight" else 1.0
+	body(what, k.size)
+	fig.hold("r", k.right)
+	fig.hold("l", k.left)
+	if boss: fig.shine("fill", 1.25)
+	back_home()
+func back_home() -> void:
+	hp_max = k.hp
+	hp = hp_max
+	poise = k.poise
+	position = home
+	yaw = home_yaw
+	awake = false
+	opened = false
+	turned_over = false
+	phase = 1
+	wait = 1.0
+	cool.clear()
+	vel = Vector3.ZERO
+	bar = 0.0
+	ghost = 1.0
+	hidden = 0.0
+	guard = false
+	visible = true
+	to("stand")
+	still()
+	fig.shine("fade", 0.0)
+	fig.shine("heat", 0.0)
+	fig.layer("", false)
+	fig.play("Crouch_Idle_Loop" if sit else k.idle, game.luck.randf() * 2.0, 0.0)
+	fig.step(0.0)
+	show_(0.0)
+func stance() -> Dictionary: return {idle = k.idle, go = k.go, walk = k.walk}
+func you() -> Node3D: return game.you
+func far() -> float:
+	var d: Vector3 = you().position - position
+	d.y = 0.0
+	return maxf(0.0, d.length() - you().wide - wide * 0.4)
+func wake(loud := true) -> void:
+	if awake or not alive(): return
+	awake = true
+	wait = 0.5 if not boss else 0.9
+	if loud: game.sounds.at({husk = "husk_wake", soldier = "sold_wake", knight = "knight_wake"}.get(kind, "boss_" + kind), chest(), -4.0)
+	for f: Node3D in game.folk: if f != self and f.team == 1 and not f.boss and f.position.distance_to(position) < 5.0 and f.alive(): f.awake = true
+func tick(dt: float) -> void:
+	fig.visible = position.distance_squared_to(game.cam.position) < 3000.0
+	if state == "dead":
+		st += dt
+		if st > 0.9 and st < 3.4: fig.shine("fade", clampf((st - 0.9) / 2.0, 0.0, 1.0))
+		if st - dt < 1.2 and st >= 1.2: game.fx.souls(chest() - Vector3(0, 0.8 * size, 0), 26 if not boss else 90)
+		if st >= 3.0 and visible: visible = false
+		if visible: fig.step(dt)
+		return
+	ghost = move_toward(ghost, hp / hp_max, dt * 0.35) if poise_t > -0.6 else ghost
+	bar -= dt
+	st += dt
+	if stop > 0.0:
+		stop -= dt
+		show_(dt)
+		return
+	poise_t -= dt
+	if poise_t < -3.5 and not opened: poise = minf(k.poise, poise + k.poise * 0.35 * dt)
+	for c: String in cool: cool[c] -= dt
+	if not awake:
+		asleep(dt)
+		return
+	match state:
+		"stand": think(dt)
+		"act": swing(dt)
+		"hurt":
+			slide(vel * dt)
+			vel = vel.move_toward(Vector3.ZERO, 14.0 * dt)
+			if st > 0.42: ready_()
+		"open":
+			slide(vel * dt)
+			vel = vel.move_toward(Vector3.ZERO, 12.0 * dt)
+			if st > (2.1 if not boss else 2.6): ready_()
+		"pierced": if st > 1.35: ready_()
+	settle(dt)
+	fig.step(dt)
+	show_(dt)
+func ready_() -> void:
+	opened = false
+	poise = k.poise
+	still()
+	to("stand")
+	wait = game.luck.randf_range(0.3, 0.9)
+func asleep(dt: float) -> void:
+	var d := far()
+	var y: Node3D = you()
+	if y.alive() and not boss and d < close and absf(y.position.y - position.y) < 3.0 and (d < 3.5 or absf(wrapf(turned(y.position - position) - yaw, -PI, PI)) < 1.5):
+		if game.land.ray(chest(), y.chest(), 0.4) > 0.97: wake()
+	if d < 40.0:
+		fig.step(dt)
+		show_(dt)
+func crowds() -> bool: return far() < 0.75 * size
+func think(dt: float) -> void:
+	var y: Node3D = you()
+	var d := far()
+	var to_you := y.position - position
+	to_you.y = 0.0
+	wait -= dt
+	plan_t -= dt
+	if not y.alive():
+		vel = vel.move_toward(Vector3.ZERO, 10.0 * dt)
+		gait(vel, dt)
+		return
+	if not boss:                                       # they give up when you are far from where they stood
+		lost = lost + dt if d > 16.0 or home.distance_to(position) > 26.0 else 0.0
+		if lost > 2.5:
+			go_back(dt)
+			return
+	if turn_after:
+		turn_after = false
+		attack(k.turn)
+		return
+	if wait <= 0.0 and game.may_strike(self) and absf(wrapf(turned(to_you) - yaw, -PI, PI)) < 0.8:
+		var b := pick(d)
+		if b != "":
+			attack(b)
+			return
+	if plan_t <= 0.0:
+		var r: float = game.luck.randf()
+		plan_t = game.luck.randf_range(0.8, 2.0)
+		side = 1.0 if game.luck.randf() < 0.5 else -1.0
+		plan = "come" if r < 0.55 or wait <= 0.0 else "circle" if r < 0.88 else "back"
+	guard = k.has("guard") and d < 5.0 and (wait > 0.15 and game.luck.randf() < 0.995) and plan != "come" or (guard and d < 4.0 and wait > 0.0)
+	var goal := 1.5 * size if wait <= 0.4 else 2.4 * size
+	var want := Vector3.ZERO
+	var f := to_you.normalized()
+	var s := Vector3(-f.z, 0, f.x) * side
+	var fast: bool = d > 5.0 * maxf(1.0, size * 0.8) and not guard
+	if d > goal + 0.4 and (plan == "come" or d > 6.0 or wait <= 0.0): want = f * (k.run if fast else k.walk * 1.35)
+	elif plan == "circle" and d < 7.0: want = s * k.walk * 0.9 + f * (0.4 if d > goal + 1.0 else -0.3)
+	elif plan == "back" and d < 4.0: want = -f * k.walk * 0.9
+	elif d < goal * 0.55: want = -f * k.walk * 0.7
+	for o: Node3D in game.folk:                        # not on top of each other
+		if o == self or not o.alive() or o.team == 0: continue
+		var gap: Vector3 = position - o.position
+		gap.y = 0.0
+		if gap.length() < (wide + o.wide) * 1.9: want += gap.normalized() * 1.4
+	# Round a corner: when the straight way is shut, slip along it.
+	if want.length() > 1.0 and vel.length() < 0.5: stuck += dt
+	else: stuck = maxf(0.0, stuck - dt * 2.0)
+	if stuck > 0.5: want = want.rotated(Vector3.UP, 1.2 * side)
+	if stuck > 1.4:
+		stuck = 0.0
+		side = -side
+	vel = vel.move_toward(want, 12.0 * dt)
+	var before := position
+	slide(vel * dt)
+	if dt > 0.0: vel = vel.limit_length(position.distance_to(before) / dt + 1.0)
+	face(to_you, 5.0 if not boss else 4.2, dt)
+	gait(vel, dt, "Idle_Shield_Loop" if guard else "")
+func go_back(dt: float) -> void:
+	var h := home - position
+	h.y = 0.0
+	if h.length() < 0.5 or lost > 14.0:
+		back_home()
+		return
+	vel = vel.move_toward(h.normalized() * k.walk * 1.6, 8.0 * dt)
+	slide(vel * dt)
+	face(vel, 5.0, dt)
+	gait(vel, dt)
+	if far() < 8.0: lost = 0.0
+func pick(d: float) -> String:
+	var list: Array = k.more if phase == 2 else k.moves
+	var sum := 0.0
+	var could: Array = []
+	for m: Array in list:
+		var b: Dictionary = Moves.FOE[m[0]]
+		if d < b.near * maxf(1.0, size * 0.8) or d > b.far or cool.get(m[0], 0.0) > 0.0: continue
+		var g: float = m[1]
+		could.append([m[0], g])
+		sum += g
+	var r: float = game.luck.randf() * sum
+	for c: Array in could:
+		r -= c[1]
+		if r <= 0.0: return c[0]
+	return ""
+func attack(b: String) -> void:
+	still()
+	guard = false
+	fig.layer("", false)
+	act(b, Moves.FOE[b], 0.16)
+	cool[b] = (2.5 if not boss else 4.0) * (1.0 if b != "mar_back" else 2.0)
+	if move.has("leap"):
+		leap_from = position
+		leap_to = Vector3.INF
+	game.sounds.at({husk = "husk_go", soldier = "sold_go", knight = "knight_go"}.get(kind, "boss_go"), chest(), -9.0, 1.0 / sqrt(size))
+	var h: Array = move.hits
+	for q: Array in h: game.sounds.at("swing_big" if size > 1.05 or kind == "knight" else "swing_small", position, -4.0, 1.0 / size, maxf(0.0, q[0] - 0.05))
+func swing(dt: float) -> void:
+	var first: float = move.hits[0][0] if not move.hits.is_empty() else INF
+	var pace := 1.0 + (0.10 if phase == 2 else 0.0)
+	# It follows you while it winds up, and stops a moment before it cuts.
+	var free_ := true
+	for h: Array in move.hits: if mt > h[0] - 0.14 and mt < h[1]: free_ = false
+	if free_ and mt < Moves.length(move) - 0.5 and hidden <= 0.0: face(you().position - position, move.turn * (1.0 if mt < first else 0.75), dt)
+	var more := follow(dt * pace)
+	if move.has("leap"):
+		var l: Array = move.leap
+		if mt >= l[0] and mt <= l[1]:
+			if leap_to == Vector3.INF:
+				leap_from = position
+				var d: Vector3 = you().position - position
+				d.y = 0.0
+				leap_to = position + d.normalized() * maxf(0.0, d.length() - 1.6 * size)
+			var g: float = (mt - l[0]) / (l[1] - l[0])
+			var p := leap_from.lerp(leap_to, smoothstep(0.0, 1.0, g))
+			p = game.land.push(p, wide, tall())
+			var floor_: float = game.land.ground(p.x, p.z, leap_from.y + 0.5)
+			position = Vector3(p.x, maxf(leap_from.y, floor_) + sin(g * PI) * l[2], p.z)
+			off_ground = true
+		elif off_ground:
+			off_ground = false
+			position.y = game.land.ground(position.x, position.z, position.y + 0.5)
+	if hidden > 0.0:
+		hidden -= dt
+		fig.shine("fade", clampf(minf(1.0, hidden * 4.0 if hidden < 0.25 else 1.0), 0.0, 1.0))
+	var a: float = {great = 1.42, bell = 1.35, tide = 1.32, ember = 1.70, axe = 0.70, rust = 0.82}[k.right]
+	cut(0.25, a, {bell = 0.55, ember = 0.32, tide = 0.26}.get(k.right, 0.16))
+	if boss and heat() > 0.0 and not was.is_empty() and game.luck.randf() < 0.7: game.fx.embers(was[1], 2)
+	if not more:
+		fig.aim = 0.0
+		off_ground = false
+		still()
+		to("stand")
+		wait = game.luck.randf_range(k.rest[0], k.rest[1]) * (0.75 if phase == 2 else 1.0) * game.patience
+		plan_t = 0.0
+		if move_name == "mar_back": wait = 0.05
+func heat() -> float: return 1.0 if kind == "king" and phase == 2 else 0.0
+func touch(f: Node3D, p: Vector3, _n: int) -> void:
+	var r: String = f.struck(self, float(move.dmg) * game.bite, 0.0, p, move)
+	if r == "block": stop = 0.06
+	elif r == "hit":
+		stop = 0.05
+		dealt += 1
+func does(d: Array) -> void:
+	var tip: Vector3 = fig.blade("r", 0.1, 1.2)[1]
+	var low := Vector3(tip.x, position.y, tip.z)
+	match d[1]:
+		"thud": game.thud(low, d[2])
+		"wave": game.wave(self, low, d[2] , d[3], "stone" if kind == "bellward" else "water")
+		"toll":
+			game.wave(self, position, d[2], d[3], "sound")
+			game.sounds.at("toll", chest(), 2.0, 0.92)
+			game.shake(0.35)
+		"fire": game.wave(self, low if move_name == "king_leap" else position, d[2], d[3], "fire")
+		"line": if phase == 2: game.line(self, low, ahead(), d[2])
+		"glow": game.fx.gather(chest() + Vector3(0, 0.7 * size, 0), Color(1.0, 0.7, 0.3) if kind != "maren" else Color(0.4, 0.9, 1.0))
+		"gleam": game.fx.gleam(tip, Color(0.6, 0.95, 1.0))
+		"cut": game.shoot(self, chest() - Vector3(0, 0.35, 0), ahead().rotated(Vector3.UP, d[2]), "water")
+		"ember": game.shoot(self, chest() + Vector3(0, 1.0 * size, 0) + Vector3(cos(yaw), 0, -sin(yaw)) * float(d[2]) * size, Vector3.UP * 0.5 + ahead().rotated(Vector3.UP, float(d[2]) * 0.9), "ember")
+		"vanish":
+			hidden = 1.0
+			game.fx.mist(position, 30)
+			game.sounds.at("vanish", position, -3.0)
+		"appear":
+			var y: Node3D = you()
+			var b: Vector3 = y.position + y.ahead().rotated(Vector3.UP, game.luck.randf_range(2.2, 4.0)) * 3.2
+			b = game.inside_ring(b)
+			b.y = game.land.ground(b.x, b.z, position.y + 0.6)
+			if b.y > -5.0: position = b
+			yaw = turned(y.position - position)
+			hidden = 0.25
+			game.fx.mist(position, 30)
+# A blow from you.
+func struck(by: Node3D, dmg: float, shake: float, p: Vector3, deep := false) -> String:
+	if not alive() or hidden > 0.0 or state == "pierced" and not deep: return "miss"
+	bar = 5.0
+	var from := by.position - position
+	from.y = 0.0
+	var front := absf(wrapf(turned(from) - yaw, -PI, PI)) < 1.2
+	if not awake:
+		wake()
+		dmg *= 1.6
+		game.cups.win("unseen")
+	awake = true
+	if guard and front and state == "stand" and not deep:
+		poise -= shake * 0.75
+		hp -= dmg * 0.12
+		game.blocked(p)
+		vel = -from.normalized() * 2.2
+		fig.play("Shield_OneShot", 0.0, 0.04, 1.4)
+		if poise <= 0.0: break_()
+		elif hp <= 0.0: fall_()
+		return "block"
+	if opened and not deep: dmg *= 1.25
+	hp -= dmg
+	poise_t = 0.5
+	flash = 1.0
+	stop = 0.05 if not deep else 0.12
+	game.cut_(p, (p - by.chest()).normalized(), dmg, deep, kind)
+	if hp <= 0.0:
+		fall_()
+		return "hit"
+	if boss and phase == 1 and hp < hp_max * 0.55:
+		phase = 2
+		turn_after = true
+		fig.shine("heat", heat())
+		game.second(self)
+	if opened: return "hit"
+	poise -= shake
+	if poise <= 0.0: break_()
+	elif not k.get("tough", false) and (state != "act" or shake > 24.0 or kind == "husk"):
+		still()
+		fig.layer("", false)
+		fig.aim = 0.0
+		vel = -from.normalized() * (2.4 + shake * 0.03)
+		to("hurt")
+		fig.play("Hit_Head" if game.luck.randf() < 0.5 else "Hit_Chest", 0.0, 0.04, 0.8)
+		guard = false
+	return "hit"
+# Out of balance: for a while anything goes in.
+func break_() -> void:
+	opened = true
+	poise = k.poise
+	guard = false
+	fig.aim = 0.0
+	if off_ground:
+		off_ground = false
+		position.y = game.land.ground(position.x, position.z, position.y)
+	still()
+	fig.layer("", false)
+	vel = -ahead() * 1.6
+	to("open")
+	fig.play("Idle_Shield_Break", 0.0, 0.06, 0.55 if not boss else 0.42)
+	game.staggered(self)
+func thrown() -> void:                                 # your shield sent it back
+	poise -= 45.0 if boss else 200.0
+	stop = 0.10
+	if poise <= 0.0: break_()
+	elif boss: mt = minf(mt, 99.0)
+func pierced(_by: Node3D) -> void:
+	yaw = turned(_by.position - position)
+	to("pierced")
+	fig.play("Hit_Chest", 0.0, 0.10, 0.22)
+func fall_() -> void:
+	hp = 0.0
+	opened = false
+	fig.aim = 0.0
+	still()
+	fig.layer("", false)
+	to("dead")
+	fig.play("Death01" if boss or game.luck.randf() < 0.6 else "Hit_Knockback", 0.0, 0.08, 1.0 if not boss else 0.75)
+	if off_ground: position.y = game.land.ground(position.x, position.z, position.y)
+	off_ground = false
+	game.slain(self)

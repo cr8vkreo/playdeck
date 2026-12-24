@@ -194,3 +194,27 @@ func wheelies():
 	for t in ["park", "kitchen", "canyon", "lantern"]:
 		none("four_times"); g.track = t; g.solo(); me = g.show_.seen[0]; me.done = g.medal(t, 1); me.laps = [30.0, 30.0, 30.0]; g.finish()
 	has("four_times"); none("gold_time"); none("ghost"); g.track = "park"; g.solo(); me = g.show_.seen[0]; me.done = g.medal("park", 0) - 0.1; me.laps = [28.0, 28.0, 28.0]; g.finish(); has("ghost"); has("gold_time")
+func vigil():
+	var p = g.play; var y = p.you
+	var kill = func (kind): var f = p.foes.filter(func (q): return q.kind == kind)[0]; f.back_home(); f.awake = true; f.struck(y, 99999.0, 0.0, f.position); return f
+	g.start(1); p.slipped(); none("slips"); for i in 99: p.slipped()
+	has("slips"); p.parried(y.position); has("parry"); none("parry50"); for i in 49: p.parried(y.position)
+	has("parry50")
+	kill.call("husk"); none("unseen"); var f = p.foes.filter(func (q): return q.kind == "husk")[1]; f.struck(y, 1.0, 0.0, f.position); has("unseen"); kill.call("soldier"); none("knight"); kill.call("knight"); has("knight")
+	y.light = 90000; none("raised"); p.raise("life"); has("raised"); for i in 13: p.raise("might")
+	none("strong"); p.raise("wind"); has("strong")
+	for i in 4:
+		none("all_lamps"); p.danger = 0.0; y.position = p.lamps[i].at + Vector3(1, 0, 0); p.look_around(0.01); p.use(); g.mode = "game"
+	has("lamp"); has("all_lamps"); p.travel(1); has("travel")
+	for i in p.items: none("found_all"); p.near = {what = "item", item = i}; p.use()
+	has("found_all"); y.position = Vector3(-17, 5, -74.2); p.near = {what = "gate"}; p.use(); none("short"); y.position = Vector3(-20, 5, -74.2); p.use(); has("short")
+	# The three: hit and drinking first, then neither.
+	p.enter("bellward"); p.touched = 3; p.used = ["flask"]; kill.call("bellward"); has("bellward"); for id in ["untouched", "dry", "cruel", "all_arms", "trials"]: none(id)
+	g.fight("bellward"); y.equip("great"); p.touched = 1; kill.call("bellward"); has("dry"); none("untouched")
+	g.fight("maren"); y.equip("spear"); p.ease_ = 2; kill.call("maren"); has("maren"); has("untouched"); has("cruel"); has("all_arms"); none("everyone"); none("trials"); none("dawn")
+	g.fight("king"); kill.call("king"); has("king"); has("everyone"); has("trials"); none("dawn")
+	g.start(1); p.leave_light(y.position, 40); p.look_around(0.01); has("fetched"); none("fell"); y.die("blow"); has("fell"); p.arrive()
+	p.enter("king"); kill.call("king"); has("dawn"); none("one_life"); has("fast"); g.start(1); p.enter("king"); kill.call("king"); has("one_life")
+	for i in 19: y.done = {prey = p.foes[0]}; p.foes[0].back_home(); y.does([0, "pierce"])
+	has("riposte"); none("riposte20"); p.foes[0].back_home(); y.done = {prey = p.foes[0]}; y.does([0, "pierce"]); has("riposte20")
+	none("downs200"); p.cups.sums["downs"] = 199; kill.call("husk"); has("downs200")
