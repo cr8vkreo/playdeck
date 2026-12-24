@@ -6,6 +6,7 @@ const Look = preload("look.gd")
 const SIZE := Vector2(360, 500)
 const TOLD := {
 	"clash": ["BETA", ["Eight original fighters, each with their own tricks", "Two stages: a flat one, and one with three ledges", "Dash, wavedash, tech and edge play, no L-cancel to learn", "Up to four, by hand or against the computer", "Training with frames, boxes and what every hit did"]],
+	"recoil": ["BETA", ["Five weapons, each with its own kick", "Reloads you can watch hand by hand", "Run, slide and climb over walls", "A course of rooms against the clock", "Hold your breath in the scope"]],
 	"hoops": ["BETA", ["17 dribble moves on the right stick", "Let go at the top: a green never misses", "One on one, two on two, three on three", "Fill your bar and turn the lights out", "Camera behind the ball, set your way"]],
 	"ringside": ["AFTER DARK", ["Twenty-two fighters, each with an edge of their own", "Boxing and bare knuckle, nine arenas", "The right stick is your hands: flick, hook, uppercut", "Quick play, lobbies and friends online", "Make your own fighter"]],
 	"ringside_i": ["CITY GLOVES", ["Read the punch, catch it, answer it", "Climb the circuit to the city title", "Parry high, low and from both sides", "One against one, here or online"]]}

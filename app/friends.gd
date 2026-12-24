@@ -8,6 +8,7 @@ extends Node
 const Keep = preload("keep.gd")
 signal changed
 signal message_in(id, text)
+signal other(id, note)        # what feedback.gd listens for
 signal party_note(id, note)   # an invite to a party, or the answer to one
 const Picture = preload("picture.gd")
 const Profile = preload("profile.gd")
@@ -300,8 +301,9 @@ func playing_now() -> String:
 		return host.vault.installed[host.selected].title
 	return ""
 
+var extra: Callable = func (): return {}    # goes along with every sign of life
 func ping(id: String, hello := false):
-	tell(id, {type = "ping", game = playing_now(), party = party_size.call(), hello = hello})
+	tell(id, {type = "ping", game = playing_now(), party = party_size.call(), hello = hello}.merged(extra.call()))
 
 # ---- Adding people ---------------------------------------------------------
 
@@ -477,6 +479,7 @@ func heard(id: String, p: Dictionary, now: int):
 	if fresh: seen[id] = {time = now, game = "", party = 0}
 	seen[id].time = now
 	if kind.begins_with("party"): party_note.emit(id, p)
+	if kind == "ping" or kind.begins_with("note"): other.emit(id, p)
 	match kind:
 		"ping":
 			var game := clean(p.get("game"), 24)

@@ -95,6 +95,9 @@ static func paint(on: CanvasItem, symbol: String, where: Rect2, ink: Color):
 		"add":
 			line(on, [Vector2(12, 4), Vector2(12, 20)], ink, 2.4)
 			line(on, [Vector2(4, 12), Vector2(20, 12)], ink, 2.4)
+		"flag":
+			line(on, [Vector2(6, 3), Vector2(6, 22)], ink, 2.4)
+			on.draw_colored_polygon(PackedVector2Array([Vector2(7, 4), Vector2(20, 4), Vector2(16, 9), Vector2(20, 14), Vector2(7, 14)]), ink)
 		"back": line(on, [Vector2(15, 4), Vector2(7, 12), Vector2(15, 20)], ink, 2.4)
 		"next": line(on, [Vector2(9, 5), Vector2(16, 12), Vector2(9, 19)], ink, 2.2)
 	on.draw_set_transform(Vector2.ZERO)

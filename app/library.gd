@@ -20,10 +20,10 @@ var MUTED: Color:
 	get: return Look.muted
 var LINE: Color:
 	get: return Look.line
-const FILMS = {"ringside_i": preload("play_one.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
-const ART = {"ringside_i": preload("cover_one.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
-const TINTS = {"ringside_i": Color("ff9d2e"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
-const SUBS = {"ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
+const FILMS = {"recoil": preload("play_recoil.ogv"), "ringside_i": preload("play_one.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
+const ART = {"recoil": preload("cover_recoil.jpg"), "ringside_i": preload("cover_one.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
+const TINTS = {"recoil": Color("ffc21a"), "ringside_i": Color("ff9d2e"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
+const SUBS = {"recoil": "Five weapons, one clock", "ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
@@ -54,6 +54,8 @@ const Backup = preload("backup.gd")
 var safe_word := ""          # what the backup page has to say
 var restore_from := ""       # a backup that was picked and waits for a yes
 var strip = preload("strip.gd").new()
+var feedback = preload("feedback.gd").new()
+var tell_edit: TextEdit
 var plan := ""               # the game to start once somebody has joined
 var lineup := []             # who plays it: peer ids, the host's choice
 var lobby_game := ""         # the game shown on the party page
@@ -210,6 +212,12 @@ func _ready():
 	add_child(friends)
 	friends.message_in.connect(message_in)
 	friends.setup(wifi.config)
+	add_child(feedback)
+	feedback.setup(wifi.config, friends)
+	feedback.changed.connect(on_change)
+	feedback.came.connect(func (who, about, text):
+		chat.toast(who + "   ·   " + about, text)
+		sound(tap))
 	nick_draft = friends.nickname
 	friends.changed.connect(friend_change)
 	add_child(party)
@@ -459,7 +467,7 @@ func friend_change():
 
 func typing() -> bool:
 	var owner_now = get_viewport().gui_get_focus_owner()
-	return owner_now is LineEdit
+	return owner_now is LineEdit or owner_now is TextEdit
 
 func on_change():
 	if playing: return
@@ -779,6 +787,8 @@ func refresh():
 		pin = null
 	if is_instance_valid(alias_edit): nick_draft = alias_edit.text
 	if is_instance_valid(code_edit): code_draft = code_edit.text
+	if is_instance_valid(tell_edit): feedback.draft.text = tell_edit.text
+	tell_edit = null
 	code_edit = null
 	alias_edit = null
 	door_edit = null
@@ -818,6 +828,7 @@ func refresh():
 		12: account_page()
 		13: store.page()
 		14: profile.page()
+		15: feedback_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -828,6 +839,7 @@ func change(id):
 	if tab == 11 and id != 11: persona_done()
 	if tab == 14 and id != 14: profile.finish()
 	if tab == 12 and id != 12: account.left()
+	if tab == 15 and id != 15: feedback.word = ""
 	if id == 13 and tab != 13: store.open = ""
 	tab = id
 	note = ""
@@ -921,6 +933,7 @@ func library():
 func settings_buttons():
 	var list = [["look", "Personalize"]]
 	if account.exists(): list.append(["account", "Account" + (": " + account.name_ if account.inside() and account.name_ != "" else "")])
+	list.append(["feedback", "Feedback and ideas" + (": %d new" % feedback.waiting() if feedback.collects and feedback.waiting() else "")])
 	list += [["safe", "Backup and PIN"], ["developer", "Developer"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
 	if relay.exists(): list.append(["hide", "Hide my IP address: " + ("On" if relay.wanted() else "Off")])
 	if desktop():
@@ -936,6 +949,7 @@ func home_options(cat_key, item_key):
 	if party_games().has(item_key): list.append(["together", "Play with party" if party.live() else "Play with friends"])
 	list.append(["controls", "Controls"])
 	list.append(["favorite", "Remove from favorites" if item_key in favorites else "Add to favorites"])
+	list.append(["feedback", "Report or suggest"])
 	list.append(["updates", "Updates and version"])
 	return list
 
@@ -962,6 +976,7 @@ func home_option(cat_key, item_key, option):
 		"controls": show_info()
 		"favorite": favorite()
 		"updates": change(1)
+		"feedback": open_feedback(base_of(item_key) if cat_key == "games" else "")
 		"check": releases.check()
 		"restart": use_update()
 		"graphics":
@@ -999,7 +1014,7 @@ func columns() -> Array:
 		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
 	games.append({title = "CR8V Store", sub = "%d new" % store.unseen() if store.unseen() else "Every game, and the betas", act = change.bind(13)})
 	var settings = []
-	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", account = account.line(), safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
+	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", feedback = "A problem, an idea, what you think", account = account.line(), safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
 	settings[0].pic = friends.pic
 	settings.push_front({title = "Trophies", sub = "Yours and your friends’", act = open_trophies})
@@ -1750,6 +1765,9 @@ func strip_items() -> Array:
 	out.append({icon = "chat", name = "Write", word = "party chat" if party.live() else "messages", act = func ():
 		strip.close()
 		open_messages()})
+	out.append({icon = "flag", name = "Report or suggest", word = "about this game", act = func ():
+		strip.close()
+		open_chat("about:" + base_of(selected))})
 	out.append({icon = "add", name = "Add a friend", word = "with their friend code", act = open_adder})
 	out.append({icon = "friends", name = "Friends and party", word = "invite, join, host", act = open_guide})
 	return out
@@ -1992,6 +2010,157 @@ func put_away(id):
 		Keep.save(wifi.config)
 	releases.offers.erase(id)
 	if selected == id and not shown_games().is_empty(): selected = shown_games()[0]
+
+# ---- What players want to say ----------------------------------------------
+
+func open_feedback(about = ""):
+	if about != "": feedback.draft.about = about
+	feedback.sheet = "write"
+	change(15)
+
+func about_id(base) -> String:
+	for id in [base, base + "__next"]: if vault.installed.has(id): return id
+	return ""
+
+func about_title(base) -> String:
+	if base == feedback.STATION: return "CR8V Station"
+	var id = about_id(base)
+	return str(vault.installed[id].title) if id != "" else base.capitalize()
+
+func about_version(base) -> String:
+	var id = about_id(base)
+	return str(vault.installed[id].version) if id != "" else str(releases.installed)
+
+func feedback_page():
+	heading(45, 94, 700, 65, "FEEDBACK", 42)
+	var line = feedback.word if feedback.word != "" else "What broke, what you want, or what you think. It goes to the people who make it."
+	label(46, 158, 720, 42, line, 18, MINT if feedback.word != "" else MUTED)
+	var sheets = [["write", "Write"], ["mine", "Sent"]] + ([["box", "Box" + ("   %d" % feedback.waiting() if feedback.waiting() else "")]] if feedback.collects else [])
+	for i in sheets.size():
+		var b = button(1235 - (sheets.size() - i) * 152 + 8, 150, 144, 48, sheets[i][1], func ():
+			feedback.sheet = sheets[i][0]
+			feedback.page = 0
+			feedback.word = ""
+			refresh(), feedback.sheet == sheets[i][0])
+		b.add_theme_font_size_override("font_size", 17)
+	match feedback.sheet:
+		"mine": feedback_list(feedback.mine.duplicate(), false)
+		"box": feedback_list(feedback.shown_box(), true)
+		_: feedback_form()
+
+func feedback_form():
+	var draft = feedback.draft
+	var abouts = [feedback.STATION]
+	for id in shown_games(): if not base_of(id) in abouts: abouts.append(base_of(id))
+	if not draft.about in abouts: draft.about = feedback.STATION
+	panel(45, 216, 560, 542, PANEL, 14)
+	badge(74, 234, "WHAT IS IT ABOUT?")
+	var pages = ceili(abouts.size() / 8.0)
+	feedback.page = clampi(feedback.page, 0, pages - 1)
+	for i in mini(8, abouts.size() - feedback.page * 8):
+		var a = abouts[feedback.page * 8 + i]
+		var x = 74 + (i % 4) * 128
+		var y = 266 + int(i / 4) * 216
+		var on = a == draft.about
+		if on: panel(x - 5, y - 5, 126, 204, Color.WHITE, 14)
+		panel(x, y, 116, 146, Look.deep, 10)
+		if a == feedback.STATION: image_at(emblem.get_texture(), x + 6, y + 36, 104, 74)
+		else: art(ART.get(a, ICON), x, y, 116, 146, 10.0)
+		var w = label(x, y + 148, 116, 46, about_title(a), 14, Look.ink if on else TEXT, true, true)
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		link(x, y, 116, 194, func ():
+			draft.about = a
+			refresh())
+	if pages > 1: button(486, 226, 96, 34, "%d of %d" % [feedback.page + 1, pages], func ():
+		feedback.page = (feedback.page + 1) % pages
+		refresh())
+	panel(625, 216, 610, 542, PANEL, 14)
+	badge(654, 234, "WHAT IS IT?")
+	var i = 0
+	for k in feedback.KINDS:
+		var b = button(654 + i * 186, 264, 178, 50, feedback.KINDS[k][0], func ():
+			draft.kind = k
+			refresh(), draft.kind == k)
+		if draft.kind == k: focus_target = b
+		b.add_theme_font_size_override("font_size", 16)
+		i += 1
+	tell_edit = TextEdit.new()
+	tell_edit.position = Vector2(654, 330)
+	tell_edit.size = Vector2(552, 270)
+	tell_edit.placeholder_text = feedback.KINDS[draft.kind][1]
+	tell_edit.text = draft.text
+	tell_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	tell_edit.set_meta("most", feedback.LONGEST)
+	tell_edit.add_theme_font_size_override("font_size", 20)
+	var paper = box(Color(0, 0, 0, 0.35), 14, LINE, 2)
+	paper.set_content_margin_all(16)
+	tell_edit.add_theme_stylebox_override("normal", paper)
+	tell_edit.add_theme_stylebox_override("focus", box(Color.TRANSPARENT, 14, Color.WHITE, 3))
+	tell_edit.add_theme_color_override("font_color", TEXT)
+	tell_edit.add_theme_color_override("font_placeholder_color", Color("7f9fce"))
+	tell_edit.add_theme_color_override("caret_color", MINT)
+	ui.add_child(tell_edit)
+	label(654, 612, 552, 50, "Goes along: %s v%s, launcher %s, %s. Nothing else." % [about_title(draft.about), about_version(draft.about), releases.installed, OS.get_name()], 14, MUTED, false, true)
+	var who = feedback.makers()
+	var to = "Goes to " + ", ".join(who.map(func (f): return friends.peers[f].name)) if not who.is_empty() else ("Goes into your own box" if feedback.collects else "Waits here until a friend who makes the games is on your list")
+	label(654, 654, 552, 26, to, 15, MINT if not who.is_empty() or feedback.collects else MUTED)
+	button(654, 690, 240, 52, "Send", send_feedback, true)
+	button(910, 690, 296, 48, "I make games: " + ("on" if feedback.collects else "off"), func ():
+		feedback.collect(not feedback.collects)
+		feedback.word = "Friends’ feedback now comes to you, under Box." if feedback.collects else "Your box is closed. What is in it stays."
+		refresh())
+
+func send_feedback():
+	var draft = feedback.draft
+	draft.text = tell_edit.text
+	if not feedback.write(draft.about, about_title(draft.about), about_version(draft.about), str(releases.installed), draft.kind, draft.text):
+		feedback.word = "Write a few words first."
+		return refresh()
+	draft.text = ""
+	tell_edit.text = ""
+	feedback.word = "Thank you. " + feedback.state(feedback.mine[-1]) + "."
+	sound(tap)
+	refresh()
+
+func feedback_list(list, received):
+	panel(45, 216, 1190, 542, PANEL, 14)
+	if not received: list.reverse()
+	if list.is_empty(): label(74, 250, 900, 60, "Nothing here yet.", 20, MUTED)
+	var pages = maxi(1, ceili(list.size() / 5.0))
+	feedback.page = clampi(feedback.page, 0, pages - 1)
+	for i in mini(5, list.size() - feedback.page * 5):
+		var q = list[feedback.page * 5 + i]
+		var y = 228 + i * 90
+		var done = received and q.done
+		panel(57, y, 1166, 82, Color(0, 0, 0, 0.16 if done else 0.28), 12)
+		panel(57, y, 7, 82, feedback.TINT[q.kind], 3)
+		var tone = MUTED if done else TEXT
+		label(80, y + 8, 200, 24, feedback.SHORT[q.kind], 13, feedback.TINT[q.kind], true)
+		label(80, y + 32, 220, 24, q.title, 16, tone, true)
+		label(80, y + 54, 230, 22, "%s   ·   v%s" % [q.who, q.ver] if received else "v" + q.ver, 13, MUTED)
+		var t = label(316, y + 6, 740 if received else 880, 70 if received else 48, q.text, 16, tone, false, true)
+		t.clip_text = true
+		t.max_lines_visible = 3 if received else 2
+		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if received: button(1076, y + 16, 132, 50, "Open again" if q.done else "Done", func ():
+			q.done = not q.done
+			feedback.save()
+			refresh())
+		else: label(316, y + 54, 880, 22, feedback.state(q), 13, MUTED)
+	if received and not list.is_empty():
+		var tops = [""]
+		for q in feedback.box: if not q.about in tops: tops.append(q.about)
+		button(74, 690, 330, 52, "Copy what is open", func ():
+			DisplayServer.clipboard_set(feedback.as_text())
+			feedback.word = "Copied. Paste it wherever you work on the game."
+			refresh(), true)
+		if tops.size() > 2: button(420, 690, 330, 48, "Showing: " + ("everything" if feedback.filter == "" else about_title(feedback.filter)), func ():
+			feedback.filter = tops[(tops.find(feedback.filter) + 1) % tops.size()]
+			feedback.page = 0
+			refresh())
+	if pages > 1: button(1000, 690, 206, 48, "Page %d of %d" % [feedback.page + 1, pages], func ():
+		feedback.page = (feedback.page + 1) % pages
+		refresh())
 
 func studio_page():
 	heading(45, 94, 900, 65, "DEVELOPER", 42)
@@ -2636,6 +2805,7 @@ func open_chat(id = ""):
 	var ids = friends.peers.keys()
 	ids.sort_custom(func (a, b): return friends.unread.get(a, 0) * 10 + int(friends.seen.has(a)) > friends.unread.get(b, 0) * 10 + int(friends.seen.has(b)))
 	for f in ids: from.append({key = f, name = friends.peers[f].name, note = "Online" if friends.seen.has(f) else "Offline. They get it when you’re both online."})
+	if id.begins_with("about:"): from.push_front({key = id, name = "About " + about_title(id.substr(6)), note = "Goes to the people who make it."})
 	# Without a name: the party, then a friend.
 	if id == "" and not from.is_empty(): id = from[0].key
 	chat.show_panel(from, id)
@@ -2665,10 +2835,15 @@ func chat_closed():
 
 func chat_lines(key):
 	if key == "party": return party.lines
+	if key.begins_with("about:"): return feedback.lines(key.substr(6))
 	return friends.chats.get(key, [])
 
 func chat_sent(key, text):
 	if key == "party": return party.say(text)
+	if key.begins_with("about:"):
+		var about = key.substr(6)
+		feedback.write(about, about_title(about), about_version(about), str(releases.installed), chat.kind, text)
+		return
 	friends.say(key, text)
 
 func message_in(id, text):

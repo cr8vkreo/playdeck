@@ -5,7 +5,7 @@ signal closed
 const Look = preload("look.gd")
 const PAGES := ["1234567890qwertyuiopasdfghjkl@zxcvbnm._-", "1234567890QWERTYUIOPASDFGHJKL@ZXCVBNM._-", "!?#$%&*+=/\\|()[]{}<>;:'\",~^`€£§°´¨¤¿¡±_-"]
 const LAST := ["Shift", "?!#", "Space", "Delete", "Done"]
-var edit: LineEdit
+var edit: Control             # a LineEdit, or a TextEdit with its longest length as meta "most"
 var page := 0
 var at := 10
 var hits := []
@@ -18,7 +18,7 @@ func _ready():
 	bold.variation_embolden = 0.8
 	hide()
 
-func open(field: LineEdit):
+func open(field: Control):
 	edit = field
 	page = 0
 	at = 10
@@ -31,13 +31,18 @@ func close(finished := false):
 	var field := edit
 	edit = null
 	closed.emit()
-	if finished and is_instance_valid(field): field.text_submitted.emit(field.text)
+	if finished and is_instance_valid(field) and field is LineEdit: field.text_submitted.emit(field.text)
 
 func put(text: String):
-	if edit.max_length == 0 or edit.text.length() + text.length() <= edit.max_length:
-		edit.text += text
-		edit.caret_column = edit.text.length()
-		edit.text_changed.emit(edit.text)
+	var most: int = edit.max_length if edit is LineEdit else edit.get_meta("most", 0)
+	if most == 0 or edit.text.length() + text.length() <= most: becomes(edit.text + text)
+
+func becomes(text: String):
+	edit.text = text
+	if edit is LineEdit:
+		edit.caret_column = text.length()
+		edit.text_changed.emit(text)
+	else: edit.text_changed.emit()
 
 func press(i: int):
 	if not is_instance_valid(edit): return close()
@@ -50,10 +55,7 @@ func press(i: int):
 			"Shift": page = 0 if page == 1 else 1
 			"?!#": page = 0 if page == 2 else 2
 			"Space": put(" ")
-			"Delete":
-				edit.text = edit.text.left(-1)
-				edit.caret_column = edit.text.length()
-				edit.text_changed.emit(edit.text)
+			"Delete": becomes(edit.text.left(-1))
 			"Done": return close(true)
 	queue_redraw()
 
@@ -120,7 +122,8 @@ func _draw():
 	var y := size.y - 470.0
 	draw_style_box(round_box(Color(Look.dark.lightened(0.05), 0.98), 26), Rect2(x - 30, y - 24, 960, 474))
 	draw_style_box(round_box(Color(0, 0, 0, 0.4), 12), Rect2(x, y, 900, 58))
-	var shown := "•".repeat(edit.text.length()) if edit.secret else edit.text
+	var shown: String = "•".repeat(edit.text.length()) if edit is LineEdit and edit.secret else edit.text
+	while shown.length() > 1 and bold.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x > 850: shown = shown.right(-1)
 	draw_string(bold, Vector2(x + 20, y + 38), shown if shown != "" else edit.placeholder_text, HORIZONTAL_ALIGNMENT_LEFT, 860, 25, Color.WHITE if shown != "" else Look.muted)
 	for i in 45:
 		var r := Rect2(x + (i % 10) * 90, y + 74 + int(i / 10) * 66, 84, 60) if i < 40 else Rect2(x + (i - 40) * 180, y + 338, 174, 60)

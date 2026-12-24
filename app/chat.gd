@@ -7,6 +7,7 @@ signal opened
 signal closed
 
 const Look = preload("look.gd")
+const Feedback = preload("feedback.gd")
 const QUICK := ["Good fight!", "Rematch?", "Ready when you are", "One sec", "Nice shot", "GG"]
 const WIDTH := 430.0
 var sources := []            # [{key, name, note}] to page through
@@ -21,6 +22,8 @@ var scroll := ScrollContainer.new()
 var list := VBoxContainer.new()
 var entry := LineEdit.new()
 var quick := GridContainer.new()
+var kinds := HBoxContainer.new()   # instead of the quick ones when it is about a game
+var kind := "broken"
 var send_button: Button
 var bold := FontVariation.new()
 
@@ -63,6 +66,12 @@ func _ready():
 		var b := make(line, send.bind(line), 0)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		quick.add_child(b)
+	column.add_child(kinds)
+	for k in Feedback.SHORT:
+		var b := make(Feedback.SHORT[k].capitalize(), pick.bind(k), 0)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.set_meta("kind", k)
+		kinds.add_child(b)
 	var row := HBoxContainer.new()
 	column.add_child(row)
 	entry.placeholder_text = "Message"
@@ -130,7 +139,18 @@ func flip(delta: int):
 	update()
 	opened.emit()
 
+func about() -> bool: return current().begins_with("about:")
+
+func pick(k: String):
+	kind = k
+	update()
+
 func update():
+	quick.visible = not about()
+	kinds.visible = about()
+	entry.max_length = Feedback.LONGEST if about() else 200
+	entry.placeholder_text = Feedback.KINDS[kind][1] if about() else "Message"
+	for b in kinds.get_children(): b.modulate = Color.WHITE if b.get_meta("kind") == kind else Color(1, 1, 1, 0.45)
 	if not showing: return
 	var none := sources.is_empty()
 	title.text = "MESSAGES" if none else sources[at].name.to_upper()
@@ -141,7 +161,7 @@ func update():
 	if none: return
 	for m in lines.call(current()):
 		var l := Label.new()
-		l.text = (m.who + ":  " if m.has("who") and not m.me else "") + m.text + ("" if m.ok else "\n(sends when they’re online)")
+		l.text = (m.who + ":  " if m.has("who") and not m.me else "") + m.text + (m.get("state", "") if m.has("state") else "" if m.ok else "\n(sends when they’re online)")
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = WIDTH - 130
 		l.size_flags_horizontal = SIZE_SHRINK_END if m.me else SIZE_SHRINK_BEGIN
