@@ -44,6 +44,7 @@ func set_up(track: String, who: Array, how: Dictionary) -> void:
 		c.who = w.who
 		c.kart = w.kart
 		c.seat = w.get("seat", -1)
+		c.helped = c.seat >= 0 and how.get("help", false)
 		c.name = NAMES[w.who]
 		c.fast = PACE[how.get("pace", 1)] * (a[0] + b[0])
 		c.keen = a[1] + b[1]
@@ -112,7 +113,7 @@ func band(c: RefCounted) -> void:
 	if base == 0.0:
 		base = c.fast * SHARP[level][1] * (1.0 - 0.006 * (c.place - 1))
 		c.set_meta("base", base)
-	c.fast = base * (1.0 + (clampf((best - c.gone) / 130.0, -0.055, 0.05) if best > -1e8 else 0.0))
+	c.fast = base * (1.0 + (clampf((best - c.gone) / 130.0, -[0.16, 0.10, 0.05][level], 0.05) if best > -1e8 else 0.0))
 func rounds(c: RefCounted) -> void:
 	var now := int(floorf(c.gone / road.len))
 	if now > c.lap:

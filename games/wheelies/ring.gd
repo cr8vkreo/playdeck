@@ -16,7 +16,7 @@ const SAVE := "user://wheelies.cfg"
 const GHOSTS := "user://wheelies_ghosts.cfg"
 const MEDALS := {park = [84.0, 90.0, 99.0], kitchen = [93.0, 100.0, 110.0], canyon = [98.0, 105.0, 116.0], lantern = [118.0, 127.0, 140.0]}
 var launcher := {}               # filled by CR8V Station: {home = Callable, ...}
-var set_ := {sound = 90, music = 60, rumble = true, low = false, auto = false, beside = false, pace = 1}
+var set_ := {sound = 90, music = 60, rumble = true, low = false, auto = false, help = true, beside = false, pace = 1}
 var mode := "menu"               # menu, race, over, podium, pause
 var job := "demo"                # demo, stand, cup, race, trial
 var track := "park"
@@ -135,6 +135,7 @@ func apply() -> void:
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0)
 	var v := get_viewport()
 	show_.low = set_.low
+	if show_.race: for c: RefCounted in show_.race.racers: c.helped = c.seat >= 0 and set_.help and mode != "menu"
 	show_.beside = set_.beside
 	show_.smooth = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
 	show_.scale_ = minf(scale_before, 0.7) if set_.low else scale_before
@@ -258,7 +259,7 @@ func start_race() -> void:
 func start_trial() -> void: through(solo)
 func solo() -> void:
 	job = "trial"
-	open_race([{who = seats[0].look.kind, kart = seats[0].kart, seat = 0, look = seats[0].look}], {pace = 1, level = 1, items = false}, 1)
+	open_race([{who = seats[0].look.kind, kart = seats[0].kart, seat = 0, look = seats[0].look}], {pace = 1, level = 1, items = false, help = set_.help}, 1)
 	show_.race.racers[0].item = "fizz3"
 	show_.race.racers[0].left = 3
 	target = best.get(track, {}).get("time", 0.0)
@@ -267,7 +268,7 @@ func begin(id: String) -> void:
 	track = id
 	# After the first race whoever leads the cup starts in front.
 	if leg > 0: field.sort_custom(func (a: Dictionary, b: Dictionary) -> bool: return points[mark(a)] > points[mark(b)])
-	open_race(field, {pace = set_.pace, level = set_.pace}, seats.size())
+	open_race(field, {pace = set_.pace, level = set_.pace, help = set_.help}, seats.size())
 func open_race(who: Array, how: Dictionary, watch: int) -> void:
 	clear_stand()
 	hud.clear()

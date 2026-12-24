@@ -3,7 +3,7 @@ extends Node3D
 const Make := preload("make.gd")
 const KINDS := [["pom", "Pom", "A ball of wool that never sits still"], ["spool", "Spool", "Always at the end of a thread"], ["tuck", "Tuck", "A cushion with a plan"], ["fold", "Fold", "Paper, but tough"], ["rivet", "Rivet", "Tin all the way through. Wind before use"], ["patch", "Patch", "Mended so often that nothing is scary"], ["dot", "Dot", "Counts every spot before a race"], ["hoppo", "Hoppo", "Full of beans. Really"]]
 # What each of them likes to wear.
-const OWN := [0, 1, 2, 8, 7, 0, 6, 3]
+const OWN := [0, 1, 2, 8, 7, 4, 6, 3]
 const TONES := ["ff7a2b", "3fa7f0", "ff5d8f", "58c04c", "ffc53d", "7a5cff", "e5484d", "35c2a5", "f3ede0", "3a3d4d"]
 const HATS := [["none", "Nothing"], ["party", "Party hat"], ["crown", "Crown"], ["cap", "Cap"], ["beanie", "Beanie"], ["flower", "Flower"], ["thimble", "Thimble"], ["phones", "Headphones"], ["bow", "Bow"], ["top", "Top hat"], ["leaf", "Sprout"], ["horns", "Horns"]]
 var look := {kind = 0, tone = 0, hat = 0}

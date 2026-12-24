@@ -54,6 +54,7 @@ var asked := {}
 var lean := 0.0
 var early := -1.0              # when the gas went down before the start
 var burnt := 0.0
+var helped := false            # somebody who is still learning: the kart keeps itself on the road
 
 func tier() -> int:
 	for i in [2, 1, 0]: if charge >= TIERS[i]: return i + 1
@@ -129,6 +130,12 @@ func step(dt: float, w: Dictionary) -> void:
 		charge += dt * (0.72 + 0.62 * maxf(0.0, steer * drift)) * (0.0 if air else 1.0)
 	if air: rate *= 0.45
 	yaw += rate * dt
+	if helped and not out and v > 4.0:
+		# Close to the edge and pointing over it: the nose comes round, more so where there is nothing to land on.
+		var edge: float = road.num(road.half, s)
+		var near := clampf((absf(d) - edge * 0.55) / (edge * 0.45), 0.0, 1.0)
+		var turned := wrapf(yaw - road.heading(s + v * 0.12), -PI, PI)
+		if near > 0.0 and turned * signf(d) > 0.0: yaw -= turned * near * (6.5 if road.open(s) else 3.0) * dt
 	lean = lerpf(lean, drift * 0.42 + steer * 0.10 * grip if drift != 0 else steer * 0.12 * grip, 1.0 - exp(-10.0 * dt))
 	# Hop, drift, trick.
 	if w.hopped and not out and burnt <= 0.0:
@@ -173,6 +180,12 @@ func step(dt: float, w: Dictionary) -> void:
 				drift = 0
 				charge = 0.0
 		elif cos(rel) <= 0.0: v *= 0.96
+	elif helped and road.open(s):
+		var rim: float = road.num(road.half, s) - 0.55
+		if absf(d) > rim:
+			p -= road.vec(road.R, s) * signf(d) * (absf(d) - rim)
+			d = signf(d) * rim
+			v *= 1.0 - 0.25 * dt
 	# Up and down.
 	var low: float = road.ground(s, d)
 	if air:

@@ -63,7 +63,7 @@ func fill() -> void:
 			for i in Doll.HATS.size(): rows.append({key = "hat", name = Doll.HATS[i][1], n = i, icon = "hat%d" % i})
 			rows.append(r("done", "DONE"))
 		"keys": for q: Array in KEYS: rows.append({key = "", name = q[2], value = q[0] + ("    ·    " + q[1] if q[1] != "" else "")})
-		"options": rows = [t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("auto", "GAS BY ITSELF", onoff(s.auto), "You only steer, drift and throw"), t("beside", "TWO PLAYERS", "SIDE BY SIDE" if s.beside else "ABOVE EACH OTHER", "How two people share the screen"), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, simple shadows")]
+		"options": rows = [t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("help", "STEERING HELP", onoff(s.help), "Keeps you on the road. Off for those who trust themselves"), t("auto", "GAS BY ITSELF", onoff(s.auto), "You only steer, drift and throw"), t("beside", "TWO PLAYERS", "SIDE BY SIDE" if s.beside else "ABOVE EACH OTHER", "How two people share the screen"), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, simple shadows")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
 		"pause": rows = [r("resume", "GO ON"), r("again", "START THE RACE AGAIN"), r("keys", "CONTROLS"), r("options", "OPTIONS"), r("quit", "TO THE MENU")]
 		"over":
