@@ -1,0 +1,10 @@
+{
+  "id": "recoil",
+  "version": "0.1.0",
+  "build": 1,
+  "title": "CR8V Recoil",
+  "genre": "FIRST-PERSON SHOOTER",
+  "players": "1 PLAYER",
+  "notes": "First playable. A shooting range with targets from ten to a hundred metres, and a course of rooms and corners against the clock. Five weapons, each with its own weight, kick and full reload: assault rifle, submachine gun, pump shotgun, bolt-action rifle and sidearm. Run, slide, climb over walls, aim down the sights and hold your breath in the scope.",
+  "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes a weapon off the wall, Y switches, A jumps or climbs, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 hits, D-pad up looks the weapon over. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V hits, T looks it over. Esc pauses."
+}

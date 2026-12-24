@@ -1,0 +1,9 @@
+CR8V Recoil
+
+Weapons, targets, yard and textures were made for this game with tools/recoil.
+The weapons are made up. No maker's names, marks or models are used.
+
+Hands and arms were shaped from the MakeHuman base mesh and its skin
+textures, which their makers gave to the public domain (CC0).
+
+Lettering: Barlow, see fonts/LICENSE.txt. Sounds and music: sfx/LICENSE-SOUNDS.txt.

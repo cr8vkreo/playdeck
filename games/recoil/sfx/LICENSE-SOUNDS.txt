@@ -1,0 +1,10 @@
+All sounds and music here come from opengameart.org, where their makers gave
+them to the public domain (CC0 1.0). They were cut, layered and mastered for
+this game with tools/recoil/sounds.py.
+
+Shots: The Free Firearm Sound Library.
+Magazines, bolts, shells and slides: the gun reload, assault rifle reload,
+shotgun cocking, clip loading and single bullet recordings, and the
+equipment clicks by Jahalo.
+Menu music: a lofi hip hop loop by omfgdude.
+Steps, cloth, hits and signals were made with the same tool.
