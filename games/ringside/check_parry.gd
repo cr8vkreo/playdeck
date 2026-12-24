@@ -55,42 +55,8 @@ func run():
 			var move:=[Vector3.BACK,-1,F.LEAN] if t>=timing else REST
 			ring.simulate(move,[Vector3.ZERO,1 if t==0 else -1,0])
 		check((ring.a.opening>0)==(timing==3),"only a timed slip earns a counter")
-	if not E.FIRST:
-		reactive()
-		print("Reactive failures: ",failures)
-		quit(1 if failures else 0)
-		return
-	# Stick mapping: R1 + up is the high guard, never a jab.
-	ring.start_match(2,false)
-	var flags:int=ring.stick_input(0,Vector2(0,-0.95),F.BLOCK)
-	check(flags&F.HIGH_COVER!=0,"R1 + up raises the high guard")
-	check(ring.punches[0]<0,"R1 + up does not jab")
-	ring.punches[0]=-1
-	flags=ring.stick_input(0,Vector2(0,0.95),F.BLOCK)
-	check(flags&F.LOW_COVER!=0,"R1 + down protects ribs")
-	flags=ring.stick_input(0,Vector2(0.95,0),F.BLOCK)
-	check(flags&F.RIGHT_COVER!=0,"R1 + right covers the right side")
-	flags=ring.stick_input(0,Vector2(0.71,0.71),F.BLOCK)
-	check(flags&F.LOW_COVER and flags&F.RIGHT_COVER,"down-right protects right ribs")
-	for sign_dir in [-1,1]:
-		bout()
-		for t in 24:
-			ring.simulate([Vector3.ZERO,-1,F.BLOCK|F.LOW_COVER|(F.LEFT_COVER if sign_dir<0 else F.RIGHT_COVER)],[Vector3.ZERO,2 if t==1 else -1,F.LEAN])
-			if ring.a.notice==26: break
-		check(ring.a.defended()==(sign_dir>0),"manual side of low guard")
-	# Uppercuts: a timed high guard or chin cover parries.
-	check(defend(4,F.HIGH_COVER,8)=="PARRY","timed high guard parries the uppercut, got "+ring.a.event)
-	check(ring.a.caught_upper,"uppercut caught")
-	check(defend(5,F.CHIN_COVER,8)=="PARRY","timed chin cover parries the uppercut, got "+ring.a.event)
-	# Held far too long it is only a block.
-	check(defend(4,F.HIGH_COVER,40)=="BLOCK","held high guard only blocks, got "+ring.a.event)
-	# High guard blocks a straight but does not parry it.
-	check(defend(1,F.HIGH_COVER,8)=="BLOCK","high guard blocks the cross, got "+ring.a.event)
-	# Hooks: the side the hook lands on parries; the wrong side does not.
-	var left_hook_side:int=F.RIGHT_COVER
-	check(defend(2,left_hook_side,8)=="PARRY","timed side guard parries the hook, got "+ring.a.event)
-	check(defend(2,F.LEFT_COVER,8)!="PARRY","wrong side does not parry, got "+ring.a.event)
-	print("Parry failures: ",failures)
+	reactive()
+	print("Reactive failures: ",failures)
 	quit(1 if failures else 0)
 
 func check_footwork():

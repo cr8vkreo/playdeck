@@ -9,8 +9,8 @@ const P=preload("portraits.gd")
 const R=preload("roster.gd")
 const V=preload("venue.gd")
 const TIPS := [
-	"Hold R1 and push up for a high guard. Flick it just as an uppercut comes to catch it." if E.FIRST else "Release R1 between punches. Tap again just before impact to save your arms.",
-	"Push R1 toward a hook's side as it lands to parry it, then counter while they are open." if E.FIRST else "Hooks and uppercuts are drawn: half a circle on the right stick, on the side of the hand.",
+	"Release R1 between punches. Tap again just before impact to save your arms.",
+	"Hooks and uppercuts are drawn: half a circle on the right stick, on the side of the hand.",
 	"Power punches drain your stamina. Mix in jabs to keep the pressure without gassing out.",
 	"Body shots slow a fighter down. Work the body early, go upstairs late.",
 	"A rocked fighter can't defend well. Press when you see them wobble.",

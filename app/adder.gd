@@ -4,7 +4,10 @@ extends Control
 signal closed
 const Look = preload("look.gd")
 const Link = preload("duel_link.gd")
-const LONG := 8
+var long := 8
+var title := "ADD A FRIEND"
+var hint := ""
+var wrong := ""
 const LAST := ["Paste", "Delete", "Close", "Send"]
 var send: Callable           # code -> what became of it
 var mine := ""
@@ -25,6 +28,21 @@ func _ready():
 	hide()
 
 func open(own: String):
+	long = 8
+	title = "ADD A FRIEND"
+	hint = "Type a friend’s code. Your request reaches them anywhere."
+	wrong = "A friend code has 8 letters and numbers."
+	begin(own)
+
+# The same letters for another code: 12 of them, from the player's own device.
+func open_move():
+	long = 12
+	title = "YOUR ACCOUNT"
+	hint = "Type the code that your other device shows."
+	wrong = "The code has 12 letters and numbers."
+	begin("")
+
+func begin(own: String):
 	mine = own
 	typed = ""
 	word = ""
@@ -39,9 +57,9 @@ func close():
 
 func add(letters: String):
 	for c in Link.clean(letters):
-		if typed.length() < LONG and c in Link.ALPHABET: typed += c
+		if typed.length() < long and c in Link.ALPHABET: typed += c
 	word = ""
-	if typed.length() == LONG: at = 35
+	if typed.length() == long: at = 35
 
 func press(i: int):
 	at = i
@@ -51,15 +69,15 @@ func press(i: int):
 			"Paste":
 				typed = ""
 				add(DisplayServer.clipboard_get().left(40))
-				if typed.length() < LONG: word = "There is no friend code to paste."
+				if typed.length() < long: word = "There is no code to paste."
 			"Delete": typed = typed.left(-1)
 			"Close": return close()
 			"Send": enter()
 	queue_redraw()
 
 func enter():
-	if typed.length() < LONG:
-		word = "A friend code has 8 letters and numbers."
+	if typed.length() < long:
+		word = wrong
 		return
 	word = send.call(typed)
 	typed = ""
@@ -83,7 +101,7 @@ func handle(e: InputEvent) -> bool:
 		elif e.keycode == KEY_BACKSPACE: press(33)
 		elif e.keycode == KEY_ESCAPE: close()
 		elif e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
-			if not e.echo: press(35 if typed.length() == LONG else at)
+			if not e.echo: press(35 if typed.length() == long else at)
 		elif e.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]: step({KEY_LEFT: Vector2i.LEFT, KEY_RIGHT: Vector2i.RIGHT, KEY_UP: Vector2i.UP, KEY_DOWN: Vector2i.DOWN}[e.keycode])
 		elif e.unicode > 32 and not e.echo: add(char(e.unicode))
 		queue_redraw()
@@ -131,20 +149,21 @@ func _draw():
 	var x := size.x / 2.0 - 340.0
 	var y := size.y / 2.0 - 320.0
 	draw_style_box(round_box(Look.dark.lightened(0.05), 26, Color(1, 1, 1, 0.1)), Rect2(x - 40, y - 24, 760, 672))
-	draw_string(display, Vector2(x, y + 44), "ADD A FRIEND", HORIZONTAL_ALIGNMENT_LEFT, 420, 40, Color.WHITE)
-	draw_string(ThemeDB.fallback_font, Vector2(x + 420, y + 24), "Your code", HORIZONTAL_ALIGNMENT_RIGHT, 260, 15, Look.muted)
+	draw_string(display, Vector2(x, y + 44), title, HORIZONTAL_ALIGNMENT_LEFT, 420, 40, Color.WHITE)
+	if mine != "": draw_string(ThemeDB.fallback_font, Vector2(x + 420, y + 24), "Your code", HORIZONTAL_ALIGNMENT_RIGHT, 260, 15, Look.muted)
 	draw_string(bold, Vector2(x + 420, y + 50), mine, HORIZONTAL_ALIGNMENT_RIGHT, 260, 24, Look.accent)
-	draw_string(ThemeDB.fallback_font, Vector2(x, y + 84), word if word != "" else "Type a friend’s code. Your request reaches them anywhere.", HORIZONTAL_ALIGNMENT_LEFT, 680, 18, Look.accent if word != "" else Look.muted)
-	for i in LONG:
-		var r := Rect2(x + i * 82 + (22 if i > 3 else 0), y + 106, 74, 88)
+	draw_string(ThemeDB.fallback_font, Vector2(x, y + 84), word if word != "" else hint, HORIZONTAL_ALIGNMENT_LEFT, 680, 18, Look.accent if word != "" else Look.muted)
+	var wide := 74.0 if long == 8 else 49.0
+	for i in long:
+		var r := Rect2(x + i * (wide + (8 if long == 8 else 5)) + (22 if long == 8 else 16) * int(i / 4), y + 106, wide, 88)
 		var here := i == typed.length()
 		draw_style_box(round_box(Color(0, 0, 0, 0.35), 12, Look.accent if here else Color(1, 1, 1, 0.16)), r)
-		if i < typed.length(): draw_string(bold, Vector2(r.position.x, r.position.y + 61), typed[i], HORIZONTAL_ALIGNMENT_CENTER, 74, 48, Color.WHITE)
-		elif here and fmod(t, 1.0) < 0.5: draw_rect(Rect2(r.position + Vector2(24, 66), Vector2(26, 4)), Look.accent)
+		if i < typed.length(): draw_string(bold, Vector2(r.position.x, r.position.y + 61), typed[i], HORIZONTAL_ALIGNMENT_CENTER, wide, 48 if long == 8 else 38, Color.WHITE)
+		elif here and fmod(t, 1.0) < 0.5: draw_rect(Rect2(r.position + Vector2(wide / 2.0 - 13, 66), Vector2(26, 4)), Look.accent)
 	for i in 36:
 		var r := Rect2(x + (i % 8) * 86, y + 218 + int(i / 8) * 80, 78, 72) if i < 32 else Rect2(x + (i - 32) * 172, y + 548, 164, 72)
 		var on := i == at
-		var main := i == 35 and typed.length() == LONG
+		var main := i == 35 and typed.length() == long
 		draw_style_box(round_box(Color(1, 1, 1, 0.95) if on else Color(Look.accent, 0.4) if main else Color(1, 1, 1, 0.08), 14), r)
 		var key: String = Link.ALPHABET[i] if i < 32 else LAST[i - 32]
 		var px := 32 if i < 32 else 22

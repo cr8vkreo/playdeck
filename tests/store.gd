@@ -29,7 +29,7 @@ func go():
 	var s = lib.store
 	r.base = args[1]
 	r.set_auto(true)
-	expect(ids("mine").has("ringside") and ids("mine").has("ringside_i"), "what came with the launcher is in the library")
+	expect(ids("mine").has("ringside"), "what came with the launcher is in the library")
 	expect(r.read_feed(FileAccess.get_file_as_string(args[0] + "/first.json")), "feed is read")
 	r.read.emit()     # as check() does
 	r.install_next()
@@ -71,12 +71,12 @@ func go():
 	# Removing: one that was downloaded, one that came with the launcher.
 	s.remove(s.entry("puzzle")); expect(s.is_here("puzzle"), "removing asks first")
 	s.remove(s.entry("puzzle")); expect(not s.is_here("puzzle") and not FileAccess.file_exists("user://modules/puzzle-1.deck"), "removed")
-	s.remove(s.entry("ringside_i")); s.remove(s.entry("ringside_i"))
-	expect(not lib.shown_games().has("ringside_i") and not lib.party_games().has("ringside_i") and not s.is_here("ringside_i"), "a game that came along is put away")
+	s.remove(s.entry("ringside")); s.remove(s.entry("ringside"))
+	expect(not lib.shown_games().has("ringside") and not lib.party_games().has("ringside") and not s.is_here("ringside"), "a game that came along is put away")
 	lib.change(1); await process_frame
-	expect(not "Ringside I\n" in words(), "and is not on the Updates page")
-	s.install(s.entry("ringside_i"))
-	expect(s.is_here("ringside_i") and lib.shown_games().has("ringside_i"), "and comes back at once")
+	expect(not "Ringside II\n" in words(), "and is not on the Updates page")
+	s.install(s.entry("ringside"))
+	expect(s.is_here("ringside") and lib.shown_games().has("ringside"), "and comes back at once")
 	# The beta, and the day it is finished.
 	lib.change(13); s.look_at("clash__next"); await process_frame
 	expect("Get the beta" in words(), "a beta can be had")

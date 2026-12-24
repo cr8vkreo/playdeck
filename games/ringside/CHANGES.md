@@ -1,5 +1,13 @@
 # Ringside release notes
 
+## 0.9.18 (build 54)
+
+- One Ringside. Ringside I is gone from the launcher and what it had lives here: the City Gloves title show takes turns with After Dark, and your record, badges, best times and made fighters move in by themselves, once. The old save file stays on the device.
+- Getting up is new. From the back they roll onto an elbow, plant a hand, get a foot under them and stand; from the front they push up, crawl to a knee and rise. Hands and feet hold the canvas while they carry weight, and the eyes find the other one.
+- One way to punch with the stick, the one that was the default. The page HOW TO PUNCH shows it and lets you try. R2 is power, L2 pushes.
+- Both players need the same version online.
+- The get-up from the back is adapted from the Universal Animation Library 2 by Quaternius (CC0).
+
 ## 0.9.17 (build 53)
 
 - Twenty-three trophies: for a first-round knockout, for getting up and still winning, for the whole story, for wins online and more. The launcher keeps them and your friends see them there. What the record already proves counts right away.

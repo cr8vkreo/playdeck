@@ -105,8 +105,7 @@ func _draw():
 		return
 	var near:float=scene.close.mix
 	if scene.ending<12:
-		if E.FIRST: draw_bars(1.0-near)
-		else: draw_low(1.0-near)
+		draw_low(1.0-near)
 	if near>0: draw_stun(near)
 	draw_controls(pad,1.0-near)
 	if near<0.4: draw_words(pad)
@@ -143,25 +142,6 @@ func draw_rest(pad:bool):
 	U.text(self,0,424,"VS",30,U.PALE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
 	U.text(self,0,524,"TOTAL   %d – %d"%scene.cards,22,Color.WHITE,U.wide(),HORIZONTAL_ALIGNMENT_CENTER,1280)
 	U.text(self,0,560,"Next bell in %d     %s to continue"%[ceili(scene.rest_ticks/60.0),"Cross" if pad else "Enter"],19,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
-
-# Portrait, name, health and stamina along the top, the clock in the middle.
-func draw_bars(k:float):
-	if k<=0: return
-	draw_set_transform(Vector2(0,-40*(1.0-k)))
-	U.veil(self,Rect2(0,0,1280,150),Color(0,0,0,0.62*k),Color(0,0,0,0))
-	var mode:String=["VS CPU","SPARRING","VERSUS","DEFENSE"][scene.mode]
-	if scene.circuit.chapter>=0: mode="LAST BELL  %d"%(scene.circuit.chapter+1)
-	if not scene.bare and scene.mode in [0,2]: mode="ROUND %d OF 3"%scene.round_no
-	U.slab(self,Rect2(566,20,138,62),Color(U.NIGHT,0.9*k),0.16)
-	U.slab(self,Rect2(566+8.7,20,138,4),Color(U.GOLD,k),0.16)
-	var seconds:=ceili((scene.E.ROUND*scene.round_no-scene.frame)/60.0)
-	var face:="OPEN" if scene.mode in [1,scene.DRILL] else "%d:%02d"%[seconds/60,seconds%60]
-	if scene.bare: face="GRIT" if scene.grit else "FLASH"
-	var late:bool=not scene.bare and scene.mode in [0,2] and seconds<=10
-	U.text(self,566,68,face,46 if face.length()<5 else 38,Color(U.RED if late else Color.WHITE,k),U.display(),HORIZONTAL_ALIGNMENT_CENTER,144)
-	U.text(self,540,102,mode,15,Color(U.PALE,k),U.wide(),HORIZONTAL_ALIGNMENT_CENTER,200)
-	for i in 2: draw_side(i,k)
-	draw_set_transform(Vector2.ZERO)
 
 # After Dark keeps everything along the bottom: a box for each corner and the
 # clock between them, so the top of the picture stays clear.
@@ -395,12 +375,11 @@ func draw_controls(pad:bool,k:float):
 	if k<=0: return
 	draw_rect(Rect2(0,764,1280,36),Color(U.NIGHT,0.86*k))
 	var controls := "WASD  Move     J K  Straight     U I  Hook     N M  Upper     Shift  Lean / Body     Space  Guard     Space + Q/E  Side guard     Q E  Weave     Ctrl  Power     1 2 3  Taunt     Esc  Menu"
-	if pad: controls="LS  Move / Flick step     RS  Draw punches     D-pad  Taunt     L1  Lean / Body     R1  Block     L1 + R1  Low / Lean     %s  Power     %s  Push     L2 + R2  Clinch     Options  Pause" % (["L2","R2"] if scene.left_power else ["R2","L2"])
-	if not E.FIRST:
-		controls=controls.replace("Low / Lean","Cover + Lean").replace("Space + Q/E  Side guard","Tap Space  Pump")
+	if pad: controls="LS  Move / Flick step     RS  Draw punches     D-pad  Taunt     L1  Lean / Body     R1  Block     L1 + R1  Low / Lean     R2  Power     L2  Push     L2 + R2  Clinch     Options  Pause"
+	controls=controls.replace("Low / Lean","Cover + Lean").replace("Space + Q/E  Side guard","Tap Space  Pump")
 	if scene.mode==scene.DRILL:
 		controls="D-pad right   Hooks     /     D-pad left   Uppercuts     /     R1 + RS left, right or up     /     Counter with a face button" if pad else "G   Hooks     /     B   Uppercuts     /     Space + Q or E   Side guard     /     Space + X   Chin guard     /     Punch from guard"
-		if not E.FIRST: controls="Tap R1 in time with each punch     /     L1 + LS to slip     /     Punch with RS from guard" if pad else "Tap Space before each impact     /     Shift + WASD to slip     /     Q or E to roll"
+		controls="Tap R1 in time with each punch     /     L1 + LS to slip     /     Punch with RS from guard" if pad else "Tap Space before each impact     /     Shift + WASD to slip     /     Q or E to roll"
 	if scene.mode==1: controls="Your inputs run down the left, newest on top     /     Your combination runs along the bottom     /     "+("Options   Pause" if pad else "Esc   Pause")
 	if scene.ending>=22:
 		controls="RINGSIDE"
@@ -430,10 +409,9 @@ func draw_words(pad:bool):
 		var beat:int=scene.frame%scene.LESSON_TIME
 		var prompts := ["HIGH GUARD     Space","LOW GUARD     Shift + Space","SLIP     Shift + W or S","WEAVE     Q or E","RIGHT GUARD     Space + E","LEFT GUARD     Space + Q","CHIN GUARD     Space + X","CHIN GUARD     Space + X"]
 		if pad: prompts = ["HIGH GUARD     R1","LOW GUARD     R1 + RS down","SLIP     L1 + stick up or down","WEAVE     Quarter turn toward rival","RIGHT GUARD     R1 + RS right","LEFT GUARD     R1 + RS left","HIGH CATCH     R1 + RS up","HIGH CATCH     R1 + RS up"]
-		if not E.FIRST:
-			var button:="R1" if pad else "Space"
-			for i in [0,1,4,5,6,7]:
-				prompts[i]=["JAB","BODY","", "", "LEAD HOOK","REAR HOOK","LEFT UPPER","RIGHT UPPER"][i]+"     /     TAP "+button
+		var button:="R1" if pad else "Space"
+		for i in [0,1,4,5,6,7]:
+			prompts[i]=["JAB","BODY","", "", "LEAD HOOK","REAR HOOK","LEFT UPPER","RIGHT UPPER"][i]+"     /     TAP "+button
 		msg=prompts[step]
 		if not scene.active: msg="DEFENSE DRILL     /     MOVE TO START"
 		elif scene.a.tick>=0 and scene.a.timed_counter: msg="FOLLOW WITH THE OTHER HAND"

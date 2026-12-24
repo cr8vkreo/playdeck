@@ -6,7 +6,7 @@ meshes, skins and expressions when the game starts. `looks.gd` says who wears wh
 
     pip install bpy numpy scipy scikit-image pillow fonttools brotli
     python tools/sculpt/build.py out
-    cp out/* games/ringside/flesh/ && cp out/* games/ringside_i/flesh/
+    cp out/* games/ringside/flesh/
 
 - `body.py` builds, `face.py` and `headparts.py` heads and expressions,
   `hair.py` hair and headwear, `kit.py` gloves, trunks and boots, `shirts.py`,

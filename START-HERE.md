@@ -1,6 +1,6 @@
 # CR8V Station
 
-CR8V Station includes Ringside I City Gloves and Ringside II After Dark, and newer builds arrive through online updates. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
+CR8V Station includes Ringside II, and newer builds arrive through online updates. Select a game, then Play. Internet access, an account and a Godot installation are unnecessary. The game version appears next to Play.
 
 ## Install
 
@@ -23,7 +23,7 @@ There are no room codes. You play with your party.
 2. Press **Play with friends** on a game, or open **Party**, and invite whoever is online. They get a pop-up; when they accept you can talk.
 3. Whoever started the party is the **host** (the crown). The host picks the game on the Party page, picks who plays if the game only takes two, and presses **Take everybody in**. The others get ten seconds to say **Stay here**, then the game opens for all of them. Somebody in the middle of another game only gets a notice.
 4. In Ringside the two players choose their fighters at the same time and press Ready. Fighters you made are at the end of the list. The player in the blue corner then picks the arena (left and right) and the rules (up and down) and rings the bell.
-5. **Everybody else watches live**, from the fighter select to the scorecard, and can come in halfway. Ringside II can be watched; Ringside I cannot yet.
+5. **Everybody else watches live**, from the fighter select to the scorecard, and can come in halfway.
 6. After the scorecard you are back at the fighter select. To let others fight, the host opens the menu in the game and presses **Change who plays**. Nobody has to leave the game.
 
 The host can hand the crown to somebody else, remove somebody, or stop the game for everybody. When the host leaves, somebody else becomes the host and the fight that is on goes on. Everybody needs CR8V Station 0.10.0 or newer and the same version of the game; the Party page says who needs an update.
@@ -58,7 +58,7 @@ A game says in game.json how many it takes: `"seats": {"least": 2, "most": 10, "
 
 ### The case turns over
 
-Stay on a game and its case turns to the back, with the game being played on it. The films are `app/play_one.ogv` and `app/play_two.ogv` (528 x 336, Theora, no sound, a few seconds), the words beside them are in `app/flipside.gd`. A game without a film simply does not turn.
+Stay on a game and its case turns to the back, with the game being played on it. The films are `app/play_NAME.ogv` (528 x 336, Theora, no sound, a few seconds), the words beside them are in `app/flipside.gd`. A game without a film simply does not turn.
 
 ### Avatars
 
@@ -89,6 +89,7 @@ There is no game server. The public PeerJS service introduces two devices, and a
 **Options → Backup and PIN.**
 
 - **Backup** writes one file with your game saves and settings to a folder or drive you pick, and reads it back. It is made only when you ask, never uploaded. Keep it to yourself.
+- **My account on another device** (Settings) moves name, friends, messages, trophies, avatar, settings and saves to another computer. The old one shows a code of 12 characters, the new one types it, the old one says yes. It goes directly from one to the other, sealed with a key made from the code; the introduction service sees neither. The code works once and for 15 minutes. With only one computer on at a time, a backup file does the same.
 - **PIN** asks for a number when CR8V Station opens on this device. It keeps other people at your computer out of your profile. It is not an online account: nothing recovers it online. Forgot it? Delete lock.cfg in the data folder.
 - **Names:** two people can choose the same name, because nobody keeps a list. When that happens each is shown with a tag of four signs made from their own friend code.
 

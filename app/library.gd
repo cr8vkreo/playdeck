@@ -23,10 +23,10 @@ var MUTED: Color:
 	get: return Look.muted
 var LINE: Color:
 	get: return Look.line
-const FILMS = {"vigil": preload("play_vigil.ogv"), "wheelies": preload("play_wheelies.ogv"), "redline": preload("play_redline.ogv"), "scraps": preload("play_scraps.ogv"), "recoil": preload("play_recoil.ogv"), "ringside_i": preload("play_one.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
-const ART = {"vigil": preload("cover_vigil.jpg"), "wheelies": preload("cover_wheelies.jpg"), "redline": preload("cover_redline.jpg"), "scraps": preload("cover_scraps.jpg"), "recoil": preload("cover_recoil.jpg"), "ringside_i": preload("cover_one.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
-const TINTS = {"vigil": Color("e0a04a"), "wheelies": Color("6a4dff"), "redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "ringside_i": Color("ff9d2e"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
-const SUBS = {"vigil": "One night, one lamp, three who will not rest", "wheelies": "Eight toys, four tracks, no brakes", "redline": "Slide it, wreck them, lose the law", "scraps": "Four friends and a sewing box", "recoil": "Five weapons, one clock", "ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
+const FILMS = {"vigil": preload("play_vigil.ogv"), "wheelies": preload("play_wheelies.ogv"), "redline": preload("play_redline.ogv"), "scraps": preload("play_scraps.ogv"), "recoil": preload("play_recoil.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
+const ART = {"vigil": preload("cover_vigil.jpg"), "wheelies": preload("cover_wheelies.jpg"), "redline": preload("cover_redline.jpg"), "scraps": preload("cover_scraps.jpg"), "recoil": preload("cover_recoil.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
+const TINTS = {"vigil": Color("e0a04a"), "wheelies": Color("6a4dff"), "redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
+const SUBS = {"vigil": "One night, one lamp, three who will not rest", "wheelies": "Eight toys, four tracks, no brakes", "redline": "Slide it, wreck them, lose the law", "scraps": "Four friends and a sewing box", "recoil": "Five weapons, one clock", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
@@ -129,6 +129,8 @@ var persona_turn = 0.0
 var persona_live             # the one that stands there in the editor
 var trophy_page_at = 0
 var adder = preload("adder.gd").new()   # a friend's code, over anything
+var moving = preload("moving.gd").new() # the same account on another device
+var moving_drawn := ""
 var straight = false         # open the game's online pages as soon as they are ready
 var parked = -1              # game process mode while messages are open
 var slide: Tween
@@ -247,12 +249,18 @@ func _ready():
 	relay.setup(wifi.config, vault)
 	add_child(account)
 	account.setup(wifi.config, vault)
-	account.busy_now = func (): return playing or party.live() or table.on() or lock.visible or tab in [5, 11]
+	account.busy_now = func (): return playing or party.live() or table.on() or lock.visible or tab in [5, 11, 17]
 	account.changed.connect(account_change)
 	account.arrived.connect(account_arrived)
 	account.named.connect(friends.rename_player)
 	front.add_child(typer)
-	for one in [friends.wires, quick.wires, duel.link]: one.relay = relay
+	for one in [friends.wires, quick.wires, duel.link, moving]: one.relay = relay
+	add_child(moving)
+	moving.version = releases.installed
+	moving.prepare = func ():
+		friends.save()
+		friends.save_chats()
+	moving.changed.connect(moving_change)
 	add_child(quick)
 	quick.setup(friends, party)
 	for peer in wifi.config.get_value("quick", "avoid", []): quick.avoid[peer] = true
@@ -594,7 +602,7 @@ func use_update():
 		releases.restart()
 
 func resting(now: int) -> bool:
-	return releases.restart_ready and not releases.busy and not playing and tab == 0 and not details and not party.live() and not table.on() and not quick.on and wifi.peer == null and not lock.visible and not chat.showing and not guide.showing and not adder.visible and not invite.visible and not account.syncing and now - touched_at > REST
+	return moving.stage == "" and releases.restart_ready and not releases.busy and not playing and tab == 0 and not details and not party.live() and not table.on() and not quick.on and wifi.peer == null and not lock.visible and not chat.showing and not guide.showing and not adder.visible and not invite.visible and not account.syncing and now - touched_at > REST
 
 func watch_update():
 	var now := Time.get_ticks_msec()
@@ -906,6 +914,7 @@ func refresh():
 		14: profile.page()
 		15: feedback_page()
 		16: startup_page()
+		17: moving_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -916,6 +925,7 @@ func change(id):
 	if tab == 11 and id != 11: persona_done()
 	if tab == 14 and id != 14: profile.finish()
 	if tab == 12 and id != 12: account.left()
+	if tab == 17 and id != 17: moving.stop()
 	if tab == 15 and id != 15: feedback.word = ""
 	if id == 13 and tab != 13: store.open = ""
 	tab = id
@@ -1011,7 +1021,7 @@ func settings_buttons():
 	var list = [["look", "Personalize"]]
 	if account.exists(): list.append(["account", "Account" + (": " + account.name_ if account.inside() and account.name_ != "" else "")])
 	list.append(["feedback", "Feedback and ideas" + (": %d new" % feedback.waiting() if feedback.collects and feedback.waiting() else "")])
-	list += [["safe", "Backup and PIN"], ["developer", "Developer"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
+	list += [["move", "My account on another device"], ["safe", "Backup and PIN"], ["developer", "Developer"], ["graphics", "Graphics: " + ("Low" if low else "Auto")], ["version", "Version " + releases.installed + "   ·   " + ("Update ready" if releases.latest != "" or releases.restart_ready else "Up to date")]]
 	if relay.exists(): list.append(["hide", "Hide my IP address: " + ("On" if relay.wanted() else "Off")])
 	if desktop():
 		list.append(["screen", "Screen: " + ("Full" if wifi.config.get_value("display", "fullscreen", true) else "Window")])
@@ -1068,6 +1078,7 @@ func home_option(cat_key, item_key, option):
 			back_to_settings(option)
 		"look": change(5)
 		"safe": change(8)
+		"move": change(17)
 		"account": change(12)
 		"developer": change(9)
 		"version": change(1)
@@ -1218,7 +1229,7 @@ func party_games() -> Dictionary:
 		var s = d.get("seats")
 		if s is Dictionary and s.get("least") is float and s.get("most") is float and s.most >= 2:
 			out[id] = {build = d.sha256, title = d.title, least = clampi(int(s.least), 1, 10), most = clampi(int(s.most), 2, 10), watch = s.get("watch") == true}
-		elif int(d.build) >= {ringside = 46, ringside_i = 11}.get(id, 1 << 40):
+		elif int(d.build) >= {ringside = 46}.get(id, 1 << 40):
 			out[id] = {build = d.sha256, title = d.title, least = 2, most = 2, watch = false}
 	return out
 
@@ -1511,6 +1522,7 @@ func guide_rows(page_now) -> Array:
 		out.append({title = "Avatar", sub = "Your own character" if own_avatar() != "" else "Make a character that is you", icon = "star", act = to_page.bind(11)})
 		out.append({title = "Trophies", sub = trophy_line(""), icon = "trophy", act = open_trophies})
 		if account.exists(): out.append({title = "Account", sub = account.line(), icon = "friends", act = to_page.bind(12)})
+		out.append({title = "My account on another device", sub = "Bring it here, or take it along", icon = "download", act = to_page.bind(17)})
 		out.append({title = "Backup and PIN", icon = "settings", act = to_page.bind(8)})
 		if studio.allowed(): out.append({title = "Developer", icon = "download", act = to_page.bind(9)})
 		if Lock.there(): out.append({title = "Lock now", icon = "power", act = lock_now})
@@ -2071,6 +2083,7 @@ func open_adder():
 	if playing:
 		pad.quiet = true
 		pad.release_all()
+	adder.send = add_by_code
 	adder.open(friends.shown_code())
 	sound(tap)
 
@@ -2600,6 +2613,115 @@ func account_page():
 			go_on.call(74, 554, 310, "Sign out", a.sign_out, false)
 			go_on.call(404, 554, 310, "Delete the account", a.turn.bind("drop"), false)
 			label(74, 636, 640, 100, "It saves by itself: after every game, when something changes and when you close CR8V Station.", 16, MUTED, false, true)
+
+# ---- The same account on another device -------------------------------------
+
+func moving_change():
+	if tab != 17 or playing or moving.stage + moving.word + moving.other == moving_drawn:
+		if tab == 17 and is_instance_valid(moving_bar): moving_bar.value = moving.share()
+		return
+	if moving.stage in ["asked", "waiting", "given", "got"]: sound(go)
+	refresh()
+
+var moving_bar: ProgressBar
+
+func moving_page():
+	var m = moving
+	moving_drawn = m.stage + m.word + m.other
+	moving_bar = null
+	heading(45, 94, 1190, 65, "MY ACCOUNT ON ANOTHER DEVICE", 42)
+	label(46, 158, 1190, 42, "Name, friends, messages, trophies, avatar, settings and every game save, from one computer to the next.", 18, MUTED)
+	var bar = func (y):
+		moving_bar = ProgressBar.new()
+		moving_bar.max_value = 1.0
+		moving_bar.show_percentage = false
+		moving_bar.position = Vector2(74, y)
+		moving_bar.size = Vector2(1132, 14)
+		moving_bar.add_theme_stylebox_override("background", box(Color(1, 1, 1, 0.1), 7))
+		moving_bar.add_theme_stylebox_override("fill", box(MINT, 7))
+		moving_bar.value = m.share()
+		ui.add_child(moving_bar)
+	if m.stage != "":
+		panel(45, 216, 1190, 380, PANEL, 14)
+		var quit_it = func (said = "Cancel", main = false):
+			var b = button(74, 510, 300, 56, said, func ():
+				moving.stop()
+				refresh(), main)
+			focus_target = b
+			return b
+		match m.stage:
+			"give":
+				badge(74, 238, "TYPE THIS ON THE OTHER DEVICE")
+				label(74, 280, 1132, 110, m.shown(), 76, TEXT, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				label(74, 400, 1132, 90, m.word if m.word != "" else "There, open CR8V Station, then Settings, My account on another device, Bring it here. Keep this page open. The code works once, for 15 minutes. Show it to nobody else.", 19, MUTED, false, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				quit_it.call()
+			"asked":
+				badge(74, 238, "A %s TYPED YOUR CODE" % m.other.to_upper())
+				label(74, 276, 1132, 60, "Is that you?", 40, TEXT, true)
+				label(74, 344, 1132, 120, "It gets everything that makes you you in here, so whoever sits there can go online under your name. Only say yes if you just typed the code yourself.", 20, TEXT, false, true)
+				focus_target = button(74, 510, 300, 56, "Yes, that is me", m.yes, true)
+				button(390, 510, 300, 56, "No", m.no)
+			"sending", "getting":
+				badge(74, 238, "ON ITS WAY")
+				label(74, 290, 1132, 60, m.word, 36, TEXT, true)
+				bar.call(380)
+				quit_it.call()
+			"given":
+				badge(74, 238, "DONE")
+				label(74, 276, 1132, 60, "It is over there.", 40, TEXT, true)
+				label(74, 344, 1132, 140, "Nothing was taken from this device. From now on each one keeps its own progress" + (", unless you are signed in on both." if account.exists() else ".") + " Go online with one at a time: to your friends, both are you.", 20, TEXT, false, true)
+				quit_it.call("Good", true)
+			"take", "waiting":
+				badge(74, 238, "LOOKING" if m.stage == "take" else "FOUND YOUR %s" % m.other.to_upper())
+				label(74, 290, 1132, 120, m.word, 34, TEXT, true, true)
+				quit_it.call()
+			"got":
+				badge(74, 238, "IT IS HERE")
+				label(74, 276, 1132, 60, "Put it in place?", 40, TEXT, true)
+				label(74, 344, 1132, 130, m.word + " What this device has now is replaced; a copy of it stays in the folder before_restore. CR8V Station then opens again as you.", 20, TEXT, false, true)
+				focus_target = button(74, 510, 300, 56, "Yes, make this mine", moved_in, true)
+				button(390, 510, 300, 56, "No, leave it", func ():
+					moving.stop()
+					refresh())
+			"failed":
+				badge(74, 238, "THAT DID NOT WORK", Color("ff9aa2"))
+				label(74, 290, 1132, 140, m.word, 30, TEXT, true, true)
+				quit_it.call("Try again", true)
+		return
+	panel(45, 216, 586, 380, PANEL, 14)
+	panel(649, 216, 586, 380, PANEL, 14)
+	badge(74, 238, "THIS IS THE NEW DEVICE")
+	label(74, 270, 528, 50, "Bring it here", 32, TEXT, true)
+	label(74, 326, 528, 150, "Your old device shows a code. Type it here, say yes there, and a minute later you are you again.", 20, TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	focus_target = button(74, 510, 300, 56, "Type the code", func ():
+		adder.send = func (code):
+			moving.take.call_deferred(code)
+			adder.close()
+			return ""
+		adder.open_move()
+		sound(tap), true)
+	badge(678, 238, "THIS IS THE OLD DEVICE")
+	label(678, 270, 528, 50, "Take it along", 32, TEXT, true)
+	label(678, 326, 528, 150, "Shows the code for the other device. It goes straight from one to the other, encrypted, and is kept nowhere in between.", 20, TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	button(678, 510, 300, 56, "Show a code", m.give)
+	panel(45, 612, 1190, 146, PANEL, 14)
+	badge(74, 632, "CANNOT HAVE BOTH ON AT ONCE?")
+	label(74, 660, 800, 84, "Same computer with a new system, or the old one is far away: make a backup file there, put it on a flash drive or mail it to yourself, and put it back here.", 18, TEXT, false, true)
+	button(906, 660, 300, 56, "Backup file", change.bind(8))
+
+func moved_in():
+	var why = moving.put_in()
+	if why != "":
+		moving.fail(why)
+		return
+	party.leave()
+	if DisplayServer.get_name() == "headless": return
+	if OS.has_feature("mobile"):
+		moving.stage = ""
+		chat.toast("Your account", "It is here. Close CR8V Station and open it again.")
+		return change(0)
+	OS.set_restart_on_exit(true, OS.get_cmdline_args())
+	get_tree().quit()
 
 # ---- Backup and PIN --------------------------------------------------------
 
@@ -3440,7 +3562,7 @@ func start_game():
 	Engine.max_fps = 60
 	add_child(game)
 	move_child(ears, -1)
-	if base_of(selected) in ["ringside", "ringside_i"] and low:
+	if base_of(selected) == "ringside" and low:
 		game.perf.level = 5
 		game.perf.ceiling = 5
 		game.perf.apply()
@@ -3449,7 +3571,7 @@ func start_game():
 	add_child(overlay)
 	pad = preload("pad.gd").new()
 	pad.game = game
-	pad.ring = base_of(selected) in ["ringside", "ringside_i"]
+	pad.ring = base_of(selected) == "ringside"
 	pad.with_touch = base_of(selected) in ART
 	pad.leave.connect(leave)
 	pad.duel = table

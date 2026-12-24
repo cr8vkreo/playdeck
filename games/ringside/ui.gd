@@ -3,13 +3,13 @@ extends RefCounted
 # menus are made of. Drawn, not textured, so it stays sharp at any size and
 # costs almost nothing.
 const E=preload("edition.gd")
-const GOLD := Color("ffbc54") if E.FIRST else Color("5ff0e2")   # the edition's accent
-const HOT := Color("ff8a3c") if E.FIRST else Color("2fb6ff")
-const NIGHT := Color("150c08") if E.FIRST else Color("050a14")
-const PANEL := Color("1f1410") if E.FIRST else Color("0d1726")
-const LINE := Color("4a3426") if E.FIRST else Color("24374f")
-const PALE := Color("cdbfae") if E.FIRST else Color("a9bcd3")
-const DIM := Color("8d7c6c") if E.FIRST else Color("6d819c")
+const GOLD := Color("5ff0e2")   # the edition's accent
+const HOT := Color("2fb6ff")
+const NIGHT := Color("050a14")
+const PANEL := Color("0d1726")
+const LINE := Color("24374f")
+const PALE := Color("a9bcd3")
+const DIM := Color("6d819c")
 const BLUE := Color("4fb0ff")
 const RED := Color("ff5a52")
 static var made:={}

@@ -44,8 +44,8 @@ func run():
 			if FileAccess.file_exists(opts[-2]): break
 		quit(failures)
 		return
-	check(v.installed.size()==3 and v.installed.has("ringside_i") and v.installed.sample.build==1,"two built-in games and the older sample")
-	check(not v.installed.has("corner") and not v.newer({id="corner",build=99}),"withdrawn game stays away")
+	check(v.installed.size()==2 and v.installed.sample.build==1,"the built-in game and the older sample")
+	check(not v.installed.has("corner") and not v.newer({id="corner",build=99}) and not v.newer({id="ringside_i",build=99}),"withdrawn games stay away")
 	var initial=v.installed.ringside.sha256
 	for id in ["sample","ringside"]:
 		lib.select(id)
@@ -110,10 +110,13 @@ func run():
 	belt.set_tiles(all_tiles.slice(0,2))
 	for i in 5: belt.move(1)
 	check(belt.target==belt.index and belt.index==1,"two games stop at the end")
-	belt.set_tiles(all_tiles)
-	belt.select_key("games","ringside")
+	# A third one, as somebody with more than the built-in game has it.
+	var third=all_tiles[0].duplicate()
+	third.key="another"
 	await pad_presses()
 	invites()
+	belt.set_tiles(all_tiles+[third])
+	belt.select_key("games","ringside")
 	var start=belt.index
 	for i in belt.tiles.size(): belt.move(1)
 	check(belt.index==start and belt.target==start+belt.tiles.size(),"home belt loops")

@@ -8,4 +8,3 @@ cd "$(dirname "$0")/.."
 key=$1
 app=${2:-app}
 python3 tools/pack.py games/ringside "$app/ringside.deck" --key "$key" >/dev/null
-python3 tools/pack.py games/ringside_i "$app/ringside_i.deck" --key "$key" >/dev/null

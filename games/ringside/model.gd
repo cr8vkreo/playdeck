@@ -137,6 +137,8 @@ func plant(f):
 	drift=Vector3.ZERO
 	spring=Vector3.ZERO
 	raised=0.0
+	lifting=0.0
+	way_up=null
 	relax()
 	for i in 2:
 		soles[i]=stance(f,i)
@@ -193,6 +195,8 @@ func launch(f):
 	fall=preload("fall.gd").new()
 	fall.launch(f,Transform3D(Basis.from_scale(Vector3.ONE*f.tall))*joints)
 	raised=0.0
+	lifting=0.0
+	way_up=null
 	swinging=-1
 	if f.buckled: return   # a knockdown keeps sliding with the fight's own rules
 	f.impulse=Vector3.ZERO
@@ -213,38 +217,18 @@ func rise_goal(f) -> float:
 	if f.got_up: return 1.0
 	return 0.86*smoothstep(0.04,0.95,f.rise)
 
-# Getting up, the way people do: roll onto the front, push up onto hands and
-# knees, bring one foot through to a knee, then stand (the fighter's `knee`
-# takes it from there). `kneeling` is where the last step has to end.
-func climb(lying:PackedVector3Array,kneeling:PackedVector3Array,r:float) -> PackedVector3Array:
-	var out:=PackedVector3Array()
-	out.resize(lying.size())
-	var spine:=(lying[1]-lying[0]).normalized()
-	var way:=(spine*Vector3(1,0,1)).normalized()
-	if way.length()<0.5: way=Vector3.RIGHT
-	var right:=way.cross(Vector3.UP)
-	var across:=(lying[9]-lying[3]).slide(spine)
-	var over:float=across.signed_angle_to(right.slide(spine),spine) if across.length()>0.02 else 0.0
-	var a:=smoothstep(0.0,0.30,r)
-	var b:=smoothstep(0.22,0.56,r)
-	var c:=smoothstep(0.54,1.0,r)
-	var seat:=lying[0]*Vector3(1,0,1)
-	var turned:=Basis(way,Vector3.UP,right).get_rotation_quaternion().slerp(Quaternion.IDENTITY,c)
-	var spot:=(seat+way*0.22).lerp(Vector3(0.02,0,0),c)
-	for i in lying.size():
-		var p:=lying[0]+(lying[i]-lying[0]).rotated(spine,over*a)
-		p.y=maxf(0.075,p.y+0.10*sin(PI*a))
-		p=p.lerp(spot+turned*CRAWL[i],b)
-		out[i]=p.lerp(kneeling[i],c)
-	# The lead leg swings through instead of dragging.
-	out[8].y+=0.09*sin(PI*c)
-	out[7].y+=0.07*sin(PI*c)
-	return out
-
-# Hands and knees, facing +X.
-const CRAWL:=[Vector3(-0.25,0.44,0),Vector3(0.21,0.54,0),Vector3(0.46,0.63,0),
-	Vector3(0.21,0.55,-0.21),Vector3(0.29,0.32,-0.25),Vector3(0.39,0.095,-0.2),Vector3(-0.25,0.42,-0.105),Vector3(-0.21,0.085,-0.13),Vector3(-0.60,0.085,-0.13),
-	Vector3(0.21,0.55,0.21),Vector3(0.29,0.32,0.25),Vector3(0.39,0.095,0.2),Vector3(-0.25,0.42,0.105),Vector3(-0.21,0.085,0.13),Vector3(-0.60,0.085,0.13)]
+# Getting up the way people do, see rising.gd. The picture follows the balance
+# softly and only sinks back when it is really lost.
+const Rising:=preload("rising.gd")
+var way_up=null
+var lifting:=0.0
+func lift(f):
+	var goal:=rise_goal(f)
+	if goal<raised and goal>raised-0.14 and not f.out_cold: goal=raised
+	var most:=0.021 if f.got_up else (0.0115 if goal>raised else 0.0075)
+	lifting=move_toward(lifting,clampf((goal-raised)*0.085,-most,most),0.0013 if f.got_up else 0.0006)
+	if f.got_up and raised>0.985: lifting=1.0-raised
+	raised=clampf(raised+lifting,0.0,1.0)
 
 # ---- Outside the fight -----------------------------------------------------
 # Walking, touching gloves and carrying the round card, 0 to 1 each. Set by
@@ -473,11 +457,12 @@ func pose(f):
 	var up:=1.0
 	if fall:
 		var lying:PackedVector3Array=(f.global_transform*Transform3D(Basis.from_scale(Vector3.ONE*f.tall))).affine_inverse()*fall.shown
-		raised=move_toward(raised,rise_goal(f),0.02)
-		up=smoothstep(0.5,1,raised)
+		lift(f)
+		up=smoothstep(0.72,1,raised)
 		if raised>0.0:
 			animate(f)
-			joints=climb(lying,joints,raised)
+			if way_up==null: way_up=Rising.new()
+			joints=way_up.pose(lying,joints,raised,f.down_age/60.0)
 		else: joints=lying
 	else: animate(f)
 	if walk>0: stroll(f)
@@ -497,7 +482,10 @@ func pose(f):
 	var look:=Basis.from_euler(Vector3(0,-f.twist*f.reaction()+f.lean.z*0.58,tilt))
 	if fall: flinch=Vector3.ZERO
 	look=look*Basis.from_euler(flinch)
-	if fall: look=(upper*Basis(Vector3.BACK,0.11)).orthonormalized().slerp(look,up)
+	if fall:
+		var rest:=(upper*Basis(Vector3.BACK,0.11)).orthonormalized()
+		if way_up: rest=rest.slerp((frame(head-chest,shoulders)*Basis(Vector3.BACK,-0.10)).orthonormalized(),smoothstep(0.04,0.3,raised))
+		look=rest.slerp(look,up)
 	face_pivot.transform=Transform3D(look,head)
 	show_wear(f)
 	show_mood(f)
@@ -516,6 +504,11 @@ func pose(f):
 		bone("shin"+k,foot,knee,pelvis)
 		var boot:=Basis(Vector3.UP,lerp_angle(foot_yaw[i]-f.rotation.y,-0.1 if i else 0.1,walk)+heel[i]*(0.9 if i else -1.0)*(1.0-walk))*Basis(Vector3.BACK,-heel[i])
 		if fall: boot=(frame(knee-foot,pelvis)*Basis(Vector3.UP,(-0.53 if i else 0.53))).orthonormalized().slerp(boot.orthonormalized(),up)
+		if fall and way_up:
+			var on:Vector3=way_up.toes[i]
+			var sole:=frame(knee-foot,pelvis)
+			var flat:=Basis.looking_at(-on,sole.y if absf(on.dot(sole.y))<0.95 else Vector3.UP)*Basis(Vector3.UP,PI/2)
+			boot=boot.orthonormalized().slerp(flat.orthonormalized(),smoothstep(0.05,0.3,raised)*(1.0-up))
 		rig["boot"+k].transform=Transform3D(boot,foot)
 		var glove=rig["glove"+k]
 		glove.mesh=kit_meshes[("fist" if f.bare else "glove")+k]

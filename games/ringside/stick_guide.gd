@@ -24,19 +24,12 @@ func open():
 
 func pick(i:int):
 	player=i
-	test.layout=menu.scene.sticks[player].layout
 	test.face=1-2*player
 	test.reset()
 	drag=false
 	pos=Vector2.ZERO
 	result="Try a punch"
 	queue_redraw()
-
-func switch():
-	menu.scene.sticks[player].select((test.layout+1)%Stick.LAYOUTS.size())
-	menu.scene.circuit.layouts[player]=menu.scene.sticks[player].layout
-	menu.scene.circuit.store_record()
-	pick(player)
 
 func close():
 	hide()
@@ -51,7 +44,6 @@ func handle(e):
 		if Rect2(1030,30,205,72).has_point(e.position): close()
 		elif e.position.y>=121 and e.position.y<194:
 			pick(0 if e.position.x<640 else 1)
-			switch()
 		elif e.position.distance_to(CENTER)<RADIUS:
 			drag=true
 			pos=((e.position-CENTER)/RADIUS).limit_length()
@@ -66,8 +58,7 @@ func handle(e):
 	var k:int=e.keycode if e is InputEventKey else -1
 	var b:int=e.button_index if e is InputEventJoypadButton else -1
 	if k in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER] or b in [JOY_BUTTON_B,JOY_BUTTON_A,JOY_BUTTON_START]: close()
-	elif k in [KEY_UP,KEY_DOWN,KEY_W,KEY_S] or b in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN]: pick(1-player)
-	elif k in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D] or b in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]: switch()
+	elif k in [KEY_UP,KEY_DOWN,KEY_W,KEY_S,KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D] or b in [JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]: pick(1-player)
 
 func _physics_process(_dt):
 	if not is_visible_in_tree(): return
@@ -117,7 +108,7 @@ func label(x,y,t,sz,c=Color.WHITE,strong=false):
 
 func _draw():
 	draw_rect(Rect2(0,0,1280,800),INK)
-	draw_string(U.display(),Vector2(58,88),"PUNCH CONTROL",HORIZONTAL_ALIGNMENT_LEFT,-1,55,Color.WHITE)
+	draw_string(U.display(),Vector2(58,88),"HOW TO PUNCH",HORIZONTAL_ALIGNMENT_LEFT,-1,55,Color.WHITE)
 	label(1055,74,"Circle / Esc  Back",18,GOLD,true)
 	for i in 2:
 		var x:=56+i*592
@@ -126,56 +117,15 @@ func _draw():
 		draw_rect(Rect2(x,122,6,70),color)
 		if i==player: draw_rect(Rect2(x,122,570,70),GOLD,false,2)
 		label(x+25,166,"BLUE" if i==0 else "RED",21,color,true)
-		draw_string(U.bold(),Vector2(x+290,166),"<   "+Stick.LAYOUTS[menu.scene.sticks[i].layout]+"   >",HORIZONTAL_ALIGNMENT_CENTER,260,21,GOLD if i==player else LIGHT)
+		draw_string(U.bold(),Vector2(x+290,166),"PLAYER ONE" if i==0 else "PLAYER TWO",HORIZONTAL_ALIGNMENT_CENTER,260,21,GOLD if i==player else LIGHT)
 	draw_circle(CENTER,RADIUS,U.PANEL)
 	draw_arc(CENTER,RADIUS,0,TAU,96,LIGHT,2,true)
-	if test.wide():
-		var at:float=0.0 if test.layout==Stick.CLASSIC else PI/2*test.face
-		var lanes:=[[0.0,Stick.CLASSIC_EDGES[0],"STRAIGHT",Color("3a6fb0")],[Stick.CLASSIC_EDGES[0],Stick.CLASSIC_EDGES[1],"HOOK",Color("b0703a")],[Stick.CLASSIC_EDGES[1],180.0,"UPPER",Color("9c3a52")]]
-		for side in [-1,1]:
-			for lane in lanes:
-				var a0:float=deg_to_rad(lane[0])
-				var a1:float=deg_to_rad(lane[1])
-				var pts:=PackedVector2Array([CENTER])
-				for k in 13:
-					var a:=lerpf(a0,a1,k/12.0)
-					pts.append(CENTER+Vector2.UP.rotated(a*side+at)*(RADIUS-4))
-				var c:Color=lane[3]
-				c.a=0.38
-				draw_colored_polygon(pts,c)
-				var mid:=Vector2.UP.rotated((a0+a1)*0.5*side+at)
-				draw_string(U.bold(),CENTER+mid*(RADIUS*0.62)+Vector2(-40,6),lane[2],HORIZONTAL_ALIGNMENT_CENTER,80,14,Color.WHITE)
-		draw_line(CENTER+Vector2.UP.rotated(at)*(RADIUS-4),CENTER+Vector2.DOWN.rotated(at)*(RADIUS-4),LIGHT,1)
-		var turned:bool=test.layout==Stick.FACING
-		label(620,269,"FACING  (BETA)" if turned else "FLICKS",32,Color.WHITE,true)
-		label(620,312,"The stick follows where the other boxer stands." if turned else "Three wide lanes. The side of the stick picks the hand.",20,LIGHT)
-		label(620,367,"STRAIGHT",17,GOLD,true)
-		label(620,398,"Push at them." if turned else "Flick anywhere in the top third.",21)
-		label(620,446,"HOOK",17,GOLD,true)
-		label(620,477,"Push across, on the side of the hand." if turned else "Flick out to the side.",21)
-		label(620,525,"UPPERCUT",17,GOLD,true)
-		label(620,556,"Pull away from them." if turned else "Flick down. Roll across the top to switch hands.",21)
-	elif test.layout==Stick.FSPC:
-		for side in [-1,1]:
-			for i in 6:
-				var dir:=Vector2.UP.rotated(deg_to_rad([12,29,48,90,131,157][i])*side)
-				var tip:=CENTER+dir*(RADIUS-6)
-				draw_line(CENTER+dir*52,tip,LIGHT,2,true)
-				draw_circle(tip,5,GOLD)
-				draw_string(U.bold(),tip+dir*33+Vector2(-20,6),str(i+1),HORIZONTAL_ALIGNMENT_CENTER,40,17,GOLD)
-		label(620,269,"TWELVE PUNCHES",32,Color.WHITE,true)
-		label(620,312,"Flick once. The side chooses the hand.",21,LIGHT)
-		for i in 6:
-			label(620,362+i*40,str(i+1),20,GOLD,true)
-			label(660,362+i*40,Stick.NAMES[Stick.SECTORS[i]>>1],21,Color.WHITE)
-	else: shapes()
-	if test.layout!=Stick.TPC:
-		draw_arc(CENTER,RADIUS*test.start_radius(),0,TAU,80,Color("bc923a"),2,true)
+	shapes()
 	draw_circle(CENTER,32,Color("263b55"))
 	draw_circle(CENTER+pos*RADIUS,16,Color.WHITE)
 	draw_string(U.bold(),Vector2(60,642),result.to_upper(),HORIZONTAL_ALIGNMENT_CENTER,540,24,GOLD)
 	label(620,606,"FROM GUARD",17,GOLD,true)
-	label(620,638,"Hold R1 and fire any punch with the stick." if not menu.E.FIRST else "R1 + up guards high. Use face buttons to punch." if menu.scene.circuit.high_up else "Hold R1. Flick up for a jab or use the face buttons.",20,LIGHT)
+	label(620,638,"Hold R1 and fire any punch with the stick.",20,LIGHT)
 	draw_line(Vector2(58,681),Vector2(1220,681),U.LINE,1)
-	label(59,730,"Up / Down   Player         Left / Right   Layout         Cross / Enter   Done",19,Color.WHITE,true)
-	label(59,766,"Roll straight from one shape into the next for combinations. Face buttons always work too." if test.layout==Stick.TPC else "Let the stick come back between punches. Face buttons work with every layout.",17,LIGHT)
+	label(59,730,"Up / Down   Player         Cross / Enter   Done",19,Color.WHITE,true)
+	label(59,766,"Roll straight from one shape into the next for combinations. Face buttons always work too.",17,LIGHT)

@@ -73,7 +73,6 @@ func run():
 	r=load("res://Ring.tscn").instantiate()
 	r.circuit.path=""
 	root.add_child(r)
-	check(r.sticks[0].layout==1,"edition stick layout")
 	check(r.fx.music.stream!=null,"music included")
 	for key in r.fx.TAKES: check(r.fx.takes.get(key,[]).size()==r.fx.TAKES[key],"all takes of "+key)
 	var Voices=load("res://voices.gd")
@@ -108,7 +107,7 @@ func run():
 	check(r.finished() and r.cards==[28,29] and r.circuit.result==-1 and not r.circuit.knockout,"three-round decision")
 	start(0)
 	shot(3,F.LEAN,F.BLOCK)
-	check(r.b.defended()!=E.FIRST,"reactive vs manual body cover "+r.b.event)
+	check(r.b.defended(),"reactive vs manual body cover "+r.b.event)
 	start(0)
 	shot(1,0,F.BLOCK)
 	check(r.b.defended(),"both guards block straight")
@@ -116,14 +115,9 @@ func run():
 	for i in 9: r.simulate([Vector3.ZERO,-1,F.BLOCK|F.RIGHT_COVER],REST)
 	var temple:Vector3=r.a.glove(1)
 	r.simulate([Vector3.ZERO,-1,F.BLOCK|F.LEFT_COVER],REST)
-	if E.FIRST:
-		check(not r.a.guard_set and not r.a.parry_armed,"no instant reversal")
-		for i in 10: r.simulate([Vector3.ZERO,-1,F.BLOCK|F.LEAN],REST)
-		check(temple.y-r.a.glove(1).y>0.24,"glove drops toward ribs")
-	else:
-		check(r.a.side_guard==0 and not r.a.parry_armed,"no manual override")
-		for i in 10: r.simulate([Vector3.ZERO,-1,F.BLOCK|F.LEAN],REST)
-		check(not r.a.low and r.a.auto_cover,"no low lock")
+	check(r.a.side_guard==0 and not r.a.parry_armed,"no manual override")
+	for i in 10: r.simulate([Vector3.ZERO,-1,F.BLOCK|F.LEAN],REST)
+	check(not r.a.low and r.a.auto_cover,"no low lock")
 	r.a.opening=10
 	r.pace_step()
 	check(r.rate>0.8 and r.rate<1,"slow motion ramp in")

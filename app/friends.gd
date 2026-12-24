@@ -186,10 +186,11 @@ func shown_code() -> String:
 
 # Makes our code the first time it is needed.
 func identity():
+	# An account brings the code along, never the ticket for the service.
+	if token == "": token = random(16)
 	if secret != "": return
 	code = Link.generate(CODE_LENGTH)
 	secret = secret_of(code)
-	token = random(16)
 	me = address(secret)
 	save()
 
@@ -559,6 +560,7 @@ func hub(m, now: int):
 			silent = now + 60000
 			wait = 30000
 			socket.close()
+			if m.type == "ID-TAKEN": message("You’re online on another device. This one takes over when that one closes.")
 		"EXPIRE", "LEAVE":
 			# Nobody is there under that id. A working connection outlives it.
 			if not m.get("src") is String or wires.ready_for(m.src): return

@@ -10,8 +10,15 @@ const MAKER:=125           # ticks of "presents"
 const SHOTS:=[105,105,150,130]
 const IDLE:=60*22          # at the title before the shots return
 const NAME:="RINGSIDE"
-const PART:="CITY GLOVES" if E.FIRST else "AFTER DARK"
-const LINES:=["ONE GYM.","ONE NAME ON THE DOOR.","THREE ROUNDS.","NO EXCUSES."] if E.FIRST else ["THE CITY SLEEPS.","THE RING DOES NOT.","THREE MINUTES.","MAKE THEM COUNT."]
+# Two shows, turn about: the city at night, and the old gym it began in.
+const SHOWS:=[
+	{part="AFTER DARK",lines=["THE CITY SLEEPS.","THE RING DOES NOT.","THREE MINUTES.","MAKE THEM COUNT."],gold=U.GOLD,hot=U.HOT,night=U.NIGHT,pale=U.PALE,ink=Color(0.90,1.0,1.0)},
+	{part="CITY GLOVES",lines=["ONE GYM.","ONE NAME ON THE DOOR.","THREE ROUNDS.","NO EXCUSES."],gold=Color("ffbc54"),hot=Color("ff8a3c"),night=Color("150c08"),pale=Color("cdbfae"),ink=Color.WHITE}]
+var gym:=false
+var show_:Dictionary=SHOWS[0]
+func pick(old_gym:bool):
+	gym=old_gym
+	show_=SHOWS[int(gym)]
 # Punches in the third and fourth shot: [tick, corner, punch, modifiers].
 const BLOWS:=[[14,0,0,0],[30,0,1,0],[52,1,2,0],[72,0,3,4],[100,1,1,0],[120,0,5,4],[160,1,0,0],[176,1,3,0],[204,0,1,4],[232,1,5,0],[252,0,2,4]]
 var scene
@@ -27,12 +34,13 @@ func _ready():
 	set_anchors_preset(PRESET_FULL_RECT)
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=7
-	for i in (46 if E.FIRST else 90): drops.append([rng.randf()*1280.0,rng.randf()*900.0,rng.randf_range(0.5,1.0),rng.randf()*TAU])
+	for i in 90: drops.append([rng.randf()*1280.0,rng.randf()*900.0,rng.randf_range(0.5,1.0),rng.randf()*TAU])
 	hide()
 
 func start():
 	showing=true
 	t=0
+	pick(int(Time.get_unix_time_from_system())%2==1)
 	scene.menu.hide()
 	scene.overlay.hide()
 	scene.b.visible=true
@@ -85,7 +93,9 @@ func advance():
 		film(n,at)
 	else: rest(t-title_at())
 	t+=1
-	if t>title_at()+IDLE and leaving==0.0: t=MAKER
+	if t>title_at()+IDLE and leaving==0.0:
+		t=MAKER
+		pick(not gym)
 	queue_redraw()
 
 func stand(gap:float):
@@ -168,8 +178,8 @@ func centred(y:float,s:String,px:int,c:Color,font:Font):
 	U.text(self,0,y,s,px,c,font,HORIZONTAL_ALIGNMENT_CENTER,1280)
 
 func weather(a:float):
-	for d in drops:
-		if E.FIRST:
+	for d in (drops.slice(0,46) if gym else drops):
+		if gym:
 			# Embers, drifting up through the lamp light.
 			var y:=fposmod(d[1]-seconds*(26.0+34.0*d[2]),900.0)-50.0
 			var x:float=d[0]+sin(seconds*0.7+d[3])*26.0
@@ -182,15 +192,15 @@ func _draw():
 	if t<MAKER: maker()
 	elif t<title_at(): shots()
 	else: title_page(t-title_at())
-	if leaving>0.0: draw_rect(Rect2(0,0,1280,800),Color(1,1,1,1.0-leaving*4.0) if leaving<0.25 else Color(U.NIGHT,(leaving-0.25)/0.75))
+	if leaving>0.0: draw_rect(Rect2(0,0,1280,800),Color(1,1,1,1.0-leaving*4.0) if leaving<0.25 else Color(show_.night,(leaving-0.25)/0.75))
 
 func maker():
 	draw_rect(Rect2(0,0,1280,800),Color.BLACK)
 	var k:=t/float(MAKER)
 	var a:=smoothstep(0.06,0.28,k)*(1.0-smoothstep(0.80,0.98,k))
 	centred(396,"CR8V GAMES",60,Color(1,1,1,a),U.display())
-	draw_rect(Rect2(640-150*a,418,300*a,2),Color(U.GOLD,a))
-	centred(456,"PRESENTS",22,Color(U.PALE,a),U.wide())
+	draw_rect(Rect2(640-150*a,418,300*a,2),Color(show_.gold,a))
+	centred(456,"PRESENTS",22,Color(show_.pale,a),U.wide())
 
 func shots():
 	var at:=t-MAKER
@@ -201,22 +211,22 @@ func shots():
 	weather(0.8)
 	draw_rect(Rect2(0,0,1280,86),Color.BLACK)
 	draw_rect(Rect2(0,714,1280,86),Color.BLACK)
-	U.veil(self,Rect2(0,520,1280,194),Color(U.NIGHT,0),Color(U.NIGHT,0.75))
+	U.veil(self,Rect2(0,520,1280,194),Color(show_.night,0),Color(show_.night,0.75))
 	var u:=at/float(SHOTS[n])
 	var a:=smoothstep(0.08,0.22,u)*(1.0-smoothstep(0.86,1.0,u))
 	var x:=88.0+u*36.0
-	U.title(self,x if n%2==0 else 1192.0-700.0-u*36.0,672,LINES[n],62,Color(1,1,1,a),700,HORIZONTAL_ALIGNMENT_LEFT if n%2==0 else HORIZONTAL_ALIGNMENT_RIGHT)
+	U.title(self,x if n%2==0 else 1192.0-700.0-u*36.0,672,show_.lines[n],62,Color(1,1,1,a),700,HORIZONTAL_ALIGNMENT_LEFT if n%2==0 else HORIZONTAL_ALIGNMENT_RIGHT)
 	# A cut is a flash and a slash of colour.
 	if at<9:
 		var f:=1.0-at/9.0
-		draw_rect(Rect2(0,86,1280,628),Color(U.HOT.lerp(Color.WHITE,0.6),f*0.55))
-		U.slab(self,Rect2(-400+(1.0-f)*1700,86,260*f+20,628),Color(U.GOLD,f),0.5)
+		draw_rect(Rect2(0,86,1280,628),Color(show_.hot.lerp(Color.WHITE,0.6),f*0.55))
+		U.slab(self,Rect2(-400+(1.0-f)*1700,86,260*f+20,628),Color(show_.gold,f),0.5)
 
 func title_page(k:int):
 	var on:=smoothstep(0,18,k)
-	U.scrim(self,Rect2(0,0,900,800),Color(U.NIGHT,0.93*on),Color(U.NIGHT,0))
-	U.veil(self,Rect2(0,560,1280,240),Color(U.NIGHT,0),Color(U.NIGHT,0.9*on))
-	if E.FIRST:
+	U.scrim(self,Rect2(0,0,900,800),Color(show_.night,0.93*on),Color(show_.night,0))
+	U.veil(self,Rect2(0,560,1280,240),Color(show_.night,0),Color(show_.night,0.9*on))
+	if gym:
 		# A low sun behind the name.
 		for i in 7: draw_circle(Vector2(330,380),300.0-i*28.0,Color(1.0,0.45,0.14,0.035*on),true,-1.0,true)
 	weather(on)
@@ -225,20 +235,20 @@ func title_page(k:int):
 	var big:=1.0+2.2*pow(1.0-land,2.0)
 	var jolt:=Vector2(sin(k*2.9),cos(k*3.7))*maxf(0.0,1.0-(k-11)/12.0)*(9.0 if k>=11 else 0.0)
 	var flick:=1.0
-	if not E.FIRST: flick=0.72 if (k>40 and k<44) or (k>50 and k<52) or fposmod(seconds,7.3)<0.07 else 1.0
+	if not gym: flick=0.72 if (k>40 and k<44) or (k>50 and k<52) or fposmod(seconds,7.3)<0.07 else 1.0
 	draw_set_transform(Vector2(84,418)+jolt+Vector2(-60,-60)*(big-1.0),0,Vector2.ONE*big)
 	var font:=U.display()
 	var px:=176
-	var ink:=Color.WHITE if E.FIRST else Color(0.90,1.0,1.0)
-	for g in [[26,0.05],[16,0.08],[9,0.14]]: draw_string_outline(font,Vector2.ZERO,NAME,HORIZONTAL_ALIGNMENT_LEFT,-1,px,g[0],Color(U.HOT,g[1]*land*flick))
-	for d in range(7,0,-1): draw_string(font,Vector2(d,d),NAME,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(U.HOT.darkened(0.45+d*0.05),land))
+	var ink:Color=show_.ink
+	for g in [[26,0.05],[16,0.08],[9,0.14]]: draw_string_outline(font,Vector2.ZERO,NAME,HORIZONTAL_ALIGNMENT_LEFT,-1,px,g[0],Color(show_.hot,g[1]*land*flick))
+	for d in range(7,0,-1): draw_string(font,Vector2(d,d),NAME,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(show_.hot.darkened(0.45+d*0.05),land))
 	draw_string(font,Vector2.ZERO,NAME,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(ink*Color(flick,flick,flick),land))
 	draw_set_transform(Vector2.ZERO)
 	var wide_now:=U.width(NAME,px,font)
 	var late:=ease(clampf((k-14)/16.0,0,1),0.3)
-	U.slab(self,Rect2(80-60*(1.0-late),444,(wide_now+10)*late,60),Color(U.GOLD,0.96*late*flick),0.3)
-	if late>0.5: U.title(self,112,493,PART,50,Color(U.NIGHT,(late-0.5)*2.0))
-	if late>0.5: U.title(self,80+wide_now-70,493,"I" if E.FIRST else "II",50,Color(U.NIGHT,(late-0.5)*2.0),64,HORIZONTAL_ALIGNMENT_CENTER)
+	U.slab(self,Rect2(80-60*(1.0-late),444,(wide_now+10)*late,60),Color(show_.gold,0.96*late*flick),0.3)
+	if late>0.5: U.title(self,112,493,show_.part,50,Color(show_.night,(late-0.5)*2.0))
+	if late>0.5: U.title(self,80+wide_now-70,493,"II",50,Color(show_.night,(late-0.5)*2.0),64,HORIZONTAL_ALIGNMENT_CENTER)
 	# Light runs over the name now and then.
 	var run:=fposmod(seconds,5.0)/0.7
 	if run<1.0 and k>40: U.slab_fade(self,Rect2(70+run*(wide_now-20),286,46,140),Color(1,1,1,0),Color(1,1,1,0.28*sin(run*PI)),0.3)
@@ -246,4 +256,4 @@ func title_page(k:int):
 	if k>34:
 		var beat:=0.55+0.45*sin(seconds*4.2)
 		U.text(self,84,596,"PRESS ANY BUTTON",30,Color(1,1,1,beat),U.wide())
-		U.text(self,84,752,"A CR8V GAME",15,Color(U.PALE,0.7),U.wide())
+		U.text(self,84,752,"A CR8V GAME",15,Color(show_.pale,0.7),U.wide())

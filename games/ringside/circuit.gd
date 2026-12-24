@@ -32,7 +32,7 @@ const AFTER=[
 ]
 const TIP=["Double the jab. Catch his right hook on your left glove.","Cut off his retreat. Step in as the second jab comes back.","Protect the ribs. Step back before the rising right.","Draw his reply with a single jab and catch the hook.","Cover through the burst. He pauses after the uppercut.","Watch the first shot. Reed changes his finish every exchange."]
 const GOAL=["Land 4 jabs","Land 3 body shots","Land 2 uppercuts","Land a counter","Land 2 power shots","Win by knockout"]
-const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power hits","Parries" if E.FIRST else "Pump blocks"]
+const STAT=["Landed","Blocked","Counters","Body shots","Jabs","Uppercuts","Power hits","Pump blocks"]
 const SAVE="user://last_bell_v1.cfg"
 # Story opponents start out beatable and grow into the final. Each row is
 # stamina recovery, punch power, chin, and the share of openings he lets go.
@@ -64,17 +64,15 @@ func catching_breath(f) -> bool:
 
 var path:=SAVE
 var speed:=100
-# Roster picks for each corner and each player's right-stick layout.
+# Roster picks for each corner.
 var picks:=[0,1]
 # Who the player takes through Last Bell, and where exhibition bouts are held.
 var hero:=0
 var arena:=2
-var layouts:=[1,1]
 # How the punches flow: 0 boxing, 1 the same without tiring, 2 brawl.
 var feel:=0
 # Picture look: 0 clean, 1 old console, 2 tape.
 var look:=0
-var high_up:=1
 # Background music on (1) or off (0).
 var music:=1
 var cleared:=0
@@ -100,7 +98,46 @@ var elapsed:=0
 var stats:=[]
 var thrown:=[0,0]
 
+# Ringside I, City Gloves, became part of this game. The launcher leaves its
+# save here once: the record is added to ours, made fighters move in.
+const CITY="user://city_gloves.cfg"
+var moved_in:=false
+func move_in(file:=CITY):
+	if moved_in or not valid_save or not FileAccess.file_exists(file): return
+	var cfg:=ConfigFile.new()
+	moved_in=true
+	if cfg.load(file)!=OK: return
+	for key in ["wins","losses","draws","kos","lifetime_hits"]:
+		var v=cfg.get_value("career",key,0)
+		if v is int and v>0: set(key,get(key)+mini(v,1000000))
+	var v=cfg.get_value("career","cleared",0)
+	if v is int: cleared=maxi(cleared,clampi(v,0,6))
+	v=cfg.get_value("career","badges",0)
+	if v is int: badges|=v&63
+	v=cfg.get_value("career","fastest",0)
+	if v is int and v>0 and (fastest==0 or v<fastest): fastest=v
+	var past=cfg.get_value("career","fighters",{})
+	if past is Dictionary:
+		for called in past:
+			var row=past[called]
+			if not (called is String and row is Array and row.size()==4 and row.all(func(n): return n is int and n>=0)): continue
+			var ours:Array=Roster.career.get(called,[0,0,0,0]).duplicate()
+			for i in 4: ours[i]+=row[i]
+			Roster.career[called]=ours
+	for i in 2:
+		if not cfg.has_section_key("locker","fighter%d"%i): continue
+		var who=Wardrobe.accept(cfg.get_value("locker","fighter%d"%i))
+		if who==null or Roster.own().any(func(n): return Roster.made.has(n) and Roster.made[n]==who): continue
+		if Roster.made.has(Roster.CUSTOM+i): Roster.sign_up(who)
+		else: Roster.made[Roster.CUSTOM+i]=who
+	Trophies.add(self,Trophies.by_record(self))
+	store_record()
+
 func restore():
+	read_record()
+	if path==SAVE: move_in()
+
+func read_record():
 	if path=="" or not (FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")): return
 	var cfg:=ConfigFile.new()
 	# The spare takes over when the save itself was damaged.
@@ -109,16 +146,13 @@ func restore():
 		if not FileAccess.file_exists(path+".bak") or cfg.load(path+".bak")!=OK:
 			valid_save=false
 			return
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look","online_wins"]:
+	for key in ["speed","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look","online_wins"]:
 		var v=cfg.get_value("career",key,get(key))
 		if typeof(v)==TYPE_INT and v>=0: set(key,v)
 	# Full speed is the default. Saves from when it was 75 and then 90 move
 	# over once; whatever is picked in the menu after that stays.
 	var marker=cfg.get_value("career","pace_v",0)
 	if (marker!=1 and marker!=2 and speed==75) or (marker!=2 and speed==90): speed=100
-	# 0.5 makes R1 + right stick up the high guard by default, as in the
-	# console game. Move old saves over once; the drill menu can switch back.
-	if cfg.get_value("career","guard_v",0)!=1: high_up=1
 	for i in 2:
 		var who=Wardrobe.accept(cfg.get_value("locker","fighter%d"%i) if cfg.has_section_key("locker","fighter%d"%i) else null)
 		if who: Roster.made[Roster.CUSTOM+i]=who
@@ -130,10 +164,7 @@ func restore():
 	for i in 2:
 		var p=cfg.get_value("career","pick%d"%i,picks[i])
 		if typeof(p)==TYPE_INT and Roster.exists(p): picks[i]=p
-		# The twelve narrow lanes used to be the default. Everybody starts over
-		# on the wide ones, whatever is picked from now on stays.
-		var l=cfg.get_value("career","stick%d"%i,layouts[i])
-		if typeof(l)==TYPE_INT and l>=0 and l<4: layouts[i]=l
+	moved_in=bool(cfg.get_value("career","moved_in",false))
 	var past=cfg.get_value("career","fighters",{})
 	if past is Dictionary:
 		for called in past:
@@ -149,22 +180,20 @@ func restore():
 	selected=mini(5,selected)
 	feel=mini(2,feel)
 	look=mini(2,look)
-	high_up=mini(high_up,1)
 	Trophies.add(self,Trophies.by_record(self))
 	if speed not in SPEEDS: speed=clampi(roundi(speed/10.0+0.01)*10,50,100)
 
 func store_record():
 	if path=="" or not valid_save: return
 	var cfg:=ConfigFile.new()
-	for key in ["speed","high_up","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look","online_wins"]:
+	for key in ["speed","music","cleared","badges","wins","losses","draws","kos","lifetime_hits","fastest","selected","hero","arena","feel","look","online_wins"]:
 		cfg.set_value("career",key,get(key))
 	cfg.set_value("career","fighters",Roster.career)
 	cfg.set_value("career","trophies",trophies)
 	cfg.set_value("career","pace_v",2)
-	cfg.set_value("career","guard_v",1)
+	cfg.set_value("career","moved_in",moved_in)
 	for i in 2:
 		cfg.set_value("career","pick%d"%i,picks[i])
-		cfg.set_value("career","stick%d"%i,layouts[i])
 		if Roster.made.has(Roster.CUSTOM+i): cfg.set_value("locker","fighter%d"%i,Roster.made[Roster.CUSTOM+i])
 	var more:={}
 	for index in Roster.own():
@@ -271,10 +300,7 @@ func corner(scene,dir:Vector3,dist:float):
 		return [lateral*0.36-dir*0.40,-1,F.BLOCK if t%84<38 else 0]
 	if dist>near+0.21: return [dir*0.96,-1,0]
 	if id in [3,5] and scene.a.tick>=3 and not scene.a.spent and f.tick<0 and (lap+scene.frame-scene.a.tick)%5!=0:
-		var read:int=scene.a.read_direction()
 		var flag:=F.BLOCK
-		if E.FIRST and scene.a.body: flag|=F.LOW_COVER
-		elif E.FIRST and lap%2==1: flag|={-1:F.LEFT_COVER,1:F.RIGHT_COVER,2:F.CHIN_COVER}.get(read,0)
 		return [Vector3.ZERO,-1,flag]
 	for entry in PATTERNS[id]:
 		if entry[0]!=t: continue

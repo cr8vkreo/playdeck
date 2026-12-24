@@ -18,7 +18,6 @@ const PITCH := {
 	"scraps": "One to four friends in a world of felt and cardboard. Ten levels, a level maker with stickers and codes to give your levels away, and a board game with six small games in between.",
 	"recoil": "Step up to the line. Five weapons with real weight and full reloads, targets out to a hundred metres, and a course of rooms and corners that wants your best time.",
 	"ringside": "Boxing with your hands on the stick. Draw the punch, read the other corner, and settle it after dark: gloves or bare knuckle, alone or online.",
-	"ringside_i": "Where it began. Climb the city circuit one opponent at a time, catch what you can, and take the title home.",
 	"clash": "Knock them off the stage. Eight original fighters, two stages, and all the movement a platform fighter should have.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
@@ -28,7 +27,6 @@ const SHOTS := {
 	"scraps": [preload("shop/scraps_1.jpg"), preload("shop/scraps_2.jpg"), preload("shop/scraps_3.jpg")],
 	"recoil": [preload("shop/recoil_1.jpg"), preload("shop/recoil_2.jpg"), preload("shop/recoil_3.jpg")],
 	"ringside": [preload("shop/ringside_1.jpg"), preload("shop/ringside_2.jpg"), preload("shop/ringside_3.jpg")],
-	"ringside_i": [preload("shop/ringside_i_1.jpg"), preload("shop/ringside_i_2.jpg"), preload("shop/ringside_i_3.jpg")],
 	"clash": [preload("shop/clash_1.jpg"), preload("shop/clash_2.jpg"), preload("shop/clash_3.jpg")],
 	"hoops": [preload("shop/hoops_1.jpg"), preload("shop/hoops_2.jpg"), preload("shop/hoops_3.jpg")]}
 # What came before the version the feed tells about. Later ones are kept as they pass.
@@ -39,7 +37,6 @@ const PAST := {
 	"scraps": [["0.1.0", "First playable: ten levels, the level maker and the party board."]],
 	"recoil": [["0.1.0", "First playable: the range, the course and five weapons."]],
 	"ringside": [["0.9.17", "Twenty-three trophies, and eleven of them unlock something for your own fighter."], ["0.9.16", "Every fighter has an edge only they can use, and every edge has an answer."], ["0.9.15", "New sound: heavy punches, footsteps, breath, and a voice for every fighter. Quick play and lobbies inside the game."], ["0.9.14", "New look for every fighter: real shoulders, sweat, leather and cloth."], ["0.9.13", "Draw your punches on the right stick, taunts, sore spots, a backyard arena and four new fighters."], ["0.9.12", "Watch your party fight, live."]],
-	"ringside_i": [["0.9.10", "One-minute rounds, new faces, ring girls, arenas and a title sequence."], ["0.9.9", "Every boxer rebuilt as a new 3D character."], ["0.9.8", "Walk-outs with an announcer, and knockouts in slow motion."]],
 	"clash": [["0.4.0", "Pepper, Mako, Wren and Pip join: eight fighters in all."], ["0.3.0", "A roster screen: carry your coin to a portrait."], ["0.2.1", "No more L-cancel: aerials land short by themselves."], ["0.2.0", "Sculpted fighters with real animation, and two stages: The Apex and Sky Terrace."], ["0.1.0", "First test build: four fighters and the whole set of mechanics."]],
 	"hoops": [["0.1.1", "Big words stay off the hoop, cleaner dunks."], ["0.1.0", "First playable: one on one to three on three, ten players, two courts."]]}
 

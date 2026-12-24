@@ -258,13 +258,13 @@ func base_reflex() -> int:
 	return reflex
 
 func pump_ready() -> bool:
-	return not E.FIRST and guard and pump_ticks>0 and not pump_hit and protecting() and rocked==0
+	return guard and pump_ticks>0 and not pump_hit and protecting() and rocked==0
 
 func rhythm(flags:int):
 	if flags&BLOCK:
 		if release_ticks>=3:
 			cover_age=0
-			pump_ticks=12 if tick<0 and not stun and not E.FIRST else 0
+			pump_ticks=12 if tick<0 and not stun else 0
 			pump_hit=false
 		release_ticks=0
 		cover_age+=1
@@ -280,7 +280,7 @@ func track(foe):
 	var rib:=0.0
 	var shield:=0.0
 	var rate:=0.23
-	auto_cover=not E.FIRST and guard
+	auto_cover=guard
 	if auto_cover:
 		var fresh:=pump_ticks>0 and not pump_hit
 		var tired:=mini(4,cover_age/50)+int(rocked>0)+int(gas<25)
@@ -610,7 +610,7 @@ func effort(punch:int,hard) -> float:
 
 func wind() -> int:
 	if double_jab: return maxi(4,6+fatigue+drag-hand_speed/2)
-	return maxi(4,-ahead-fast-int(talent())+START[shot()] + (2 if E.FIRST and shot()>1 and not linked else 0) + (jab_wind if jabbing() else 0) - (3 if linked else (2 if chained and shot()>1 else 0)) + (2 if step_shot>0 else 0) + (6 if power else 0) + fatigue + drag - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
+	return maxi(4,-ahead-fast-int(talent())+START[shot()] + (jab_wind if jabbing() else 0) - (3 if linked else (2 if chained and shot()>1 else 0)) + (2 if step_shot>0 else 0) + (6 if power else 0) + fatigue + drag - (3 if timed_counter else 0) - hand_speed + (wounds[kind%2]*2 if bare else 0))
 
 func recovery() -> int:
 	var duration:int = RECOVERY[kind] + (9 if power else 0) + fatigue + Edges.late(self)
@@ -653,7 +653,7 @@ func start_attack(gap:Vector3,dir:Vector3,their_height:=1.0):
 	var mods:=request.y
 	power = bool(mods & POWER)
 	body = bool(mods & LEAN)
-	slip_launch=lean if E.FIRST else lean*0.48
+	slip_launch=lean*0.48
 	timed_counter = opening > 0
 	focused = bare and focus>=1.0
 	focus = 0.0
@@ -713,7 +713,7 @@ func defense(local: Vector3, flags: int) -> bool:
 		evade_age = 0
 	roll_held = bool(pressed)
 	var planted := can_evade and not guard and bool(flags & LEAN)
-	var range_scale:=1.0 if E.FIRST else 0.76+0.064*base_reflex()
+	var range_scale:=0.76+0.064*base_reflex()
 	var tilt := Vector3.ZERO
 	if roll_tick > 0:
 		var t := float(roll_tick) / ROLL_TIME
@@ -737,19 +737,13 @@ func defense(local: Vector3, flags: int) -> bool:
 		tilt=slip_launch*(1.0-smoothstep(0.4,1.6,float(tick)/wind()))
 	if rocked>0 and (roll_tick>0 or evade_age<100): tilt*=WEAK_ROLL
 	evading = planted and tilt.length_squared()>0.019
-	var agility:=0.032+gas*0.00036+(0.005*base_reflex() if E.FIRST else 0.012)
+	var agility:=0.032+gas*0.00036+0.012
 	if rocked>0: agility*=0.6
 	lean = lean.move_toward(tilt,agility)
 	return planted
 
 func update_side(flags:int):
 	var side:=0
-	if E.FIRST and guard:
-		match flags & READ_MASK:
-			LEFT_COVER: side=-1
-			RIGHT_COVER: side=1
-			CHIN_COVER: side=2
-			HIGH_COVER: side=3
 	parry_lock=maxi(0,parry_lock-1)
 	if side_guard!=side:
 		side_guard=side
@@ -763,7 +757,7 @@ func update_side(flags:int):
 	side_pose=pose.x
 	chin_pose=pose.y
 	guard_set=pose.is_equal_approx(goal) and (side==0 or side_age>=SET_TICKS)
-	parry_armed=E.FIRST and guard_set and side!=0 and parry_lock==0 and opening==0 and side_age<=SET_TICKS+PARRY_WINDOW
+	parry_armed=false
 
 # Whether the current directional guard stops, and can parry, a punch
 # arriving from this direction (see read_direction).
@@ -872,10 +866,7 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 			var gap:Vector3 = foe.position-position
 			rotation.y = rotate_toward(rotation.y,atan2(-gap.z,gap.x),0.14)
 			guard = covering
-			low=guard and E.FIRST and (bool(flags&LOW_COVER) or (bool(flags&LEAN) and not flags&HIGH_COVER))
-			if guard and E.FIRST and flags&GUARDED_LEAN and not flags&READ_MASK:
-				var shade:float=(basis.inverse()*dir).z
-				if absf(shade)>0.54: flags|=LEFT_COVER if shade<0 else RIGHT_COVER
+			low=false
 			var from_guard:=not requests.is_empty() and bool(requests[0].y&BLOCK)
 			if not catch_ticks and not requests.is_empty() and (roll_tick==0 or opening>0 or from_guard) and gas>=effort(requests[0].x,requests[0].y&POWER) and not winded():
 				guard=false
@@ -888,7 +879,7 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 		var speed := 1.25 if local.x>0.3 else (0.98 if local.x < -0.3 else 1.08)
 		if rocked: speed *= 0.62
 		speed *= 1.0-0.09*ribs
-		if guard: speed *= (0.56 if low else 0.66) if E.FIRST else 0.78
+		if guard: speed *= 0.78
 		if tick>=0: speed *= 0.13 if power else 0.32
 		elif cock_kind>=0 or taunt>0: speed *= 0.7
 		# Light pressure shifts weight in place. Walking and the full
@@ -909,7 +900,7 @@ func step(foe, dir:Vector3, attack:int, flags:int):
 	ready_pose=move_toward(ready_pose,1.0 if busy else 0.0,0.22 if busy else 0.095)
 	opening = maxi(0,opening-1)
 	strength = clampf(strength + (-0.23 if guard else 0.65),0,100)
-	high_pose=move_toward(high_pose,float(E.FIRST and guard and bool(flags&HIGH_COVER)),0.24)
+	high_pose=move_toward(high_pose,0.0,0.24)
 	catch_motion=move_toward(catch_motion,0.0,0.092)
 	update_side(flags)
 	shell_age=shell_age+1 if guard and low==prior_low and not side_guard else 0
@@ -1209,14 +1200,13 @@ func exposure(kind_in:int,body_in:bool,heavy:bool) -> float:
 
 func absorb(arm:int,heavy:bool,kind_in:int,body_in:bool,fresh:bool) -> bool:
 	var odds:=leak_chance(arm,heavy)
-	if not E.FIRST:
-		var decay:=smoothstep(42,212,cover_age)
-		if fresh:
-			odds=0.0
-			block_run=0
-			pump_hit=true
-		elif block_run>=2 or decay>0.0:
-			odds=clampf(odds+decay*0.39+exposure(kind_in,body_in,heavy)+0.025*(3-base_reflex()),0.0,0.89)
+	var decay:=smoothstep(42,212,cover_age)
+	if fresh:
+		odds=0.0
+		block_run=0
+		pump_hit=true
+	elif block_run>=2 or decay>0.0:
+		odds=clampf(odds+decay*0.39+exposure(kind_in,body_in,heavy)+0.025*(3-base_reflex()),0.0,0.89)
 	# A stunned fighter still gets the gloves up, but shots come through.
 	if rocked>0: odds=clampf(odds+WEAK_GUARD,0.5,0.92)
 	arm_kick[arm]=minf(1,impact+0.35)
@@ -1267,10 +1257,6 @@ func take_hit(other):
 		if other.body: incoming=1 if other.kind%2==0 else -1
 		blocked=blocked and covers(incoming)
 	var parried:=blocked and side_guard!=0 and parries(incoming) and rocked==0
-	# City Gloves rewards meeting a straight or body shot with a fresh
-	# two-arm block. Holding it indefinitely still stops the blow.
-	if E.FIRST and blocked and side_guard==0 and incoming==0 and shell_age>=3 and shell_age<=8 and not parry_lock and not opening and rocked==0:
-		parried=true
 	var counter:bool = other.timed_counter or (tick>=0 and not spent and tick>wind()+3)
 	var push:Vector3 = other.position.direction_to(position)
 	var closing := clampf((other.velocity-velocity).dot(push),-1,1)

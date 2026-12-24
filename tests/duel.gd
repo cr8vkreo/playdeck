@@ -195,8 +195,7 @@ func run():
 		check(three.menu.page == "roster" and three.menu.net.here(0) and three.menu.net.here(1), "a watcher sees the fighter select")
 	# Fighters: a made one against Darius, and nobody gets the champion.
 	var R = one.Roster
-	# City Gloves indexes the custom slots from zero. After Dark uses fighter IDs.
-	var first_slot: int = 0 if id == "ringside_i" else R.CUSTOM
+	var first_slot: int = R.CUSTOM
 	var look: Array = R.custom(R.CUSTOM + 1).look.duplicate()
 	look[2] = (look[2] + 1) % R.W.choices(2)
 	R.made[first_slot + 1] = R.W.fighter("MAC", look)

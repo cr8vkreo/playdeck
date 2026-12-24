@@ -66,7 +66,6 @@ const Stick = preload("punch_stick.gd")
 var sticks := [Stick.new(),Stick.new()]
 const Motion=preload("movement.gd")
 var motions:=[Motion.new(),Motion.new()]
-var left_power:=false
 var right_axes:=[Vector2.ZERO,Vector2.ZERO]
 var dragging := false
 var mouse_origin := Vector2.ZERO
@@ -95,9 +94,7 @@ var practice_result:=""
 var practice_time:=0
 
 func _ready():
-	if E.FIRST: call_deferred("setup_playdeck_controls")
 	circuit.restore()
-	for i in 2: sticks[i].layout=circuit.layouts[i]
 	add_child(arena)
 	add_child(cam)
 	add_child(hud)
@@ -217,28 +214,10 @@ func _ready():
 	previous_screen.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	previous_screen.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	curtain.add_child(previous_screen)
-	if E.FIRST:
-		keys[0].light_color=Color("ffe9d2")
-		cam.lens=38
-		cam.fov=38
 	perf.visible=false
 	Input.joy_connection_changed.connect(_on_joy_changed)
 	main_menu()
 	if DisplayServer.get_name()!="headless" and circuit.path!="": opening.start()
-
-# Playdeck 0.3 assigns the boxing overlay only to the original library ID.
-# The launcher creates the pad after adding this scene.
-func setup_playdeck_controls():
-	var host=get_parent()
-	if not ("pad" in host and "low" in host) or not is_instance_valid(host.pad): return
-	if not host.pad.ring:
-		host.pad.ring=true
-		host.pad.with_touch=true
-		host.pad._ready() # Rebuild the pad's action list for boxing.
-	if host.low:
-		perf.level=5
-		perf.ceiling=5
-		perf.apply()
 
 func _notification(what):
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]:
@@ -594,7 +573,7 @@ func _input(e):
 			right_axes[slot][e.axis-JOY_AXIS_RIGHT_X]=e.axis_value
 			var point:Vector2=right_axes[slot]
 			var guarded:=Input.is_joy_button_pressed(e.device,JOY_BUTTON_RIGHT_SHOULDER)
-			sticks[slot].observe(point,E.FIRST and guarded and not straight_lane(point) and point.length()>=Stick.NEUTRAL)
+			sticks[slot].observe(point,false)
 		return
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		dragging=e.pressed
@@ -647,8 +626,8 @@ func _input(e):
 func shoulder_flags(rb:bool,lb:bool,rt:bool,lt:bool,_y:float) -> int:
 	var flags:=Fighter.BLOCK if rb else 0
 	if lb: flags|=Fighter.GUARDED_LEAN if rb else Fighter.LEAN
-	if (lt if left_power else rt): flags|=Fighter.POWER
-	if (rt if left_power else lt): flags|=Fighter.PUSH
+	if rt: flags|=Fighter.POWER
+	if lt: flags|=Fighter.PUSH
 	return flags
 
 func numpad_flags(rb:bool,lb:bool,rt:bool,lt:bool,y:float) -> int:
@@ -658,24 +637,11 @@ func numpad_flags(rb:bool,lb:bool,rt:bool,lt:bool,y:float) -> int:
 		else: flags |= Fighter.ROLL_LEFT if y<0 else Fighter.ROLL_RIGHT
 	return flags
 
-func straight_lane(point:Vector2) -> bool:
-	return not circuit.high_up and point.y< -0.12 and absf(point.x)< -point.y*0.365
-
 func stick_input(i:int,stick:Vector2,flags:int) -> int:
-	var guard:=E.FIRST and bool(flags & Fighter.BLOCK)
-	# Only City Gloves reserves the stick for manual cover.
-	var straight:=straight_lane(stick) or (stick.length()<Stick.NEUTRAL and straight_lane(sticks[i].peak))
 	sticks[i].face=-1 if i==1 or online_side==1 else 1
-	var attack:int=sticks[i].sample(stick,guard and not straight)
+	var attack:int=sticks[i].sample(stick,false)
 	if attack>=0: punches[i]=attack
 	if sticks[i].loading()>=2: flags|=(sticks[i].loading()-1)*Fighter.LOAD
-	if guard and circuit.high_up and stick.y< -0.56 and absf(stick.x)<0.52:
-		flags&=~Fighter.LEAN
-		flags|=Fighter.HIGH_COVER
-	elif guard:
-		if stick.y>0.54: flags|=Fighter.LOW_COVER
-		if absf(stick.x)>0.52:
-			flags |= Fighter.LEFT_COVER if stick.x<0 else Fighter.RIGHT_COVER
 	return flags
 
 func read_controls(i):
@@ -684,8 +650,8 @@ func read_controls(i):
 	if i==0:
 		v=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 		flags=int(Input.is_key_pressed(KEY_SHIFT))+2*int(Input.is_key_pressed(KEY_SPACE))+4*int(Input.is_key_pressed(KEY_CTRL))
-		if Input.is_key_pressed(KEY_Q): flags |= Fighter.LEFT_COVER if E.FIRST and flags & Fighter.BLOCK else Fighter.ROLL_LEFT
-		if Input.is_key_pressed(KEY_E): flags |= Fighter.RIGHT_COVER if E.FIRST and flags & Fighter.BLOCK else Fighter.ROLL_RIGHT
+		if Input.is_key_pressed(KEY_Q): flags |= Fighter.ROLL_LEFT
+		if Input.is_key_pressed(KEY_E): flags |= Fighter.ROLL_RIGHT
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_X): flags |= Fighter.CHIN_COVER
 		if flags&Fighter.BLOCK and Input.is_key_pressed(KEY_Z): flags |= Fighter.HIGH_COVER
 		if Input.is_key_pressed(KEY_H): flags|=Fighter.PUSH
@@ -719,7 +685,7 @@ func read_controls(i):
 			for n in 3:
 				if Input.is_joy_button_pressed(p,[JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT][n]): flags=(flags&~Fighter.TAUNTS)|(n+1)*Fighter.TAUNT
 	if dragging and i==0: stick=mouse_stick
-	if flags&Fighter.BLOCK and not E.FIRST:
+	if flags&Fighter.BLOCK:
 		flags&=~Fighter.READ_MASK
 		if flags&Fighter.LEAN: flags|=Fighter.GUARDED_LEAN
 	flags=stick_input(i,stick,flags)
@@ -797,7 +763,7 @@ func cpu_plan():
 		var tactic=bare_tactics(dir,dist)
 		if tactic!=null: return tactic
 	if b.style_id in [7,Roster.DARIUS] and a.tick>=2 and not a.spent and b.tick<0 and dist<1.14 and frame%60<(46 if b.style_id==7 else 53):
-		if not E.FIRST: return [Vector3.ZERO,-1,Fighter.BLOCK]
+		return [Vector3.ZERO,-1,Fighter.BLOCK]
 		var face:int=a.read_direction()
 		var cover:int={-1:Fighter.LEFT_COVER,1:Fighter.RIGHT_COVER,2:Fighter.CHIN_COVER}.get(face,0)
 		return [Vector3.ZERO,-1,Fighter.BLOCK|(Fighter.LEAN if a.body else cover)]
@@ -1068,7 +1034,7 @@ func pace_step() -> bool:
 	if stun_beat():
 		aim=0.22
 		rate=minf(rate,0.3)
-	elif a.opening>0 or b.opening>0 or slow_tail>0: aim=0.43 if not E.FIRST else 0.58
+	elif a.opening>0 or b.opening>0 or slow_tail>0: aim=0.43
 	elif impact_tail>0: aim=lerpf(1.0,0.49,smoothstep(0,12,impact_tail))
 	elif loading_shot(a) or loading_shot(b): aim=0.81
 	rate=lerpf(rate,aim,0.19 if aim<rate else 0.095)
@@ -1279,9 +1245,9 @@ func resolve(attacker,victim,slot):
 		if a.event=="PARRY": practice_result="CLEAN CATCH    /    FIRE BACK"
 		elif a.event=="PUMP": practice_result="CLEAN BLOCK    /    PUNCH BACK"
 		elif a.defended():
-			practice_result="BLOCKED    /    AIM LATER TO PARRY" if E.FIRST and lesson()>=4 else ("BLOCKED" if E.FIRST else "BLOCKED    /    RELEASE AND TAP AGAIN")
+			practice_result="BLOCKED    /    RELEASE AND TAP AGAIN"
 		elif a.event=="THROUGH GUARD": practice_result="ARM TIRED    /    RESET THE GUARD"
-		elif a.release_ticks==0 and not E.FIRST: practice_result="LATE    /    TAP AS THE PUNCH STARTS"
+		elif a.release_ticks==0: practice_result="LATE    /    TAP AS THE PUNCH STARTS"
 		elif a.release_ticks==0 and (not a.guard_set or absf(a.cover)<0.8): practice_result="LATE    /    START THE CATCH EARLIER"
 		elif a.release_ticks==0 and a.low!=b.body: practice_result="CHECK YOUR GUARD HEIGHT"
 		elif a.release_ticks==0: practice_result="GUARD THE OTHER SIDE"

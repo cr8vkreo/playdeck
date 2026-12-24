@@ -22,9 +22,9 @@ const ROWS = [
 	["Body punch","L1 + punch, centered or forward","Shift + punch","3 + punch"],
 	["Slip or lean","L1 + left stick","Shift + WASD","3 + arrows"],
 	["Weave","Quarter circle toward opponent","Q or E","6 + up / down"],
-	["Guard / low","R1 / R1 + right stick down","Space / add Shift","0 / add 3"] if E.FIRST else ["Reactive guard","Hold R1 for head and body","Hold Space","Hold 0"],
+	["Reactive guard","Hold R1 for head and body","Hold Space","Hold 0"],
 	["Guarded lean","R1 + L1 + left stick","Space + V + WASD","0 + 6 + arrows"],
-	["Hook / uppercut catch","R1 + right stick left, right / up","Space + Q, E / Z","0 + Divide, Multiply / -"] if E.FIRST else ["Pump block","Tap R1 just before impact","Tap Space early","Tap 0 early"],
+	["Pump block","Tap R1 just before impact","Tap Space early","Tap 0 early"],
 	["Push / break clinch","%s at close range","H","Decimal point"],
 	["Clinch","L2 + R2 together","H + Ctrl","Decimal point + plus"],
 	["Pause / rematch","Options / Share","Esc / R","Esc / R"]
@@ -131,12 +131,9 @@ func rows() -> Array:
 	var c=scene.circuit
 	if page in meet.PAGES: return meet.rows(page)
 	if page=="settings":
-		var power:="L2" if scene.left_power else "R2"
 		var out:=[
 			speed_row(),
-			["punch","PUNCH CONTROL",null,"Draw it: half circles for hooks and uppercuts. Flicks: one push each. Try them on the dial."],
-			["triggers","POWER TRIGGER",power,"Which trigger loads a power punch. The other one pushes."]]
-		if E.FIRST: out.append(["high","R1 + STICK UP","HIGH GUARD" if c.high_up else "STRAIGHT","Raise the high guard, or throw a straight punch from behind the guard."])
+			["punch","HOW TO PUNCH",null,"A flick up is a straight, half circles are hooks and uppercuts. Try them on the dial."]]
 		return out+[
 			["music","MUSIC","ON" if c.music else "OFF","Punch sounds stay on."],
 			["picture","PICTURE",scene.perf.label(),"AUTO keeps the fight smooth. CINEMATIC looks best. PERFORMANCE is the lightest on your device."],
@@ -146,7 +143,7 @@ func rows() -> Array:
 	var leave:=[["leave",LEAVE,null,"Close Ringside and go back to your games."]] if scene.launcher else []
 	if scene.paused:
 		return [["resume","RESUME",null,"Back to the fight."],["restart","RESTART",null,"Start this bout again."],speed_row(),["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
-			["settings","SETTINGS",null,"Speed, punch control, triggers, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
+			["settings","SETTINGS",null,"Speed, punch practice, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
 	var friend:=[["online","WATCH" if net.watching() else "ONLINE",net.friend(),("Watch %s." if net.watching() else "Fight %s. Pick fighters, rules and arena together.")%net.friend()]] if net.room else []
 	if meet.there(): friend.append(["meet","PARTY AND FRIENDS" if net.room else "ONLINE",null,"Quick play, lobbies, and your friends. Add new people here too."])
 	return friend+[
@@ -158,11 +155,11 @@ func rows() -> Array:
 		["spar","SPARRING",["OPEN","DEFENSE DRILL"][sparring],["Work on your combinations. Your sticks and buttons show on screen.","Hooks and uppercuts come at you one at a time. Learn to catch them."][sparring]],
 		["create","CREATE A FIGHTER",null,"Build your own: face, hair, kit, gloves and fight style. Then take them anywhere, online too."],
 		["record","FIGHT RECORD",null,"Your solo record, fastest knockout and Last Bell bonuses."],
-		["settings","SETTINGS",null,"Speed, punch control, triggers, music and picture."]]+leave
+		["settings","SETTINGS",null,"Speed, punch practice, music and picture."]]+leave
 
 # Settings that step left and right.
 func steps(id:String) -> bool:
-	return id in ["look","feel","pace","triggers","high","music","picture","rules","spar"]
+	return id in ["look","feel","pace","music","picture","rules","spar"]
 
 func top() -> int:
 	return 226
@@ -258,9 +255,6 @@ func adjust(delta:int):
 		"pace":
 			c.speed=C.SPEEDS[posmod(C.SPEEDS.find(c.speed)+delta,C.SPEEDS.size())]
 			for f in [scene.a,scene.b]: f.jab_delay=5 if c.speed<=80 else (2 if c.speed<100 else 0)
-		"triggers": swap_triggers()
-		"high":
-			toggle_up()
 		"music":
 			c.music=1-c.music
 			scene.fx.set_music(true)
@@ -275,13 +269,6 @@ func adjust(delta:int):
 		"feel": c.feel=posmod(c.feel+delta,3)
 	c.store_record()
 	scene.fx.play_clip("step",-15,1.2)
-	queue_redraw()
-
-func toggle_up():
-	if not E.FIRST: return
-	scene.circuit.high_up=1-scene.circuit.high_up
-	scene.circuit.store_record()
-	scene.reset_sticks()
 	queue_redraw()
 
 func navigate(delta:int):
@@ -611,11 +598,6 @@ func tap_arena(i:int):
 	if scene.circuit.arena==i: arena_confirm()
 	else: arena_move(i-scene.circuit.arena)
 
-func swap_triggers():
-	scene.left_power=not scene.left_power
-	scene.reset_sticks()
-	queue_redraw()
-
 func handle(e):
 	if guide.visible:
 		guide.handle(e)
@@ -648,10 +630,7 @@ func handle(e):
 	var key:int=e.keycode if e is InputEventKey else -1
 	var button:int=e.button_index if e is InputEventJoypadButton else -1
 	if help:
-		if key==KEY_H or button==JOY_BUTTON_Y: toggle_up()
-		elif key in [KEY_LEFT,KEY_RIGHT] or button in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
-			swap_triggers()
-		elif key in [KEY_ESCAPE,KEY_BACKSPACE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or button in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_START]: choose()
+		if key in [KEY_ESCAPE,KEY_BACKSPACE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] or button in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_START]: choose()
 		return
 	if key in [KEY_ESCAPE,KEY_BACKSPACE] or button in [JOY_BUTTON_B,JOY_BUTTON_START]:
 		if page!="": back()
@@ -711,11 +690,10 @@ func draw_list():
 	elif page in meet.PAGES: heading(56+shift,164,"RINGSIDE",meet.title(),78)
 	elif scene.paused: heading(56+shift,164,E.TITLE,"PAUSED",78)
 	else:
-		var numeral:="I" if E.FIRST else "II"
-		U.text(self,60+shift,58,"CITY GLOVES" if E.FIRST else "AFTER DARK",20,GOLD,U.wide())
+		U.text(self,60+shift,58,"AFTER DARK",20,GOLD,U.wide())
 		U.title(self,50+shift,154,"RINGSIDE",112)
 		var at:=62+shift+U.width("RINGSIDE",112,U.display())
-		U.title(self,at,154,numeral,112,GOLD)
+		U.title(self,at,154,"II",112,GOLD)
 		U.slab(self,Rect2(58+shift,174,96*k,5),GOLD,0.4)
 	var h:=gap()-8
 	for i in listed():
@@ -1140,13 +1118,11 @@ func draw_record():
 	footer([["ok","Main menu"]])
 
 func controls():
-	var power:="L2" if scene.left_power else "R2"
-	var push:="R2" if scene.left_power else "L2"
+	var power:="R2"
+	var push:="L2"
 	draw_rect(Rect2(0,0,1280,800),Color(NIGHT,0.96))
 	heading(56,112,"RINGSIDE","CONTROLS",60)
 	U.text(self,620,70,power+"  POWER      "+push+"  PUSH",22,GOLD,U.bold(),HORIZONTAL_ALIGNMENT_RIGHT,604)
-	U.text(self,620,96,"Left or right swaps the triggers",17,PALE,U.medium(),HORIZONTAL_ALIGNMENT_RIGHT,604)
-	spot(Rect2(900,40,330,64),swap_triggers)
 	var cols:=[68,330,760,1000]
 	for i in 4: U.text(self,cols[i],150,["ACTION","CONTROLLER","KEYBOARD","RED ON THE NUMPAD"][i],15,GOLD,U.wide())
 	for i in ROWS.size():
@@ -1157,7 +1133,7 @@ func controls():
 			if j==1 and i==4: item=item%[power,power]
 			if j==1 and i==13: item=item%push
 			U.text(self,cols[j],y,item,20,Color.WHITE if j<2 else PALE,U.bold() if j==0 else U.medium())
-	U.text(self,58,706,"R1 blocks.   R1 + right stick up:   %s   (change it in Settings).   Face buttons punch from guard."%("HIGH GUARD" if scene.circuit.high_up else "STRAIGHT") if E.FIRST else "While holding R1, punch with the right stick or face buttons. Release R1 between shots to reset your block.",19,GOLD)
+	U.text(self,58,706,"While holding R1, punch with the right stick or face buttons. Release R1 between shots to reset your block.",19,GOLD)
 	U.text(self,58,734,"One controller plays Red in Versus, two play both corners. On Xbox use LB / RB for L1 / R1 and LT / RT for L2 / R2.",18,PALE)
 	spot(Rect2(0,740,400,60),choose)
 	footer([["back","Back"]])

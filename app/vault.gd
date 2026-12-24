@@ -3,7 +3,7 @@ const LIMIT=32*1024*1024+8192
 const ROOT="user://modules/"
 # Games that were withdrawn. Copies already on a device are left alone but
 # never listed, offered or installed again.
-const RETIRED=["corner"]
+const RETIRED=["corner","ringside_i"]
 var key:=CryptoKey.new()
 var crypto:=Crypto.new()
 var installed:={}
@@ -13,15 +13,27 @@ var local:={}      # a changed copy from the Developer page: not signed, never s
 func _init():
 	key.load_from_string(FileAccess.get_file_as_string("res://catalog.pub"),true)
 	DirAccess.make_dir_recursive_absolute(ROOT)
+	hand_over()
 	scan()
 
 func scan():
 	installed.clear()
-	for path in ["res://ringside.deck","res://ringside_i.deck"]:
-		if FileAccess.file_exists(path): register(path)
+	if FileAccess.file_exists("res://ringside.deck"): register("res://ringside.deck")
 	for file in DirAccess.get_files_at(ROOT):
 		if file.ends_with(".deck"): register(ROOT+file)
 	installed.merge(local)
+
+# Ringside I became part of Ringside II, which takes the record, the badges and
+# the fighters somebody made over once. The old file stays where it is.
+static func hand_over():
+	var from:="user://saves/ringside_i/last_bell_v1.cfg"
+	var to:="user://saves/ringside/city_gloves.cfg"
+	if FileAccess.file_exists(to): return
+	for file in [from,from+".bak"]:
+		if not FileAccess.file_exists(file) or ConfigFile.new().load(file)!=OK: continue
+		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
+		if DirAccess.copy_absolute(file,to+".new")==OK: DirAccess.rename_absolute(to+".new",to)
+		return
 
 func metadata(line:String)->Dictionary:
 	if line.length()>8192 or line.count(".")!=1: return {}
