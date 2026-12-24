@@ -46,7 +46,7 @@ func places(w: float) -> Array:
 		"pause": var n := rows.size(); for k in n: l.append(Rect2(x + k * ((W - gap * (n - 1)) / n + gap), 912, (W - gap * (n - 1)) / n, 76))
 		"training": for k in 3: l.append(Rect2(x + k * ((W - gap * 2) / 3.0 + gap), 560, (W - gap * 2) / 3.0, 330))
 		"set": for k in rows.size(): l.append(Rect2(x, 262 + k * 92, minf(W, 1500.0), 78))
-		"settings": for k in rows.size(): l.append(Rect2(x + (0.0 if k < 10 else W / 2 + 14), 236 + (k if k < 10 else k - 10) * 78, W / 2 - 14, 68))
+		"settings": for k in rows.size(): l.append(Rect2(x + (0.0 if k < 10 else W / 2 + 14), 236 + (k if k < 10 else k - 10) * 71, W / 2 - 14, 63))
 		"leave": for k in 2: l.append(Rect2(x + k * 420, 560, 400, 110))
 		"guide": l.append(Rect2(w - 72 - 300, 912, 300, 76))
 	return l
