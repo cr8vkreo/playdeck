@@ -112,7 +112,24 @@ func enter():
 	client.cancel_request()
 	var note := load_best()
 	if note != "": print(note)
+	# An update with a script this engine cannot read is put aside at once, and
+	# the program starts again with what it had before.
+	if note != "" and not whole():
+		write("dropped", str(ProjectSettings.get_setting("application/config/version")))
+		DirAccess.remove_absolute(DIR + "trial")
+		OS.set_restart_on_exit(true, OS.get_cmdline_args())
+		get_tree().quit()
+		return
 	get_tree().change_scene_to_file("res://Library.tscn")
+
+# Whether every script of the update can be used.
+func whole() -> bool:
+	for file in DirAccess.get_files_at("res://"):
+		var plain := file.trim_suffix(".remap")
+		if not plain.get_extension() in ["gd", "gdc"]: continue
+		var one = load("res://" + plain.get_basename() + ".gd")
+		if one == null or not one.can_instantiate(): return false
+	return true
 
 # ---- Packs on this device -------------------------------------------------
 

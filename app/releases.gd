@@ -80,8 +80,11 @@ func setup(cfg: ConfigFile, v):
 	DirAccess.make_dir_recursive_absolute("user://download")
 	DirAccess.make_dir_recursive_absolute(PACKS)
 	restart_path = OS.get_executable_path()
-	# Tells start.gd that this version runs, see its trial file.
-	get_tree().create_timer(5.0).timeout.connect(func (): DirAccess.remove_absolute(PACKS + "trial"))
+	# Tells start.gd that this version runs, see its trial file. Running is not
+	# enough: the games have to be there to see.
+	get_tree().create_timer(5.0).timeout.connect(func ():
+		var home = get_parent().get("home")
+		if home and home.get("tiles"): DirAccess.remove_absolute(PACKS + "trial"))
 	next_check = Time.get_ticks_msec() + 3000
 
 func set_auto(value: bool):

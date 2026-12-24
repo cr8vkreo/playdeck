@@ -1,0 +1,8 @@
+config_version=5
+[application]
+config/name="GameCheck"
+run/main_scene="res://host.tscn"
+[physics]
+3d/physics_engine="Jolt Physics"
+[rendering]
+renderer/rendering_method="gl_compatibility"
