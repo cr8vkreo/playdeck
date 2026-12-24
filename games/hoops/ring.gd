@@ -24,7 +24,7 @@ var mode := "menu"
 var world
 var minds: Array = []
 var bodies: Array = []
-var shades: Array = []
+var shades: Array = []; var feet: Array = []      # feet: the ring under each person's player
 var mine := {}               # which of the men each person has in hand
 var before: Array = []
 var ball0 := Vector3.ZERO
@@ -282,6 +282,7 @@ func show_(dt: float, real: float):
 	if world.ball.mode == "shot" and world.ball.get("green", false) and (world.ball.p.y > 2.5 or world.ball.v.y > 0): g.a = 1.0
 	elif lit_: g = Color(hud.tone_of(world.lights.team), 0.9)
 	place.show_ball(p, world.ball.v if world.ball.mode != "held" else Vector3(world.men[world.ball.by].vel.x, 0, world.men[world.ball.by].vel.y) + Vector3(0, 0, -3), dt, g, 1.0 if g.a > 0.5 and world.ball.mode in ["shot", "pass"] else 0.0)
+	under(real)
 	match mode:
 		"menu":
 			if menu.name() == "settings" and menu.tab.settings == 1: var h = world.holder(); eye.follow(world, h if h else world.men[world.ball.get("by", 0)], real, p)
@@ -289,6 +290,17 @@ func show_(dt: float, real: float):
 		"select": place.sun.rotation = Vector3(-0.62, 0.62, 0); eye.fov = 34; eye.look_at_from_position(Vector3(-0.30, 1.42, 10.1), Vector3(0.05, 0.98, 6.2))
 		"over": eye.follow(world, world.men[0], real, p)
 		_: if not mine.is_empty(): eye.follow(world, world.men[mine[0]], real if mode == "game" or (menu.name() == "settings" and menu.tab.settings == 1) else 0.0, p)
+
+# Whoever you play stands in a ring. It slides over when you change to somebody else.
+func under(dt: float):
+	for s in 2:
+		if feet.size() <= s:
+			var q := MeshInstance3D.new(); var m := QuadMesh.new(); m.size = Vector2(2.06, 2.06); m.orientation = PlaneMesh.FACE_Y; q.mesh = m; var k := ShaderMaterial.new(); k.shader = preload("feet.gdshader"); k.render_priority = 1; k.set_shader_parameter("second", float(s)); q.material_override = k; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visible = false; add_child(q); feet.append(q)
+		var f: MeshInstance3D = feet[s]; var on: bool = mine.has(s) and mode in ["game", "pause"] and mine[s] < bodies.size() and bodies[mine[s]].visible
+		if not on: f.visible = false; continue
+		var bo = bodies[mine[s]]; var at := Vector3(bo.shown.x, 0.022, bo.shown.y); var far: float = f.position.distance_to(at)
+		f.position = at if not f.visible or far > 9.0 or f.get_meta("who", -1) == mine[s] and far < 0.5 else f.position.move_toward(at, dt * (14.0 + far * 6.0)); if f.position.is_equal_approx(at): f.set_meta("who", mine[s])
+		f.rotation.y = bo.shown_face + PI; f.visible = true; var k: ShaderMaterial = f.material_override; var tone: Color = hud.tone_of(bo.b.team); k.set_shader_parameter("tone", tone); k.set_shader_parameter("ball", 1.0 if bo.b.has() else 0.0); k.set_shader_parameter("alpha", 1.0 - 0.35 * clampf(bo.shown_air, 0.0, 1.0))
 
 # ---- Pressing things outside play
 func _input(e):
@@ -354,8 +366,7 @@ func steer_menu():
 	elif now < nav.next: return
 	else: nav.next = now + 85
 	if mode == "select": pick.at = posmod(pick.at + (d.x if d.x != 0 else d.y), People.ORDER.size()); sounds.pick(); hovered()
-	elif d.y != 0: menu.move(d.y)
-	else: menu.turn(d.x)
+	else: menu.go_way(d)
 # A computer that cannot keep up gets a softer picture, not a slower game.
 var laggy := 0.0
 func ease_off(dt: float):

@@ -28,4 +28,4 @@ func go():
 	for i in 60:
 		await process_frame; if me.state == "shot": shot = true
 	axis(JOY_AXIS_RIGHT_Y, 0.0); ok(shot, "held, it is a shot")
-	await button(JOY_BUTTON_START); ok(g.mode == "pause", "Start pauses"); await button(JOY_BUTTON_B); ok(g.mode == "game", "B goes on"); print("FAILURES ", bad); quit(1 if bad else 0)
+	ok(g.feet[0].visible and g.feet[0].position.distance_to(Vector3(me.pos.x, 0.0, me.pos.y)) < 0.5 and not g.feet[1].visible, "one ring, under his feet"); await button(JOY_BUTTON_START); ok(g.mode == "pause", "Start pauses"); await button(JOY_BUTTON_B); ok(g.mode == "game", "B goes on"); print("FAILURES ", bad); quit(1 if bad else 0)

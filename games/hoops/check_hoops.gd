@@ -18,6 +18,7 @@ func go():
 	if part in ["", "rules"]: rules()
 	if part in ["", "menus"]: await menus()
 	if part in ["", "soak"]: await soak()
+	if part in ["", "solid"]: solid()
 	print("HOOPS ", part, " ", "ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(1 if bad else 0)
 
 func flick(w, dir: Vector2, turbo := false, guard := false, turn := 0.0) -> String:
@@ -158,8 +159,39 @@ func soak():
 		if n % 7 == 0:
 			var k: Key = keys[luck.randi() % keys.size()]; down[k] = not down.get(k, false); var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down[k]; Input.parse_input_event(e)
 		if n % 400 == 0: r.world.meter = [120.0, 120.0]
-		await process_frame; n += 1; seen[r.world.phase] = true; still = still + 1 if r.world.ball.p.distance_to(last) < 0.0002 else 0; last = r.world.ball.p
-		if still > 900 and not (r.world.ball.mode == "held" and r.mine.values().has(r.world.ball.by)): ok(false, "ball stands still: %s %s" % [r.world.phase, r.world.ball]); break
+		await process_frame; n += 1; seen[r.world.phase] = true; var idle: bool = r.world.ball.mode == "held" and r.mine.values().has(r.world.ball.by) or r.mine.size() == r.world.men.size()      # people may stand still, the computer may not
+		still = still + 1 if r.world.ball.p.distance_to(last) < 0.0002 and not idle else 0; last = r.world.ball.p
+		if still > 900: ok(false, "ball stands still: %s %s" % [r.world.phase, r.world.ball]); break
 		for b in r.world.men: if not is_finite(b.pos.x) or b.pos.length() > 25: ok(false, "lost " + b.id); return
 		for bo in r.bodies: if not is_finite(bo.hip.x + bo.hands[0].x + bo.hands[1].x): ok(false, "a body came apart in " + bo.state); return
 	print("soak: %d frames, %d games, %s" % [n, games, seen.keys()])
+
+# Every finish from everywhere: does the ball, a hand or an elbow ever stand inside the board, the ring or the net?
+func deep(p: Vector3, r: float) -> float: return maxf(C.in_iron(p, r), C.in_net(p, r))
+func solid():
+	var Body = load("res://body.gd"); var worst := {}; var made := {}; var apart := {}; var tried := {}; var cases := []
+	for q in [["layup", 1.0, 0.7, false], ["layup", -1.0, 0.7, false], ["reverse", 0.0, 0.0, false], ["euro", 0.7, -0.7, false], ["prohop", 1.0, 0.0, true], ["floater", 0.0, -1.0, false], ["dunk", 0.0, 1.0, true], ["dunk", 0.3, 0.9, true], ["dunk", 0.0, -1.0, true], ["stand", 0.0, 1.0, false]]:
+		for a in ([-1.9, -1.6, -1.0, -0.4, 0.2, 0.8, 1.45, 1.75, 2.2] if q[0] != "stand" else [-3.1, -2.6, -2.0, -1.7, -1.4, 1.5, 1.8, 2.4, 2.9]): cases.append([q, a, 3.4 if q[0] != "stand" else 1.35])
+	for hand in [1, -1]:
+		for c in cases:
+			var q: Array = c[0]; var at := Vector2(sin(c[1]), cos(c[1])) * float(c[2]); at.y = maxf(at.y, C.BASE_Z + 0.1); var w = alone(["vale", "osei", "crowe"][int(absf(c[1]) * 10) % 3], at, Vector2(7, 11)); var b = w.men[0]; b.hand = hand; var bo = Body.new(); root.add_child(bo); bo.build(b, w, load("res://menu.gd").CREWS[0], 0); var kind := ""; var done := false; var seen := {}
+			for i in 170:
+				b.pad = blank(); var h: Vector2 = b.to_hoop(); var side := Vector2(-h.y, h.x); b.pad.m = h if q[0] != "stand" and q[0] != "reverse" else Vector2(-signf(at.x), -0.05) if q[0] == "reverse" else Vector2.ZERO; b.pad.turbo = q[3]
+				if (b.state != "shot" and not done and i > 10 and (b.dist() < 2.9 or q[0] == "stand")) or (b.state == "shot" and b.t < (int(b.shot.get("at", 40)))): b.pad.s = (side * q[1] + h * q[2]).normalized() if q[0] != "reverse" else Vector2(-signf(at.x) * 0.5, -1.0).normalized()
+				w.step(); bo.shown_ball = w.ball.p; bo.show_(1.0, 1.0 / 60.0, {pos = b.pos, air = b.air, face = b.face})
+				if b.state == "shot": kind = b.shot.get("kind", kind); done = true
+				for e in w.events: if e.kind == "score": made[kind] = made.get(kind, 0) + 1
+				w.events.clear()
+				if not done: continue
+				var ball_d := C.in_iron(w.ball.p, C.BALL_R) if w.ball.get("through", false) or w.ball.get("lip", false) else deep(w.ball.p, C.BALL_R)
+				if ball_d > seen.get("ball", 0.0): seen.ball = ball_d; seen.ball_when = [b.state, b.t, w.ball.mode, w.ball.p.snapped(Vector3.ONE * 0.01)]
+				if b.state == "shot" and w.ball.mode == "held" and b.t > 20: var hk: int = bo.ix["handR" if b.hand > 0 else "handL"]; seen.off = maxf(seen.get("off", 0.0), (bo.globe(bo.P[hk]) + Vector3(0, bo.shown_air, 0)).distance_to(w.ball.p))
+				for s: String in ["handL", "handR", "foreL", "foreR", "head", "tipL", "tipR"]:
+					var k: int = bo.ix.get(s if not s.begins_with("tip") else "fingt" + s[3], -1); var p: Vector3 = bo.globe(bo.P[k]) + Vector3(0, bo.shown_air, 0); var d: float = deep(p, 0.045 if s != "head" else 0.10)
+					if kind == "dunk" and s != "head" and b.t > int(b.shot.get("at", 0)) - 8: d = C.in_iron(p, 0.0)
+					if d > seen.get(s, 0.0): seen[s] = d; seen[s + "_when"] = [b.state, b.t, b.air, p.snapped(Vector3.ONE * 0.01)]
+			tried[kind] = tried.get(kind, 0) + 1; if seen.has("off"): apart[kind] = maxf(apart.get(kind, 0.0), seen.off); bo.free()
+			for s in seen: if not s.ends_with("_when") and s != "off" and seen[s] > worst.get(kind + " " + s, [0.0])[0]: worst[kind + " " + s] = [snappedf(seen[s], 0.001), snappedf(c[1], 0.1), hand, seen[s + "_when"]]
+	print("solid: tried ", tried, " made ", made, " hand to ball ", apart); var keys_ := worst.keys(); keys_.sort_custom(func(a, b): return worst[a][0] > worst[b][0])
+	for k in keys_: if worst[k][0] > 0.02: print("  ", k, " ", worst[k])
+	ok(keys_.is_empty() or worst[keys_[0]][0] < 0.035, "something stands in the iron: %s %s" % [keys_[0] if keys_.size() else "", worst.get(keys_[0]) if keys_.size() else ""])

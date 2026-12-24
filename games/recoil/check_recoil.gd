@@ -103,6 +103,11 @@ func menus() -> void:
 	ok(seen.size() == 7, "saw %d pages" % seen.size()); g.menu.open("main"); g.menu.go("guns"); var got := {}
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, 1)]: got[g.menu.at] = true; g.menu.move(d); ok(g.menu.at >= 0 and g.menu.at < 5, "off the grid")
 	ok(got.size() >= 4, "the grid does not reach everything"); g.menu.at = 3; g.menu.press(); ok(man.id() == "sniper", "choosing the sniper gave " + man.id()); g.to_line(); ok(man.id() == "sniper", "the choice was lost"); await run(0.3); g.pause(); ok(g.mode == "pause", "does not pause"); g.menu.back(); ok(g.mode == "game", "does not go on"); g.pause(); g.menu.go("guns"); g.menu.at = 0; g.menu.press(); ok(g.mode == "game" and man.id() == "rifle", "no weapon change in the pause")
+	# through the scope the stick turns as fast as the scope's own setting says, and that setting leaves the other sights alone
+	var turned := {}; for id: String in ["sniper", "rifle"]:
+		for v: int in [50, 100, 200]:
+			man.slots = [id, "pistol"]; man.hand = 0; g.to_line(); g.set_.assist = false; g.set_.scope = v; g.apply(); await run(1.8, {aim = true, aimed = true}); var y: float = man.yaw; await run(0.2, {aim = true, look = Vector2(0.9, 0), pad = true}); turned[id + str(v)] = absf(wrapf(man.yaw - y, -PI, PI))
+	ok(absf(turned.sniper200 / turned.sniper100 - 2.0) < 0.15 and absf(turned.sniper50 / turned.sniper100 - 0.5) < 0.08, "the scope speed does nothing: %s" % turned); ok(absf(turned.rifle200 / turned.rifle50 - 1.0) < 0.05, "the scope speed changes the rifle: %s" % turned); g.set_.assist = true; g.set_.scope = 85; g.apply()
 	g.set_.stick = 9; g.keep_save(); g.set_.stick = 3; g.keep_load(); ok(g.set_.stick == 9, "settings are not kept"); ok(not g.menu.KEYS.any(func (k: Array) -> bool: return k[0].contains("3")), "something sits on a stick click"); g.to_menu(); g.leave()
 
 func press(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()

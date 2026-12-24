@@ -279,14 +279,40 @@ func launch(b, let: int):
 		if absf(e) <= 3 or luck.randf() < 0.3: out = out.rotated(luck.randf_range(-1.2, 1.2))
 		aim += Vector3(out.x, 0, out.y); bank = false
 	elif not green: var a := luck.randf() * TAU; aim += Vector3(cos(a), 0, sin(a)) * 0.06
-	ball.merge({mode = "shot", p = p, by = b.seat, age = 0, sure = sure, green = green, outside = outside, from = b.pos, live = false, touched = false, kind = k, bank = {}, through = false}, true)
-	if bank:
-		var hit := Vector3(b.pos.x * 0.22, 3.42, C.BOARD_Z + C.BALL_R); var time := 0.34; ball.v = C.reach_in(p, hit, time); ball.bank = {at = int(time * 60), sure = sure}
+	ball.merge({mode = "shot", p = p, by = b.seat, age = 0, sure = sure, green = green, outside = outside, from = b.pos, live = false, touched = false, kind = k, bank = {}, through = false, lip = false}, true)
+	if sure: way_in(b, p, aim, angle, bank)
 	else: ball.v = C.throw_(p, aim, angle)
 	b.stats.taken += 1; last_touch = b.team; b.picked_up = false; b.triple = false
 	if green: b.stats.greens += 1
 	b.shot.result = {e = e, green = green, c = con.c, q = q, w = w}
 	say("release", {seat = b.seat, e = e, green = green, c = con.c, q = q, w = w, three = outside, kind_ = k, sure = sure, at = int(b.shot.at), v = b.meter()})
+
+# The way a ball that goes in takes: the natural one when nothing hangs in it, else steeper, else off the board.
+func way_in(b, p: Vector3, aim: Vector3, angle: float, bank: bool):
+	var ways: Array = []; for up in [0.0, 5.0, 10.0, 15.0, 19.0, 22.0]: ways.append({v = C.throw_(p, aim, minf(angle + deg_to_rad(up), deg_to_rad(84.0))), bank = {}})
+	if p.z > C.BOARD_Z + 0.1 and b.dist() < 4.5:
+		var off: Array = []
+		for time in [0.34, 0.42, 0.28, 0.50]:
+			for y in [3.42, 3.55, 3.68]:
+				for x in [0.22, 0.10, 0.34]: var n := int(time * 60); off.append({v = C.reach_in(p, Vector3(clampf(b.pos.x * x, -0.6, 0.6), y, C.BOARD_Z + C.BALL_R + 0.006), n / 60.0), bank = {at = n, sure = true}})
+		ways = off + ways if bank else ways + off
+	var best: Dictionary = ways[0]; var low := 1e9
+	for w in ways:
+		var deep := scrape(p, w.v, w.bank); if deep < low: low = deep; best = w
+		if deep <= 0.006: break
+	ball.v = best.v; ball.bank = best.bank.duplicate(); ball.scraped = low
+
+# How deep a ball thrown like this would go into the iron on its way down through the ring.
+func scrape(p: Vector3, v: Vector3, bank: Dictionary) -> float:
+	var worst := 0.0; var on := not bank.is_empty()
+	for i in 150:
+		for k in 3:
+			v.y -= C.G * DT / 3.0; var was := p.y; p += v * DT / 3.0
+			if on and i + 1 >= int(bank.at): v = C.reach_in(p, C.RIM + Vector3(0, 0.02, 0), 0.30); on = false
+			if was >= C.RIM.y and p.y < C.RIM.y and v.y < 0.0: return worst if Vector2(p.x, p.z).length() < C.RIM_R - 0.03 else 9.0
+			if p.y > 2.4 and absf(p.x) < 1.2 and p.z < 0.6 and p.z > -2.6: worst = maxf(worst, maxf(C.in_iron(p, C.BALL_R - 0.004), C.in_net(p, C.BALL_R - 0.004) if p.y < C.RIM.y else 0.0))
+		if worst > 0.05 or p.y < 0.5: return worst + 1.0
+	return 9.0
 
 func blocked(b, d, p: Vector3):
 	var away: Vector2 = (d.ahead() * 1.0 + Vector2(luck.randf_range(-0.8, 0.8), luck.randf_range(0.0, 0.8))).normalized() * luck.randf_range(3.0, 6.5)
@@ -310,9 +336,10 @@ func slam(b):
 		elif g < 0.95: over = d if over == null and d.air > 0.0 else over; q -= 0.05
 	b.stats.taken += 1; b.picked_up = false; last_touch = b.team
 	var good: bool = luck.randf() < q or lights.team == b.team
-	ball.merge({mode = "shot", p = C.RIM + Vector3(0, 0.20, 0), by = b.seat, age = 0, sure = good, green = good, outside = false, from = b.pos, live = false, touched = false, kind = "dunk", bank = {}, through = false}, true)
+	var from: Vector3 = b.ball_at(); if from.y < C.RIM.y + 0.16 or from.distance_to(C.RIM) > 0.75: from = C.RIM + Vector3(0, 0.20, 0)
+	ball.merge({mode = "shot", p = from, by = b.seat, age = 0, sure = good, green = good, outside = false, from = b.pos, live = false, touched = false, kind = "dunk", bank = {}, through = false}, true)
 	if good:
-		ball.v = Vector3(0, -7.5, 0); b.stats.dunks += 1; b.hang = 26 if b.shot.flashy or lights.team == b.team else 12
+		ball.v = (C.RIM - from).normalized() * 7.5; b.stats.dunks += 1; b.hang = 26 if b.shot.flashy or lights.team == b.team else 12
 		var oop: bool = b.shot.get("oop", false)
 		style(b, "ALLEY-OOP" if oop else "POSTER" if over else "SLAM", 45 if oop or over else 25); say("slam", {seat = b.seat, over = over.seat if over else -1, oop = oop, big = over != null or oop or b.shot.flashy})
 	else: ball.v = Vector3(luck.randf_range(-2, 2), 4.0, luck.randf_range(2, 4)); ball.touched = true; ball.live = true; say("clank", {power = 6.0})
@@ -329,28 +356,35 @@ func fly():
 		ball.v.y -= C.G * DT / 3.0; var before: Vector3 = ball.p; ball.p += ball.v * DT / 3.0
 		if ball.mode == "shot" and not ball.bank.is_empty() and ball.age >= int(ball.bank.at):
 			ball.v = C.reach_in(ball.p, C.RIM + Vector3(0, 0.02, 0), 0.30); ball.bank = {}; say("glass", {power = 3.0})
-		if not ball.get("sure", false) or ball.get("through", false): iron()
+		if not ball.get("sure", false) or ball.get("through", false): iron(ball.get("through", false) or ball.get("lip", false))
 		if ball.mode == "shot" and not ball.through and before.y >= C.RIM.y and ball.p.y < C.RIM.y and ball.v.y < 0:
 			if Vector2(ball.p.x, ball.p.z).length() < C.RIM_R - 0.03: through()
-			else: ball.live = true
+			else: ball.live = true; ball.lip = Vector2(ball.p.x, ball.p.z).length() < C.RIM_R      # on the lip: in or out, the iron decides
+		elif ball.get("lip", false):
+			if absf(ball.p.y - C.RIM.y) > 0.17 or ball.mode != "shot": ball.lip = false
+			elif ball.p.y < C.RIM.y and Vector2(ball.p.x, ball.p.z).length() < C.RIM_R - 0.03 and ball.v.y < 0: ball.lip = false; through()
 		floor_()
 	if ball.get("through", false) and ball.p.y > 2.45 and ball.p.y < C.RIM.y: ball.v.x *= 0.80; ball.v.z *= 0.80; ball.v.y *= 0.93
 	if ball.mode == "shot" and not ball.through and ((ball.live and (ball.p.y < 2.95 or ball.touched)) or (ball.p.y < 2.7 and ball.v.y < 0 and ball.age > 12)): ball.mode = "loose"; ball.from_shot = true
 	if ball.mode == "loose" and phase == "live": hands()
 
-func iron():
-	var p: Vector3 = ball.p
-	# the board
-	if absf(p.x) < C.BOARD.x + C.BALL_R * 0.6 and absf(p.y - C.BOARD_Y) < C.BOARD.y + C.BALL_R * 0.6:
-		if p.z - C.BALL_R < C.BOARD_Z and p.z > C.BOARD_Z - 0.03 and ball.v.z < 0: ball.p.z = C.BOARD_Z + C.BALL_R; say("glass", {power = -ball.v.z}); ball.v.z *= -0.62; ball.touched = true
-		elif p.z + C.BALL_R > C.BOARD_Z - 0.04 and p.z < C.BOARD_Z - 0.04 and ball.v.z > 0: ball.p.z = C.BOARD_Z - 0.04 - C.BALL_R; ball.v.z *= -0.5
-	# the ring, the nearest point of a circle
-	var h := Vector2(p.x, p.z); var n := h.length()
-	if n > 0.001 and absf(p.y - C.RIM.y) < 0.2:
-		var c := h / n * C.RIM_R; var d := p - Vector3(c.x, C.RIM.y, c.y); var g := d.length()
-		if g < C.BALL_R + 0.009 and g > 0.0001:
-			var u := d / g; ball.p += u * (C.BALL_R + 0.009 - g); var into: float = ball.v.dot(u)
-			if into < 0: ball.v -= u * into * 1.58; ball.v *= 0.97; ball.touched = true; if into < -0.7: say("clank", {power = -into})
+func iron(inside: bool):
+	if ball.p.y < 2.0 or absf(ball.p.x) > 1.2 or ball.p.z > 0.7: 
+		if ball.p.y > 0.0 and not (ball.p.z < -1.9 and absf(ball.p.x) < 0.5): return
+	for k in C.IRON.size():
+		var o := C.box_out(ball.p, C.BALL_R, C.IRON[k]); if o.w > 0.0: bump(Vector3(o.x, o.y, o.z), o.w, 1.62, "glass" if k == 0 else "clank")
+	var r := C.ring_out(ball.p, C.BALL_R); if r.w > 0.0: bump(Vector3(r.x, r.y, r.z), r.w, 1.58, "clank")
+	# the net gives, but nothing goes into it from the side
+	var n := 0.0 if inside or ball.p.y > C.RIM.y - 0.05 else C.in_net(ball.p, C.BALL_R)
+	if n > 0.0:
+		var a := Vector2(ball.p.x, ball.p.z); if a.length() < 0.02: return
+		a = a.normalized(); var u := Vector3(a.x, 0, a.y); if C.net_r(ball.p.y) + C.BALL_R - Vector2(ball.p.x, ball.p.z).length() > n + 0.001: u = Vector3(0, -1, 0)
+		bump(u, n, 1.25, "")
+
+func bump(u: Vector3, deep: float, bounce: float, noise: String):
+	ball.p += u * deep; var into: float = ball.v.dot(u); if into >= 0.0: return
+	ball.v -= u * into * bounce; ball.v *= 0.98; ball.touched = true
+	if noise != "" and into < -0.7: say(noise, {power = -into})
 
 func floor_():
 	if ball.p.y < C.BALL_R and ball.v.y < 0:
@@ -364,6 +398,8 @@ func floor_():
 
 func passing():
 	ball.v.y -= C.G * DT; ball.p += ball.v * DT
+	if not ball.oop and not ball.has("glass") and ball.p.y > 2.4:
+		ball.touched = false; iron(false); if ball.touched: return loose(ball.p, ball.v)
 	if ball.has("glass") and ball.glass is Dictionary and ball.age >= int(ball.glass.at): ball.v = C.reach_in(ball.p, ball.glass.to, ball.glass.left); ball.erase("glass"); say("glass", {power = 5.0})
 	var q = men[ball.to]; var p := C.flat(ball.p)
 	if phase != "live": return loose(ball.p, ball.v)
@@ -398,6 +434,7 @@ func hands():
 
 func through():
 	ball.through = true; ball.sure = false; ball.p.x *= 0.5; ball.p.z *= 0.5
+	if ball.kind == "dunk": ball.v.x *= 0.1; ball.v.z *= 0.1
 	say("net", {speed = ball.v.length(), green = ball.green})
 	if phase == "live": count(men[ball.by])
 

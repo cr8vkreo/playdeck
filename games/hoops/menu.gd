@@ -38,7 +38,7 @@ func fill():
 			rows = [r("choose", "CHOOSE PLAYERS"), few("per", "GAME", ["1 ON 1", "2 ON 2", "3 ON 3"], s.per - 1), few("court", "COURT", Place.ORDER.map(func (k): return Place.ALL[k].name), Place.ORDER.find(s.court)), few("level", "COMPUTER", Brain.LEVELS, s.level), few("to", "PLAY TO", ["7", "11", "15", "21"], [7, 11, 15, 21].find(s.to), "Win by two"), few("winners", "AFTER A BASKET", ["BALL CHANGES", "MAKE IT, TAKE IT"], int(s.winners)),
 				few("second", "SECOND PERSON", ["NOBODY", "AGAINST ME", "WITH ME"] if s.per > 1 else ["NOBODY", "AGAINST ME"], s.second, "On the second controller, or the keyboard"), few("mine", "YOUR CREW", CREWS.map(func (c): return c.name), s.mine), few("theirs", "THEIR CREW", CREWS.map(func (c): return c.name), s.theirs)]
 		"practice": rows = [r("practice_go", "CHOOSE A PLAYER"), few("dummy", "DEFENDER", ["NOBODY", "STANDS THERE", "PLAYS DEFENCE"], s.dummy), few("court", "COURT", Place.ORDER.map(func (k): return Place.ALL[k].name), Place.ORDER.find(s.court))]
-		"pause": rows = [r("resume", "GO ON"), r("again", "START OVER"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "BACK TO THE TITLE")]
+		"pause": rows = [r("resume", "GO ON"), r("again", "START OVER"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "BACK TO THE TITLE")]; if ring.launcher.has("feedback"): rows.insert(4, r("feedback", "FEEDBACK"))
 		"settings":
 			match int(tab.settings):
 				0:
@@ -54,7 +54,7 @@ func places(w: float) -> Array:
 	var l: Array = []; var n := rows.size()
 	match name():
 		"main": for i in n: l.append(Rect2(w - 760 + [0, 46, 110, 90, 150][i], 330 + i * 118, 600 - [0, 0, 190, 130, 270][i], 88))
-		"pause": for i in n: l.append(Rect2(110 + [0, 30, 10, 44, 20][i], 360 + i * 112, [420, 480, 340, 410, 640][i], 84))
+		"pause": for i in n: l.append(Rect2(110 + [0, 30, 10, 44, 20, 36][i], 360 + i * (112 if n < 6 else 104), 640 if i == n - 1 else [420, 480, 340, 410, 430][i], 84))
 		"leave": for i in n: l.append(Rect2(w / 2 - 430 + i * 450, 560, 410, 100))
 		"over": for i in n: l.append(Rect2(96 + i * 470, 930, 445, 78))
 		"play", "practice", "settings":
@@ -65,6 +65,14 @@ func places(w: float) -> Array:
 		"guide": l.append(Rect2(110, 236, w - 220.0, 70))
 	return l
 func move(d: int): if not rows.is_empty(): at = posmod(at + d, rows.size()); ring.sounds.pick()
+# What lies beside each other is reached sideways; there up and down do nothing.
+const ACROSS := ["leave", "over"]
+func go_way(d: Vector2i):
+	if rows.is_empty(): return
+	if name() in ACROSS:
+		if d.x != 0: at = clampi(at + d.x, 0, rows.size() - 1); ring.sounds.pick()
+	elif d.y != 0: move(d.y)
+	else: turn(d.x)
 # To an answer the finger or the mouse is on.
 func touch(i: int, part: float):
 	at = i; var q: Dictionary = rows[i]
@@ -114,4 +122,5 @@ func press():
 		"resume": ring.resume()
 		"again": ring.begin()
 		"quit": ring.to_menu()
+		"feedback": ring.launcher.feedback.call()
 		"reset": ring.eye.choose("BEHIND THE BALL"); ring.eye.o.merge({keyzoom = true, behind = false, shake = true}, true); ring.set_.touched = 0; ring.apply(); fill()

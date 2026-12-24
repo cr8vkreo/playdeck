@@ -138,6 +138,10 @@ func hold_in():
 	pos.x = clampf(pos.x, -C.SIDE - m, C.SIDE + m); pos.y = clampf(pos.y, C.BASE_Z - m, C.TOP_Z + m)
 	# the post stands behind the board
 	if pos.y < -1.2 and absf(pos.x) < 0.3: pos.y = -1.2
+	# and up there the board itself is in the way of a head
+	if tall + air > C.BOARD_Y - C.BOARD.y - 0.04 and absf(pos.x) < C.BOARD.x + 0.16:
+		if pos.y > C.BOARD_Z - 0.03: pos.y = maxf(pos.y, C.BOARD_Z + 0.24)
+		else: pos.y = minf(pos.y, C.BOARD_Z - 0.32)
 
 func slow(k: float): vel *= k
 func toward(v: Vector2, grip: float): vel = vel.move_toward(v, grip * DT)
@@ -364,6 +368,9 @@ func dribbling():
 
 # Where the ball is while he has it, in the world.
 func ball_at() -> Vector3:
+	var p := ball_way(); if p.y < 2.35: return p
+	return C.clear_of(p, C.BALL_R + 0.004, pos)
+func ball_way() -> Vector3:
 	match state:
 		"dribble":
 			var k: Dictionary = H.ALL[move]; var q: Vector3 = H.ball(k.path, t); var s := -1.0 if swapped else 1.0
@@ -489,7 +496,8 @@ func shooting():
 			elif t == lift: vel = ((Vector2(shot.to) - pos) / ((int(shot.at) - lift) * DT)).limit_length(5.2)
 			elif t > int(shot.at): vel *= 0.94
 		"layup":
-			if air <= 0.0 and t < lift: toward((h - side * float(shot.fin) * -0.16) * clampf(float(shot.sp), 3.0, 4.8) if dist() > 1.1 else h * 1.0, 14.0)
+			if air <= 0.0 and t < lift and pos.y < 0.0 and absf(pos.x) < 0.95: toward((Vector2((1.0 if pos.x + 0.001 * float(shot.fin) > 0.0 else -1.0) * 0.85, 0.20) - pos).normalized() * 3.2, 22.0)      # out from under the board first
+			elif air <= 0.0 and t < lift: toward((h - side * float(shot.fin) * -0.16) * clampf(float(shot.sp), 3.0, 4.8) if dist() > 1.1 else h * 1.0, 14.0)
 		"dunk":
 			if t < lift: toward(h * maxf(3.9, float(shot.sp)) if dist() > 1.0 else Vector2.ZERO, 22.0)
 			elif t == lift: vel = (Vector2(shot.to) - pos) / ((int(shot.at) - lift) * DT)

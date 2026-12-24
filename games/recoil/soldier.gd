@@ -7,7 +7,7 @@ const Pads := preload("pads.gd")
 const FALL := 18.0; const JUMP := 6.0; const WALK := 4.6; const RUN := 6.7; const DASH := 7.9; const LOW := 2.5; const TALL := 1.80; const SHORT := 1.12
 const EYE := 1.66; const EYE_LOW := 1.02; const EYE_SLIDE := 0.76
 var yard: Node3D; var fx: Node3D; var sounds: Node; var o: Dictionary = Pads.blank()
-var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false}
+var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, scope = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false}
 var cam := Camera3D.new(); var view := View.new(); var shape := CollisionShape3D.new(); var form := CapsuleShape3D.new()
 var yaw := 0.0; var pitch := 0.0; var eye := EYE; var low := false; var slide := 0.0; var slide_dir := Vector3.ZERO; var slide_rest := 0.0; var rise := false; var run := 0.0; var dash := 0.0; var dash_left := 2.4; var running := false; var dashing := false; var no_run := 0.0
 var coyote := 0.0; var want_jump := 0.0; var flying := false; var top_fall := 0.0; var stride := 0.0; var bound := 0.0; var climb := {}; var lean := 0.0
@@ -42,7 +42,7 @@ func step(dt: float, wish: Dictionary) -> void:
 	o = wish; clock += dt; since += dt; no_run = maxf(0.0, no_run - dt); slide_rest = maxf(0.0, slide_rest - dt); cool = maxf(-0.05, cool - dt)
 	look(dt); move(dt); _see(); hands(dt); show_(dt)
 func look(dt: float) -> void:
-	var zoom := tan(deg_to_rad(_fov(0.0)) * 0.5) / tan(deg_to_rad(cam.fov) * 0.5) if ads > 0.02 else 1.0; var slow := lerpf(1.0, float(set_.ads) * 0.01, ads) / maxf(1.0, zoom); var d := Vector2.ZERO
+	var zoom := tan(deg_to_rad(_fov(0.0)) * 0.5) / tan(deg_to_rad(cam.fov) * 0.5) if ads > 0.02 else 1.0; var slow := lerpf(1.0, float(set_.scope if gun().get("scope", false) else set_.ads) * 0.01, ads) / maxf(1.0, zoom); var d := Vector2.ZERO
 	if o.mouse != Vector2.ZERO: d += Vector2(o.mouse.x, -o.mouse.y) * 0.0145 * float(set_.mouse) * slow
 	var l: Vector2 = o.look; var n := l.length(); var help := Vector2.ZERO
 	if set_.assist and o.pad: help = assist(dt, l)

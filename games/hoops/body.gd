@@ -270,7 +270,7 @@ func bend(side: String, a: String, c: String, root: Vector3, d: Vector3, la: flo
 # ---- Arms and hands
 func hand_goal(s: int, wrist: Vector3, d: Vector3, palm: Vector3, w: float, dt: float, rate := 22.0, grip := 0.3):
 	var k := damp(rate, dt)
-	if hand_w[s] < 0.03: hands[s] = P[ix["handL" if s == 0 else "handR"]]
+	if hand_w[s] < 0.03: hands[s] = P[ix["handL" if s == 0 else "handR"]] + Vector3(0, shown_air, 0)
 	hands[s] = hands[s].lerp(wrist, k); hand_d[s] = hand_d[s].lerp(d, k).normalized(); hand_n[s] = hand_n[s].lerp(palm, k).normalized(); hand_w[s] = lerpf(hand_w[s], w, damp(16.0, dt)); curl[s] = lerpf(curl[s], grip, k)
 
 func arms(st: String, t: float, own: bool, dt: float):
@@ -348,7 +348,15 @@ func reach_ball(s: int, ball: Vector3, d: Vector3, palm: Vector3, w: float, dt: 
 func arm_to(s: int):
 	var side := "L" if s == 0 else "R"; var sg := 1.0 if s == 0 else -1.0; var r: Dictionary = rest[side]; var ia: int = ix["arm" + side]; var iff: int = ix["fore" + side]; var ih: int = ix["hand" + side]; var w: float = hand_w[s]
 	walk_arm(side)
-	var target: Vector3 = P[ih].lerp(hands[s], w); var root := P[ia]
+	var target: Vector3 = P[ih].lerp(hands[s] - Vector3(0, shown_air, 0), w); var root := P[ia]
+	if target.y + shown_air > 2.3:          # neither the wrist nor the fingers go through what hangs up there
+		var up := Vector3(0, shown_air, 0); var free_ring: bool = b.state == "shot" and b.shot.get("kind", "") == "dunk" and b.t > int(b.shot.get("at", 0)) - 8
+		var far_: float = (r.la + r.lf) * 0.98; var fingers := globe(hand_d[s].normalized() * 0.15 * w) - globe(Vector3.ZERO); var from := globe(root) + up; var wrist := globe(target) + up
+		for k in 6:                               # out of the iron, and still where the arm gets to
+			var was := wrist; wrist = from + (wrist - from).limit_length(far_)
+			var tip := wrist + fingers; wrist += C.clear_of(tip, 0.045, b.pos, not free_ring) - tip; wrist = C.clear_of(wrist, 0.06, b.pos, not free_ring)
+			if wrist.distance_squared_to(was) < 0.0001: break
+		target = local(wrist - up)
 	# the shoulder follows a long reach
 	var d := target - root; var far: float = r.la + r.lf
 	if w > 0.02 and d.length() > far * 0.86:
@@ -361,6 +369,7 @@ func arm_to(s: int):
 	# half of the wrist's turn happens along the forearm
 	var ax: Vector3 = r.fo.normalized(); var rel := G[iff].inverse() * G[ih]; var along := Vector3(rel.x, rel.y, rel.z).dot(ax); var tw := Quaternion(ax.x * along, ax.y * along, ax.z * along, rel.w); tw = tw.normalized() if tw.length_squared() > 0.0001 else Quaternion.IDENTITY; G[ix["foret" + side]] = G[iff] * Quaternion.IDENTITY.slerp(tw, 0.55)
 	var hs: Vector3 = r.hand.cross(r.palm).normalized(); var cu: float = lerpf(0.4, curl[s], w); var f1 := Quaternion(hs, cu * 1.1); G[ix["fing" + side]] = G[ih] * f1; G[ix["fingt" + side]] = G[ih] * f1 * Quaternion(hs, cu * 1.3); G[ix["thumb" + side]] = G[ih] * Quaternion(hs, cu * 0.35); G[ix["thumbt" + side]] = G[ih] * Quaternion(hs, cu * 0.6)
+	for k: String in ["armt", "fore", "foret", "hand", "fing", "fingt", "thumb", "thumbt"]: var i: int = ix[k + side]; P[i] = P[par[i]] + G[par[i]] * off[i]
 
 func walk_arm(side: String):
 	for k: String in ["clav", "arm", "armt", "fore", "foret", "hand"]:

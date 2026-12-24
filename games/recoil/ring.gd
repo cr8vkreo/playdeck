@@ -16,7 +16,7 @@ const MISS := 2.0
 const WRONG := 5.0
 const RANKS := [[25.0, "GHOST"], [31.0, "ELITE"], [38.0, "SHARP"], [48.0, "STEADY"], [9999.0, "ROOKIE"]]
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
-var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6}
+var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, scope = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6}
 const GOALS := {true: [20, 35, 60], false: [10, 20, 30]}
 var mode := "menu"
 var yard: Node3D                 # where you are: the town, or the yard with the range
@@ -58,7 +58,8 @@ func place(where: String) -> void:       # one of the two at a time; the other o
 func keep_load() -> void:
 	var f := ConfigFile.new(); if f.load(SAVE) != OK: return
 	for k: String in set_: var v: Variant = f.get_value("set", k, set_[k]); if typeof(v) == typeof(set_[k]): set_[k] = v
-	for q: Array in [["stick", 1, 20], ["mouse", 1, 20], ["ads", 30, 150], ["fov", 64, 110], ["bob", 0, 10], ["sound", 0, 100], ["music", 0, 100], ["cross", 0, 3], ["many", 2, 6], ["level", 0, 3], ["goal", 0, 2], ["minutes", 3, 15]]: set_[q[0]] = clampi(set_[q[0]], q[1], q[2])
+	if not f.has_section_key("set", "scope"): set_.scope = set_.ads         # as it was before the scope had its own
+	for q: Array in [["stick", 1, 20], ["mouse", 1, 20], ["ads", 30, 150], ["scope", 20, 200], ["fov", 64, 110], ["bob", 0, 10], ["sound", 0, 100], ["music", 0, 100], ["cross", 0, 3], ["many", 2, 6], ["level", 0, 3], ["goal", 0, 2], ["minutes", 3, 15]]: set_[q[0]] = clampi(set_[q[0]], q[1], q[2])
 	if not set_.one in Arsenal.ORDER: set_.one = "rifle"
 	if not set_.two in Arsenal.ORDER or set_.two == set_.one: set_.two = "pistol" if set_.one != "pistol" else "rifle"
 	for k: String in ["best", "plates"]: if is_nan(set_[k]) or set_[k] < 0.0: set_[k] = 0.0
