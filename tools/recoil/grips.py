@@ -48,9 +48,9 @@ HANDS = {"R": Hand("R"), "L": Hand("L")}
 REST = {1: [0, 0, 0, 0], 2: [0, 0.10, 0.10, 0.05], 3: [0, 0.12, 0.12, 0.06], 4: [0, 0.14, 0.14, 0.08], 5: [0, 0.16, 0.16, 0.1]}
 LIM = {1: [0, 0.75, 0.75, 0.85], 2: [0, 1.45, 1.75, 1.15], 3: [0, 1.5, 1.8, 1.15], 4: [0, 1.5, 1.8, 1.15], 5: [0, 1.5, 1.8, 1.15]}
 
-def close(side, tree, at, palm, fwd, squash=0.0015, thumb=(0.0, -0.15, 0.0, 0.0), spread=0.03, reach=None, most=None, slide=True, only=None, fixed=None, start=None):
-    h = HANDS[side]; H = h.place(at, palm, fwd); p = unit(np.asarray(palm, float) - unit(fwd) * (np.asarray(palm, float) @ unit(fwd)))
-    if slide and tree:
+def close(side, tree, at, palm, fwd, squash=0.0015, thumb=(0.0, -0.15, 0.0, 0.0), spread=0.03, reach=None, most=None, slide=True, only=None, fixed=None, start=None, H=None):
+    h = HANDS[side]; given = H is not None; H = H or h.place(at, palm, fwd); p = unit(np.asarray(palm, float) - unit(fwd) * (np.asarray(palm, float) @ unit(fwd)))
+    if slide and tree and not given:
         best = None
         for step in np.arange(-0.045, 0.05, 0.001):
             d = deep(tree, GV[h.pv] @ H[0].T + H[1] + p * step).max()
@@ -80,6 +80,44 @@ def close(side, tree, at, palm, fwd, squash=0.0015, thumb=(0.0, -0.15, 0.0, 0.0)
     d = [round(1000 * float(max(deep(tree, h.points(pose, k, j, H)).max() for j in (1, 2, 3))), 1) for k in range(1, 6)] if tree else []
     w = H[0] @ h.J["hand"] + H[1]      # where the wrist goes; the turn is that of the bone
     return dict(side=side, at=w.round(5).tolist(), turn=H[0].round(5).ravel().tolist(), fingers=[[round(float(v), 3) for v in pose[k]] for k in range(1, 6)]), d
+def triangles(name, without=()):
+    f = open(GUNS + name + ".txt"); h = json.loads(f.readline()); f.readline(); b = zlib.decompress(base64.b64decode(f.readline())); V = []; F = []; n = 0
+    for p, d in h["parts"].items():
+        if p == "glass" or p in without: continue
+        lo, hi = np.array(d["lo"]), np.array(d["hi"]); v = np.frombuffer(b, np.uint16, d["n"] * 3, d["p"][0]).reshape(-1, 3) / 65535 * (hi - lo) + lo + d["at"]; F.append(np.frombuffer(b, np.uint16, d["f"][1], d["f"][0]).reshape(-1, 3)[:, ::-1].astype(int) + n); V.append(v); n += len(v)
+    return np.vstack(V), np.vstack(F)
+def posed(side, r):            # the glove of a finished hold, as a thing the other hand can lie on
+    h = HANDS[side]; R = np.array(r["turn"]).reshape(3, 3); at = np.array(r["at"]) - R @ h.J["hand"]; pose = {k + 1: r["fingers"][k] for k in range(5)}; out = np.zeros_like(GV); w = np.zeros(len(GV))
+    for n in ("hand", "twist"): q = GW[:, IX[n + side]]; out += q[:, None] * GV; w += q
+    for k in range(1, 6):
+        c, _ = h.fk(pose, k)
+        for j in range(1, 4): q = GW[:, IX[f"f{k}{j}{side}"]]; out += q[:, None] * ((GV - h.J[f"f{k}{j}"]) @ c[j - 1][0].T + c[j - 1][1]); w += q
+    ok = w > 0.98; f = GF.reshape(-1, 3); f = f[ok[f].all(1)]; use, back = np.unique(f, return_inverse=True); return (out[use] @ R.T + at), back.reshape(-1, 3)
+def tree_of(*parts):
+    V = []; F = []; n = 0
+    for v, f in parts: V.append(v); F.append(f + n); n += len(v)
+    return BVHTree.FromPolygons([Vector(p) for p in np.vstack(V)], [tuple(map(int, f)) for f in np.vstack(F)])
+# A hand laid around something as a whole: joints and pads are told where to be, the skin stays outside.
+def settle(side, tree, at, palm, fwd, goals, thumb=(0.0, 0.1, 0.1, 0.1), soft=0.002, face=None, turns=3):
+    h = HANDS[side]; H0 = h.place(at, palm, fwd); mine = np.concatenate([h.pv[::2]] + [h.v[k, 1][::3] for k in range(2, 6)])
+    from scipy.spatial.transform import Rotation as Ro
+    def frame(x): R = Ro.from_rotvec(x[3:6]).as_matrix() @ H0[0]; c = H0[0] @ h.c + H0[1] + x[:3] / 100; return [R, c - R @ h.c]
+    def cost(x, tell=False):
+        H = frame(x); pose = {**REST, 1: list(x[6:10])}; c = 0.0
+        for k, (g, w) in goals.items():
+            g = np.array(g) / 1000
+            if k == "thumb": p = h.pad(pose, 1, H)
+            elif k == "web": p = H[0] @ (0.52 * h.J["f11"] + 0.48 * h.J["f21"] + 0.004 * h.fwd) + H[1]
+            else: p = H[0] @ h.J[k] + H[1]
+            if tell: print("   ", k, np.round(1000 * (p - g), 1))
+            c += w * ((p - g) ** 2).sum() * 1e4
+        c += 6 * (np.maximum(0, -x[7:10] - 0.25) ** 2).sum() + 6 * (np.maximum(0, x[7:10] - np.array([0.7, 0.75, 0.8])) ** 2).sum() + 3 * max(0, abs(x[6]) - 0.6) ** 2 + 0.02 * (x[7:10] ** 2).sum() + 0.15 * (x[3:6] ** 2).sum()
+        d = deep(tree, GV[mine] @ H[0].T + H[1]); c += (np.maximum(d - soft, 0) ** 2).sum() * 6e4
+        for j in (1, 2, 3): c += (np.maximum(deep(tree, h.points(pose, 1, j, H)[::2]) - 0.001, 0) ** 2).sum() * 6e4
+        return c
+    x = np.concatenate([np.zeros(6), thumb])
+    for i in range(turns): r = minimize(cost, x, method="Powell", options=dict(maxiter=6, xtol=1e-3, ftol=1e-4)); x = r.x
+    cost(x, True); print("    settled", round(float(r.fun), 3), "turned", np.round(np.degrees(x[3:6])), "thumb", np.round(x[6:10], 2)); return frame(x), [float(v) for v in x[6:10]]
 def flat(side, at, palm, fwd, fingers): return close(side, None, at, palm, fwd, slide=False, fixed=fingers)
 OUT = {}
 def add(gun_, name, r): OUT.setdefault(gun_, {})[name] = r[0]; print(gun_, name, r[1])
