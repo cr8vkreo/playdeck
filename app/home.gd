@@ -342,7 +342,9 @@ func _gui_input(e):
 	if launching or waiting: return
 	if e is InputEventMouseButton:
 		lively = 4.0
-		if not menu.is_empty() and e.button_index != MOUSE_BUTTON_LEFT: return accept_event()
+		if not menu.is_empty() and e.button_index != MOUSE_BUTTON_LEFT:
+			accept_event()
+			return
 		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT]: row = 0; move(-1)
 		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT]: row = 0; move(1)
 		elif e.button_index == MOUSE_BUTTON_LEFT:

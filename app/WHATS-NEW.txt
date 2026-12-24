@@ -1,1 +1,1 @@
-Read your feedback box from a second account: open Feedback, Box, "Who else reads this", and pick a friend. Once they turn on "I make games" they get a copy of everything in it, old and new. Answering "Are you sure?" no longer also presses what lies behind it.
+Fixed: 0.32.0 opened to an empty home screen with no games on it. Sorry about that. Also from 0.32.0: read your feedback box from a second account (Feedback, Box, "Who else reads this"), and "Are you sure?" no longer also presses what lies behind it.

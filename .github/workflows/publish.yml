@@ -186,6 +186,13 @@ jobs:
             XDG_DATA_HOME="$RUNNER_TEMP/try" timeout 60 "$exe" --headless -- --check-matches | grep "Matches ready" \
               || { echo "::error::$exe cannot open online matches."; exit 1; }
           done
+          # And see that the home screen comes up with games on it, on the engine
+          # players have: the one it is made with lets more through. The pack is
+          # tried by itself, as it is what everybody's launcher updates with.
+          ../tests/finished.sh "$out/Ubuntu/Playdeck.x86_64" \
+            || { echo "::error::The launcher does not open. Nothing was published."; exit 1; }
+          ../tests/finished.sh "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/linux_release.x86_64" "$out/CR8V-Launcher.pck" \
+            || { echo "::error::The update pack does not open. Nothing was published."; exit 1; }
           cp ../START-HERE.md "$out/Ubuntu/"
           cp addons/webrtc_native/LICENSE* "$out/Ubuntu/" 2>/dev/null || true
           cp OpenSans-LICENSE.txt "$out/Ubuntu/"

@@ -310,8 +310,25 @@ func _ready():
 	get_viewport().gui_focus_changed.connect(func (_c): sound(tap))
 	refresh()
 	if Lock.there(): lock.ask("open", friends.nickname, friends.pic)
+	if "--check-home" in OS.get_cmdline_user_args(): check_home()
 	if DisplayServer.get_name() != "headless":
 		if wifi.config.get_value("look", "intro", true): intro()
+
+# For the publisher (tests/finished.sh): the finished program, the way players
+# get it, must read every script of its own and put games on the home screen.
+# The engine players have is stricter than the one it is made with.
+func check_home():
+	var bad := []
+	var many := 0
+	for file in DirAccess.get_files_at("res://"):
+		if not file.trim_suffix(".remap").get_extension() in ["gd", "gdc"]: continue
+		var one = load("res://" + file.trim_suffix(".remap").get_basename() + ".gd")
+		many += 1
+		if one == null or not one.can_instantiate(): bad.append(file)
+	await get_tree().create_timer(1.0).timeout
+	var shown = home.tiles.filter(func (g): return str(g.key) != "").size() if home.visible else 0
+	print("Home ready: %d games, %d scripts" % [shown, many] if bad.is_empty() and shown > 0 and many > 40 else "Home broken: %d games, %s" % [shown, bad])
+	get_tree().quit(0 if bad.is_empty() and shown > 0 and many > 40 else 1)
 
 # The start-up: the chosen one, or the next of them each time.
 func intro():
