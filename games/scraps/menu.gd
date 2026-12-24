@@ -11,7 +11,7 @@ func go(p: String) -> void:
 	trail.append(p); at = 0; fill()
 	if p == "worlds": at = clampi(ring.next_level(), 0, 9)
 	if p == "palette": for i in rows.size(): if rows[i].key == ring.maker.hand: at = i
-	if p == "who": ring.stand(); ring.curs.clear()
+	if p == "who": ring.stand(); ring.curs.clear(); ring.seat_me()
 	if p == "name": word = ring.maker.data.name
 func back() -> void:
 	ring.sounds.pick(); if name() == "who" and ring.mode == "menu": ring.attract()

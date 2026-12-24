@@ -142,7 +142,7 @@ func bench() -> void:
 	txt("%d, %d" % [int(m.cur.x) + 1, int(m.cur.y) + 1], Vector2(w - 40, 872), 28, PAPER, 2)
 # ---- pages
 func logo(p: Vector2, sz: float) -> void:
-	var cols := ["ff5d5d", "ffc53d", "35b8a0", "7a5cff", "ff8a3c", "3fa7f0"]; txt("CR8V", p + Vector2(8, -sz * 0.80), int(sz * 0.30), PAPER)
+	var cols := ["ff5d5d", "ffc53d", "35b8a0", "7a5cff", "ff8a3c", "3fa7f0"]
 	for i in 6: var r := Rect2(p.x + i * sz * 0.86, p.y - sz * 0.70, sz * 0.82, sz * 0.92); tip(r, [-0.07, 0.05, -0.03, 0.06, -0.05, 0.04][i] + 0.015 * sin(clock * 1.7 + i), 1.0); patch(r, Color(cols[i]), Color(1, 1, 1, 0.8), 20, 8.0); txt("SCRAPS"[i], Vector2(r.get_center().x, r.end.y - sz * 0.20), int(sz * 0.76), PAPER, 1)
 	level()
 func page() -> void:

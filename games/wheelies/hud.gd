@@ -349,7 +349,6 @@ func podium() -> void:
 func fade_top() -> void: draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, 420), Vector2(0, 420)]), PackedColorArray([Color(INK, 0.75), Color(INK, 0.75), Color(INK, 0), Color(INK, 0)]))
 func logo(p: Vector2, sz: int) -> void:
 	# Each letter on a patch of its own, rolling a little.
-	txt("CR8V", p + Vector2(4, -sz * 0.90), int(sz * 0.30), PAPER)
 	var x := p.x
 	var tones := ["ff5d8f", "ffc53d", "3fa7f0", "58c04c", "ff7a2b", "7a5cff", "35c2a5", "e5484d"]
 	var i := 0

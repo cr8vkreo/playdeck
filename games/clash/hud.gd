@@ -143,12 +143,10 @@ func logo(mid: Vector2, k: float, a := 1.0):
 	draw_colored_polygon(PackedVector2Array([Vector2(-430, 66), Vector2(470, 8), Vector2(410, 44), Vector2(-360, 104)]), Color(Color("ff3f5e"), a))
 	draw_colored_polygon(PackedVector2Array([Vector2(-330, -40), Vector2(330, -88), Vector2(360, -78), Vector2(-300, -26)]), Color(Color("35c8ff"), a))
 	var f := Kit.big()
-	var w1 := f.get_string_size("CR8V", HORIZONTAL_ALIGNMENT_LEFT, -1, 118).x
 	var w2 := f.get_string_size("CLASH", HORIZONTAL_ALIGNMENT_LEFT, -1, 210).x
-	solid(Vector2(-w2 * 0.5 + 6, -62), "CR8V", 118, Color.WHITE, Color("9fd8ff"), a, 8)
 	solid(Vector2(-w2 * 0.5, 92), "CLASH", 210, Color("fff0b0"), Color("ffb020"), a, 13)
 	draw_set_transform(mid, -0.07, Vector2.ONE * k)
-	var r := Rect2(-w2 * 0.5 + w1 + 34, -104, 96, 38)
+	var r := Rect2(-w2 * 0.5 + 10, -104, 96, 38)
 	round_box(r, Color(Color("ff3f5e"), a), 8)
 	text(r.position + Vector2(0, 29), "BETA", 28, Color(PAPER, a), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

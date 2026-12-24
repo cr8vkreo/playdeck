@@ -8,6 +8,21 @@ static func bend(v: float) -> float: return 0.0 if absf(v) < DEAD else signf(v) 
 static func k(n: int) -> bool: return Input.is_physical_key_pressed(n)
 static func on(d: int, b: int) -> bool: return Input.is_joy_button_pressed(d, b)
 static func named(d: int) -> String: return "Controller %d" % (d + 1) if d >= 0 else ["Keyboard", "Keyboard left", "Keyboard right"][-1 - d]
+# Every controller there is, also one that only shows itself by a pressed button.
+static var met := {}
+static func all() -> Array:
+	var l: Array = Array(Input.get_connected_joypads())
+	for d: int in met: if not l.has(d): l.append(d)
+	return l
+static func meet(e: InputEvent) -> void: if e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: met[e.device] = true
+# What seat i answers to. The first person also gets every controller and keyboard that nobody else has taken.
+static func hands(i: int, seats: Array) -> Array:
+	var l: Array = [seats[i].dev]
+	if i > 0: return l
+	var taken: Array = seats.map(func (s: Dictionary) -> int: return s.dev)
+	for d: int in all(): if not taken.has(d): l.append(d)
+	if not taken.any(func (d: int) -> bool: return d in [-1, -2, -3]): l.append(-1)
+	return l
 func raw(d: int) -> Dictionary:
 	var o := {steer = 0.0, up = 0.0, gas = 0.0, brake = 0.0, hop = false, use = false, look = false}
 	if d >= 0:
@@ -35,8 +50,16 @@ func raw(d: int) -> Dictionary:
 		o.brake = 1.0 if o.up < 0.0 else 0.0
 	return o
 # What a driver needs, with what was just pressed.
-func read(d: int, auto := false) -> Dictionary:
-	var r := raw(d)
+func read_seat(i: int, seats: Array, auto := false) -> Dictionary:
+	var r := {steer = 0.0, up = 0.0, gas = 0.0, brake = 0.0, hop = false, use = false, look = false}
+	for d: int in hands(i, seats):
+		var q := raw(d)
+		for a: String in ["steer", "up"]: if absf(q[a]) > absf(r[a]): r[a] = q[a]
+		for a: String in ["gas", "brake"]: r[a] = maxf(r[a], q[a])
+		for a: String in ["hop", "use", "look"]: r[a] = r[a] or q[a]
+	return since(seats[i].dev, r, auto)
+func read(d: int, auto := false) -> Dictionary: return since(d, raw(d), auto)
+func since(d: int, r: Dictionary, auto: bool) -> Dictionary:
 	var o: Dictionary = was.get(d, {hop = true, use = true})
 	r.hopped = r.hop and not o.hop
 	r.used = r.use and not o.use

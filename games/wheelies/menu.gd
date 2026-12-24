@@ -23,6 +23,7 @@ func go(p: String) -> void:
 	if p == "who":
 		ring.stand()
 		ring.curs.clear()
+		ring.seat_me()
 	ring.hud.slide = 0.0
 func back() -> void:
 	ring.sounds.pick()

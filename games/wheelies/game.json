@@ -1,10 +1,10 @@
 {
   "id": "wheelies",
-  "version": "0.1.1",
-  "build": 2,
-  "title": "CR8V Wheelies",
+  "version": "0.1.2",
+  "build": 3,
+  "title": "Wheelies",
   "genre": "KART RACER",
   "players": "1-4 PLAYERS",
-  "notes": "Steering help, on from the start, keeps you on the road and off the floor; switch it off under Options. The others wait for you more on Gentle and Quick, and Patch got a colour of his own. Eight toy drivers in karts made from a sneaker, a matchbox, a sardine tin and pencils. Four tracks: a felt park, a kitchen at midnight, a cardboard canyon and a ribbon of lanterns. Hold a drift for a blue, orange or pink boost, do a trick off every ramp, and throw yarn, paper planes, marbles and worse. Cup of four races, single races, time trial against your own ghost, and up to four people on one screen. Twenty trophies.",
+  "notes": "Controllers now drive: whatever you hold steers the first kart, from the title to the finish, with nothing to set up. More people? Everybody presses A once on the page where you choose who you are. Steering help, on from the start, keeps you on the road and off the floor; switch it off under Options. The others wait for you more on Gentle and Quick, and Patch got a colour of his own. Eight toy drivers in karts made from a sneaker, a matchbox, a sardine tin and pencils. Four tracks: a felt park, a kitchen at midnight, a cardboard canyon and a ribbon of lanterns. Hold a drift for a blue, orange or pink boost, do a trick off every ramp, and throw yarn, paper planes, marbles and worse. Cup of four races, single races, time trial against your own ghost, and up to four people on one screen. Twenty trophies.",
   "controls": "Left stick steers. Right trigger or A is the gas, left trigger or B brakes. Right bumper hops: hold it in a corner to drift, let go for a boost, press it off a ramp for a trick. Left bumper or X uses your item, stick down throws a yarn ball behind you. Y looks back, Start pauses. On keyboard: WASD or arrows, Space hops and drifts, F or J uses an item, Q looks back, Esc pauses. Friends join under Who is driving."
 }

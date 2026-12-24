@@ -27,6 +27,7 @@ var cup_best := [0, 0, 0]        # 1 bronze, 2 silver, 3 gold for each speed
 var ghosts := {}                 # track -> {data, look, kart}
 var cups := Cups.new()
 var curs := {}
+var last := -1                   # the device that was touched last
 var show_ := Show.new()
 var menu := Menu.new()
 var hud := Hud.new()
@@ -365,7 +366,7 @@ func play(dt: float) -> void:
 	var wish := {}
 	var looks: Array = []
 	for i in show_.seen.size():
-		var r: Dictionary = pads.read(seats[i].dev, set_.auto)
+		var r: Dictionary = pads.read_seat(i, seats, set_.auto)
 		wish[i] = r
 		looks.append(r.look)
 	# The gas by itself does not spoil the start, but it earns no perfect one either.
@@ -424,6 +425,7 @@ func heard(c: Variant, what_: String, more: Variant) -> void:
 			sounds.duck = 2.6
 			sounds.play("finish" if c.place <= 3 or job == "trial" else "lose", 0.0, 1.0, 0.0)
 	var d: int = seats[c.seat].dev if c.seat < seats.size() else -1
+	if c.seat == 0 and d < 0 and last >= 0 and seat_of(last) < 0: d = last
 	if set_.rumble and d >= 0:
 		match what_:
 			"hurt": pads.rumble(d, 0.6, 1.0, 0.35)
@@ -484,6 +486,9 @@ func finish() -> void:
 	menu.open("over")
 # ---- Pressing things outside a race
 func _input(e: InputEvent) -> void:
+	Pads.meet(e)
+	if e is InputEventKey or e is InputEventMouseButton: last = -1
+	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: last = e.device
 	if then.is_valid() or e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var code: int = e.physical_keycode if e is InputEventKey and e.pressed else -1
 	var btn: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1
@@ -523,6 +528,9 @@ func who_key(e: InputEvent, code: int, btn: int) -> void:
 	elif no:
 		if seat_of(d) > 0: part(seat_of(d))
 		else: done_who()
+# Alone, you are whatever you hold when you open the page.
+func seat_me() -> void:
+	if seats.size() == 1: seats[0].dev = last
 func done_who() -> void:
 	keep_save()
 	menu.back()
@@ -595,8 +603,8 @@ func steer() -> void:
 	if mode == "race" or then.is_valid():
 		nav.clear()
 		return
-	var all: Array = [-1] + Input.get_connected_joypads()
-	if menu.name() == "who" and seat_of(-2) >= 0: all = [-2, -3] + Input.get_connected_joypads()
+	var all: Array = [-1] + Pads.all()
+	if menu.name() == "who" and seat_of(-2) >= 0: all = [-2, -3] + Pads.all()
 	for d: int in all:
 		var q := pads.raw(d)
 		var v := Vector2i.ZERO

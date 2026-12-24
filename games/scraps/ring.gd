@@ -7,7 +7,7 @@ var launcher := {}               # filled by CR8V Station: {home = Callable, ...
 var set_ := {sound = 90, music = 60, rumble = true, low = false}
 var mode := "menu"; var job := "demo"; var levels: Array = []; var level := 0; var gold: Array = []; var best: Array = []; var mine: Array = []; var slot := 0
 var seats: Array = [{dev = -1, cpu = false, look = {kind = 0, tone = 0, hat = 0}}]; var spare: Array = [{kind = 1, tone = 1, hat = 3}, {kind = 2, tone = 2, hat = 8}, {kind = 3, tone = 3, hat = 1}, {kind = 0, tone = 4, hat = 2}]
-var cups := Cups.new(); var curs := {}; var stage: Variant; var show_ := Show.new(); var board: Variant = null; var party: Variant = null; var maker := Maker.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new(); var icons := Icons.new()
+var cups := Cups.new(); var curs := {}; var last := -1; var stage: Variant; var show_ := Show.new(); var board: Variant = null; var party: Variant = null; var maker := Maker.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new(); var icons := Icons.new()
 var wipe := 0.0; var then := Callable(); var since := 0.0; var took := 0.0; var record := ""; var nav := {}; var lately_pad := false; var filled := 0; var smooth_before := 0; var scale_before := 1.0; var laggy := 0.0; var mouse_down := 0; var foot := 0.0; var held := {}; var last_mini := "rain"
 func _ready() -> void:
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale
@@ -134,7 +134,7 @@ func paste() -> void:
 func cue(k: String, _at: Vector2, more: Variant) -> void:
 	if job == "demo" or mode == "maker": return
 	sounds.cue(k, more); if k in ["button", "gold"]: hud.pop = 1.0
-	if k in ["slam", "pop", "ouch", "boom", "clang"] and set_.rumble: for s: Dictionary in seats: if not s.cpu: pads.rumble(s.dev, 0.2, 0.6, 0.15)
+	if k in ["slam", "pop", "ouch", "boom", "clang"] and set_.rumble: for s: Dictionary in seats: if not s.cpu: pads.rumble(last if s == seats[0] and s.dev < 0 and seat_of(last) < 0 else s.dev, 0.2, 0.6, 0.15)
 	if k == "finish": won()
 func won() -> void: since = 0.0; took = stage.time
 func _process(dt: float) -> void:
@@ -157,7 +157,7 @@ func demo(dt: float) -> void: stage.step(dt); show_.step(dt); if (stage.state ==
 func stand_step(dt: float) -> void:
 	for i in seats.size(): stage.pals[i].v.x = clampf((stand_x(i) - stage.pals[i].p.x) * 6.0, -4.0, 4.0); if absf(stand_x(i) - stage.pals[i].p.x) < 0.15: stage.pals[i].face = 0.35
 	stage.step(dt); show_.step(dt)
-func read_all() -> void: for i in seats.size(): stage.wishes[i] = pads.read(seats[i].dev) if not seats[i].cpu else {}
+func read_all() -> void: for i in seats.size(): stage.wishes[i] = pads.read_seat(i, seats) if not seats[i].cpu else {}
 func play(dt: float) -> void:
 	read_all(); var g: Variant = stage.rule
 	if g and g.wait > 0.0:
@@ -193,18 +193,18 @@ func finish() -> void:
 	menu.open("over")
 func roll(dt: float) -> void:
 	var press := false; var way := 0; var i: int = party.now
-	for j in seats.size(): if not seats[j].cpu: var r: Dictionary = pads.read(seats[j].dev); if j == i or not party.state in ["roll", "offer", "rolled", "walk"]: press = press or r.jumped; way = int(signf(r.x)) if absf(r.x) > 0.5 else way
+	for j in seats.size(): if not seats[j].cpu: var r: Dictionary = pads.read_seat(j, seats); if j == i or not party.state in ["roll", "offer", "rolled", "walk"]: press = press or r.jumped; way = int(signf(r.x)) if absf(r.x) > 0.5 else way
 	if not then.is_valid(): party.step(dt, press, way)
 	board.step(dt)
 func build_step(dt: float) -> void:
 	var d := Vector2i.ZERO; var go := false; var rub := false; var typed: bool = hud.note_age < 0.0
-	for q: Dictionary in [pads.raw(-1)] + Input.get_connected_joypads().map(func (j: int) -> Dictionary: return pads.raw(j)):
+	for q: Dictionary in [pads.raw(-1)] + Pads.all().map(func (j: int) -> Dictionary: return pads.raw(j)):
 		if absf(q.x) > 0.5: d.x = int(signf(q.x))
 		if absf(q.y) > 0.5: d.y = int(signf(q.y))
 	go = Pads.k(KEY_SPACE) or Pads.k(KEY_ENTER) or mouse_down == 1; rub = Pads.k(KEY_X) or Pads.k(KEY_DELETE) or mouse_down == 2; var z := 0.0; var s := 0.0; var turn := 0.0
-	for j in Input.get_connected_joypads(): go = go or Input.is_joy_button_pressed(j, JOY_BUTTON_A); rub = rub or Input.is_joy_button_pressed(j, JOY_BUTTON_X); s += Input.get_joy_axis(j, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(j, JOY_AXIS_TRIGGER_LEFT); z += Pads.bend(Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
+	for j in Pads.all(): go = go or Input.is_joy_button_pressed(j, JOY_BUTTON_A); rub = rub or Input.is_joy_button_pressed(j, JOY_BUTTON_X); s += Input.get_joy_axis(j, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(j, JOY_AXIS_TRIGGER_LEFT); z += Pads.bend(Input.get_joy_axis(j, JOY_AXIS_RIGHT_Y))
 	if maker.hand.begins_with("st"):
-		maker.st.size = clampf(maker.st.size + s * dt * 2.5, 0.6, 5.0); for j in Input.get_connected_joypads(): turn += float(Input.is_joy_button_pressed(j, JOY_BUTTON_LEFT_SHOULDER)) - float(Input.is_joy_button_pressed(j, JOY_BUTTON_RIGHT_SHOULDER))
+		maker.st.size = clampf(maker.st.size + s * dt * 2.5, 0.6, 5.0); for j in Pads.all(): turn += float(Input.is_joy_button_pressed(j, JOY_BUTTON_LEFT_SHOULDER)) - float(Input.is_joy_button_pressed(j, JOY_BUTTON_RIGHT_SHOULDER))
 	else: z -= s
 	if maker.hand.begins_with("st"): turn += float(Pads.k(KEY_Q)) - float(Pads.k(KEY_E)); maker.st.turn = fposmod(maker.st.turn + turn * dt * 2.4, TAU)
 	maker.span = clampf(maker.span * (1.0 + z * dt), 17.0, 52.0); maker.step(dt, d, go, go and not held.get("go", false), rub, rub and not held.get("rub", false)); held.go = go; held.rub = rub
@@ -212,6 +212,9 @@ func build_step(dt: float) -> void:
 	show_.step(dt)
 # ---- Pressing things outside play
 func _input(e: InputEvent) -> void:
+	Pads.meet(e)
+	if e is InputEventKey or e is InputEventMouseButton: last = -1
+	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: last = e.device
 	if e is InputEventJoypadButton and e.pressed or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: lately_pad = true
 	elif e is InputEventKey or e is InputEventMouseButton or e is InputEventMouseMotion and e.relative.length() > 4.0: lately_pad = false
 	if then.is_valid() or e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo() and menu.name() != "name"): return
@@ -247,6 +250,8 @@ func who_key(e: InputEvent, key: int, btn: int) -> void:
 	elif no:
 		if seat_of(d) > 0: part(seat_of(d)); curs.erase(d)
 		else: menu.back(); keep_save()
+# Alone, you are whatever you hold when you open the page.
+func seat_me() -> void: if seats.size() == 1: seats[0].dev = last
 func join(d: int) -> void:
 	var c := seats.filter(func (s: Dictionary) -> bool: return s.cpu)
 	# A controller takes over from a keyboard nobody has touched.
@@ -313,7 +318,7 @@ func mouse(e: InputEvent) -> void:
 		return
 func steer() -> void:
 	if mode in ["game", "board", "maker"]: nav.clear(); return
-	var all: Array = [-1] + Input.get_connected_joypads(); if menu.name() == "who" and seat_of(-2) >= 0: all = [-2, -3] + Input.get_connected_joypads()
+	var all: Array = [-1] + Pads.all(); if menu.name() == "who" and seat_of(-2) >= 0: all = [-2, -3] + Pads.all()
 	for d: int in all:
 		var q := pads.raw(d); var v := Vector2i.ZERO; if menu.name() == "name" and d == -1: q.x = float(Pads.k(KEY_RIGHT)) - float(Pads.k(KEY_LEFT)); q.y = float(Pads.k(KEY_UP)) - float(Pads.k(KEY_DOWN))
 		if absf(q.y) > 0.55 and absf(q.y) >= absf(q.x): v.y = -int(signf(q.y))
