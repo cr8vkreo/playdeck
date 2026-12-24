@@ -342,6 +342,7 @@ func _gui_input(e):
 	if launching or waiting: return
 	if e is InputEventMouseButton:
 		lively = 4.0
+		if not menu.is_empty() and e.button_index != MOUSE_BUTTON_LEFT: return accept_event()
 		if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT]: row = 0; move(-1)
 		elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT]: row = 0; move(1)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
@@ -377,8 +378,12 @@ func settle():
 	if index != was: moved()
 
 func tap(p: Vector2):
+	# An open menu or question has the whole screen: what lies under it is out of
+	# reach, and a tap beside it only puts it away.
+	var asked := not menu.is_empty()
 	for i in range(hits.size() - 1, -1, -1):
 		var h = hits[i]
+		if asked and h[1] != "menu": continue
 		if not h[0].has_point(p): continue
 		match h[1]:
 			"tile":

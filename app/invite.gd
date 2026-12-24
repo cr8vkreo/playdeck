@@ -6,8 +6,8 @@ signal picked(yes)
 
 const Look = preload("look.gd")
 const Mark = preload("mark.gd")
-const HEADS := {party = "PARTY INVITE", friend = "FRIEND REQUEST", knock = "WANTS TO JOIN YOU", table = "GAME TIME", quick = "QUICK PLAY   /   BETA"}
-const SIGNS := {party = "party", friend = "friends", knock = "friends", table = "play", quick = "wifi"}
+const HEADS := {party = "PARTY INVITE", friend = "FRIEND REQUEST", knock = "WANTS TO JOIN YOU", table = "GAME TIME", reader = "FEEDBACK BOX", quick = "QUICK PLAY   /   BETA"}
+const SIGNS := {party = "party", friend = "friends", knock = "friends", table = "play", reader = "friends", quick = "wifi"}
 var kind := ""
 var who := ""
 var line := ""

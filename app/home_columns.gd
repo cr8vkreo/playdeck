@@ -102,6 +102,7 @@ func _gui_input(e):
 	if launching or waiting: return
 	if e is InputEventMouseButton:
 		lively = 4.0
+		if not menu.is_empty() and e.button_index != MOUSE_BUTTON_LEFT: return accept_event()
 		if e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP: down(-1)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN: down(1)
 		elif e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_LEFT: across(-1)
@@ -126,6 +127,7 @@ func _gui_input(e):
 			pressed_at = e.position
 
 func tap(p: Vector2):
+	if not menu.is_empty(): return super.tap(p)
 	for i in range(hits.size() - 1, -1, -1):
 		var h = hits[i]
 		if not h[0].has_point(p): continue

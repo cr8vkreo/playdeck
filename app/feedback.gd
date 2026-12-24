@@ -14,12 +14,15 @@ const KEEP := 300             # of mine, and per friend in the box
 const STATION := "station"
 signal changed
 signal came(who, about, text)
+signal reader(id)            # a friend started to collect: may they read this box, too?
 var friends
 var settings: ConfigFile
 var store := "user://feedback.cfg"
 var mine := []                # [{mid, about, title, kind, text, ver, app, os, at, to = {friend: true}}]
 var box := []                 # the same, with who and done
 var collects := false         # this player makes the games
+var readers := {}             # friend -> may read my box (true) or not (false); no entry: never decided
+var wondered := {}            # asked since the start; the page has the answer either way
 var draft := {about = "", kind = "broken", text = ""}
 var sheet := "write"
 var filter := ""
@@ -30,6 +33,7 @@ func setup(cfg: ConfigFile, f):
 	settings = cfg
 	friends = f
 	collects = settings.get_value("feedback", "collects", false) == true
+	for id in settings.get_value("feedback", "readers", {}): readers[str(id)] = settings.get_value("feedback", "readers", {})[id] == true
 	friends.extra = func (): return {mk = collects}
 	friends.other.connect(heard)
 	var file := ConfigFile.new()
@@ -55,6 +59,30 @@ func collect(on: bool):
 	for id in friends.peers: if friends.seen.has(id): friends.ping(id)
 	changed.emit()
 
+# One box, read from more than one account: the friends picked here get a copy of
+# everything in it, old and new.
+func let_read(id: String, on: bool):
+	readers[id] = on
+	settings.set_value("feedback", "readers", readers)
+	Keep.save(settings)
+	if on: pass_on(id)
+	changed.emit()
+
+func reading(id: String) -> String:
+	if readers.get(id) != true: return "Does not read it"
+	if not friends.peers[id].get("maker", false): return "Has to turn on “I make games”"
+	var left := box.filter(func (b): return b.from != id and not b.get("to", {}).has(id)).size()
+	return "Has everything" if left == 0 else "%d on the way" % left
+
+func pass_on(id: String):
+	if not collects or readers.get(id) != true or not friends.peers.has(id) or not friends.peers[id].get("maker", false): return
+	var left := 8
+	for b in box:
+		if left == 0: return
+		if b.from == id or b.get("to", {}).has(id): continue
+		left -= 1
+		hand_over(id, b, "note_copy")
+
 func makers() -> Array: return friends.peers.keys().filter(func (id): return friends.peers[id].get("maker", false))
 
 func write(about: String, title: String, ver: String, app: String, kind: String, text: String) -> bool:
@@ -69,17 +97,20 @@ func write(about: String, title: String, ver: String, app: String, kind: String,
 	changed.emit()
 	return true
 
-func into_box(q: Dictionary, from: String, who: String) -> bool:
+func into_box(q: Dictionary, from: String, who: String, most := KEEP) -> bool:
 	if box.any(func (b): return b.mid == q.mid and b.from == from): return false
-	if box.filter(func (b): return b.from == from).size() >= KEEP: return false
+	if box.filter(func (b): return b.from == from).size() >= most: return false
 	var b := {done = false, from = from, who = who}
 	for key in ["mid", "about", "title", "kind", "text", "ver", "app", "os", "at"]: b[key] = q[key]
 	box.append(b)
 	return true
 
-func hand_over(id: String, q: Dictionary):
+func hand_over(id: String, q: Dictionary, type := "note"):
 	if not friends.seen.has(id): return
-	var p := {type = "note"}
+	var p := {type = type}
+	if type == "note_copy":
+		p.who = q.who if q.from != "" else friends.nickname
+		p.done = q.done
 	for key in ["mid", "about", "title", "kind", "text", "ver", "app", "os", "at"]: p[key] = q[key]
 	friends.tell(id, p)
 
@@ -91,21 +122,37 @@ func heard(id: String, p: Dictionary):
 				friends.peers[id].maker = maker
 				friends.save()
 				changed.emit()
+			if maker and collects:
+				if not readers.has(id) and not box.is_empty() and not wondered.has(id):
+					wondered[id] = true
+					reader.emit(id)
+				pass_on(id)
 			if maker:
 				var left := 5
 				for q in mine:
 					if left > 0 and not q.to.has(id):
 						left -= 1
 						hand_over(id, q)
-		"note":
+		"note", "note_copy":
 			if not collects: return
+			var copy: bool = p.type == "note_copy"
 			var q := {mid = p.get("mid"), about = Friends.clean(p.get("about"), 32), title = Friends.clean(p.get("title"), 40), kind = p.get("kind"), text = Friends.clean(p.get("text"), LONGEST), ver = Friends.clean(p.get("ver"), 24), app = Friends.clean(p.get("app"), 24), os = Friends.clean(p.get("os"), 16), at = int(p.at) if p.get("at") is float else 0}
 			if not q.mid is String or q.mid.length() != 12 or not q.mid.is_valid_hex_number() or not q.kind is String or not KINDS.has(q.kind) or q.text == "": return
-			friends.tell(id, {type = "note_got", mid = q.mid})
-			if into_box(q, id, friends.peers[id].name):
+			friends.tell(id, {type = "note_copy_got" if copy else "note_got", mid = q.mid})
+			# The same note can come from its writer and from another reader.
+			if box.any(func (b): return b.mid == q.mid): return
+			var who: String = Friends.clean(p.get("who"), 24) if copy else friends.peers[id].name
+			if into_box(q, id, who if who != "" else friends.peers[id].name, KEEP * 5 if copy else KEEP):
+				if copy and p.get("done") is bool: box[-1].done = p.done
 				save()
-				came.emit(friends.peers[id].name, q.title, q.text)
+				if not copy:
+					came.emit(friends.peers[id].name, q.title, q.text)
+					for other in readers: if other != id: pass_on(other)
 				changed.emit()
+		"note_copy_got":
+			for b in box:
+				if b.mid == p.get("mid") and readers.get(id) == true: b.to = b.get("to", {}).merged({id: true})
+			save()
 		"note_got":
 			for q in mine:
 				if q.mid == p.get("mid") and not q.to.has(id):

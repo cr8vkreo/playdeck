@@ -10,7 +10,7 @@ var two := []
 var boxes := []
 var line := true
 func start(n: int):
-	var f = load("res://friends.gd").new(); f.settings = ConfigFile.new(); f.store = "user://fb_chat%d.cfg" % n; f.nickname = ["Dre", "Marcus"][n]; f.identity(); root.add_child(f); f.set_process(false); f.online = true
+	var f = load("res://friends.gd").new(); f.settings = ConfigFile.new(); f.store = "user://fb_chat%d.cfg" % n; f.nickname = ["Dre", "Marcus", "Second"][n]; f.identity(); root.add_child(f); f.set_process(false); f.online = true
 	var b = load("res://feedback.gd").new(); b.store = "user://fb%d.cfg" % n; root.add_child(b); b.setup(f.settings, f)
 	return [f, b]
 func run():
@@ -34,10 +34,29 @@ func run():
 	expect(b.box.size() == 300, "one friend cannot fill the box without end"); b.box.resize(before); b.box[0].done = true; b.save(); expect(b.waiting() == 2, "done ones no longer count"); expect("- [problem]" in b.as_text() and "RINGSIDE II" in b.as_text() and not "More stages" in b.as_text(), "the open ones as text")
 	var again = load("res://feedback.gd").new(); again.store = b.store; root.add_child(again); again.setup(two[1].settings, two[1]); expect(again.collects and again.box.size() == before and again.box[0].done, "still there after a restart")
 	b.write("recoil", "CR8V Recoil", "0.1.0", "0.22.0", "thoughts", "my own note"); expect(b.box[-1].who == "You", "my own notes are in my box")
+	# A third person collects, too, and is the owner's second account.
+	var c = start(2); two.append(c[0]); boxes.append(c[1]); var third = boxes[2]
+	var id2: String = F.random(16); var key2: String = F.random(32)
+	two[1].peers[id2] = {name = "Second", peer = two[2].me, key = key2}; two[2].peers[id2] = {name = "Marcus", peer = two[1].me, key = key2}
+	for n in [1, 2]: two[n].seen[id2] = {time = Time.get_ticks_msec(), game = "", party = 0}
+	pass_on(id2); var asked := []; b.reader.connect(func (who): asked.append(who))
+	third.collect(true); drain(id2); two[2].ping(id2); drain(id2)
+	expect(asked == [id2], "the owner is asked once whether the other one may read"); var own := func (): return third.box.size() == 1 and third.box[0].text == "my own note"
+	expect(own.call() and b.reading(id2) == "Does not read it", "only what the owner wrote goes over before the yes")
+	b.let_read(id2, false); two[2].ping(id2); drain(id2); expect(own.call(), "a no is a no")
+	var full: int = b.box.size(); b.let_read(id2, true); drain(id2); for i in 6: two[2].ping(id2); drain(id2)
+	expect(third.box.size() == full and b.reading(id2) == "Has everything", "after a yes the whole box is there (%d of %d)" % [third.box.size(), full])
+	expect(third.box.any(func (q): return q.who == "Dre" and q.text == "More stages please" and q.done), "with who wrote it and what is done")
+	a.write("clash", "CR8V Clash", "0.6.1", "0.32.0", "idea", "Something new"); drain(id); expect(third.box.size() == full + 1 and third.box[-1].text == "Something new", "new ones go on at once")
+	for i in 3: two[2].ping(id2); two[1].ping(id2); drain(id2)
+	expect(third.box.size() == full + 1 and b.box.size() == full + 1, "nothing goes round in circles or twice")
+	b.let_read(id2, false); a.write("clash", "CR8V Clash", "0.6.1", "0.32.0", "idea", "Not for the second"); drain(id); two[2].ping(id2); drain(id2); expect(third.box.size() == full + 1, "taken back, nothing new goes over")
+	two[2].tell(id2, {type = "note_copy_got", mid = b.box[-1].mid}); drain(id2); expect(not b.box[-1].get("to", {}).has(id2), "nobody can mark what they never got")
+	var kept = load("res://feedback.gd").new(); kept.store = b.store; root.add_child(kept); kept.setup(two[1].settings, two[1]); expect(kept.readers == b.readers, "the choice is kept")
 	quit(failures)
 var post := []
 func pass_on(_id): 
-	for n in 2: two[n].wires.queue_free(); var w = Stub.new(); w.posted = post; w.from = n; two[n].wires = w
+	for n in two.size(): two[n].wires.queue_free(); var w = Stub.new(); w.posted = post; w.from = n; two[n].wires = w
 class Stub extends "res://wires.gd":
 	var posted: Array
 	var from: int
@@ -46,4 +65,4 @@ class Stub extends "res://wires.gd":
 	func trust(_p): pass
 	func wake(_p): pass
 func drain(_id):
-	while not post.is_empty(): var q: Array = post.pop_front(); two[1 - q[0]].receive(two[q[0]].me, JSON.parse_string(JSON.stringify(q[2])), Time.get_ticks_msec())
+	while not post.is_empty(): var q: Array = post.pop_front(); two.filter(func (x): return x.me == q[1])[0].receive(two[q[0]].me, JSON.parse_string(JSON.stringify(q[2])), Time.get_ticks_msec())

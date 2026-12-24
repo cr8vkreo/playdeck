@@ -221,6 +221,10 @@ func _ready():
 	add_child(feedback)
 	feedback.setup(wifi.config, friends)
 	feedback.changed.connect(on_change)
+	feedback.reader.connect(func (id):
+		if not free_to_ask(): return feedback.wondered.erase(id)
+		asked_reader = id
+		ask("reader", friends.peers[id].name, "makes games too.  May they read all feedback in your box?", 0.0, ["Let them read it", "No"]))
 	feedback.came.connect(func (who, about, text):
 		chat.toast(who + "   ·   " + about, text)
 		sound(tap))
@@ -1427,6 +1431,8 @@ func invite_picked(yes):
 			if not friends.incoming.is_empty(): friends.answer(friends.incoming.keys()[0], yes)
 		"knock":
 			if not party.knocks.is_empty(): party.let_in(party.knocks.keys()[0], yes)
+		"reader":
+			if friends.peers.has(asked_reader): feedback.let_read(asked_reader, yes)
 		"table":
 			if yes: go_in()
 			else:
@@ -2205,6 +2211,8 @@ func about_version(base) -> String:
 	var id = about_id(base)
 	return str(vault.installed[id].version) if id != "" else str(releases.installed)
 
+var asked_reader := ""        # the friend the question on screen is about
+
 func feedback_page():
 	heading(45, 94, 700, 65, "FEEDBACK", 42)
 	var line = feedback.word if feedback.word != "" else "What broke, what you want, or what you think. It goes to the people who make it."
@@ -2218,9 +2226,41 @@ func feedback_page():
 			refresh(), feedback.sheet == sheets[i][0])
 		b.add_theme_font_size_override("font_size", 17)
 	match feedback.sheet:
+		"readers": feedback_readers()
 		"mine": feedback_list(feedback.mine.duplicate(), false)
 		"box": feedback_list(feedback.shown_box(), true)
 		_: feedback_form()
+
+# Who else may read the box: every friend at once, a press says yes or no.
+func feedback_readers():
+	panel(45, 216, 1190, 542, PANEL, 14)
+	badge(74, 234, "WHO ELSE READS THIS BOX?")
+	label(74, 262, 1130, 56, "For your own second account, or somebody who builds the games with you. They get everything in here, old and new, whenever you are both online.  On that account: be friends with this one, then turn on “I make games” on the feedback page.", 16, MUTED, false, true)
+	var ids = friends.peers.keys()
+	if ids.is_empty(): label(74, 340, 900, 60, "No friends yet. Add your other account under Friends first.", 20, TEXT)
+	var pages = maxi(1, ceili(ids.size() / 12.0))
+	feedback.page = clampi(feedback.page, 0, pages - 1)
+	for i in mini(12, ids.size() - feedback.page * 12):
+		var id = ids[feedback.page * 12 + i]
+		var on = feedback.readers.get(id, false)
+		var x = 74 + (i % 3) * 384
+		var y = 334 + int(i / 3) * 86
+		var b = button(x, y, 368, 74, "", func ():
+			asked_reader = id
+			feedback.let_read(id, not on)
+			feedback.word = friends.peers[id].name + (" no longer gets new feedback." if on else " gets a copy of everything in your box.")
+			refresh(), on)
+		if focus_target == null or id == asked_reader: focus_target = b
+		face_at(x + 40, y + 37, 24, friends.picture_of(id), friends.peers[id].name)
+		label(x + 78, y + 10, 280, 28, friends.peers[id].name, 19, Look.ink if on else TEXT, true).clip_text = true
+		label(x + 78, y + 38, 280, 24, feedback.reading(id), 14, Look.ink if on else MUTED).clip_text = true
+	button(74, 690, 240, 48, "Back to the box", func ():
+		feedback.sheet = "box"
+		feedback.page = 0
+		refresh())
+	if pages > 1: button(1000, 690, 206, 48, "Page %d of %d" % [feedback.page + 1, pages], func ():
+		feedback.page = (feedback.page + 1) % pages
+		refresh())
 
 func feedback_form():
 	var draft = feedback.draft
@@ -2321,6 +2361,11 @@ func feedback_list(list, received):
 			feedback.save()
 			refresh())
 		else: label(316, y + 54, 880, 22, feedback.state(q), 13, MUTED)
+	if received: button(766 if not list.is_empty() else 74, 690, 218, 48, "Who else reads this", func ():
+		feedback.sheet = "readers"
+		feedback.page = 0
+		feedback.word = ""
+		refresh())
 	if received and not list.is_empty():
 		var tops = [""]
 		for q in feedback.box: if not q.about in tops: tops.append(q.about)
