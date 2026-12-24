@@ -9,6 +9,11 @@ const LOGO := preload("logo_white.png")
 const OUT := 0.45             # the fade into the home screen
 var kind := "still"
 var quiet := false
+var small := false           # a preview inside a page: no input, over and over
+var frozen := -1.0           # one picture out of it, for a button
+var mixed := false           # the preview goes through all of them
+var job := -1                # the sound of a preview is made on the side
+var made: AudioStreamWAV
 var length := 2.9
 var land := 0.9               # when the logo is whole
 var t := 0.0
@@ -20,8 +25,9 @@ var glow := Control.new()     # light: drawn on top, added to what is there
 var dice := RandomNumberGenerator.new()
 
 func _ready():
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	mouse_filter = MOUSE_FILTER_STOP
+	if not small: set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE if small else MOUSE_FILTER_STOP
+	set_process_input(not small)
 	display.base_font = preload("Display.ttf")
 	dice.seed = 7
 	glow.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -30,14 +36,28 @@ func _ready():
 	glow.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	glow.draw.connect(light)
 	add_child(glow)
+	timing()
+	if frozen >= 0.0: t = land*frozen
+	add_child(sound)
+	sound.volume_db = -13 if kind == "still" else -11
+	if quiet or small: return
+	sound.stream = voice()
+	sound.play()
+
+func timing():
 	var way: Array = {still = [2.9, 0.9], landing = [3.6, 1.35], trace = [3.5, 1.7], shards = [3.5, 1.55], depth = [3.7, 1.75], retro = [3.3, 1.15]}[kind]
 	length = way[0]
 	land = way[1]
-	if quiet: return
-	sound.stream = voice()
-	sound.volume_db = -13 if kind == "still" else -11
-	add_child(sound)
-	sound.play()
+
+# A preview is heard once, when it is chosen. Its sound takes a moment to
+# make, so that happens beside the page and the picture starts over with it.
+func hear():
+	if quiet or job >= 0: return
+	job = WorkerThreadPool.add_task(func (): made = voice())
+
+func _exit_tree():
+	if job >= 0: WorkerThreadPool.wait_for_task_completion(job)
+	job = -1
 
 # ---- Sound -----------------------------------------------------------------
 
@@ -92,6 +112,24 @@ func _input(e):
 		get_viewport().set_input_as_handled()
 
 func _process(delta: float):
+	if frozen >= 0.0: return
+	if small:
+		if job >= 0 and WorkerThreadPool.is_task_completed(job):
+			WorkerThreadPool.wait_for_task_completion(job)
+			job = -1
+			t = 0.0
+			sound.stream = made
+			sound.play()
+		t += minf(delta, 0.05)
+		modulate.a = 1.0 - smoothstep(length - OUT, length, t)
+		if t >= length + 0.5:
+			t = 0.0
+			if mixed:
+				kind = KINDS.keys()[(KINDS.keys().find(kind) + 1) % KINDS.size()]
+				timing()
+		queue_redraw()
+		glow.queue_redraw()
+		return
 	t += minf(delta, 0.05)
 	modulate.a = 1.0 - smoothstep(length - OUT, length, t)
 	# In the landing the emblem comes out of its last turn as it arrives.
@@ -234,9 +272,13 @@ func landing():
 			draw_line(c + way*120.0, c + way*reach, Color(spark, 0.30*burst), 2.0, true)
 		for k in 2: draw_circle(c, 100.0 + (820.0 - 260.0*k)*ease(clampf(after/1.1, 0, 1), 0.5), Color(1, 1, 1, 0.45*burst), false, 4.0 - 2.0*k, true)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.55*maxf(0.0, 1.0 - after/0.22)))
-	if emblem:
-		var s := pow(grow, 3.0)
-		var bump := 1.0 + 0.10*exp(-after*7.0)*float(after > 0.0)
+	var s := pow(grow, 3.0)
+	var bump := 1.0 + 0.10*exp(-after*7.0)*float(after > 0.0)
+	if not emblem:
+		# Only the logo in the corner turns, so a preview shows it flat.
+		var r := spot()
+		draw_texture_rect(LOGO, Rect2(r.get_center() - r.size*s*bump/2.0, r.size*s*bump), false, Color(1, 1, 1, minf(1.0, grow*1.6)))
+	else:
 		var w := 560.0*s*bump
 		draw_texture_rect(emblem.get_texture(), Rect2(c - Vector2(w, w*0.7)/2, Vector2(w, w*0.7)), false, Color(1, 1, 1, minf(1.0, grow*1.6)))
 	var px := 20

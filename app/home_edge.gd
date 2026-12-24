@@ -99,7 +99,8 @@ func inside(x: float, a: float):
 	if on_games():
 		if not launching: draw_chosen(mid, 0.98, a)
 	elif c.key == "station": Picture.paint(self, mid, 118, picture, profile, a)
-	elif emblem:
+	else:
 		draw_circle(mid, 150, Color(Look.ink, 0.9*a), true, -1.0, true)
 		draw_circle(mid, 158, Color(1, 1, 1, 0.9*a), false, 3.0, true)
-		draw_texture_rect(emblem, Rect2(mid - Vector2(170, 119), Vector2(340, 238)), false, Color(1, 1, 1, a))
+		preload("mark.gd").paint(self, c.icon, Rect2(mid - Vector2(78, 78), Vector2(156, 156)), Color(1, 1, 1, a))
+		draw_set_transform(Vector2.ZERO)

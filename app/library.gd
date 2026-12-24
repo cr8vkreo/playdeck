@@ -315,16 +315,88 @@ func startup_word() -> String:
 	if not wifi.config.get_value("look", "intro", true): return "Off"
 	return preload("boot.gd").KINDS.get(wifi.config.get_value("look", "startup", ""), "Mix them")
 
-# Mix, each one by name, off. Choosing one shows it.
-func next_startup():
-	var all = [""] + preload("boot.gd").KINDS.keys() + ["off"]
-	var now = wifi.config.get_value("look", "startup", "") if wifi.config.get_value("look", "intro", true) else "off"
-	var next = all[(all.find(now) + 1) % all.size()]
+func startup_now() -> String:
+	return wifi.config.get_value("look", "startup", "") if wifi.config.get_value("look", "intro", true) else "off"
+
+func set_startup(next: String):
 	wifi.config.set_value("look", "intro", next != "off")
 	wifi.config.set_value("look", "startup", "" if next == "off" else next)
 	Keep.save(wifi.config)
 	refresh()
-	if not next in ["", "off"] and DisplayServer.get_name() != "headless": intro()
+	if startup_live and startup_live.kind != "": startup_live.hear()
+
+# ---- The start-up screens, each with a picture and a preview of the one that
+# is highlighted. Nothing here takes over the screen.
+const STARTUPS := [["", "Mix them", "A different one each time you open the station."], ["still", "Just the logo", "The logo and its trademark, fading in on black."], ["landing", "Landing", "Light gathers and the logo lands in the middle."], ["trace", "Light beam", "A beam of light draws the logo as it passes."],
+	["shards", "Shards", "The logo comes together out of a hundred pieces."], ["depth", "Deep space", "Out of the stars and rings, all the way to you."], ["retro", "Old television", "A picture tube warms up and finds its colours."], ["off", "None", "Straight to your games."]]
+var startup_live                 # the preview that is running
+var startup_room: Control
+var startup_words: Label
+var startup_name: Label
+
+func startup_page():
+	button(45, 100, 150, 46, "‹  Back", change.bind(5), false, true)
+	heading(205, 90, 640, 65, "START-UP SCREEN", 42)
+	var now = startup_now()
+	startup_live = null
+	startup_room = Control.new()
+	startup_room.position = Vector2(605, 180)
+	startup_room.size = Vector2(630, 394)
+	startup_room.clip_contents = true
+	startup_room.mouse_filter = MOUSE_FILTER_IGNORE
+	panel(599, 174, 642, 406, Color.WHITE, 8)
+	ui.add_child(startup_room)
+	startup_name = label(605, 592, 630, 40, "", 26, TEXT, true)
+	startup_words = label(605, 630, 630, 34, "", 18, MUTED)
+	label(605, 676, 630, 50, "Move over one to see it here. Press it to keep it.", 16, MUTED, false, true)
+	for i in STARTUPS.size():
+		var q = STARTUPS[i]
+		var x = 45 + (i % 2) * 272
+		var y = 174 + int(i / 2) * 148
+		panel(x, y, 260, 106, Color.BLACK, 12)
+		if not q[0] in ["", "off"]:
+			var room = Control.new()
+			room.position = Vector2(x + 45, y)
+			room.size = Vector2(170, 106)
+			room.clip_contents = true
+			room.mouse_filter = MOUSE_FILTER_IGNORE
+			ui.add_child(room)
+			var one = small_boot(q[0], 170.0)
+			one.frozen = {landing = 0.80, trace = 0.68, shards = 0.72, depth = 0.9, retro = 0.72}.get(q[0], 3.0)
+			room.add_child(one)
+		else: mark("clips" if q[0] == "" else "power", x + 108, y + 31, 44, Color.WHITE)
+		var b = pick_button(x, y, 260, 106, now == q[0], set_startup.bind(q[0]), func (_on): pass)
+		b.focus_entered.connect(show_startup.bind(i))
+		b.mouse_entered.connect(show_startup.bind(i))
+		label(x + 4, y + 106, 250, 30, q[1], 17, TEXT, true)
+		if now == q[0]: focus_target = b
+
+func small_boot(kind: String, wide: float):
+	var one = preload("boot.gd").new()
+	one.small = true
+	one.quiet = muted()
+	one.kind = kind
+	one.size = Vector2(1280, 800)
+	one.scale = Vector2.ONE * wide / 1280.0
+	return one
+
+func show_startup(i: int):
+	var q = STARTUPS[i]
+	startup_name.text = q[1]
+	startup_words.text = q[2]
+	if startup_room.has_meta("now") and startup_room.get_meta("now") == i: return
+	startup_room.set_meta("now", i)
+	for n in startup_room.get_children(): n.queue_free()
+	startup_live = null
+	var dark = ColorRect.new()
+	dark.color = Color.BLACK if q[0] != "landing" else Look.deep
+	dark.size = startup_room.size
+	dark.mouse_filter = MOUSE_FILTER_IGNORE
+	startup_room.add_child(dark)
+	if q[0] == "off": return
+	startup_live = small_boot("still" if q[0] == "" else q[0], startup_room.size.x)
+	startup_live.mixed = q[0] == ""
+	startup_room.add_child(startup_live)
 
 # Back from a game: its last picture turns into its case.
 func come_back(shot):
@@ -661,7 +733,7 @@ func _input(e):
 	if tab == 0:
 		if home.handle(e): get_viewport().set_input_as_handled()
 		return
-	if e.is_action_pressed("ui_cancel"): change(0)
+	if e.is_action_pressed("ui_cancel"): change(5 if tab == 16 else 0)
 
 func box(c: Color, r := 13, edge := Color.TRANSPARENT, w := 0):
 	var b = StyleBoxFlat.new()
@@ -829,6 +901,7 @@ func refresh():
 		13: store.page()
 		14: profile.page()
 		15: feedback_page()
+		16: startup_page()
 	if held_spot != Vector2.INF:
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
@@ -1069,7 +1142,7 @@ func updates():
 	focus_target = button(969, 104, 266, 52, "Checking…" if releases.busy else "Check for updates", releases.check, true)
 	focus_target.disabled = releases.busy or releases.restart_ready
 	panel(45, 177, 1190, 148, PANEL, 9)
-	image_at(emblem.get_texture(), 47, 205, 94, 66)
+	mark("download", 76, 206, 42, Color.WHITE)
 	label(142, 187, 770, 36, "Launcher   ·   v" + releases.installed + ("   →   v" + releases.latest if releases.latest != "" and not releases.restart_ready else ""), 23, TEXT, true)
 	var about = str(releases.launcher.get("notes", "")) if releases.latest != "" else "Up to date   /   " + system_name() + "   /   " + releases.REPO
 	label(143, 221, 770, 56, about, 16, MUTED, false, true)
@@ -2064,7 +2137,7 @@ func feedback_form():
 		var on = a == draft.about
 		if on: panel(x - 5, y - 5, 126, 204, Color.WHITE, 14)
 		panel(x, y, 116, 146, Look.deep, 10)
-		if a == feedback.STATION: image_at(emblem.get_texture(), x + 6, y + 36, 104, 74)
+		if a == feedback.STATION: image_at(preload("logo_white.png"), x + 15, y + 46, 86, 53)
 		else: art(ART.get(a, ICON), x, y, 116, 146, 10.0)
 		var w = label(x, y + 148, 116, 46, about_title(a), 14, Look.ink if on else TEXT, true, true)
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2707,9 +2780,8 @@ func personalize():
 	button(186, 578, 126, 52, "Avatar…", change.bind(11), me_word == "").add_theme_font_size_override("font_size", 17)
 	if not OS.has_feature("mobile"): button(318, 578, 104, 52, "Photo…", choose_picture).add_theme_font_size_override("font_size", 17)
 	label(66, 640, 352, 58, "Your own picture is made small on this device and only sent to friends you accepted.", 15, MUTED, false, true)
-	button(62, 700, 104, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 15)
-	button(172, 700, 92, 46, "Flip: " + ("On" if wifi.config.get_value("look", "flips", true) else "Off"), flip_look.bind("flips")).add_theme_font_size_override("font_size", 15)
-	button(270, 700, 156, 46, "Start-up: " + startup_word(), next_startup).add_theme_font_size_override("font_size", 14)
+	button(62, 700, 176, 46, "Sounds: " + ("On" if not muted() else "Off"), flip_look.bind("sounds")).add_theme_font_size_override("font_size", 15)
+	button(246, 700, 176, 46, "Turn cases: " + ("On" if wifi.config.get_value("look", "flips", true) else "Off"), flip_look.bind("flips")).add_theme_font_size_override("font_size", 15)
 	# What it looks like.
 	badge(462, 169, "THEME")
 	for i in Look.THEMES.size():
@@ -2733,7 +2805,8 @@ func personalize():
 			held_spot = Vector2(462 + i * 160, 660)
 			set_look("metal", i), Look.metal == i)
 		b.add_theme_font_size_override("font_size", 16)
-	image_at(emblem.get_texture(), 975, 622, 210, 147)
+	badge(962, 630, "START-UP SCREEN")
+	button(962, 660, 273, 50, startup_word() + "…", change.bind(16)).add_theme_font_size_override("font_size", 16)
 
 func draw_swatch(on, i):
 	var two = Look.swatch(i)
@@ -3363,7 +3436,7 @@ func sync_home():
 	if playing: return
 	# Full frame rate while things move, half when idle to keep devices cool.
 	var busy = tab == 0 and (home.lively > 0.0 or home.launching or home.waiting)
-	busy = busy or tab == 13 or (slide and slide.is_running()) or absf(travel - drift) > 0.01
+	busy = busy or tab == 13 or tab == 16 or (slide and slide.is_running()) or absf(travel - drift) > 0.01
 	Engine.max_fps = 60 if busy else 30
 	var step = minf(get_process_delta_time(), 0.05)
 	drift = lerpf(drift, travel, 1.0 - exp(-step * 5.0))

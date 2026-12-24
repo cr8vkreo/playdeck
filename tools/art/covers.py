@@ -1,4 +1,4 @@
-# Game covers, disc labels and profile pictures for the launcher.
+# Profile pictures for the launcher. The covers are made by box.py.
 #   python covers.py SHOTS app DISPLAY.ttf
 # SHOTS holds the pictures from portraits.gd and faces.gd; DISPLAY.ttf is
 # games/ringside/fonts/barlow-900-italic.woff2 saved as a TrueType font.
@@ -100,43 +100,6 @@ def finish(im, k, warm):
     a *= (1 - .42*np.clip(np.hypot((x - W/2)/W, (y - H*.45)/H)*1.35 - .35, 0, 1))[..., None]
     a = (a.clip(0, 255)/255)**np.array(warm)*255
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
-
-# ---- Ringside I, City Gloves: sundown over the ward, warm and dusty --------
-c = ramp([(0, 'c9341c'), (.22, 'ef6a1e'), (.45, 'ffb23a'), (.62, 'ffe08a'), (1, 'f6a04a')])
-c = add(c, rays(W/2, 500, 15, 'ffcf66', .32))
-c = add(c, halo(W/2, 470, 190, 'fff0b0', .8))
-skyline(c, 560, 60, 230, 'b4502a', step=(30, 60))
-skyline(c, 620, 40, 170, '6e2718', ['ffc861', 'ffdf9a'], chance=.16)
-d = ImageDraw.Draw(c)
-for i in range(3): d.line([(0, 610 + i*26), (W, 596 + i*30)], fill=[(235, 60, 40), (250, 240, 225), (40, 24, 22)][i], width=7)
-paste(c, star('kite', .68, 214, 20, rim='ffd98a'), .5)
-paste(c, star('anvil', .86, 452, -52, rim='ffb75a'), .6)
-floor = Image.new('L', (W, H)); ImageDraw.Draw(floor).polygon([(0, 632), (W, 572), (W, H), (0, H)], fill=235)
-c.paste(ramp([(0, 'a3201a'), (.7, 'a3201a'), (1, '3c0b0c')]), (0, 0), floor)
-ImageDraw.Draw(c).line([(0, 632), (W, 572)], fill=(255, 214, 120), width=6)
-for s in (words('RINGSIDE', 190, [(0, 'fff6d8'), (.48, 'ffd257'), (.52, 'f08a1c'), (1, 'ffbf45')], 604, [(15, '2a0a08', 5), (7, 'fff3dc', 0), (4, '7a1610', 2)], lean=5, squash=.94),
-          words('CITY GLOVES', 62, [(0, 'ffffff'), (1, 'ffe9c0')], 772, [(5, '2a0a08', 2)], lean=5, gap=9)): c.paste(s[0], s[1], s[0])
-finish(c, 5, (.96, 1, 1.05)).save(f'{app}/cover_one.jpg', quality=88)
-
-# ---- Ringside II, After Dark: rain, neon and the champion overhead ----------
-c = ramp([(0, '05030f'), (.35, '1a0b3e'), (.62, '5a1470'), (.72, 'b51e7c'), (1, '12061f')])
-c = add(c, halo(W*.52, 250, 300, '5b2be0', .75))
-paste(c, star('crown', .84, 226, -60, tone=('0a0420', '9a6bff')))
-fade = ramp([(0, '000000'), (.38, '000000'), (.6, 'ffffff'), (1, 'ffffff')]).convert('L')
-c.paste(ramp([(0, '05030f'), (.62, '3a0f5e'), (.72, '8a1a76'), (1, '12061f')]), (0, 0), fade)
-city = c.copy(); skyline(city, 600, 60, 210, '0b0524', ['19e0ff', 'ff3fae', 'ffd86b', '7a5cff'], chance=.2); c = city
-c = add(c, halo(110, 560, 130, '19e0ff', .55)); c = add(c, halo(600, 540, 140, 'ff3fae', .6))
-paste(c, star('darius', .80, 408, 76, rim='19e0ff'), .8)
-wet = Image.new('L', (W, H)); ImageDraw.Draw(wet).rectangle([0, 640, W, H], fill=225)
-c.paste(ramp([(0, '0a0418'), (1, '0a0418')]), (0, 0), wet.filter(ImageFilter.GaussianBlur(26)))
-r = Image.new('L', (W, H)); d = ImageDraw.Draw(r)
-for i in range(330):
-    x, y, l = random.randint(-60, W), random.randint(-40, H), random.randint(14, 54); d.line([(x, y), (x + l*.22, y + l)], fill=random.randint(40, 150), width=1 + (i % 9 == 0))
-c = add(c, Image.merge('RGB', [r.point(lambda v: int(v*k)) for k in (.55, .75, 1.)]), .8)
-for s in (words('II', 420, [(0, 'ff3fae'), (1, '7a1cff')], 478, [(5, '12061f', 0)], glow='ff2f9e', cx=580, lean=3),
-          words('RINGSIDE', 182, [(0, 'ffffff'), (.46, '9fe9ff'), (.5, '1a4a8c'), (1, 'c9f6ff')], 618, [(14, '0a0418', 4), (6, '19e0ff', 0), (3, '0a0418', 0)], glow='1286ff', squash=.92, lean=3),
-          words('AFTER DARK', 66, [(0, 'fff0fa'), (1, 'ffc3e6')], 768, (), glow='ff2f9e', gap=10, lean=3)): c.paste(s[0], s[1], s[0])
-finish(c, 5, (1.03, 1.02, .95)).save(f'{app}/cover_two.jpg', quality=88)
 
 # ---- Profile pictures: one sheet of 6 x 3 -----------------------------------
 INK = ['ff9d2e', 'ff5a3c', '2ec27e', 'b8763c', '9a5cff', '19c8ff', 'ffd23f', '3d8bff', 'ff4f9a', '8fa3b8', 'dfe8f5', '29d6c0', 'c6e23a', 'd3262b', '4c6bff', 'ff7ad1', 'e0342c', '2ea8ff']

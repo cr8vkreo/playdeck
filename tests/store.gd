@@ -135,6 +135,25 @@ func go():
 	expect("hello there" in words() and "Mornings" in words() and "Last online 2 hours ago" in words(), "a friend's profile opens")
 	lib.friends.peers.erase("f"); lib.refresh(); await process_frame
 	expect(pf.who == "", "a removed friend's profile closes")
+	# One turning logo, in the corner, on every page.
+	var turning: Texture2D = lib.emblem.get_texture()
+	var most := 0
+	for t in [1, 2, 3, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16]:
+		lib.change(t); await process_frame
+		var n := 0
+		for q in lib.ui.get_children(): n += int(q is TextureRect and q.texture == turning)
+		most = maxi(most, n)
+	expect(most == 1, "no page turns a second logo")
+	lib.change(16); await process_frame
+	expect(lib.STARTUPS.filter(func (q): return q[1] in words()).size() == 8, "every start-up screen is on its page")
+	var nodes: int = lib.get_child_count()
+	lib.show_startup(5); await process_frame
+	expect(lib.startup_live != null and lib.startup_live.kind == "depth" and lib.get_child_count() == nodes, "it plays inside the page")
+	lib.set_startup("trace"); await process_frame
+	expect(lib.startup_now() == "trace" and lib.startup_live.kind == "trace" and lib.tab == 16, "choosing one keeps it and stays there")
+	lib.set_startup("off"); await process_frame
+	expect(lib.startup_now() == "off" and lib.startup_live == null, "or none at all")
+	lib.set_startup(""); await process_frame
 	lib.change(0); await process_frame
 	print("Store failures ", bad)
 	quit(bad)
