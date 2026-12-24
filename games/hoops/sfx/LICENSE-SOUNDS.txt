@@ -1,5 +1,5 @@
 The ball, rim, glass, net, fence, slam, catch and signal sounds were made for
-this game by tools/hoops/sounds.py.
+this game by tools/hoops/sounds.py, the chain net by tools/hoops/chains.py.
 Music, all given to the public domain (CC0) by omfgdude on opengameart.org:
   street1.ogg  "Funky Hip Hop Lofi Jam"
   street2.ogg  "lofi hip hop"

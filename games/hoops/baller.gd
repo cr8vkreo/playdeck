@@ -56,6 +56,8 @@ var side_hand := 1            # and the hand that belongs to that side
 var side_lock := 0            # just did a move of his own choice: leave the ball where he put it
 var burst := 0                # the first steps of a sprint
 var planted := 0              # a hard stop or turn: the foot digs in
+var triple := false           # has it in both hands and has not put it on the floor yet
+var own_at := 0               # where he is in his own size-up
 var free_for := 0             # nobody may shove him (just caught, getting up)
 
 func setup(w, seat_: int, team_: int, who: String, people: Dictionary):
@@ -69,13 +71,14 @@ func dist() -> float: return pos.length()
 func has() -> bool: return world.ball.mode == "held" and world.ball.by == seat
 func place(side: float, up: float, fwd: float) -> Vector3:
 	var p := pos + right() * side * hand + ahead() * fwd; return Vector3(p.x, up, p.y)
+func pos3(off: Vector2, up: float) -> Vector3: return Vector3(pos.x + off.x, up, pos.y + off.y)
 func enter(s: String): state = s; t = 0
 func pressed(k: String) -> bool: return pad[k] and not was[k]
 func released(k: String) -> bool: return was[k] and not pad[k]
 func top_speed(turbo: bool) -> float:
-	var v := lerpf(3.9, 4.6, r("speed")) if not turbo else lerpf(5.2, 6.9, r("speed"))
+	var v := lerpf(2.9, 3.4, r("speed")) if not turbo else lerpf(4.7, 6.1, r("speed"))
 	if has(): v *= lerpf(0.84, 0.97, r("handle"))
-	if stance and not has(): v = lerpf(3.3, 4.5, (r("speed") + r("guard")) * 0.5) * (1.12 if turbo else 1.0)
+	if stance and not has(): v = lerpf(2.75, 3.75, (r("speed") + r("guard")) * 0.5) * (1.12 if turbo else 1.0)
 	return v * lerpf(0.86, 1.0, clampf(wind * 2.2, 0, 1)) * (1.08 if world.lights.team == team else 1.0)
 
 var lit_press := false
@@ -83,7 +86,7 @@ var was_pick := false
 func pressed_lights() -> bool: return lit_press
 func meter_full() -> bool: return world.meter[team] >= world.FULL
 func reset():
-	vel = Vector2.ZERO; air = 0.0; vy = 0.0; state = "move"; t = 0; hand = 1; bounce = 0.0; move = ""; wish = ""; chain = 0; chain_age = 0; last_moves.clear(); advantage = 0; picked_up = false; shot = {}; hang = 0; swapped = false; stance = false; plan.clear(); wind = minf(1.0, wind + 0.35); gest.on = false; free_for = 0; crossing = 0; side_age = 0; side_was = 0; side_lock = 0; burst = 0; planted = 0
+	vel = Vector2.ZERO; air = 0.0; vy = 0.0; state = "move"; t = 0; hand = 1; bounce = 0.0; move = ""; wish = ""; chain = 0; chain_age = 0; last_moves.clear(); advantage = 0; picked_up = false; shot = {}; hang = 0; swapped = false; stance = false; plan.clear(); wind = minf(1.0, wind + 0.35); gest.on = false; free_for = 0; triple = false; own_at = 0; crossing = 0; side_age = 0; side_was = 0; side_lock = 0; burst = 0; planted = 0
 
 # ---------------------------------------------------------------- each step
 func step():
@@ -99,7 +102,7 @@ func step():
 		"move": moving()
 		"dribble": dribbling()
 		"shot": shooting()
-		"pass": if t < 9: slow(0.90) 
+		"pass": if t < 12: slow(0.90)
 		"jump": jumping()
 		"reach": reaching()
 		"land":
@@ -112,10 +115,10 @@ func step():
 			if t >= stagger: enter("move"); free_for = 30
 		"check": slow(0.8)
 		"win", "sad": slow(0.85)
-	if state == "pass" and t >= 18: enter("move")
+	if state == "pass" and t >= 24: enter("move")
 	if state == "land" and t >= stagger: enter("move")
 	# breath
-	var hard: bool = pad.turbo and vel.length() > 4.4
+	var hard: bool = pad.turbo and vel.length() > 3.9
 	wind = clampf(wind - (0.0021 if hard else -0.0026 if vel.length() < 2.0 else -0.0014), 0.0, 1.0)
 	# up and down
 	if air > 0.0 or vy > 0.0:
@@ -125,7 +128,7 @@ func step():
 	hold_in()
 	if side_lock > 0: side_lock -= 1
 	if planted > 0: planted -= 1
-	if has() and state in ["move"] and not picked_up: carry()
+	if has() and state in ["move"] and not picked_up and not triple: carry()
 	else: crossing = 0; side_age = 0
 	was = pad.duplicate()
 
@@ -148,6 +151,10 @@ func moving():
 		# the dribble is gone: he may turn, no more
 		slow(0.80); turn_to(yaw_of(m) if go > 0.4 else yaw_of(to_hoop()), 0.14); ball_keys(); return
 	if world.phase == "check": slow(0.8); return
+	if own and triple:
+		var d: Object = world.guard_of(self); slow(0.78); turn_to(yaw_of(to_hoop()), 0.16)
+		if go > 0.42 and world.phase == "live": triple = false; bounce = 0.36; burst = 14; side_lock = 14      # the first step puts it on the floor
+		else: ball_keys(); return
 	stance = pad.guard and not own
 	var full := top_speed(pad.turbo and wind > 0.02); var want := m * full
 	var sp := vel.length()
@@ -156,7 +163,7 @@ func moving():
 	if own:
 		var a := yaw_of(to_hoop()); var d: Object = world.guard_of(self)
 		if sp > 2.2 and go > 0.3: a = lerp_angle(yaw_of(vel), yaw_of(to_hoop()), 0.22 if sp > 4.5 else 0.42)
-		elif d and d.pos.distance_to(pos) < 3.0: a = lerp_angle(a, yaw_of(d.pos - pos), 0.35)
+		elif d and d.pos.distance_to(pos) < 3.0: a = lerp_angle(a, yaw_of(d.pos - pos), 0.35) + 0.55 * hand * world.pressure(self)      # the shoulder between him and the ball
 		turn_to(a, 0.20)
 		ball_keys()
 	else:
@@ -172,9 +179,9 @@ func run(want: Vector2, skill: float, fresh: float):
 	var sp := vel.length(); var ws := want.length(); var quick := r("speed"); var loose_: bool = stance and not has()
 	if pressed("turbo") or (pad.turbo and sp < 1.6 and ws > 3.0 and burst <= -30): burst = 16
 	burst = maxi(burst - 1, -60)
-	var up := lerpf(10.5, 15.0, quick) * skill * fresh; var stop := lerpf(13.0, 18.0, quick) * fresh
+	var up := lerpf(7.6, 10.8, quick) * skill * fresh; var stop := lerpf(10.5, 14.5, quick) * fresh
 	if loose_: up *= 1.45; stop *= 1.35
-	if burst > 0: up *= 1.75
+	if burst > 0: up *= 1.45
 	if ws < 0.3:
 		if sp > 4.2 and planted <= 0: planted = 12
 		vel = vel.move_toward(Vector2.ZERO, stop * DT); return
@@ -183,13 +190,13 @@ func run(want: Vector2, skill: float, fresh: float):
 	if absf(a) > 1.75:
 		if planted <= 0 and sp > 3.6: planted = 12
 		vel = vel.move_toward(want, stop * 1.35 * DT); return
-	var turn := lerpf(8.6, 5.0, clampf((sp - 2.4) / 4.2, 0, 1)) * lerpf(0.9, 1.12, quick) * lerpf(0.9, 1.0, skill) * fresh * DT
+	var turn := lerpf(7.4, 4.0, clampf((sp - 2.4) / 4.2, 0, 1)) * lerpf(0.9, 1.12, quick) * lerpf(0.9, 1.0, skill) * fresh * DT
 	var da := clampf(a, -turn, turn); sp = move_toward(sp, ws * lerpf(1.0, 0.78, clampf(absf(a) / 1.6, 0, 1)), (up if ws > sp else stop) * DT)
 	vel = vel.normalized().rotated(da) * sp
 
 # The dribble under the left stick: lean the stick to a side and the ball goes
 # over to that hand, on the next bounce, without breaking his stride.
-const CROSS := 16
+const CROSS := 21
 func carry():
 	if crossing > 0:
 		crossing += 1
@@ -208,7 +215,7 @@ func carry():
 		if side_age > 14 and absf(way) > 0.5: side_hand = s * int(signf(way))
 	var want := side_hand if s != 0 else hand
 	var due: bool = want != hand and side_age >= 2 and side_lock <= 0 and world.phase == "live"
-	bounce = fmod(bounce + DT * lerpf(1.55, 2.35, clampf(vel.length() / 6.0, 0, 1)) * (1.7 if due else 1.0), 1.0)
+	bounce = fmod(bounce + DT * lerpf(1.35, 2.05, clampf(vel.length() / 6.0, 0, 1)) * (1.7 if due else 1.0), 1.0)
 	if due and (bounce < 0.34 or bounce > 0.90): cross_from = Vector3(0.42, ball_at().y, lerpf(0.16, 0.52, clampf(vel.length() / 6.0, 0, 1))); crossing = 1; world.say("switch", {seat = seat})
 
 func ball_keys():
@@ -248,8 +255,8 @@ func landed():
 func reaching():
 	slow(0.93)
 	turn_to(yaw_of(C.flat(world.ball.p) - pos), 0.16)
-	if t >= 6 and t <= 11: world.try_steal(self)
-	if t >= 26: enter("move")
+	if t >= 8 and t <= 14: world.try_steal(self)
+	if t >= 32: enter("move")
 
 # ---------------------------------------------------------------- the stick
 func read_stick():
@@ -277,48 +284,69 @@ func read_stick():
 		g.on = false
 		if g.age <= FLICK + (10 if absf(g.sweep) > 1.2 else 0): ask(g.dir, g.sweep)
 		return
-	if g.age >= HOLD and absf(g.sweep) < 1.0 and world.phase == "live" and state in ["move", "dribble"] and (state == "move" or t >= 8):
+	if g.age >= (HOLD if vel.dot(to_hoop()) < 1.8 or dist() > 5.6 else 9) and absf(g.sweep) < 1.0 and world.phase == "live" and state in ["move", "dribble"] and (state == "move" or t >= 8):
 		g.used = true; start_shot(s.normalized(), true)
 
 func ask(d: Vector2, sweep: float):
 	if picked_up or world.phase != "live" or not state in ["move", "dribble"]: return
 	var h := to_hoop(); var side := Vector2(-h.y, h.x) * hand; var g: Object = world.guard_of(self); var close: bool = g != null and g.pos.distance_to(pos) < 1.75 and g.air < 0.1 and (g.pos - pos).normalized().dot(ahead()) > 0.45
 	# sideways is read from how he stands towards the hoop, as on the screen
-	var mv := H.pick(d.dot(h), -d.dot(side), sweep, pad.turbo, pad.guard, close)
+	var still: bool = vel.length() < 1.3 and pad.m.length() < 0.35
+	if triple:
+		triple = true if d.dot(h) > -0.5 else false
+		if triple: jab_way = d.dot(side) * hand; start_move("jab"); return
+	var mv := H.pick(d.dot(h), -d.dot(side), sweep, pad.turbo, pad.guard, close, still)
 	if state == "dribble":
 		# the hand he will have when the next one starts decides
-		if H.ALL[move].get("swap", false) and not swapped: mv = H.pick(d.dot(h), d.dot(side), sweep, pad.turbo, pad.guard, close)
-		wish = mv; wish_age = 40
+		if H.ALL[move].get("swap", false) and not swapped: mv = H.pick(d.dot(h), d.dot(side), sweep, pad.turbo, pad.guard, close, still)
+		wish = mv; wish_age = 50
 	else: start_move(mv)
 
 var swapped := false
+var jab_way := 0.0
+var lunge := 1.0
 func start_move(m: String):
+	if m == "own": var l: Array = H.OWN.get(id, ["size", "cross"]); m = l[own_at % l.size()]; own_at += 1
+	if m != "jab": triple = false
 	var k: Dictionary = H.ALL[m]
 	move = m; swapped = false
-	crossing = 0; side_lock = 26
+	crossing = 0; side_lock = 34
 	enter("dribble")
-	chain += 1; chain_age = 75
+	chain += 1; chain_age = 95
 	wind = maxf(0.0, wind - k.cost * lerpf(1.25, 0.75, r("handle")))
 	var h := to_hoop(); var side := Vector2(-h.y, h.x) * hand; var go: Array = k.go
 	# the left stick bends the push, the move decides most of it
 	push = (side * go[1] + h * go[2]).normalized() if absf(go[1]) + absf(go[2]) > 0.01 else Vector2.ZERO
-	if pad.m.length() > 0.4 and not k.get("keep", false):
-		var m2: Vector2 = pad.m.normalized(); var w := 0.45 if m != "retreat" else 0.2
-		if m2.dot(push) > -0.35: push = push.lerp(m2, w).normalized()
+	# The left stick says whether he goes anywhere with it. Left alone the move stays where he stands.
+	lunge = 0.24 if m != "retreat" else 0.75
+	if pad.m.length() > 0.3 and not k.get("keep", false):
+		var m2: Vector2 = pad.m.normalized(); var w := 0.58 if m != "retreat" else 0.25; var with_ := m2.dot(push); lunge = clampf(pad.m.length(), 0.3, 1.0) * lerpf(0.55, 1.0, clampf(with_ + 0.6, 0, 1))
+		if with_ > -0.35: push = push.lerp(m2, w).normalized()
+	elif vel.length() > 2.5: lunge = 0.7
 	spin_from = face
 	world.say("handle", {seat = seat, move = m})
 
 func dribbling():
 	var k: Dictionary = H.ALL[move]; var go: Array = k.go
+	if k.get("held", false):
+		slow(0.7); turn_to(yaw_of(to_hoop()), 0.16)
+		if t == int(k.bite): push = (Vector2(-to_hoop().y, to_hoop().x) * signf(jab_way) + to_hoop() * 0.6).normalized(); world.bite(self, k)
+		if t >= int(k.next):
+			if pressed("shoot"): enter("move"); start_shot(Vector2.ZERO, false); return
+			if pressed("pass_"): enter("move"); world.pass_from(self, false); return
+			if wish != "": var w := wish; wish = ""; enter("move"); triple = false; start_move(w); return
+			if pad.m.length() > 0.42: enter("move"); triple = false; bounce = 0.36; burst = 16; side_lock = 14; return
+		if t >= int(k.len): enter("move")
+		return
 	if t < go[0]:
 		toward(pad.m * 2.2 if k.get("keep", false) else vel * 0.90, 16.0)
 		if not k.get("keep", false): vel *= 0.965
 	elif t == int(go[0]):
 		var tired := lerpf(0.70, 1.0, clampf(wind * 2.0, 0, 1)) * lerpf(1.0, 0.80, clampf((chain - 4) / 5.0, 0, 1))
-		vel = push * go[3] * lerpf(0.82, 1.06, r("handle")) * tired + (vel * 0.25)
+		vel = push * go[3] * lunge * lerpf(0.82, 1.06, r("handle")) * tired + (vel * 0.25)
 	else:
 		var out: Vector2 = pad.m * top_speed(pad.turbo)
-		toward(out if t > go[0] + 7 else vel, 12.0)
+		toward(out if t > go[0] + 9 else vel, 9.0)
 	if k.has("turn"):
 		var u := clampf((t - 4.0) / (k.next - 4.0), 0, 1); u = u * u * (3.0 - 2.0 * u)
 		if k.turn >= 1.0: face = wrapf(spin_from + TAU * u * -hand if not swapped else spin_from + TAU * u * hand, -PI, PI)
@@ -331,8 +359,8 @@ func dribbling():
 		if pressed("pass_"): enter("move"); world.pass_from(self, false); return
 		if wish != "":
 			var w := wish; wish = ""; start_move(w); return
-	if t >= int(k.len): enter("move"); bounce = 0.0; side_lock = 26; side_was = 0
-	if state == "dribble" and k.get("nut", false) and t >= 12 and t <= 26 and world.lost_nutmeg(self): return
+	if t >= int(k.len): enter("move"); bounce = 0.0; side_lock = 34; side_was = 0
+	if state == "dribble" and k.get("nut", false) and t >= 16 and t <= 35 and world.lost_nutmeg(self): return
 
 # Where the ball is while he has it, in the world.
 func ball_at() -> Vector3:
@@ -340,10 +368,12 @@ func ball_at() -> Vector3:
 		"dribble":
 			var k: Dictionary = H.ALL[move]; var q: Vector3 = H.ball(k.path, t); var s := -1.0 if swapped else 1.0
 			var h := q.y if q.y < 0.13 else q.y * (tall / 1.95)
+			if k.get("held", false): return pos3(right() * q.x * (hand if absf(jab_way) < 0.3 else signf(jab_way)) + ahead() * q.z, h)
 			return place(q.x * s, h, q.z)
 		"shot": return shot_ball()
 		"pass":
 			return place(0.05, tall * 0.68, 0.42)
+	if triple and not picked_up and world.phase != "check": return place(0.24, tall * 0.525, 0.24)
 	if picked_up or world.phase == "check": return place(0.12, tall * 0.55, 0.30)
 	var top := lerpf(0.86, 0.66, clampf(world.pressure(self), 0, 1)) * tall / 1.95; var sp := clampf(vel.length() / 6.0, 0, 1)
 	top = lerpf(top, 0.98, sp)
@@ -371,31 +401,44 @@ func start_shot(dir: Vector2, stick: bool):
 		world.say("clear_first", {seat = seat}); return
 	var d := dist(); var h := to_hoop(); var side := Vector2(-h.y, h.x); var sp := vel.length(); var in_ := vel.dot(h) if sp > 0.1 else 0.0
 	var up := dir.dot(h); var across := dir.dot(side); var kind := "jumper"; var lit: bool = world.lights.team == team
-	var drive := in_ > 1.6 or (d < 2.2)
-	var far := dunk_from()
-	if drive and d < 5.6:
-		if pad.turbo and d < far and (in_ > 0.4 or d < 2.0) and (not stick or absf(across) < 0.8): kind = "dunk"
-		elif stick and up < -0.55 and d > 1.6: kind = "floater"
-		elif stick and absf(across) > 0.6 and d > 1.3 and sp > 1.5: kind = "euro"
-		elif d < 4.6: kind = "layup"
-		elif d < 5.6 and stick and up > 0.5: kind = "layup"
+	var drive := in_ > 1.4 or (d < 2.2)
+	var far := dunk_from(); var fin := finish_hand(across if stick else pad.m.dot(side), stick)
+	# Driving, the stick says how: towards the hoop lays it in, and which side of it says which hand. Away floats it,
+	# away and to a side is the euro step, a flat side with R2 the hop step, along the baseline it goes in from the far side.
+	if drive and d < 5.4:
+		var base_ := pos.y < 1.5 and absf(pos.x) > 0.9 and pos.length() < 4.4
+		if pad.turbo and d < far and (in_ > 0.4 or d < 2.0) and (not stick or up > 0.35 or up < -0.6): kind = "dunk"
+		elif stick and pad.turbo and absf(across) > 0.7 and d > 1.4: kind = "prohop"
+		elif stick and base_ and dir.y < -0.45 and dir.dot(Vector2(-signf(pos.x), 0)) > 0.15: kind = "reverse"
+		elif stick and up < -0.25 and absf(across) > 0.5 and d > 1.3: kind = "euro"
+		elif stick and up < -0.5 and d > 1.5: kind = "floater"
+		elif d < 4.7 or (stick and up > 0.3): kind = "layup"
 	if kind == "jumper":
 		if stick and up < -0.6 and sp > 0.8: kind = "stepback"
 		elif stick and absf(across) > 0.75 and sp > 1.0 and d > 2.0: kind = "hop"
 		elif sp > 2.0 or (pad.m.length() > 0.5 and pad.m.dot(h) < -0.2): kind = "fade" if pad.m.dot(h) < 0.35 and pad.m.length() > 0.4 else "pullup"
-	shot = {kind = kind, by = "stick" if stick else "button", dir = dir, from = pos, chain = chain, side = signf(across) if absf(across) > 0.3 else float(-hand if stick else hand), sp = sp, start_d = d, ball0 = ball_at() if has() else world.ball.p, flashy = kind == "dunk" and (up < -0.5 if stick else pad.guard), two = kind == "dunk" and stick and up > 0.5}
+	shot = {kind = kind, by = "stick" if stick else "button", dir = dir, from = pos, chain = chain, side = signf(across) if absf(across) > 0.3 else float(-hand if stick else hand), fin = fin, fs = float(fin), sp = sp, start_d = d, ball0 = ball_at() if has() else world.ball.p, flashy = kind == "dunk" and (up < -0.5 if stick else pad.guard), two = kind == "dunk" and stick and up > 0.5 and absf(across) < 0.28}
 	enter("shot")
+	triple = false
 	if kind in ["jumper", "pullup", "fade", "stepback", "hop"]: hand = 1
+	elif kind == "euro": shot.fin = -int(shot.side); shot.fs = float(shot.fin); hand = shot.fin
+	elif kind == "prohop": shot.fin = int(signf(across)); shot.fs = float(shot.fin); hand = shot.fin
+	elif kind == "reverse": shot.fin = -1 if pos.x < 0.0 else 1; shot.fs = float(shot.fin); hand = shot.fin
+	else: hand = fin
+	shot.leg = hand
 	var slowish := lerpf(1.12, 0.92, (r("three") + r("mid")) * 0.5); picked_up = true
 	match kind:
-		"jumper", "pullup", "fade": shot.gather = 6 if kind == "jumper" else 9; shot.at = int(round((30 if kind == "jumper" else 34) * slowish)); shot.jump = 2.35 if kind != "jumper" or d < 7.0 else 2.1; shot.lift = shot.at - 13
-		"stepback": shot.gather = 16; shot.at = int(round(46 * slowish)); shot.jump = 2.3; shot.lift = shot.at - 13; world.style(self, "STEP BACK", 12)
-		"hop": shot.gather = 14; shot.at = int(round(42 * slowish)); shot.jump = 2.3; shot.lift = shot.at - 13; world.style(self, "HOP STEP", 8)
-		"floater": shot.gather = 8; shot.at = 30; shot.jump = 3.0; shot.lift = 14; world.style(self, "FLOATER", 8)
-		"euro": shot.gather = 22; shot.at = 50; shot.jump = 3.15; shot.lift = 32; world.style(self, "EURO STEP", 16)
-		"layup": shot.gather = 14; shot.at = 40; shot.jump = 3.2; shot.lift = 22
+		"jumper", "pullup", "fade": shot.gather = 9 if kind == "jumper" else 13; shot.at = int(round((40 if kind == "jumper" else 45) * slowish)); shot.jump = 2.35 if kind != "jumper" or d < 7.0 else 2.1; shot.lift = shot.at - 14
+		"stepback": shot.gather = 22; shot.at = int(round(59 * slowish)); shot.jump = 2.3; shot.lift = shot.at - 14; world.style(self, "STEP BACK", 12)
+		"hop": shot.gather = 19; shot.at = int(round(54 * slowish)); shot.jump = 2.3; shot.lift = shot.at - 14; world.style(self, "HOP STEP", 8)
+		"floater": shot.gather = 12; shot.at = 39; shot.jump = 2.9; shot.lift = 22; world.style(self, "FLOATER", 8)
+		"euro": shot.gather = 26; shot.at = 64; shot.jump = 3.1; shot.lift = 45; world.style(self, "EURO STEP", 16)
+		"prohop": shot.gather = 20; shot.at = 56; shot.jump = 3.05; shot.lift = 37; world.style(self, "HOP STEP", 14)
+		"reverse":
+			shot.gather = 17; shot.at = 53; shot.jump = 3.1; shot.lift = 31; shot.to = Vector2(-signf(pos.x) * 0.62, 0.05); world.style(self, "REVERSE", 14)
+		"layup": shot.gather = 17; shot.at = 49; shot.jump = 3.15; shot.lift = 30
 		"dunk":
-			shot.gather = 12; shot.lift = 16
+			shot.gather = 17; shot.lift = 25
 			var need := maxf(0.62, C.RIM.y + 0.16 - reach); shot.jump = sqrt(2.0 * C.G * need) + 0.12; shot.at = shot.lift + int(shot.jump / C.G * 60.0) + 1
 			if lit: shot.jump += 0.7; shot.at = shot.lift + int(shot.jump / C.G * 60.0) + 2
 			# he flies as far as he has to
@@ -408,11 +451,11 @@ func shooting():
 	var k: String = shot.kind; var h := to_hoop(); var side := Vector2(-h.y, h.x); var lift: int = shot.lift
 	if shot.by == "button" and not pad.shoot and not shot.has("let"): shot.let = t
 	# let go at once: a fake
-	if shot.has("let") and shot.let <= 7 and t <= lift - 4 and k in ["jumper", "pullup", "fade", "hop", "stepback"] and not shot.get("fake", false):
-		shot.fake = true; shot.end = t + 13; world.say("fake", {seat = seat})
+	if shot.has("let") and shot.let <= 9 and t <= lift - 4 and k in ["jumper", "pullup", "fade", "hop", "stepback"] and not shot.get("fake", false):
+		shot.fake = true; shot.end = t + 20; world.say("fake", {seat = seat})
 	if shot.get("fake", false):
 		slow(0.85); turn_to(yaw_of(h), 0.2)
-		if t == int(shot.end) - 9: world.faked(self)
+		if t == int(shot.end) - 12: world.faked(self)
 		if t >= int(shot.end):
 			shot = {}; enter("move")
 			# a fake on the move keeps the dribble alive
@@ -421,31 +464,40 @@ func shooting():
 	match k:
 		"jumper": 
 			if air <= 0.0: slow(0.84)
-		"pullup": if t < 9: slow(0.88)
+		"pullup": if t < 14: slow(0.90)
 		"fade":
-			if t < 10: slow(0.88)
+			if t < 14: slow(0.90)
 			elif t == lift: vel = (pad.m if pad.m.length() > 0.4 else -h).normalized() * 1.9
 		"stepback":
-			if t < 4: slow(0.8)
-			elif t == 4: vel = -h * 5.4 + side * shot.side * 0.4
-			elif t > 13 and air <= 0.0: slow(0.74)
+			if t < 6: slow(0.8)
+			elif t == 6: vel = -h * 4.4 + side * shot.side * 0.4
+			elif t > 19 and air <= 0.0: slow(0.78)
 		"hop":
-			if t == 2: vel = side * shot.side * 5.2
-			elif t > 13 and air <= 0.0: slow(0.74)
-		"floater": if t < 12: toward(h * 3.4, 18.0)
+			if t == 3: vel = side * shot.side * 4.2
+			elif t > 19 and air <= 0.0: slow(0.78)
+		"floater": if t < 18: toward(h * 2.9, 13.0)
 		"euro":
-			if t == 2: vel = (h * 0.75 + side * shot.side * 0.95).normalized() * 5.2
-			elif t == 17: vel = (h * 0.85 - side * shot.side * 0.90).normalized() * 5.0
-			elif t > 30 and air <= 0.0: toward(h * 2.6, 20.0)
+			if t == 3: vel = (h * 0.75 + side * shot.side * 0.95).normalized() * 4.3
+			elif t == 24: vel = (h * 0.85 - side * shot.side * 0.90).normalized() * 4.1
+			elif t > 41 and air <= 0.0: toward(h * 2.4, 14.0)
+		"prohop":
+			if t == 5: vel = (h * 0.62 + side * shot.side * 0.95).normalized() * 4.4
+			elif t > 22 and air <= 0.0: slow(0.82)
+			elif t == lift: vel = h * minf(1.6, dist())
+		"reverse":
+			if air <= 0.0 and t < lift: toward(Vector2(signf(shot.to.x) * 0.92, clampf((0.15 - pos.y) * 0.9, -0.5, 0.5)).normalized() * maxf(3.0, minf(float(shot.sp), 4.6)) if absf(pos.x) > 0.9 or signf(pos.x) != signf(shot.to.x) else Vector2.ZERO, 16.0)
+			elif t == lift: vel = ((Vector2(shot.to) - pos) / ((int(shot.at) - lift) * DT)).limit_length(5.2)
+			elif t > int(shot.at): vel *= 0.94
 		"layup":
-			if air <= 0.0 and t < lift: toward(h * maxf(3.6, float(shot.sp)) if dist() > 1.1 else h * 1.0, 22.0)
+			if air <= 0.0 and t < lift: toward((h - side * float(shot.fin) * -0.16) * clampf(float(shot.sp), 3.0, 4.8) if dist() > 1.1 else h * 1.0, 14.0)
 		"dunk":
-			if t < lift: toward(h * maxf(4.4, float(shot.sp)) if dist() > 1.0 else Vector2.ZERO, 30.0)
+			if t < lift: toward(h * maxf(3.9, float(shot.sp)) if dist() > 1.0 else Vector2.ZERO, 22.0)
 			elif t == lift: vel = (Vector2(shot.to) - pos) / ((int(shot.at) - lift) * DT)
 			elif t > int(shot.at): vel *= 0.8
-	if k != "dunk" and air > 0.0 and dist() < 0.75 and vel.dot(h) > 0: vel *= 0.85
+	if not k in ["dunk", "reverse"] and air > 0.0 and dist() < 0.75 and vel.dot(h) > 0: vel *= 0.85
+	if k in FINISH: change_hands(side)
 	if t == lift: air = 0.01; vy = shot.jump; world.say("leap", {seat = seat})
-	turn_to(yaw_of(h), 0.18 if k != "euro" else 0.10)
+	turn_to(yaw_of(h) if k != "reverse" or t > lift + 6 else yaw_of(vel) if vel.length() > 0.5 else face, 0.16 if k != "euro" else 0.09)
 	if k == "dunk":
 		if hang > 0: hang -= 1; vy = 0.0; air = maxf(air, C.RIM.y - reach + 0.02); vel = Vector2.ZERO
 		if t == int(shot.at): world.slam(self)
@@ -455,25 +507,51 @@ func shooting():
 		elif t >= late: world.launch(self, late)
 	if t > 100: enter("move"); shot = {}      # never stuck
 
+# Which hand lays it in: the side the stick is pushed to. Not pushed to a side, the hand away from the defender, or
+# else the one on the outside, as everybody is taught.
+const FINISH := ["layup", "euro", "prohop", "reverse", "floater"]
+func finish_hand(across: float, _stick: bool) -> int:
+	if absf(across) > 0.20: return int(signf(across))
+	var h := to_hoop(); var side := Vector2(-h.y, h.x); var d: Object = world.guard_of(self)
+	if d and d.pos.distance_to(pos) < 1.5 and absf((d.pos - pos).dot(side)) > 0.25: return -int(signf((d.pos - pos).dot(side)))
+	if absf(pos.x) > 0.7 and pos.y > 0.0: return 1 if side.dot(Vector2(signf(pos.x), 0)) > 0.0 else -1
+	return hand
+# Until he leaves the floor the stick may change its mind. Once he is up there, a push to the other side is the
+# double clutch: the ball goes across into the other hand, away from whoever jumped with him.
+func change_hands(side: Vector2):
+	var across: float = pad.s.dot(side) if shot.by == "stick" and pad.s.length() > 0.45 else pad.m.dot(side) if pad.m.length() > 0.6 else 0.0; var k: String = shot.kind
+	if absf(across) > 0.45 and signf(across) != float(shot.fin):
+		if t < int(shot.lift) - 3 and k in ["layup", "floater"] and shot.by == "stick": shot.fin = int(signf(across)); hand = shot.fin
+		elif t >= int(shot.lift) + 2 and t <= int(shot.at) - 8 and not shot.has("clutch") and pad.s.length() > 0.45 and not shot.get("held_", true): shot.clutch = t; shot.fin = int(signf(across)); shot.at = int(shot.at) + 5; world.style(self, "DOUBLE CLUTCH", 18)
+	# only a fresh push counts in the air
+	if t >= int(shot.lift): shot.held_ = pad.s.length() > 0.45 and shot.get("held_", true)
+	shot.fs = move_toward(float(shot.fs), float(shot.fin), 0.11)
+	if absf(float(shot.fs)) > 0.5: hand = int(signf(float(shot.fs)))
+
 # The ball on its way from the dribble to where it leaves the hand.
 func shot_ball() -> Vector3:
 	var k: String = shot.kind; var gather: float = shot.gather; var a: Vector3 = shot.ball0; var pocket := place(0.14, tall * 0.60 + air, 0.30)
 	if shot.get("fake", false):
 		var u := sin(clampf(t / float(shot.end), 0, 1) * PI); return pocket.lerp(place(0.12, tall * 0.98, 0.22), u * 0.9)
+	var fs: float = shot.get("fs", float(hand))
 	if t < gather:
 		var u := t / gather; u = u * u * (3 - 2 * u)
 		var q := pocket
-		if k == "euro": q = place(0.42 * float(shot.side) * hand * (1.0 if t < 17 else -1.0), tall * 0.62, 0.22)
+		if k == "euro": q = pos3(right() * 0.42 * float(shot.side) * (1.0 if t < 23 else -1.0) + ahead() * 0.22, tall * 0.62)
+		elif k == "prohop": q = pos3(right() * lerpf(-0.20, 0.30, u) * float(shot.side) + ahead() * 0.30, tall * lerpf(0.55, 0.66, u))
 		return a.lerp(q, u)
 	match k:
 		"dunk":
 			var u := clampf((t - gather) / float(int(shot.at) - gather), 0, 1); var top := place(0.10, reach + air + 0.06, 0.24); var back := place(0.24, tall * 1.10 + air, -0.12 if shot.flashy else 0.10)
 			if shot.flashy: back = place(0.48 * cos(u * 6.0), tall * 0.8 + air + 0.55 * sin(u * 5.0 - 1.2), 0.25)
 			return pocket.lerp(back, clampf(u * 2.0, 0, 1)) if u < 0.5 else back.lerp(top, clampf(u * 2.0 - 1.0, 0, 1))
-		"layup", "euro", "floater":
-			var u := clampf((t - gather) / float(int(shot.at) - gather), 0, 1); u = u * u * (3 - 2 * u); var hi := place(0.16, reach + air - 0.02, 0.34 if k != "floater" else 0.22)
-			var from := pocket if k != "euro" else place(-0.36 * float(shot.side) * hand, tall * 0.66 + air, 0.26)
-			return from.lerp(hi, u)
+		"layup", "euro", "floater", "prohop", "reverse":
+			var u := clampf((t - gather) / float(int(shot.at) - gather), 0, 1); u = u * u * (3 - 2 * u); var wide := 0.20 if k != "reverse" else 0.30; var hi := pos3(right() * wide * fs + ahead() * (0.34 if k != "floater" else 0.22), reach + air - 0.02)
+			var from := pos3(right() * 0.16 * fs + ahead() * 0.30, tall * 0.60 + air)
+			if k == "euro": from = pos3(right() * -0.36 * float(shot.side) + ahead() * 0.26, tall * 0.66 + air)
+			var out := from.lerp(hi, u)
+			if shot.has("clutch"): out.y -= 0.34 * sin(clampf((t - int(shot.clutch)) / 14.0, 0, 1) * PI)
+			return out
 	var u2 := clampf((t - gather) / float(int(shot.at) - gather - 5), 0, 1); u2 = u2 * u2 * (3 - 2 * u2); var up := clampf((t - (int(shot.at) - 6)) / 6.0, 0, 1)
 	return pocket.lerp(place(0.12, tall * 1.03 + air, 0.20), u2).lerp(place(0.10, reach + air - 0.06, 0.30), up)
 

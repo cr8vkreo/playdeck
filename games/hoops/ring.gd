@@ -1,5 +1,5 @@
 extends Node3D
-# CR8V Hoops. Sixty times a second: hands to rules (world.gd, baller.gd), rules
+# Hoops. Sixty times a second: hands to rules (world.gd, baller.gd), rules
 # to pictures (body.gd, place.gd, hud.gd) and to sound.
 const World = preload("world.gd")
 const Brain = preload("brain.gd")
@@ -284,14 +284,15 @@ func show_(dt: float, real: float):
 	place.show_ball(p, world.ball.v if world.ball.mode != "held" else Vector3(world.men[world.ball.by].vel.x, 0, world.men[world.ball.by].vel.y) + Vector3(0, 0, -3), dt, g, 1.0 if g.a > 0.5 and world.ball.mode in ["shot", "pass"] else 0.0)
 	match mode:
 		"menu":
-			if menu.name() == "camera": var h = world.holder(); eye.follow(world, h if h else world.men[world.ball.get("by", 0)], real, p)
+			if menu.name() == "settings" and menu.tab.settings == 1: var h = world.holder(); eye.follow(world, h if h else world.men[world.ball.get("by", 0)], real, p)
 			else: eye.fresh = true; eye.fov = 40; var t := clock * 0.055; var c := Vector3(-0.6, 1.5, 4.6); eye.look_at_from_position(c + Vector3(sin(t) * 8.6, 1.5 + 0.7 * sin(t * 1.7), cos(t) * 7.6 + 0.5), c + Vector3(cos(t) * -2.0, 0, sin(t) * 2.0))
 		"select": place.sun.rotation = Vector3(-0.62, 0.62, 0); eye.fov = 34; eye.look_at_from_position(Vector3(-0.30, 1.42, 10.1), Vector3(0.05, 0.98, 6.2))
 		"over": eye.follow(world, world.men[0], real, p)
-		_: if not mine.is_empty(): eye.follow(world, world.men[mine[0]], real if mode == "game" or menu.name() == "camera" else 0.0, p)
+		_: if not mine.is_empty(): eye.follow(world, world.men[mine[0]], real if mode == "game" or (menu.name() == "settings" and menu.tab.settings == 1) else 0.0, p)
 
 # ---- Pressing things outside play
 func _input(e):
+	Pads.meet(e)
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1; var btn: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1
 	if mode == "game":
@@ -303,6 +304,8 @@ func _input(e):
 		return
 	if e is InputEventMouse: return mouse(e)
 	var yes: bool = key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_J] or btn == JOY_BUTTON_A; var no: bool = key in [KEY_ESCAPE, KEY_BACKSPACE, KEY_K] or btn == JOY_BUTTON_B
+	if mode != "select" and (key in [KEY_Q, KEY_PAGEUP] or btn == JOY_BUTTON_LEFT_SHOULDER): return menu.leaf(-1)
+	if mode != "select" and (key in [KEY_E, KEY_PAGEDOWN] or btn == JOY_BUTTON_RIGHT_SHOULDER): return menu.leaf(1)
 	if mode == "select":
 		if yes: choose_one(pick.at)
 		elif no: unpick()
@@ -331,13 +334,15 @@ func mouse(e):
 		else:
 			if menu.at != h[1]: menu.at = h[1]; sounds.pick()
 			if press:
-				if menu.rows[menu.at].get("turns", false): menu.turn(-1 if p.x < h[0].position.x + h[0].size.x * 0.72 else 1)
+				if h.size() > 3: menu.leaf(h[3] - int(menu.tab[menu.name()]))
+				elif h.size() > 2:
+					if h[2].has_point(p): menu.touch(h[1], (p.x - h[2].position.x) / h[2].size.x)
 				else: menu.press()
 		return
 func steer_menu():
 	if mode == "game": nav = {}; return
 	var d := Vector2i.ZERO
-	for j in Input.get_connected_joypads():
+	for j: int in Pads.all():
 		var s := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))
 		if absf(s.y) > 0.6 and absf(s.y) > absf(s.x): d.y = int(signf(s.y))
 		elif absf(s.x) > 0.6: d.x = int(signf(s.x))

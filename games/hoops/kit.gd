@@ -24,3 +24,4 @@ static func picture(file: String) -> Texture2D:
 static func bold() -> Font: return font("barlow-700-normal")
 static func plain() -> Font: return font("barlow-500-normal")
 static func big() -> Font: return font("barlow-900-italic")
+static func marker() -> Font: return font("permanent-marker")

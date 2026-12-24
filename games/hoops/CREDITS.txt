@@ -1,4 +1,4 @@
-CR8V Hoops
+Hoops
 
 Bodies, faces and clothes were shaped with tools/hoops from the MakeHuman base
 mesh, targets and assets, which their makers gave to the public domain (CC0).
@@ -8,4 +8,4 @@ Runs, dribbles and shots begin from motion capture by Carnegie Mellon University
 The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217.
 
-Lettering: Barlow, see fonts/LICENSE.txt. Sounds and music: sfx/LICENSE-SOUNDS.txt.
+Lettering: Barlow, and Permanent Marker by Font Diner (Apache License 2.0), see fonts/LICENSE.txt. Sounds and music: sfx/LICENSE-SOUNDS.txt.

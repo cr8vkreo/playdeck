@@ -3,10 +3,17 @@ extends RefCounted
 # with one controller and two people, the second one gets the keyboard.
 const DEAD := 0.20
 var people := 1
+# Every controller there is, also one that only shows itself by a pressed button.
+static var met := {}
+static func all() -> Array:
+	var l: Array = Array(Input.get_connected_joypads())
+	for d: int in met: if not l.has(d): l.append(d)
+	return l
+static func meet(e: InputEvent) -> void: if e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: met[e.device] = true
 func device(seat: int) -> int:
-	var all := Input.get_connected_joypads(); return all[seat] if seat < all.size() else -1
+	var l := all(); return l[seat] if seat < l.size() else -1
 func keys(seat: int) -> bool:
-	var n := Input.get_connected_joypads().size(); return seat == 0 if people <= 1 or n >= people or n == 0 else seat == n
+	var n := all().size(); return seat == 0 if people <= 1 or n >= people or n == 0 else seat == n
 static func clean(v: Vector2) -> Vector2:
 	var n := v.length(); return Vector2.ZERO if n < DEAD else v / n * clampf(remap(n, DEAD, 0.94, 0.0, 1.0), 0.0, 1.0)
 func read(seat: int) -> Dictionary:

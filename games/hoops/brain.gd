@@ -3,6 +3,7 @@ extends RefCounted
 # it sees the others a moment late, which is why fakes and crossovers work.
 const C = preload("court.gd")
 const H = preload("handles.gd")
+const Baller = preload("baller.gd")
 const LEVELS := ["ROOKIE", "STREET", "PRO", "LEGEND"]
 const LATE := [22, 15, 10, 7]              # sixtieths behind what happens
 const TOUCH := [5.0, 3.3, 2.3, 1.6]        # how far off the release tends to be
@@ -57,7 +58,7 @@ func with_ball(out: Dictionary):
 	if world.phase == "check": return
 	if b.state == "shot":
 		out.shoot = true; out.turbo = true
-		if aim_let < 0 or b.t <= 1: aim_let = int(b.shot.at) + int(round(luck.randfn(0.0, TOUCH[level] * (0.8 if b.shot.kind in ["layup", "euro"] else 1.0))))
+		if aim_let < 0 or b.t <= 1: aim_let = int(b.shot.at) + int(round(luck.randfn(0.0, TOUCH[level] * (0.8 if b.shot.kind in Baller.FINISH else 1.0))))
 		if b.t >= aim_let: out.shoot = false
 		return
 	aim_let = -1
@@ -73,7 +74,7 @@ func with_ball(out: Dictionary):
 		return
 	var late: float = clampf(1.0 - world.clock / 480.0, 0, 1) if world.rules.clock > 0 else 0.0
 	if think <= 0:
-		think = luck.randi_range(8, 16)
+		think = luck.randi_range(11, 21)
 		var q: float = guess(b); var want: float = lerpf(0.50, 0.22, late)
 		if world.per == 1: want = lerpf(0.42, 0.20, late)
 		if dist < 8.6 and q > want and gap > 1.0 and b.vel.length() < 3.5 and b.state == "move": press_shoot(out); return
@@ -99,6 +100,7 @@ func with_ball(out: Dictionary):
 			var help := 0
 			for f in world.foes(b): if f.pos.length() < 2.6 and f.pos.distance_to(b.pos) < 2.6: help += 1
 			if help > 0 and dist > 2.4 and b.kit.dunk < 80 and luck.randf() < 0.4 and b.state == "move": b.gest.on = false; out.s = -hoop; b.start_shot(-hoop, true); b.shot.by = "button"
+			elif dist > 1.5 and dist < 3.3 and b.state == "move" and gap < 1.9 and luck.randf() < 0.30 + 0.12 * level: finish(b, hoop, side, d)
 			elif dist < 3.4 or b.kit.dunk >= 75: press_shoot(out)
 		elif gap < 1.5 and rest <= 0 and b.wind > 0.2 and luck.randf() < 0.05: trick(b, hoop, side, d); out.turbo = true
 		return
@@ -111,8 +113,8 @@ func with_ball(out: Dictionary):
 
 func trick(b, hoop: Vector2, side: Vector2, d):
 	combo += 1
-	if combo > luck.randi_range(1, 2 + level): combo = 0; rest = luck.randi_range(35, 80); mood = "drive" if luck.randf() < 0.5 else mood; return
-	rest = luck.randi_range(12, 22); var off: Vector2 = -side * b.hand; var u := luck.randf()
+	if combo > luck.randi_range(1, 2 + level): combo = 0; rest = luck.randi_range(60, 130); mood = "drive" if luck.randf() < 0.5 else mood; return
+	rest = luck.randi_range(26, 44); var off: Vector2 = -side * b.hand; var u := luck.randf()
 	# go where he is not going
 	if d and d.vel.dot(off) < -0.8 and u < 0.6: return do_flick(off)
 	if u < 0.28: do_flick(off)
@@ -122,6 +124,15 @@ func trick(b, hoop: Vector2, side: Vector2, d):
 	elif u < 0.84: do_flick(hoop * 0.8 + off * 0.5)
 	else: do_flick(hoop)
 	if luck.randf() < 0.05 + 0.05 * level and b.kit.handle >= 80: b.plan.street = 10
+
+# At the rim it goes round whoever is there: a step across, a hop to the open side, or simply the other hand.
+func finish(b, hoop: Vector2, side: Vector2, d):
+	b.gest.on = false; aim_let = -1; var open: float = -signf((d.pos - b.pos).dot(side)) if d and absf((d.pos - b.pos).dot(side)) > 0.08 else (1.0 if luck.randf() < 0.5 else -1.0); var ahead_: float = (d.pos - b.pos).dot(hoop) if d else -1.0; var u := luck.randf()
+	if ahead_ > 0.35 and u < 0.45: b.start_shot((-hoop * 0.6 - side * open).normalized(), true)
+	elif ahead_ > 0.2 and u < 0.65: b.pad.turbo = true; b.start_shot(side * open, true)
+	elif b.pos.y < 1.5 and absf(b.pos.x) > 0.9: b.start_shot(Vector2(-signf(b.pos.x), -0.8).normalized(), true)
+	else: b.start_shot((hoop + side * open).normalized(), true)
+	if b.state == "shot": b.shot.by = "button"
 
 # Everybody can dunk, but the ones who do it for a living go for it more often.
 func press_shoot(out: Dictionary):
@@ -182,7 +193,7 @@ func defend(out: Dictionary, h, man):
 			if saw_shot != world.tick - s.t: saw_shot = world.tick - s.t; will_jump = luck.randf() < (BITES[level] if s.fake else 0.62 + 0.10 * level)
 			steer(out, p + hoop * 0.62, 0.3); out.guard = false; out.turbo = true; out.s = b.to_hoop() * -1.0 if near < 2.4 else Vector2.ZERO
 			# jump so as to be up there when it leaves his hand
-			if will_jump and near < 1.7 and man.shot.has("at") and s.t >= int(man.shot.at) - 14 - LATE[level] * 0.4 - (4 if man.shot.kind == "dunk" else 0): out.jump = true; will_jump = false
+			if will_jump and near < 1.7 and man.shot.has("at") and s.t >= int(man.shot.at) - 15 - LATE[level] * 0.4 - (4 if man.shot.kind == "dunk" else 0): out.jump = true; will_jump = false
 		elif near < 1.35 and b.state == "move" and luck.randf() < (0.004 + 0.006 * b.r("steal")) * (2.2 if man.state == "dribble" else 1.0): out.steal = true
 		elif near < 1.6 and d < 7.5 and man.state == "move" and luck.randf() < 0.3: out.s = Vector2.ZERO
 		return

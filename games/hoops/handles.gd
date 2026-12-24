@@ -6,7 +6,25 @@ extends RefCounted
 #   go    [frame, side, forward, speed]    the push: which way and how fast
 #   next  from here on another move may follow; swap: it ends in the other hand
 const FLOOR := 0.121
-const ALL := {
+# How much longer everything takes than it was written down: a crossover is half a second's work, not a twitch.
+const SLOW := 1.34
+const LUNGE := 0.80            # and how much of the written push is used
+static var ALL := paced()
+static func paced() -> Dictionary:
+	var out := {}
+	for m: String in BASE:
+		var k: Dictionary = BASE[m].duplicate(true); k.len = int(round(k.len * SLOW)); k.next = int(round(k.next * SLOW)); k.bite = int(round(k.bite * SLOW)); k.go[0] = int(round(k.go[0] * SLOW)); k.go[3] *= LUNGE
+		for r: Array in k.path: r[0] = r[0] * SLOW
+		for r: Array in k.body: r[0] = r[0] * SLOW
+		out[m] = k
+	return out
+# What each of them does when he sizes somebody up: R2 and a flick from a stand goes through it, one after the other.
+const OWN := {vale = ["legs", "yoyo", "size", "cross"], mori = ["size", "cross", "inout", "legs"], monroe = ["hesi", "legs", "size"], cruz = ["size", "legs", "hesi"], crowe = ["size", "inout", "legs"], osei = ["size", "cross"], reyes = ["legs", "size", "around"], duarte = ["size", "legs", "cross"], booker = ["size", "cross"], stahl = ["size", "hesi"]}
+const BASE := {
+	# From the triple threat: the ball stays at the hip, only the free foot goes.
+	jab = {name = "JAB STEP", len = 24, next = 12, style = 4, bite = 8, shake = 0.46, cost = 0.003, show = 0.12, keep = true, held = true, freeze = true,
+		path = [[0, 0.24, 1.02, 0.24], [7, 0.34, 0.92, 0.34], [14, 0.34, 0.92, 0.34], [24, 0.24, 1.02, 0.24]],
+		body = [[0, 0, 0, 0.05, 0.06], [7, 0.20, 0.22, 0.13, 0.20], [13, 0.20, 0.22, 0.13, 0.20], [24, 0, 0, 0.05, 0.06]], go = [6, 0.0, 0.0, 0.0]},
 	cross = {name = "CROSSOVER", len = 21, next = 13, swap = true, style = 8, bite = 9, shake = 0.62, cost = 0.012, show = 0.55,
 		path = [[0, 0.40, 0.78, 0.22], [4, 0.46, 0.80, 0.26], [10, 0.02, 0.121, 0.40], [16, -0.40, 0.66, 0.26], [21, -0.40, 0.80, 0.20]],
 		body = [[0, 0, 0, 0, 0], [5, 0.24, 0.20, 0.10, 0.08], [12, -0.26, -0.25, 0.13, 0.10], [21, -0.08, 0, 0.04, 0.02]], go = [8, -1.0, 0.25, 3.7]},
@@ -85,7 +103,7 @@ static func ball(rows: Array, t: float) -> Vector3:
 			return Vector3(lerpf(a[1], b[1], f), lerpf(a[2], b[2], h), lerpf(a[3], b[3], f))
 	return Vector3(rows[-1][1], rows[-1][2], rows[-1][3])
 # Which move a flick asks for. up: to the hoop, off: to the empty hand.
-static func pick(up: float, off: float, sweep: float, turbo: bool, street: bool, close: bool) -> String:
+static func pick(up: float, off: float, sweep: float, turbo: bool, street: bool, close: bool, still := false) -> String:
 	if absf(sweep) > 2.8: return "spin"
 	if absf(sweep) > 1.4: return "half"
 	var a := rad_to_deg(atan2(off, up))        # 0 the hoop, 90 the other hand, 180 back, -90 the ball hand
@@ -94,10 +112,11 @@ static func pick(up: float, off: float, sweep: float, turbo: bool, street: bool,
 		if a >= 45 and a < 135: return "yoyo"
 		if a <= -45 and a > -135: return "shamm"
 		return "around"
+	if turbo and still and absf(a) < 150: return "own"      # his own size-up
 	if absf(a) <= 28: return "inout" if turbo else "size"
 	if a > 28 and a <= 62: return "inout"
 	if a > 62 and a <= 112: return "power" if turbo else "cross"
-	if a > 112 and a <= 152: return "legs"
-	if a > 152 or a <= -152: return "wrap" if turbo else "back"
+	if a > 112 and a <= 152: return "wrap" if turbo else "legs"
+	if a > 152 or a <= -152: return "retreat" if turbo else "back"
 	if a < -112: return "retreat"
 	return "hang" if turbo else "hesi"

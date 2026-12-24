@@ -11,7 +11,7 @@ func blank() -> Dictionary: return {m = Vector2.ZERO, s = Vector2.ZERO, turbo = 
 func alone(who := "vale", at := Vector2(0, 7.8), foe := Vector2(5, 0), per := 1):
 	var w := World.new(); var p := [[who], ["osei"]]; if per == 2: p = [[who, "crowe"], ["osei", "booker"]]
 	w.setup(p, 7); w.practice = true; w.phase = "live"; w.men[0].pos = at; w.men[per].pos = foe; w.men[0].face = atan2(-at.x, -at.y); for b in w.men: b.pad = blank()
-	return w
+	w.men[0].triple = false; return w      # already bouncing it
 func _initialize(): go()
 func go():
 	var part := OS.get_environment("PART")
@@ -23,7 +23,7 @@ func go():
 func flick(w, dir: Vector2, turbo := false, guard := false, turn := 0.0) -> String:
 	var b = w.men[0]; var got := ""
 	for i in 34:
-		var h: Vector2 = b.to_hoop(); var side: Vector2 = Vector2(-h.y, h.x) * -b.hand; var d := dir.rotated(0.0) if turn == 0.0 else Vector2(1, 0).rotated(turn * clampf((i - 2) / 6.0, 0, 1)); b.pad = blank(); b.pad.turbo = turbo; b.pad.guard = guard
+		var h: Vector2 = b.to_hoop(); var side: Vector2 = Vector2(-h.y, h.x) * -b.hand; var d := dir.rotated(0.0) if turn == 0.0 else Vector2(1, 0).rotated(turn * clampf((i - 2) / 6.0, 0, 1)); b.pad = blank(); b.pad.turbo = turbo; b.pad.guard = guard; b.pad.m = h * (0.8 if turbo else 0.0)
 		if i >= 2 and i < (7 if turn == 0.0 else 10): b.pad.s = h * d.x + side * d.y
 		w.step()
 		for e in w.events: if e.kind == "handle" and got == "": got = e.move
@@ -32,9 +32,9 @@ func flick(w, dir: Vector2, turbo := false, guard := false, turn := 0.0) -> Stri
 
 func rules():
 	for hand in [1, -1]:
-		for q in [["cross", Vector2(0, 1), false, false], ["power", Vector2(0, 1), true, false], ["hesi", Vector2(0, -1), false, false], ["hang", Vector2(0, -1), true, false], ["back", Vector2(-1, 0), false, false], ["wrap", Vector2(-1, 0), true, false], ["size", Vector2(1, 0), false, false], ["legs", Vector2(-0.7, 0.7), false, false], ["inout", Vector2(0.7, 0.7), false, false], ["retreat", Vector2(-0.7, -0.7), false, false], ["shamm", Vector2(1, 0), false, true], ["yoyo", Vector2(0, 1), false, true], ["around", Vector2(-1, 0), false, true]]:
-			var w = alone(); w.men[0].hand = hand; for i in 6: w.step()
-			w.events.clear(); var got := flick(w, q[1], q[2], q[3]); ok(got == q[0], "flick for %s with hand %d gave '%s'" % [q[0], hand, got])
+		for q in [["cross", Vector2(0, 1), false, false], ["power", Vector2(0, 1), true, false], ["hesi", Vector2(0, -1), false, false], ["hang", Vector2(0, -1), true, false], ["back", Vector2(-1, 0), false, false], ["retreat", Vector2(-1, 0), true, false], ["wrap", Vector2(-0.7, 0.7), true, false], ["size", Vector2(1, 0), false, false], ["legs", Vector2(-0.7, 0.7), false, false], ["inout", Vector2(0.7, 0.7), false, false], ["retreat", Vector2(-0.7, -0.7), false, false], ["shamm", Vector2(1, 0), false, true], ["yoyo", Vector2(0, 1), false, true], ["around", Vector2(-1, 0), false, true]]:
+			var w = alone("vale", Vector2(0, 11.5 if q[2] else 7.8)); w.men[0].hand = hand; for i in (30 if q[2] else 6): w.men[0].pad.m = w.men[0].to_hoop() * 0.8 if q[2] else Vector2.ZERO; w.step()
+			w.men[0].hand = hand; w.events.clear(); var got := flick(w, q[1], q[2], q[3]); ok(got == q[0], "flick for %s with hand %d gave '%s'" % [q[0], hand, got])
 		for q in [["half", 2.3], ["spin", 4.4], ["half", -2.3], ["spin", -4.4]]:
 			var w = alone(); w.men[0].hand = hand; for i in 6: w.step()
 			w.events.clear(); var got := flick(w, Vector2.ZERO, false, false, q[1]); ok(got == q[0], "turning the stick %s gave '%s'" % [q[1], got])
@@ -77,7 +77,7 @@ func rules():
 					var h: Vector2 = b.to_hoop(); b.pad = blank(); b.pad.turbo = turbo; b.pad.m = (Vector2(-h.y, h.x) * way + h * ahead * (1 if n < 3 else -1)).normalized(); w.step()
 					if took < 0 and b.crossing <= 0 and C.flat(b.ball_at() - Vector3(b.pos.x, 0, b.pos.y)).dot(Vector2(-h.y, h.x)) * way > 0.10: took = i
 				ok(took >= 0, "the ball goes to the %s hand (sprint %s, ahead %s)" % ["right" if way > 0 else "left", turbo, ahead]); slowest = maxi(slowest, took)
-			ok(slowest < 34, "within half a second or so: %d steps" % slowest); print("hand to hand, sprint ", turbo, " ahead ", ahead, ": at most ", slowest, " steps")
+			ok(slowest < 40, "within half a second or so: %d steps" % slowest); print("hand to hand, sprint ", turbo, " ahead ", ahead, ": at most ", slowest, " steps")
 	# away from the hoop is a step back, on the drive a floater
 	for q in [["stepback", 8.0, 1.0], ["floater", 5.6, 1.0]]:
 		w = alone("reyes", Vector2(0, q[1] + q[2] * 1.6), Vector2(6, 3)); b = w.men[0]; var kind := ""
@@ -88,6 +88,21 @@ func rules():
 			if b.state == "shot" and kind == "windup": kind = b.shot.kind
 			w.events.clear()
 		ok(kind == q[0], "stick held away: %s, got %s" % [q[0], kind])
+	# the side the stick is held is the hand that lays it in, and the other finishes answer to theirs
+	for q in [["layup", 0.7, 0.7, false, 1], ["layup", 0.7, -0.7, false, -1], ["euro", -0.7, 0.7, false, 0], ["euro", -0.7, -0.7, false, 0], ["prohop", 0.0, 1.0, true, 0], ["prohop", 0.0, -1.0, true, 0]]:
+		for hand in [1, -1]:
+			w = alone("vale", Vector2(0.4, 8.6), Vector2(-6, 0)); b = w.men[0]; b.hand = hand; var got := ""; var by := 0
+			for i in 150:
+				var h: Vector2 = b.to_hoop(); b.pad = blank(); b.pad.m = h; b.pad.turbo = q[3]
+				if b.dist() < 3.9 or b.state == "shot": b.pad.s = h * q[1] + Vector2(-h.y, h.x) * q[2]
+				w.step(); if b.state == "shot" and got == "": got = b.shot.kind
+				if b.state == "shot": by = signi(roundi(b.shot.get("fs", 0.0)))
+			ok(got == q[0] and (q[4] == 0 or by == q[4]), "stick %s: wanted %s hand %d, got %s hand %d" % [Vector2(q[1], q[2]), q[0], q[4], got, by])
+	# with the ball just caught he can look and jab, and the first step puts it on the floor
+	w = alone("vale", Vector2(0, 8.4), Vector2(0, 7.0)); b = w.men[0]; w.give(b); for i in 20: b.pad = blank(); w.step()
+	ok(b.triple, "a caught ball is held"); var saw := ""; for i in 24: b.pad = blank(); var h: Vector2 = b.to_hoop(); b.pad.s = Vector2(-h.y, h.x) if i > 1 and i < 6 else Vector2.ZERO; w.step(); if b.move == "jab": saw = "jab"
+	ok(saw == "jab", "a flick with the ball held is a jab step"); for i in 40: b.pad = blank(); b.pad.m = b.to_hoop(); w.step()
+	ok(not b.triple, "a step puts it on the floor")
 	# pass, lob, pick
 	w = alone("vale", Vector2(0, 8), Vector2(6, 0), 2); w.men[1].pos = Vector2(4, 5); w.men[3].pos = Vector2(-6, 0); b = w.men[0]; for i in 4: w.step()
 	b.pad.m = (w.men[1].pos - b.pos).normalized(); b.pad.pass_ = true; for i in 80: w.step(); b.pad.pass_ = false; b.pad.m = Vector2.ZERO
@@ -111,9 +126,18 @@ func menus():
 		r.menu.open("main"); r.menu.at = r.menu.rows.find(r.menu.rows.filter(func (z): return z.key == q.key)[0]); r.menu.press(); ok(r.menu.name() == q.key and not r.menu.rows.is_empty(), "page " + q.key)
 		for i in r.menu.rows.size():
 			if r.menu.rows[i].get("turns", false): r.menu.at = i; for n in 3: r.menu.turn(1)
-			if r.menu.rows[i].get("turns", false): r.menu.at = i; for n in 3: r.menu.turn(-1)
+			if i < r.menu.rows.size() and r.menu.rows[i].get("turns", false): r.menu.at = i; for n in 3: r.menu.turn(-1)
 		await process_frame
-	r.eye.choose("BEHIND THE BALL")
+	# every tab, every row inside the screen, and a click on an answer is that answer
+	for page in ["guide", "settings", "play", "practice"]:
+		r.menu.open(page)
+		for t in r.menu.TABS.get(page, [0]).size():
+			r.menu.at = 0; r.hud.queue_redraw(); await process_frame; await process_frame; var l: Array = r.menu.places(1920.0); ok(l.size() == r.menu.rows.size() and l.all(func (b): return b.end.y < 1035), "%s, page %d fits" % [page, t])
+			for i in r.menu.rows.size():
+				var q: Dictionary = r.menu.rows[i]; if q.key in ["tab", ""] or not q.has("opts"): continue
+				for j in q.opts.size(): r.menu.touch(i, (j + 0.5) / q.opts.size()); if r.menu.rows[i].on != j and not (q.key in ["mine", "theirs"]): ok(false, "%s: a click on %s" % [q.key, q.opts[j]])
+			if r.menu.TABS.has(page): r.menu.leaf(1)
+	r.eye.choose("BEHIND THE BALL"); r.set_.to = 11
 	for per in [1, 2, 3]:
 		r.to_menu(); r.set_.second = 0; r.set_.per = per; r.menu.go("play"); await key(KEY_ENTER); ok(r.mode == "select", "to the roster")
 		for n in per * 2: await key(KEY_ENTER)
@@ -135,7 +159,7 @@ func soak():
 			var k: Key = keys[luck.randi() % keys.size()]; down[k] = not down.get(k, false); var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down[k]; Input.parse_input_event(e)
 		if n % 400 == 0: r.world.meter = [120.0, 120.0]
 		await process_frame; n += 1; seen[r.world.phase] = true; still = still + 1 if r.world.ball.p.distance_to(last) < 0.0002 else 0; last = r.world.ball.p
-		if still > 900 and r.mine.size() < r.world.men.size(): ok(false, "ball stands still: %s %s" % [r.world.phase, r.world.ball]); break
+		if still > 900 and not (r.world.ball.mode == "held" and r.mine.values().has(r.world.ball.by)): ok(false, "ball stands still: %s %s" % [r.world.phase, r.world.ball]); break
 		for b in r.world.men: if not is_finite(b.pos.x) or b.pos.length() > 25: ok(false, "lost " + b.id); return
 		for bo in r.bodies: if not is_finite(bo.hip.x + bo.hands[0].x + bo.hands[1].x): ok(false, "a body came apart in " + bo.state); return
 	print("soak: %d frames, %d games, %s" % [n, games, seen.keys()])
