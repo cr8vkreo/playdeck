@@ -1,25 +1,30 @@
 extends Node3D
 # Redline. One endless run over three roads, and races beside it. Five cars, seven rivals, and the police.
 const Road := preload("road.gd"); const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
-const Cups := preload("cups.gd"); const School := preload("school.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd")
+const Cups := preload("cups.gd"); const School := preload("school.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Box := preload("box.gd")
 const SAVE := "user://redline.cfg"
 var launcher := {}               # filled by CR8V Station: {home = Callable, ...}
-var set_ := {sound = 90, music = 60, rumble = true, low = false, line = 2, assist = 1, tcs = 1, esc = true, stops = false, manual = false, ghost = true, auto = false, police = true, traffic = true, view = 0, cuts = true, kmh = true}
+var set_ := {sound = 90, music = 60, rumble = true, low = false, line = 2, assist = 1, tcs = 1, esc = true, stops = false, manual = false, ghost = true, auto = false, police = true, traffic = true, view = 0, cuts = true, kmh = true, safe = 0}
+var box := Box.new(); var card := ("%s, OpenGL %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()]).left(110)
 var look := {car = "vesper", paint = 0, livery = 0, mark = 9}; var track := "coast"; var level := 1; var kind := "race"; var best := {}; var won := {}; var wins := 0
 var mode := "menu"; var world: Node3D; var road: RefCounted; var race: Node3D; var stand_at := 0.0; var stand: Node3D; var stand_shadow: MeshInstance3D; var cam := Cam.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new()
 var wipe := 1.0; var then := Callable(); var since := 0.0; var nav := {}; var lately_pad := false; var smooth_before := 0; var scale_before := 1.0; var laggy := 0.0; var orbit := 0.6
 var cups := Cups.new(); var wrecks := 0; var downs := 0; var watch: RefCounted; var watch_t := 0.0; var watched := 9.0; var slow := 1.0; var held := 0.0; var told_first := false; var fresh_best := false; var last_kind := ""; var looked := false; var stop_ := 0.0; var gone := 0.0; var street := true; var test := 0; var moved := false; var hunted := 0.0; var record_ := 0.0; var medals := {}; var why_lost := ""; var tape: Array = []; var old := []; var old_look := {}; var shade_car: Node3D; var gap_ := 0.0; var gap_age := 9.0; var wrong := 0.0; var slid := {}; var beat := {}; var duel := {local = 0, run = 0, runs = [], sums = [0.0, 0.0]}; var pass_bends: Array = []
 func _ready() -> void:
-	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(cam); cam.make_current(); cam.far = 4200.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; lay(track); show_car(); apply(); cups.wake(self); menu.open("main"); sounds.tune("song_menu")
+	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); if DisplayServer.get_name() != "headless" and box.wake(): set_.safe = mini(2, set_.safe + 1); keep_save()
+	box.safe = set_.safe; Shade.safe = set_.safe; add_child(sounds); add_child(cam); cam.make_current(); cam.far = 4200.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; lay(track); show_car(); apply(); cups.wake(self); menu.open("main"); sounds.tune("song_menu")
 func _exit_tree() -> void:
+	box.close()
 	clear_race(); if is_instance_valid(world) and world.shade: world.shade.all.clear()
 	get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before
-func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "race" and DisplayServer.get_name() != "headless": pause()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: box.close()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "race" and DisplayServer.get_name() != "headless": pause()
 # ---- what is kept
 func keep_load() -> void:
 	var f := ConfigFile.new(); if f.load(SAVE) != OK: return
 	for k: String in set_: var v: Variant = f.get_value("set", k, set_[k]); if typeof(v) == typeof(set_[k]): set_[k] = v
-	set_.sound = clampi(set_.sound, 0, 100); set_.music = clampi(set_.music, 0, 100); for k: String in ["line", "assist", "view", "tcs"]: set_[k] = clampi(set_[k], 0, 2)
+	set_.sound = clampi(set_.sound, 0, 100); set_.music = clampi(set_.music, 0, 100); for k: String in ["line", "assist", "view", "tcs", "safe"]: set_[k] = clampi(set_[k], 0, 2)
 	var c: Variant = f.get_value("car", "car", "vesper"); if c is String and c in Car.IDS: look.car = c
 	for q: Array in [["paint", 11], ["livery", 5], ["mark", 11]]: var v: Variant = f.get_value("car", q[0], look[q[0]]); if v is int: look[q[0]] = clampi(v, 0, q[1])
 	var t: Variant = f.get_value("play", "track", "coast"); if t is String and Menu.TRACKS.any(func(q: Array) -> bool: return q[0] == t): track = t
@@ -39,8 +44,9 @@ func keep_save() -> void:
 	for k: String in beat: f.set_value("slide", "beat_" + k, beat[k])
 	f.set_value("play", "track", track); f.set_value("play", "level", level); f.set_value("play", "wins", wins); f.save(SAVE)
 func apply() -> void:
-	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; laggy = 0.0
-	if world: world.env.glow_enabled = not set_.low; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0)
+	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low or set_.safe > 1 else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; laggy = 0.0
+	box.safe = set_.safe; Shade.safe = set_.safe
+	if world: world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0)
 	if race: race.fx.low = set_.low; race.aid(aids()); race.police = set_.police if kind == "race" else kind == "run"
 func aids() -> Dictionary: return {steer = set_.assist, tcs = set_.tcs, esc = int(set_.esc), brakes = set_.stops, manual = set_.manual}
 func key_() -> String: return "clean" if kind == "race" and not street else kind
@@ -65,12 +71,12 @@ func clear_race() -> void: shade_car = null; watch = null; slow = 1.0; if race: 
 func lay(id: String) -> void:
 	if world and road.id == id: return
 	if world: world.shade.all.clear(); world.free()
-	road = Road.new().read(id); world = World.new(); add_child(world); world.build(road); world.env.glow_enabled = not set_.low; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
+	road = Road.new().read(id); world = World.new(); add_child(world); world.build(road); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
 func show_car() -> void:
 	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.12}[road.id] * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 func redress() -> void: if stand: stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand.light("gain", world.look.gain); stand.light("lamps", 1.0); stand.pose()
 func to_menu() -> void: through(back_now)
-func back_now() -> void: clear_race(); lay(track); show_car(); mode = "menu"; menu.open("main"); sounds.tune("song_menu"); since = 0.0; keep_save()
+func back_now() -> void: box.close(); clear_race(); lay(track); show_car(); mode = "menu"; menu.open("main"); sounds.tune("song_menu"); since = 0.0; keep_save()
 func start(k: String) -> void: through(begin.bind(k))
 # At the end of a road the next one begins: another place, the same car as it is, the same run. The police turn back there.
 func cross_over() -> void:
@@ -80,7 +86,7 @@ func cross_over() -> void:
 func begin(k: String, carry := {}, place := "") -> void:
 	street = k in ["race", "run"]; if carry.is_empty(): hunted = 0.0; record_ = best.get("run", 0.0); moved = false
 	kind = "race" if k == "clean" else k; var slides := kind in ["drift", "tandem"]; var exam: Dictionary = School.TESTS[test] if k == "test" else {}; if k == "test": kind = "time"
-	clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
+	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
 	if carry.is_empty(): wrecks = 0
 	downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); race.set_up(world, {kind = kind, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind == "run", traffic = (set_.traffic or kind == "run") and street, aid = aids(), carry = carry, scores = slid, local = duel.local, first = duel.run == 0}); race.set_meta("top", best.get("chain", 0.0)); race.set_meta("had", duel.runs[0] if duel.run == 1 else [0.0, 0.0]); race.fx.low = set_.low; race.helper = Mind.new(); race.helper.race = race; race.helper.skill = 0.92
 	world.line.set_shader_parameter("reach", reach()); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); mode = "race"; since = 0.0; watched = 9.0; stop_ = 0.0; gone = 0.0; hud.start(); pads.forget(); sounds.gear = 1; sounds.voice(race.me_car()); sounds.tune("song_race"); cam.reset(); fresh_best = false; if kind == "time" and exam.is_empty(): old_read()
@@ -115,7 +121,7 @@ func earned(what: String, more: Variant) -> void:
 			cups.keep()
 func far_of(c: RefCounted) -> float: return absf(road.gap(race.me.s, c.s))
 func heard(what: String, more: Variant) -> void:
-	var me: RefCounted = race.me; hud.heard(what, more); earned(what, more)
+	var me: RefCounted = race.me; hud.heard(what, more); earned(what, more); if what in ["go", "wreck", "felled", "pull", "chase", "signal", "horn", "swell", "burst", "gust", "creak", "gate", "finish"]: box.note(what)
 	match what:
 		"count": sounds.play("beep", 0.0, 1.0, 0.0)
 		"go": sounds.play("go", 0.0, 1.0, 0.0); rumble(0.2, 0.4, 0.3)
@@ -192,7 +198,7 @@ func showroom(dt: float) -> void:
 	sounds.quiet(dt); orbit += dt * 0.10; world.tick(dt); if stand == null: return
 	var g := menu.name() == "garage"; var a := orbit if not g else orbit * 1.6; var p: Vector3 = stand.global_position + Vector3.UP * 0.55; cam.global_position = p + Vector3(sin(a), 0, cos(a)) * (6.4 if not g else 5.4) + Vector3.UP * (0.55 + 0.35 * sin(a * 0.7)); cam.fov = 44.0; cam.near = 0.1; cam.look_at(p); cam.h_offset = lerpf(cam.h_offset, -1.75 if menu.dial() else 0.0, 1.0 - exp(-dt * 5.0)); cam.v_offset = lerpf(cam.v_offset, -0.25 if g else 0.1, 1.0 - exp(-dt * 5.0))
 func drive(dt: float) -> void:
-	cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto, set_.manual, street or race.judge != null) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, stop = 0.0, hand = false, shift = 0, again = false, boost = 0, view = false, look = false}
+	box.beat(dt); cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto, set_.manual, street or race.judge != null) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, stop = 0.0, hand = false, shift = 0, again = false, boost = 0, view = false, look = false}
 	if kind == "run":
 		if race.chase: hunted += dt; if hunted >= 240.0: cups.win("long_night")
 		if me.total - race.run_from > road.len * 0.955 and me.wrecked <= 0.0 and gone <= 0.0 and not then.is_valid() and me.d < 500.0: var o := race; through(cross_over); if race != o: return
@@ -259,7 +265,7 @@ func over() -> void:
 	if kind == "tandem":
 		if duel.run == 1: gone = -99.0; through(begin.bind("tandem")); return
 		var by: float = duel.sums[0] - duel.sums[1]; var id: String = Tandem.LOCALS[duel.local].id; beat[id] = maxf(by, beat.get(id, -999.0)); if by > 0.0: cups.win("tandem"); if id == "noct": cups.win("nocturne")
-	mode = "over"; since = 0.0
+	mode = "over"; since = 0.0; box.close()
 	if kind == "run":
 		fresh_best = race.me.total > best.get("run", 0.0); for q: Array in [["run", race.me.total], ["run_score", race.score], ["run_time", race.clock]]: if q[1] > best.get(q[0], 0.0): best[q[0]] = q[1]
 	keep_save(); menu.open("over"); sounds.tune("song_menu")

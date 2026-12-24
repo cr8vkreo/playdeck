@@ -13,7 +13,7 @@ var test := {}; var near_t := {}; var slick := 1.0; var trail: Array = []; var s
 func set_up(w: Node3D, how: Dictionary) -> void:
 	world = w; road = w.road; kind = how.kind; test = how.get("test", {}); laps = how.get("laps", 2); police = how.get("police", true); busy = how.get("traffic", true); level = how.get("level", 1); street = how.get("street", true) and not kind in ["time", "drift", "tandem"]; slick = road.slick; fx = Fx.new(); add_child(fx); fx.build(self); events = Stage.new(); add_child(events); events.race = self; events.road = road
 	law_ = Law.new(); others = Others.new()
-	if street: events.build(self); law_.build(self); events.odds = 0.5 + 0.12 * level
+	if street: events.build(self); law_.build(self); events.odds = 0.5 + 0.12 * level if Shade.safe < 2 else 0.0
 	blocks.clear(); var n: int = how.get("field", 8) if kind == "race" else 1; var ids: Array = Car.IDS; var names := NAMES.duplicate(); names.shuffle(); var where: int = mini(n - 1, how.get("start", 5))
 	for i in n:
 		var c := Racer.new(); var mine := i == where or n == 1; var l: Dictionary = how.look if mine else {car = ids[(i * 2 + 1 + i / 5) % 5], paint = (i * 5 + 2) % 12, livery = [0, 1, 2, 0, 4, 3, 5, 0][i % 8], mark = [9, 11, 9, 2, 11, 11, 9, 0][i % 8]}
@@ -66,8 +66,13 @@ func me_car() -> String: return looks[me].car.look.car
 func bye(c: RefCounted) -> void: looks[c].car.queue_free(); looks[c].shadow.queue_free(); looks.erase(c); minds.erase(c); cops.erase(c)
 
 # ---- one step of the world
+# A number that is no number any more would spread to everything it touches, down to the graphics driver.
+func sane() -> void:
+	for c: RefCounted in racers + cops:
+		if is_finite(c.s) and is_finite(c.d) and is_finite(c.v) and is_finite(c.y): c.set_meta("good", c.s); continue
+		c.put(road, c.get_meta("good", 0.0), 0.0, 10.0); c.wrecked = 0.0; c.air = false; if not is_finite(c.total): c.total = 0.0
 func step(dt: float, wish: Dictionary) -> void:
-	clock += dt; go += dt; var before := go - dt
+	clock += dt; go += dt; var before := go - dt; sane()
 	for i in 3: if before < i - 3.0 and go >= i - 3.0: told.emit("count", 3 - i)
 	if before < 0.0 and go >= 0.0:
 		told.emit("go", 0); clock = 0.0; for c: RefCounted in racers: c.time = 0.0; if c.who != "me": c.v = randf_range(0.5, 4.0)

@@ -50,15 +50,15 @@ void fragment() {
 	float nl = max(dot(N, sun_dir), 0.0); vec3 o = c * (amb * mix(ao, 1.0, 0.25) * (kind == 0 ? 1.45 : 1.12) * (0.72 + 0.35 * N.y) + sun * nl * vis); if (moon > 0.5) o = c * moonlit(wp, N, 0.2) * mix(ao, 1.0, 0.45) * 2.6; else if (night > 0.5) o = c * (amb * 2.0 + vec3(0.5, 0.32, 0.22) * 0.25) + env(reflect(normalize(wp - cam), N), 4.0) * 0.10; ALBEDO = far(o, wp, cam); }
 """
 const PROP := """
-varying vec4 col; varying float shine;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * NORMAL; col = COLOR; }
+varying vec4 col; uniform vec4 tint = vec4(1.0);
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * NORMAL; col = COLOR * tint; }
 uniform vec3 lampcol = vec3(1.0, 0.62, 0.38); uniform float lift = 0.25; uniform float bright = 2.2; uniform sampler2D ground : filter_linear_mipmap, repeat_enable;
 void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); if (!FRONT_FACING) N = -N; vec3 c = col.rgb * col.rgb; vec2 w = abs(N.y) > 0.7 ? wp.xz : (abs(N.x) > abs(N.z) ? wp.zy : wp.xy); vec3 g = texture(ground, w * 0.31).rgb; vec3 g2 = texture(ground, w * 0.047).rgb; c *= mix(1.0, (0.70 + 0.6 * g.g) * (0.78 + 0.44 * g2.r), col.a); float nl = dot(N, sun_dir); vec3 o = c * (amb * (0.75 + 0.3 * N.y) + sun * mix(max(nl, 0.0), clamp(nl * 0.5 + 0.5, 0.0, 1.0), lift)); if (moon > 0.5) o = c * moonlit(wp, N, lift); else if (night > 0.5) o = c * (amb * 1.6 + lampcol * (0.10 + 0.22 * max(N.y, 0.0))); o += c * (1.0 - col.a) * bright; ALBEDO = far(o, wp, cam); }
 """
 # somebody's van or lorry: like any thing, but it can be dented and its lamps are on
 const VAN := """
-varying vec4 col; varying float worn; varying vec3 obj; uniform vec4 dents[6]; uniform vec4 shoves[6]; uniform int hurt = 0; uniform float lamps = 1.0; uniform vec3 lampcol = vec3(1.0, 0.62, 0.38); uniform float lift = 0.25; uniform float bright = 2.2;
-void vertex() { obj = VERTEX; worn = 0.0; vec3 v = VERTEX; vec3 nn = NORMAL; for (int i = 0; i < hurt; i++) { vec3 q = VERTEX - dents[i].xyz; float r2 = dents[i].w * dents[i].w; float f = exp(-dot(q, q) / r2) * shoves[i].w; v += shoves[i].xyz * f * (0.7 + 0.6 * abs(fract(dot(VERTEX, vec3(1.9, 2.7, 2.3))) - 0.5) * 2.0); nn += q * (2.0 * f * dot(shoves[i].xyz, NORMAL) / r2); worn += f; } VERTEX = v; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * nn; col = COLOR; }
+varying vec4 col; uniform vec4 tint = vec4(1.0); varying float worn; varying vec3 obj; uniform vec4 dents[6]; uniform vec4 shoves[6]; uniform int hurt = 0; uniform float lamps = 1.0; uniform vec3 lampcol = vec3(1.0, 0.62, 0.38); uniform float lift = 0.25; uniform float bright = 2.2;
+void vertex() { obj = VERTEX; worn = 0.0; vec3 v = VERTEX; vec3 nn = NORMAL; for (int i = 0; i < 6; i++) { if (i >= hurt) break; vec3 q = VERTEX - dents[i].xyz; float r2 = max(dents[i].w * dents[i].w, 0.01); float f = exp(-dot(q, q) / r2) * shoves[i].w; v += shoves[i].xyz * f * (0.7 + 0.6 * abs(fract(dot(VERTEX, vec3(1.9, 2.7, 2.3))) - 0.5) * 2.0); nn += q * (2.0 * f * dot(shoves[i].xyz, NORMAL) / r2); worn += f; } VERTEX = v; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * nn; col = COLOR * tint; }
 void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); if (!FRONT_FACING) N = -N; vec3 V = normalize(cam - wp); float bad = smoothstep(0.02, 0.2, worn); vec3 k = floor(obj * 6.0); N = normalize(N + (vec3(h21(k.xy + k.z), h21(k.yz + k.x + 3.0), h21(k.zx + k.y + 7.0)) - 0.5) * bad * 1.2); vec3 c = col.rgb * col.rgb; c = mix(c, vec3(0.16), bad * step(0.6, h21(floor(obj.xy * 21.0) + floor(obj.z * 21.0)))); float nl = dot(N, sun_dir); vec3 o = c * (amb * (0.75 + 0.3 * N.y) + sun * mix(max(nl, 0.0), clamp(nl * 0.5 + 0.5, 0.0, 1.0), lift)); if (moon > 0.5) o = c * moonlit(wp, N, lift); else if (night > 0.5) o = c * (amb * 1.6 + lampcol * (0.10 + 0.22 * max(N.y, 0.0))); o += env(reflect(-V, N), 2.0) * (0.03 + 0.5 * pow(1.0 - max(dot(N, V), 0.0), 4.0)) * step(0.5, col.a); o += c * (1.0 - col.a) * bright * lamps; ALBEDO = far(o, wp, cam); }
 """
 const WALL := """
@@ -139,7 +139,7 @@ uniform float flash = 0.0;
 uniform vec4 dents[10]; uniform vec4 shoves[10]; uniform int hurt = 0; uniform int lost = 0; uniform int glass = 0; varying float worn; varying flat float gone; varying vec3 kept;
 void vertex() {
 	obj = VERTEX; int part = int(floor(COLOR.a * 8.5 + 0.25)); gone = part > 0 && (lost & (1 << (part - 1))) != 0 ? 1.0 : 0.0; worn = 0.0; vec3 v = VERTEX; vec3 nn = NORMAL;
-	for (int i = 0; i < hurt; i++) { vec3 q = VERTEX - dents[i].xyz; float r2 = dents[i].w * dents[i].w; float f = exp(-dot(q, q) / r2) * shoves[i].w; if (f < 0.002) continue; vec3 p = shoves[i].xyz; float ridge = abs(fract(dot(VERTEX, vec3(1.9, 2.7, 2.3)) + float(i) * 0.37) - 0.5) + abs(fract(dot(VERTEX, vec3(-2.6, 1.4, 3.1))) - 0.5); v += p * f * (0.72 + 0.56 * ridge); nn += q * (2.0 * f * dot(p, NORMAL) / r2); worn += f; }
+	for (int i = 0; i < 10; i++) { if (i >= hurt) break; vec3 q = VERTEX - dents[i].xyz; float r2 = max(dents[i].w * dents[i].w, 0.01); float f = exp(-dot(q, q) / r2) * shoves[i].w; if (f < 0.002) continue; vec3 p = shoves[i].xyz; float ridge = abs(fract(dot(VERTEX, vec3(1.9, 2.7, 2.3)) + float(i) * 0.37) - 0.5) + abs(fract(dot(VERTEX, vec3(-2.6, 1.4, 3.1))) - 0.5); v += p * f * (0.72 + 0.56 * ridge); nn += q * (2.0 * f * dot(p, NORMAL) / r2); worn += f; }
 	if (gone > 0.5) v -= normalize(NORMAL + vec3(0.0, 0.3, 0.0)) * 0.075;
 	VERTEX = v; NORMAL = normalize(nn); wn = MODEL_NORMAL_MATRIX * NORMAL; kept = wn; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; kind = COLOR.r * 12.75 - 0.5; ao = COLOR.g; view = COLOR.b * 6.375 - 0.5; }
 vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -197,13 +197,29 @@ void fragment() {
 	c = mix(c, vec3(0.7, 0.9, 1.0), flash * 0.6); { float mx = max(c.r, max(c.g, c.b)); c = mix(c, vec3(mx), 0.55 * smoothstep(0.75, 2.6, mx) * (k == 6 ? 0.0 : 1.0 - side_)); }
 	ALBEDO = far(c, wp, cam); }
 """
-static var made := {}; static var reach := 1.0
+# The same car, drawn in the plainest way: for a computer whose graphics driver gave up on the good one.
+const PLAIN_CAR := """
+uniform float gain = 1.0; uniform float shade = 1.0; uniform float solid = 0.0; uniform vec3 paint = vec3(0.7, 0.02, 0.03); uniform float brake = 0.0; uniform sampler2D coat : filter_linear_mipmap, repeat_disable; uniform sampler2D lampmap : source_color, filter_linear_mipmap, repeat_disable; varying float kind; varying float view; varying float ao; varying vec3 obj;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = MODEL_NORMAL_MATRIX * NORMAL; kind = COLOR.r * 12.75 - 0.5; view = COLOR.b * 6.375 - 0.5; ao = COLOR.g; obj = VERTEX; }
+void fragment() {
+	vec3 cam = CAMERA_POSITION_WORLD; vec3 V = normalize(cam - wp); if (solid < 0.5 && length(cam - wp) < 3.4) discard; vec3 N = normalize(wn); if (dot(N, V) < 0.0) N = -N; float k = floor(kind + 0.5); float w = floor(view + 0.5); float ax = abs(obj.x);
+	vec2 at = vec2(ax / 1.15 * 512.0 + (w == 4.0 ? 512.0 : 0.0), 1024.0 - obj.y / 1.02 * 454.0); if (w == 1.0) at = vec2((obj.z + 2.6) / 5.2 * 1024.0, 340.0 - obj.y * 200.0); if (w == 2.0) at = vec2((obj.z + 2.6) / 5.2 * 1024.0, 570.0 - ax * 200.0);
+	vec3 skin = texture(coat, at / 1024.0).rgb; vec3 lamp = texture(lampmap, at / 1024.0).rgb; vec3 c = vec3(0.022); float shine = 0.3; vec3 own = vec3(0.0);
+	if (k <= 1.0) { c = paint; shine = 1.0; }
+	if (k == 11.0) { c = paint * mix(0.12, 1.0, skin.b * skin.b); c = mix(c, vec3(0.025) * skin.b, smoothstep(0.35, 0.65, skin.g)); c = mix(c, vec3(0.012), smoothstep(0.4, 0.6, skin.r)); own = lamp * smoothstep(0.4, 0.6, skin.r) * (1.0 + 3.0 * brake); shine = 1.0; }
+	if (k == 4.0) { c = vec3(0.35); shine = 1.5; }
+	if (k == 5.0) own = vec3(1.0, 0.95, 0.85); if (k == 6.0) own = vec3(1.0, 0.03, 0.02) * (1.0 + 3.0 * brake);
+	float F = 0.04 + 0.6 * pow(1.0 - max(dot(N, V), 0.0), 4.0); vec3 o = c * (env(N, 6.0) * gain + amb + sun * max(dot(N, sun_dir), 0.0) * shade) * mix(ao, 1.0, 0.15) + env(reflect(-V, N), 2.0) * F * gain * shine * ao + own; ALBEDO = far(o, wp, cam); }
+"""
+static var made := {}; static var reach := 1.0; static var safe := 0
 var all: Array[ShaderMaterial] = []; var set_ := {}
 static func pic(file: String, mip := true) -> Texture2D:
 	if made.has(file): return made[file]
 	var im := Image.new(); im.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".jpg")); if mip: im.generate_mipmaps()
 	var t := ImageTexture.create_from_image(im); made[file] = t; return t
 func mat(body: String, extra := "", more := {}) -> ShaderMaterial:
+	if safe > 0 and body == VAN: body = PROP
+	if safe > 1 and body == CAR: body = PLAIN_CAR
 	var key := str(body.hash()) + extra; if not made.has(key): var s := Shader.new(); s.code = COMMON % extra + body; made[key] = s
 	var m := ShaderMaterial.new(); m.shader = made[key]; all.append(m)
 	for k: String in set_: m.set_shader_parameter(k, set_[k])

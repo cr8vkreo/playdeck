@@ -23,6 +23,7 @@ func play(key: String, db := 0.0, pitch := 1.0, spread := 0.05) -> void:
 	turn = (turn + 1) % pool.size(); var p: AudioStreamPlayer = pool[turn]; p.stream = s; p.volume_db = db + float(DB.get(key, -9.0)) + linear_to_db(loud); p.pitch_scale = maxf(0.1, pitch * luck.randf_range(1.0 - spread, 1.0 + spread)); if p.is_inside_tree(): p.play()
 func pick(yes := false) -> void: play("yes" if yes else "pick", -4.0, 1.0, 0.0)
 func keep(n: String, v: float, pitch := 1.0, dt := 0.016) -> void:
+	if not is_finite(v) or not is_finite(pitch): v = 0.0; pitch = 1.0
 	var r: Dictionary = run[n]; r.v = lerpf(r.v, clampf(v, 0.0, 1.2) * loud, 1.0 - exp(-dt * 16.0)); var p: AudioStreamPlayer = r.p
 	if r.v < 0.004:
 		if p.playing: p.stop()

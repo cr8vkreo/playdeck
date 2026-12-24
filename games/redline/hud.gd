@@ -195,7 +195,7 @@ func page() -> void:
 		if turn or n == "garage": draw_rect(Rect2(0, 0, 420, 1600), Color(0.01, 0.012, 0.02, 0.92)); fade_(Rect2(420, 0, 900, 1600), Color(0.01, 0.012, 0.02, 0.92), Color(0.01, 0.012, 0.02, 0.0)); fade_(Rect2(w - 700, 0, 700, 1600), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.80 if n == "garage" else 0.30))
 		else: draw_rect(Rect2(0, 0, w, 1600), Color(0.01, 0.012, 0.02, 0.74))
 	if turn:
-		if n == "main": logo(Vector2(70, 142), 1.0); txt("BETA", Vector2(w - 70, 90), 30, DIM, 2)
+		if n == "main": logo(Vector2(70, 142), 1.0); txt("BETA", Vector2(w - 70, 90), 30, DIM, 2); notice()
 		else: edge(t[0], Vector2(70, 142), 88, ICE, 0, 0); txt(t[1], Vector2(78, 186), 30, DIM, 0, Kit.plain())
 		revs(all); hint(); return
 	if t[0] != "": edge(t[0], Vector2(w * 0.5 - 780 if n != "garage" else 70.0, 150), 88, ICE, 0, 0); txt(t[1], Vector2(w * 0.5 - 774, 200), 32, DIM, 0, Kit.plain())
@@ -218,6 +218,9 @@ func guide() -> void:
 	var x := w * 0.5 - 780.0; plate(Rect2(x, 200, 780, 706), false); txt("CONTROLLER" if ring.lately_pad else "KEYBOARD", Vector2(x + 34, 250), 28, RED)
 	for i in Menu.KEYS.size(): var q: Array = Menu.KEYS[i]; var y := 304.0 + i * 54.0; txt(q[0] if ring.lately_pad else q[1], Vector2(x + 34, y), 27, GOLD); txt(q[2], Vector2(x + 262, y), 23, ICE, 0, Kit.plain()); draw_rect(Rect2(x + 34, y + 16, 712, 1), Color(1, 1, 1, 0.10))
 	plate(Rect2(x + 800, 200, 760, 706), false); for i in Menu.TIPS.size(): var y := 244.0 + i * 135.0; txt(Menu.TIPS[i][0], Vector2(x + 832, y), 26, RED); flow(Menu.TIPS[i][1], Vector2(x + 832, y + 31), 704, 23, ICE, 4)
+func notice() -> void:
+	if ring.box.found == "": return
+	var x := w - 798.0; slab(Rect2(w - 830, 846, 760, 156), DARK); draw_rect(Rect2(w - 830, 846, 8, 156), GOLD); txt("The computer closed Redline during your last drive", Vector2(x, 888), 30, ICE); txt("It now draws a simpler picture (see SETTINGS). If it happens again, send this:", Vector2(x, 922), 20, DIM, 0, Kit.plain()); txt(ring.box.found.left(80), Vector2(x, 954), 22, GOLD, 0, Kit.plain()); txt(ring.card.left(80), Vector2(x, 982), 18, DIM, 0, Kit.plain())
 func hint() -> void: var a := ["A", "B"] if ring.lately_pad else ["ENTER", "ESC"]; var y := 1046.0; txt("%s  Choose      %s  Back" % a, Vector2(w - 70, y), 26, DIM, 2, Kit.plain())
 func card(r: Rect2, q: Dictionary, on: bool) -> void:
 	var p := Kit.picture("track_" + q.id); plate(r, on); if p: draw_texture_rect(p, Rect2(r.position + Vector2(10, 10), Vector2(r.size.x - 20, 318)), false, Color.WHITE if on else Color(0.62, 0.64, 0.70))

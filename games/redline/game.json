@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.4.0",
-  "build": 6,
+  "version": "0.4.1",
+  "build": 7,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "New: Drift. A mountain pass at night, with moonlight, street lamps, cherry trees and people watching at the hairpins. Practice: no clock, forty bends, each judged out of 100 for angle, speed, one clean slide and how close you come to the pink clip posts. Link one bend into the next and the multiplier grows. Tandem: five locals, each with their own car and way of driving. First you follow and stay close, then you lead and they stay on your door. Cars slide in a new way here: the stick asks for the angle, the gas pushes you wide, the hand brake or a clutch kick (A or R1) starts it, and holding Back puts you before the last bend for another try. Steering help sets how much the car does by itself. Four new trophies. The run, races, time trial and driving school are as they were.",
+  "notes": "For computers that closed the game in every mode but Drift: the parts of the picture that only those modes used (traffic, moving scenery, dents) are now drawn in a simpler and safer way. Redline also keeps a small black box: if a computer still closes it in the middle of a drive, the next start says so, names the moment, and switches to a safer picture by itself. You can change that under Settings, Safe picture.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, Esc pauses."
 }

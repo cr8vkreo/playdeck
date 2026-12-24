@@ -189,6 +189,7 @@ func keep() -> void:
 	var f := FileAccess.open("user://redline.cfg", FileAccess.WRITE); f.store_string("[set]\nsound=9000\nline=77\npolice=\"yes\"\n[car]\ncar=\"../../x\"\npaint=-4\nmark=400\n[play]\ntrack=\"moon\"\nlevel=9\nwins=-3\n[best]\nrace_coast=nan\nrun=inf\ntime_neon=\"a\"\n"); f.close(); fresh()
 	ok(r.set_.sound == 100 and r.set_.line == 2 and r.set_.police is bool, "settings taken as they were"); ok(r.look.car == "vesper" and r.look.paint == 0 and r.look.mark == 11, "car taken as it was"); ok(r.track == "coast" and r.level == 2 and r.wins == 0 and r.best.is_empty(), "play taken as it was")
 	r.look = {car = "wasp", paint = 3, livery = 4, mark = 2}; r.best["time_neon"] = 52.5; r.best["run"] = 8120.0; r.wins = 2; r.set_.view = 1; r.keep_save(); r.free(); fresh(); ok(r.look == {car = "wasp", paint = 3, livery = 4, mark = 2} and r.best == {"time_neon": 52.5, "run": 8120.0} and r.wins == 2 and r.set_.view == 1, "not everything came back: %s %s" % [r.look, r.best])
+	var b: RefCounted = r.Box.new(); b.begin("run on coast"); b.beat(3.5); b.note("wreck"); var c: RefCounted = r.Box.new(); ok(c.wake() and c.found.begins_with("run on coast, wreck, 3 s"), "the black box says: " + c.found); ok(not r.Box.new().wake(), "the black box tells it twice"); b.begin("race on neon"); b.close(); ok(not r.Box.new().wake(), "a race that ended well is told as a crash")
 # Passing close by counts, whichever way the other one drives; passing with room to spare does not.
 func close() -> void:
 	fresh(); r.track = "coast"

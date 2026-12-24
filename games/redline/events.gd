@@ -6,7 +6,7 @@ const WHY := {rocks = "Into a rock", swing = "Under a crane", train = "Hit by a 
 const NEED := {rocks = 3.4, wave = 1.6, swing = 4.2, train = 3.9, tram = 3.7, burst = 2.4, twister = 5.0}          # how long before you are there it has to begin
 var race: Node3D; var road: RefCounted; var ramps: Array = []; var spots: Array = []; var mat: ShaderMaterial; var odds := 0.55; var clock := 0.0; var last := -20.0
 func piece(what: String, t: Transform3D, m: ShaderMaterial = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = race.world.props[what]; i.material_override = mat if m == null else m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.transform = t; add_child(i); return i
-func tinted(what: String, c: Color) -> MultiMeshInstance3D: var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true; m.mesh = race.world.props[what]; m.instance_count = 1; m.set_instance_transform(0, Transform3D()); m.set_instance_color(0, c); var i := MultiMeshInstance3D.new(); i.multimesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.custom_aabb = AABB(Vector3.ONE * -9.0, Vector3.ONE * 18.0); add_child(i); return i
+func tinted(what: String, c: Color) -> MeshInstance3D: return piece(what, Transform3D(), race.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3, tint = Vector4(c.r, c.g, c.b, c.a)}))
 func build(r: Node3D) -> void:
 	race = r; road = r.road; mat = r.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3}); var H: float = road.half
 	for q: Array in road.info.ramps: var n := piece("ramp", Transform3D(road.frame(q[0]), road.at(q[0], q[1], 0.02))); ramps.append({s = float(q[0]), d = float(q[1]), up = 1.0, node = n})
