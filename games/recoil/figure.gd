@@ -33,6 +33,9 @@ var raised := 0.0                # 1: weapon up and aimed
 var rush := 0.0                 # 1: running with it held across
 var pitch := 0.0
 var kick := 0.0
+var tight := 0.0                # 1: something is right in front of the barrel, so it points up and comes in to the chest
+var tip := Vector3.ZERO           # where the muzzle would be if nothing were in the way, in this node's space
+var steps_ := false; var lift := [0.0, 0.0]          # on stairs every foot looks for its own step
 var flinch := Vector2.ZERO; var flinch_v := Vector2.ZERO
 var reload := -1.0              # 0..1 while it lasts
 var idle := randf() * 5.0
@@ -75,6 +78,8 @@ func pose(dt: float, go: Vector3, fine := true) -> void:
 	var low_ := Transform3D(Basis.from_euler(Vector3(-0.62, 0.42, 0.10)), mid + Vector3(0.12, -0.16, -0.27) if long else mid + Vector3(0.06, -0.24, -0.34)); var run_ := Transform3D(Basis.from_euler(Vector3(0.55, 0.98, -0.25)), mid + Vector3(0.13, -0.20, -0.25) + Vector3(sin(phase * TAU) * 0.05, 0, cos(phase * TAU) * 0.03) if long else mid + Vector3(0.16, -0.26, -0.22))
 	var t := low_.interpolate_with(run_, smoothstep(0.0, 1.0, rush)).interpolate_with(up_, smoothstep(0.0, 1.0, raised)); t.origin += bob
 	if reload >= 0.0: var r := sin(clampf(reload, 0, 1) * PI); r = smoothstep(0.0, 0.55, r); t = t.interpolate_with(Transform3D(Basis.from_euler(Vector3(0.20, 0.30, -0.35)), mid + Vector3(0.10, -0.06, -0.30)), r)
+	tip = t * (pts.muzzle as Vector3)
+	if tight > 0.0: t = t.interpolate_with(Transform3D(Basis.from_euler(Vector3(1.12, 0.10, 0.12)), mid + (Vector3(0.10, -0.20, -0.20) if long else Vector3(0.07, -0.12, -0.24))), smoothstep(0.0, 1.0, tight))
 	t = t * Transform3D(Basis.from_euler(Vector3(kick * 0.9, 0, 0)), Vector3(0, 0, kick * 0.55)); arm.transform = t
 	if not fine: finish(false); return
 	# hands: the right one on the grip, the left one on the fore-end or busy with a magazine
@@ -119,8 +124,11 @@ func legs(dt: float, go: Vector3) -> void:
 		var h0 := level + b0 * Folk.local[t].origin; var g0 := b0 * Basis(q[t]); var k0 := h0 + g0 * Folk.local[t + 1].origin; var g1 := g0 * Basis(q[t + 1]); var f0 := k0 + g1 * Folk.local[t + 2].origin; var g2 := g1 * Basis(q[t + 2])
 		var up := f0.y; if warp > 0.01 and up > 0.10: up = 0.10 + (up - 0.10) * lerpf(1.0, 0.55, warp)
 		var to := turned * Vector3(f0.x, 0, f0.z * (1.0 - moving)) + on_way * Vector3(0, 0, f0.z * moving * short) + Vector3(0, up + sin(foot_t[s] * PI) * 0.055 * (1.0 - moving), 0)
+		if steps_ or lift[s] != 0.0: lift[s] = move_toward(lift[s], _step(to) if steps_ else 0.0, dt * 2.6); to.y += lift[s]
 		P[t] = P[0] + G[0] * Folk.local[t].origin; var pole := turned * ((k0 - h0.lerp(f0, 0.5)).normalized() + Vector3(0, 0, -0.25)); leg(t, turned, g0, g1, to, pole)
 		var flat := turned * Folk.rest[t + 2].basis; G[t + 2] = Basis((turned * g2).get_rotation_quaternion().slerp(flat.get_rotation_quaternion(), warp * 0.7)); P[t + 3] = P[t + 2] + G[t + 2] * Folk.local[t + 3].origin; G[t + 3] = G[t + 2] * Basis(q[t + 3])
+func _step(to: Vector3) -> float:          # how much higher or lower the floor is under this foot than under the body
+	var w := global_transform * Vector3(to.x, 0, to.z - 0.06); var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(w + Vector3(0, 0.55, 0), w - Vector3(0, 0.40, 0), 16)); return clampf(h.position.y - w.y, -0.30, 0.42) if h else 0.0
 # Hip, knee, ankle: the ankle goes where the step wants it, the knee where knees go.
 func leg(t: int, turned: Basis, g0: Basis, g1: Basis, to: Vector3, pole: Vector3) -> void:
 	var a: float = Folk.local[t + 1].origin.length(); var b: float = Folk.local[t + 2].origin.length(); var d := to - P[t]; var far := clampf(d.length(), 0.25, a + b - 0.003); d = d.normalized(); var x := (a * a - b * b + far * far) / (2.0 * far); var y := sqrt(maxf(0.0, a * a - x * x)); var side := (pole - d * pole.dot(d)).normalized(); var k := P[t] + d * x + side * y; var w := P[t] + d * far
@@ -223,4 +231,4 @@ func lay() -> void:
 		b = G[l[0]] * Folk.local[l[1]].basis; G[l[1]] = Basis(turn_to(b.y, (d[l[4]] - P[l[1]]).normalized())) * b; P[l[2]] = P[l[1]] + G[l[1]] * Folk.local[l[2]].origin; G[l[2]] = G[l[1]] * Folk.local[l[2]].basis
 	for i: int in [BL, BR]: P[i] = P[i - 1] + G[i - 1] * Folk.local[i].origin; G[i] = G[i - 1] * Folk.local[i].basis
 	finish(true)
-func stand() -> void: limp = false; stood = false; gv = Vector2.ZERO; lean = Vector2.ZERO; asleep = false; arm.top_level = false; reload = -1.0; kick = 0.0; flinch = Vector2.ZERO; flinch_v = Vector2.ZERO; mat.set_shader_parameter("fade", 0.0); mat.set_shader_parameter("hurt", 0.0)
+func stand() -> void: limp = false; stood = false; gv = Vector2.ZERO; lean = Vector2.ZERO; asleep = false; tight = 0.0; steps_ = false; lift = [0.0, 0.0]; arm.top_level = false; reload = -1.0; kick = 0.0; flinch = Vector2.ZERO; flinch_v = Vector2.ZERO; mat.set_shader_parameter("fade", 0.0); mat.set_shader_parameter("hurt", 0.0)

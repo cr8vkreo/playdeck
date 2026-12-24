@@ -74,6 +74,18 @@ func heat(b: Object) -> Vector3:       # roughly where the others are; what ever
 	for y: Object in against(b): if y.live: sum += y.feet(); n += 1
 	return (sum / n).lerp(Vector3.ZERO, 0.45) if n > 0 else Vector3.ZERO
 func taken(b: Object, i: int) -> bool: return bots.any(func (o: Object) -> bool: return o != b and o.live and o.post == i)
+# Two bodies never share a place: whoever overlaps is moved apart, as far as there is floor to stand on.
+func part(dt: float) -> void:
+	for i in bots.size():
+		var a: Node3D = bots[i]; if not a.live: continue
+		for j in range(i + 1, bots.size() + (1 if me.live else 0)):
+			var you: bool = j == bots.size(); if not you and not bots[j].live: continue
+			var to: Vector3 = me.feet() if you else bots[j].position; var d := a.position - to; if absf(d.y) > 1.2: continue
+			d.y = 0.0; var gap := 0.62 - d.length(); if gap <= 0.0: continue
+			var out := d.normalized() if d.length() > 0.01 else Vector3(cos(i * 2.4), 0, sin(i * 2.4)); var most := 5.0 * dt; push(a, out, minf(gap * (1.0 if you else 0.5) + 0.004, most)); if not you: push(bots[j], -out, minf(gap * 0.5 + 0.004, most))
+func push(b: Node3D, out: Vector3, far: float) -> void:
+	for turn: float in [0.0, 0.9, -0.9]:          # against a wall it goes along the wall
+		var p: Vector3 = b.position + out.rotated(Vector3.UP, turn) * far; var ok: Vector3 = town.near(p); if absf(ok.y - p.y) < 0.7 and Vector2(ok.x - p.x, ok.z - p.z).length() < 0.05: b.position = p; return
 func room(b: Node3D) -> Vector3:
 	var out := Vector3.ZERO; var p := b.position
 	for y: Object in all: if y != b and y.live: var d: Vector3 = p - y.feet(); d.y *= 0.5; var n := d.length(); if n < 0.85 and n > 0.001: d.y = 0.0; out += d.normalized() * (0.85 - n) * 3.2
@@ -159,6 +171,7 @@ func step(dt: float) -> void:
 	for b: Node3D in bots:
 		b.step(dt); if not b.live: b.back_in -= dt; if b.back_in <= 0.0 and over <= 0.0: if luck.randf() < 0.3: b.gun = pick(b)
 		if not b.live and b.back_in <= 0.0 and over <= 0.0: enter(b, place_for(b))
+	part(dt)
 	if show_: return
 	if me.live:
 		me.safe = maxf(0.0, me.safe - dt); me.healed += dt; if me.healed > 4.5 and me.hp < 100.0: me.hp = minf(100.0, me.hp + dt * 45.0)

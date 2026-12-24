@@ -22,7 +22,7 @@ var yaw := 0.0; var pitch := 0.0; var vel := Vector3.ZERO; var low := false; var
 var foe: Object = null; var known := {}; var err := Vector2.ZERO; var wobble := Vector2.ZERO; var on_for := 0.0; var high := false; var hurt_by := {}
 var path := PackedVector3Array(); var leg := 0; var post := -1; var stay := 0.0; var look := Vector3.ZERO; var plan := "roam"; var plan_t := 0.0; var strafe := 0.0; var run := false
 var wait := 0.0; var clock := 0.0; var stuck := 0.0; var stuck_at := Vector3.ZERO; var step_at := 0.0; var skip := 0; var owed := 0.0; var turn_v := 0.0; var glance := 0.0
-var shove := Vector3.ZERO; var real := Vector3.ZERO
+var steep := 0.0; var shove := Vector3.ZERO; var real := Vector3.ZERO
 var luck := RandomNumberGenerator.new()
 
 func build(w: Node3D, who: String, colour: Color, field: Color) -> void:
@@ -132,7 +132,13 @@ func step(dt: float) -> void:
 	walk(dt); turn(dt); trigger(dt)
 	# out of sight nobody needs the fingers, and not every picture
 	owed += dt; skip += 1; var shown := seen.is_on_screen() or DisplayServer.get_name() == "headless"; if not shown and skip % 3 != 0: return
-	fig.raised = move_toward(fig.raised, 0.0 if run and foe == null and vel.length() > 3.2 else 1.0 if foe or plan in ["seek", "wait"] or glance > 0.0 else 0.35, owed * 5.0); fig.rush = move_toward(fig.rush, 1.0 if run and foe == null and vel.length() > 3.2 and loading < 0.0 else 0.0, owed * 5.0); fig.duck = move_toward(fig.duck, 1.0 if low else 0.0, owed * 4.5); fig.pitch = pitch; fig.reload = loading / float(LOAD[gun]) if loading >= 0.0 else -1.0; fig.pose(owed, real, shown and global_position.distance_to(war.lens()) < 45.0); owed = 0.0
+	fig.raised = move_toward(fig.raised, 0.0 if run and foe == null and vel.length() > 3.2 else 1.0 if foe or plan in ["seek", "wait"] or glance > 0.0 else 0.35, owed * 5.0); fig.rush = move_toward(fig.rush, 1.0 if run and foe == null and vel.length() > 3.2 and loading < 0.0 else 0.0, owed * 5.0); fig.duck = move_toward(fig.duck, 1.0 if low else 0.0, owed * 4.5); fig.pitch = pitch; fig.reload = loading / float(LOAD[gun]) if loading >= 0.0 else -1.0; room_for_gun(owed); fig.pose(owed, real, shown); owed = 0.0
+# Nobody holds a barrel into a wall: with something right in front of it, it comes up and in to the chest, and there is no shot from there.
+func room_for_gun(dt: float) -> void:
+	var c := chest(); var to: Vector3 = fig.global_transform * fig.tip; var d := to - c; var blocked := false
+	if d.length() > 0.05: blocked = not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c, to + d.normalized() * 0.22, 16)).is_empty()
+	fig.tight = move_toward(fig.tight, 1.0 if blocked else 0.0, dt * (16.0 if blocked else 4.0))
+	fig.steps_ = steep > 0.0; steep = maxf(0.0, steep - dt)
 func walk(dt: float) -> void:
 	var want := Vector3.ZERO; var p := position
 	if leg < path.size():
@@ -151,6 +157,7 @@ func walk(dt: float) -> void:
 	var down := PhysicsRayQueryParameters3D.create(next + Vector3(0, 0.75, 0), next + Vector3(0, -0.9, 0), 16); var h := get_world_3d().direct_space_state.intersect_ray(down); if h: next.y = lerpf(p.y, h.position.y, 1.0 - exp(-dt * 18.0))
 	var over := Vector2(next.x - p.x, next.z - p.z).limit_length(6.6 * dt); next.x = p.x + over.x; next.z = p.z + over.y      # never a leap
 	var did := (next - p) / maxf(dt, 0.001); did.y = 0.0; real = real.lerp(did, 1.0 - exp(-dt * 16.0)); if did.length() < vel.length() * 0.5: vel = vel.lerp(did, 1.0 - exp(-dt * 10.0))
+	if absf(next.y - p.y) > 0.12 * Vector2(next.x - p.x, next.z - p.z).length() + 0.0005: steep = 0.6
 	position = next; stuck += dt
 	if stuck > 1.0:
 		if want != Vector3.ZERO and leg < path.size() and stuck_at.distance_to(position) < 0.35: path.clear(); stay = 0.0; plan = "roam" if foe == null else plan
@@ -174,7 +181,7 @@ func trigger(dt: float) -> void:
 	if loading >= 0.0: loading += dt; if loading >= float(LOAD[gun]): loading = -1.0; loaded = int(it.mag)
 	if loading >= 0.0 or foe == null or plan == "away" and run: return
 	if loaded <= 0: loading = 0.0; war.click(self); return
-	var k: Dictionary = known.get(foe, {}); if not k.get("on", false) or fig.raised < 0.85 or cool > 0.0 or pause > 0.0: return
+	var k: Dictionary = known.get(foe, {}); if not k.get("on", false) or fig.raised < 0.85 or fig.tight > 0.35 or cool > 0.0 or pause > 0.0: return
 	var to: Vector3 = foe.chest() - eyes(); var far := to.length(); var off := aim().angle_to(to); var wide := atan(0.42 / far) + deg_to_rad(float(L.still)) * (0.5 if gun == "sniper" else 1.3); if off > wide or far > float(REACH[gun]) * 1.25 or on_for < (0.42 if gun == "sniper" else 0.0): return
 	war.shoot(self, eyes(), aim(), gun, 0.35 + 0.5 * float(vel.length() > 1.0)); fig.shot(); last_shot = clock; loaded -= 1; cool = 60.0 / float(it.rate) * (1.0 if it.auto else 1.45 if level < 2 else 1.15); burst += 1; err += Vector2(luck.randf_range(-0.35, 0.35), 0.30) * float(it.view) * 1.4
 	if it.auto and burst >= (3 if far > 26.0 else 5 if far > 11.0 else 11): burst = 0; pause = luck.randf_range(0.16, 0.42) * (1.5 - 0.3 * level)
