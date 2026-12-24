@@ -1,11 +1,11 @@
 {
   "id": "ringside",
-  "version": "0.9.18",
-  "build": 54,
+  "version": "0.9.19",
+  "build": 55,
   "title": "Ringside II",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
   "seats": {"least": 2, "most": 2, "watch": true},
-  "notes": "There is one Ringside now: everything Ringside I had that this one did not is in here, with your record, badges and fighters from it. Boxers get up the way people do: elbow, hand, knee, feet, watching the other one. One way to punch, nothing to choose. Both players need this version online.",
+  "notes": "There is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the fight. Both players need this version online.",
   "controls": "Right stick: flick up for a straight, half circle from the side to the top for a hook, half circle from the bottom round the side for an uppercut. The side you draw on is the hand. Hold half way to load, let go to feint. R1 covers head and body, L1 leans, R2 adds power, D-pad taunts. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks, N/M uppercuts and 1/2/3 taunt."
 }

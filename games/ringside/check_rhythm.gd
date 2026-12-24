@@ -156,11 +156,16 @@ func stamina_suite():
 func menu_suite():
 	var m=ring.menu
 	var gone:=[0]
-	ring.launcher={messages=func():pass,home=func(): gone[0]+=1}
+	var told:=[0]
+	ring.launcher={messages=func():pass,home=func(): gone[0]+=1,feedback=func(): told[0]+=1}
 	fresh()
 	m.open(true)
 	var ids:Array=m.rows().map(func(x): return x[0])
 	check("pace" in ids and ids[-1]=="leave","Pause has the speed and the way out: %s"%[ids])
+	check("feedback" in ids,"Pause has a feedback button")
+	m.choice=ids.find("feedback")
+	m.choose()
+	check(told[0]==1 and ring.paused,"and it asks the launcher for the sheet")
 	m.choice=ids.find("pace")
 	ring.circuit.speed=100
 	m.adjust(-1)

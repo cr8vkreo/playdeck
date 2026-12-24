@@ -22,9 +22,12 @@ var scroll := ScrollContainer.new()
 var list := VBoxContainer.new()
 var entry := LineEdit.new()
 var quick := GridContainer.new()
+var asks := Label.new()              # the question that goes with the kind
 var kinds := HBoxContainer.new()   # instead of the quick ones when it is about a game
 var kind := "broken"
 var send_button: Button
+var by_pad := false                # a controller was used last, so it does not start in the text
+var arrows := []                   # only when there is more than one to turn to
 var bold := FontVariation.new()
 
 func _ready():
@@ -41,14 +44,17 @@ func _ready():
 	panel.add_child(column)
 	var head := HBoxContainer.new()
 	column.add_child(head)
-	head.add_child(make("‹", flip.bind(-1), 44))
+	var left := make("‹", flip.bind(-1), 44)
+	head.add_child(left)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	title.clip_text = true
 	title.add_theme_font_override("font", bold)
 	title.add_theme_font_size_override("font_size", 23)
 	head.add_child(title)
-	head.add_child(make("›", flip.bind(1), 44))
+	var right := make("›", flip.bind(1), 44)
+	head.add_child(right)
+	arrows = [left, right]
 	head.add_child(make("✕", hide_panel, 44))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_size_override("font_size", 15)
@@ -67,6 +73,9 @@ func _ready():
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		quick.add_child(b)
 	column.add_child(kinds)
+	asks.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	asks.add_theme_font_size_override("font_size", 16)
+	column.add_child(asks)
 	for k in Feedback.SHORT:
 		var b := make(Feedback.SHORT[k].capitalize(), pick.bind(k), 0)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -121,8 +130,8 @@ func show_panel(from: Array, key: String):
 	showing = true
 	panel.show()
 	update()
-	if Input.get_connected_joypads().is_empty() and not DisplayServer.is_touchscreen_available() and not sources.is_empty(): entry.edit()
-	else: quick.get_child(0).grab_focus()
+	if not by_pad and not DisplayServer.is_touchscreen_available() and not sources.is_empty(): entry.edit()
+	else: (kinds if about() else quick).get_child(0).grab_focus()
 	opened.emit()
 
 func hide_panel():
@@ -147,12 +156,17 @@ func pick(k: String):
 
 func update():
 	quick.visible = not about()
+	for b in arrows: b.visible = sources.size() > 1
 	kinds.visible = about()
 	entry.max_length = Feedback.LONGEST if about() else 200
-	entry.placeholder_text = Feedback.KINDS[kind][1] if about() else "Message"
+	asks.visible = about()
+	entry.max_length = 600 if about() else 200
+	asks.text = Feedback.KINDS[kind][1]
+	entry.placeholder_text = "Write it here" if about() else "Message"
 	for b in kinds.get_children(): b.modulate = Color.WHITE if b.get_meta("kind") == kind else Color(1, 1, 1, 0.45)
 	if not showing: return
 	var none := sources.is_empty()
+	title.add_theme_font_size_override("font_size", 23 if none or sources[at].name.length() < 18 else 19)
 	title.text = "MESSAGES" if none else sources[at].name.to_upper()
 	note.text = "Add a friend or join a party to chat." if none else sources[at].note
 	entry.editable = not none

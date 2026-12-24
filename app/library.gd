@@ -651,6 +651,8 @@ func shut_down():
 
 # The launcher's own buttons, before the game gets them.
 func launcher_button(e) -> bool:
+	if e is InputEventJoypadButton: chat.by_pad = true
+	elif e is InputEventKey or e is InputEventMouseButton: chat.by_pad = false
 	if lock.visible: return lock.handle(e)
 	if player.visible: return player.handle(e)
 	if adder.visible: return adder.handle(e)
@@ -1938,7 +1940,7 @@ func strip_items() -> Array:
 		open_messages()})
 	out.append({icon = "flag", name = "Report or suggest", word = "about this game", act = func ():
 		strip.close()
-		open_chat("about:" + base_of(selected))})
+		open_tell()})
 	out.append({icon = "add", name = "Add a friend", word = "with their friend code", act = open_adder})
 	out.append({icon = "friends", name = "Friends and party", word = "invite, join, host", act = open_guide})
 	return out
@@ -3091,6 +3093,14 @@ func open_chat(id = ""):
 	if id == "" and not from.is_empty(): id = from[0].key
 	chat.show_panel(from, id)
 
+# Feedback about the game that is on, written over it: from its own pause menu, or from the quick bar.
+func open_tell():
+	var base = base_of(selected)
+	var show_it = func ():
+		if not playing or invite.visible or chat.showing: return
+		chat.show_panel([{key = "about:" + base, name = "Feedback: " + about_title(base), note = "Goes to the people who make it."}], "about:" + base)
+	show_it.call_deferred()      # the press that asked for it is over by then
+
 func chat_opened():
 	friends.unread.erase(chat.current())
 	if not playing or not is_instance_valid(game): return
@@ -3577,7 +3587,7 @@ func start_game():
 	pad.leave.connect(leave)
 	pad.duel = table
 	pad.talk.connect(strip.open)
-	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told, party = wait_info, stay = stay_out, net = net_state, act = net_act, trophies = trophies_won}
+	if "launcher" in game: game.launcher = {messages = open_messages, home = leave, note = told, party = wait_info, stay = stay_out, net = net_state, act = net_act, trophies = trophies_won, feedback = open_tell}
 	var fresh = wifi.config.get_value("display", "fresh", [])
 	if selected in fresh:
 		fresh.erase(selected)

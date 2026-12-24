@@ -143,7 +143,7 @@ func rows() -> Array:
 	var leave:=[["leave",LEAVE,null,"Close Ringside and go back to your games."]] if scene.launcher else []
 	if scene.paused:
 		return [["resume","RESUME",null,"Back to the fight."],["restart","RESTART",null,"Start this bout again."],speed_row(),["help","CONTROLS",null,"Every move for the controller and both sides of the keyboard."],
-			["settings","SETTINGS",null,"Speed, punch practice, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
+			["settings","SETTINGS",null,"Speed, punch practice, music and picture."]]+([["messages","MESSAGES",null,"Talk to your friends."]] if scene.launcher else [])+([["feedback","FEEDBACK",null,"Tell the people who make it what is broken or what you wish for."]] if scene.launcher.has("feedback") else [])+[["main","MAIN MENU",null,"Leave this bout."]]+leave
 	var friend:=[["online","WATCH" if net.watching() else "ONLINE",net.friend(),("Watch %s." if net.watching() else "Fight %s. Pick fighters, rules and arena together.")%net.friend()]] if net.room else []
 	if meet.there(): friend.append(["meet","PARTY AND FRIENDS" if net.room else "ONLINE",null,"Quick play, lobbies, and your friends. Add new people here too."])
 	return friend+[
@@ -205,6 +205,7 @@ func choose():
 		"back": leave_settings()
 		"main": scene.main_menu()
 		"messages": scene.launcher.messages.call()
+		"feedback": scene.launcher.feedback.call()
 		"leave": go_home()
 		"online": net.enter()
 		"story": roster(STORY)
