@@ -41,7 +41,7 @@ func go():
 	lib.change(13); await process_frame
 	expect(lib.focus_target != null and "Puzzle Box" in words() and s.unseen() == 0, "the page is drawn and the count is gone")
 	press(KEY_PAGEDOWN); await process_frame
-	expect(s.shelf == "beta" and "CR8V Clash" in words(), "R1 goes to the betas")
+	expect(s.shelf == "beta" and "Clash" in words(), "R1 goes to the betas")
 	press(KEY_PAGEUP); await process_frame
 	s.look_at("puzzle"); await process_frame
 	for sheet in ["about", "new", "keys", "facts"]:

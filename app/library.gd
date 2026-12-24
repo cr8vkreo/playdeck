@@ -26,7 +26,7 @@ var LINE: Color:
 const FILMS = {"vigil": preload("play_vigil.ogv"), "wheelies": preload("play_wheelies.ogv"), "redline": preload("play_redline.ogv"), "scraps": preload("play_scraps.ogv"), "recoil": preload("play_recoil.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
 const ART = {"vigil": preload("cover_vigil.jpg"), "wheelies": preload("cover_wheelies.jpg"), "redline": preload("cover_redline.jpg"), "scraps": preload("cover_scraps.jpg"), "recoil": preload("cover_recoil.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
 const TINTS = {"vigil": Color("e0a04a"), "wheelies": Color("6a4dff"), "redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
-const SUBS = {"vigil": "One night, one lamp, three who will not rest", "wheelies": "Eight toys, four tracks, no brakes", "redline": "Slide it, wreck them, lose the law", "scraps": "Four friends and a sewing box", "recoil": "Five weapons, one clock", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
+const SUBS = {"vigil": "One night, one lamp, three who will not rest", "wheelies": "Eight toys, four tracks, no brakes", "redline": "Five cars, three roads, the law behind you", "scraps": "Four friends and a sewing box", "recoil": "One small town, five weapons", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
@@ -995,7 +995,7 @@ func library():
 			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	var fresh = store.unseen()
 	if list.is_empty():
-		list.append({cat = "store", key = "page", title = "CR8V Store", sub = "Pick your first game.", icon = "store", buttons = [["open", "Open the store"]]})
+		list.append({cat = "store", key = "page", title = "Store", sub = "Pick your first game.", icon = "store", buttons = [["open", "Open the store"]]})
 	home.badges = {store = fresh, updates = wifi.pending.merged(releases.offers).size() + int(releases.latest != "" or releases.restart_ready), party = party.size() + int(not party.pending.is_empty()), clips = clip_new, friends = friends.incoming.size() + friends.unread.values().reduce(func (a, b): return a + b, 0)}
 	var first_time = home.tiles.is_empty()
 	home.set_tiles(list)
@@ -1100,7 +1100,7 @@ func columns() -> Array:
 			games.append({title = tile.title, sub = tile.sub, act = home_activate.bind(tile.cat, tile.key)})
 			continue
 		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
-	games.append({title = "CR8V Store", sub = "%d new" % store.unseen() if store.unseen() else "Every game, and the betas", act = change.bind(13)})
+	games.append({title = "Store", sub = "%d new" % store.unseen() if store.unseen() else "Every game, and the betas", act = change.bind(13)})
 	var settings = []
 	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", feedback = "A problem, an idea, what you think", account = account.line(), safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
@@ -1198,6 +1198,7 @@ func updates():
 		label(183, y + 5, 400, 38, d.title, 20, TEXT, true)
 		if id in recent: badge(330, y + 14, "UPDATED", MINT)
 		var version = "Installed   v" + cur.version + "   ·   Build " + str(cur.build) if cur else "New game"
+		if d.has("beta"): version = version.replace("Installed", "Beta")
 		label(184, y + 40, 408, 29, version, 15, MUTED)
 		if online or lan:
 			label(591, y + 12, 339, 54, ("GitHub" if online else "Wi-Fi") + "   /   v" + d.version + "   ·   " + String.humanize_size(d.size), 17, MINT)
@@ -1753,7 +1754,7 @@ func keepsakes_grid():
 			label(x + 2, y + 97, wide - 4, 46, Persona.ROWS[row][2][v], 14, TEXT if ours else Color(TEXT, 0.7), true, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			if v:
 				if not ours: cup_at(x + 51, y + 150, 8, "gold", false)
-				label(x + 2, y + 158, wide - 4, 20, game_title(keep[0]).trim_prefix("CR8V "), 12, MINT if ours else MUTED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				label(x + 2, y + 158, wide - 4, 20, game_title(keep[0]), 12, MINT if ours else MUTED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			var tell = func ():
 				words[0].text = Persona.ROWS[row][2][v] if v else "Nothing"
 				words[1].text = "" if v == 0 else ("Yours from " if ours else keep[2] + " in ") + game_title(keep[0])
@@ -3199,7 +3200,7 @@ func clips_page():
 	var why = "Game sound is always in, your microphone never is. Ask your friends before you put their voices in a clip."
 	if clips.trouble != "": why = clips.trouble
 	label(850, 594, 358, 150, why + "\n\nClips stay on this device. Nothing is uploaded.", 15, MUTED, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	if not focus_target and clips.can(): focus_target = button(74, 704, 200, 42, "Home", change.bind(0))
+	if not focus_target and clips.can(): focus_target = button(74, 704, 200, 42, "Done", change.bind(0))
 
 func watch(path):
 	get_viewport().gui_release_focus()

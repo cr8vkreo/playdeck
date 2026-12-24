@@ -45,7 +45,12 @@ func metadata(line:String)->Dictionary:
 	d.build=int(d.build)
 	d.size=int(d.size)
 	d.header=line
+	d.title=plain(str(d.get("title","")))
 	return d
+
+# A game is called what it is called: no maker's name in front, and early
+# versions have a badge instead of a word behind the name.
+static func plain(title:String)->String: return title.trim_prefix("CR8V ").trim_suffix(" · BETA")
 
 func sha(bytes:PackedByteArray):
 	var h=HashingContext.new()

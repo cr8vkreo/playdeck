@@ -7,10 +7,10 @@ const SIZE := Vector2(360, 500)
 const TOLD := {
 	"vigil": ["BETA", ["Sword and shield, greatsword or spear", "Raise the shield late and throw the blow back", "Roll through a swing, mind your breath", "Three great foes, each with a second half", "Gentle, steady or cruel"]],
 	"wheelies": ["BETA", ["One to four on the same screen", "Hold a drift: blue, orange, then pink", "Ten things to throw, drop and drink", "Win a cup of four races", "Race your own ghost for a medal"]],
-	"clash": ["BETA", ["Eight original fighters, each with their own tricks", "Two stages: a flat one, and one with three ledges", "Dash, wavedash, tech and edge play, no L-cancel to learn", "Up to four, by hand or against the computer", "Training with frames, boxes and what every hit did"]],
-	"redline": ["BETA", ["Three roads, five cars, seven rivals", "Slide through the bends to fill your nitro", "Police that keep up, box you in and block the road", "Bring cranes, tankers and rocks down on them", "A coloured line shows where to brake"]],
+	"clash": ["BETA", ["Eight heroes, gangsters and warriors, each with their own tricks", "Two stages: a flat one, and one with three ledges", "Dash, wavedash, tech and edge play, no L-cancel to learn", "Up to four, by hand or against the computer", "Training with frames, boxes and what every hit did"]],
+	"redline": ["BETA", ["Three roads, five cars, seven rivals", "Tyres, weight and gears that behave", "Metal that dents, walls that hold", "Police that keep up, box you in and block the road", "A coloured line shows where to brake"]],
 	"scraps": ["BETA", ["One to four on the same screen", "Carry your friends, throw your friends", "Build levels and send them as a code", "A board game with six small games", "Four characters, ten colours, twelve hats"]],
-	"recoil": ["BETA", ["Five weapons, each with its own kick", "Reloads you can watch hand by hand", "Run, slide and climb over walls", "A course of rooms against the clock", "Hold your breath in the scope"]],
+	"recoil": ["BETA", ["A small town to fight over, with bots", "Teams or everybody for themselves", "Five weapons, each with its own kick", "Run, slide and climb over walls", "A range and a course to practise on"]],
 	"hoops": ["BETA", ["17 dribble moves on the right stick", "Let go at the top: a green never misses", "One on one, two on two, three on three", "Fill your bar and turn the lights out", "Camera behind the ball, set your way"]],
 	"ringside": ["AFTER DARK", ["Twenty-two fighters, each with an edge of their own", "Boxing and bare knuckle, nine arenas", "The right stick is your hands: flick, hook, uppercut", "Quick play, lobbies and friends online", "Make your own fighter"]]}
 var tile := {}
@@ -61,7 +61,12 @@ func _draw():
 	var px := 25
 	while px > 14 and display.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 200: px -= 1
 	draw_string(display, Vector2(18, 37), name, HORIZONTAL_ALIGNMENT_LEFT, 210, px, Color.WHITE)
-	draw_string(display, Vector2(170, 36), told[0], HORIZONTAL_ALIGNMENT_RIGHT, 160, 16, ink.lerp(Color.WHITE, 0.25))
+	var w := display.get_string_size(told[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18.0
+	var badge := StyleBoxFlat.new()
+	badge.bg_color = ink
+	badge.set_corner_radius_all(9)
+	if told[0] != "": draw_style_box(badge, Rect2(330 - w, 20, w, 20))
+	draw_string(display, Vector2(330 - w, 35), told[0], HORIZONTAL_ALIGNMENT_CENTER, w, 13, Color("0b0d13") if ink.get_luminance() > 0.45 else Color.WHITE)
 	var y := 292.0
 	for line in told[1]:
 		draw_rect(Rect2(20, y - 9, 8, 8), ink)

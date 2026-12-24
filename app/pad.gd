@@ -35,7 +35,7 @@ func _ready():
 
 # Whether the exit button is on screen.
 func chip() -> bool:
-	return online or not ring or not "launcher" in game
+	return online or not "launcher" in game
 
 func send_key(k:int,down:bool):
 	var e=InputEventKey.new()
@@ -59,6 +59,7 @@ func release_all():
 	queue_redraw()
 
 func _process(dt):
+	if online: queue_redraw()
 	if online!=(duel!=null and duel.in_fight()):
 		online=not online
 		queue_redraw()
@@ -117,13 +118,28 @@ func _input(e):
 		get_viewport().set_input_as_handled()
 	if e is InputEventMouse and e.device==InputEvent.DEVICE_ID_EMULATION: get_viewport().set_input_as_handled()
 
-func button(r:Rect2,word:String):
-	draw_rect(r,Color("16243dd8"))
-	draw_string(ThemeDB.fallback_font,r.position+Vector2(0,21),word,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,15,MINT)
+# A pane of dark glass with a small sign and a word.
+func button(r:Rect2,word:String,sign:String):
+	var on:=r.has_point(get_local_mouse_position())
+	var pane:=StyleBoxFlat.new()
+	pane.bg_color=Color(1,1,1,0.94) if on else Color(0.03,0.05,0.10,0.62)
+	pane.set_corner_radius_all(int(r.size.y/2.0))
+	pane.set_border_width_all(1)
+	pane.border_color=Color(1,1,1,0.28)
+	pane.anti_aliasing_size=0.8
+	draw_style_box(pane,r)
+	var ink:=Color("0b1424") if on else Color(1,1,1,0.92)
+	var c:=r.position+Vector2(20,r.size.y/2.0)
+	if sign=="back":
+		draw_polyline(PackedVector2Array([c+Vector2(3,-5),c+Vector2(-3,0),c+Vector2(3,5)]),ink,2.2,true)
+	else:
+		draw_arc(c+Vector2(0,-1),6,0,TAU,20,ink,1.8,true)
+		draw_line(c+Vector2(-3,4),c+Vector2(-6,8),ink,1.8,true)
+	draw_string(ThemeDB.fallback_font,r.position+Vector2(32,r.size.y/2.0+5),word,HORIZONTAL_ALIGNMENT_LEFT,r.size.x-36,14,ink)
 
 func _draw():
-	if chip(): button(HOME,"LEAVE" if online else "HOME")
-	if online: button(TALK,"PARTY")
+	if chip(): button(HOME,"Leave" if online else "Station","back")
+	if online: button(TALK,"Party","talk")
 	if not show_keys: return
 	draw_circle(Vector2(165,540),95,Color("06121d90"))
 	draw_circle(Vector2(165,540),95,Color("ffffff80"),false,2,true)

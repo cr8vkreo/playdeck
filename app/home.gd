@@ -510,9 +510,13 @@ func draw_case(tile: Dictionary, c: Vector2, s: float, turn: float, col: Color, 
 	if not view or col.a <= 0.01: return
 	# Only the big one turns, never the small pictures in a list.
 	var behind := false
+	var away := 0.0
 	if flip > 0.0 and s > 0.5 and str(tile.get("key", "")) == back_of:
 		turn += half_turn()
 		behind = cos(turn) < 0.0
+		# It backs away while it turns, so its near corner stays clear of the name below.
+		away = sin(PI*flip)
+		s *= 1.0 - 0.10*away
 		if behind: view = back
 	const CUTS := 14
 	var half := CARD*s/2.0
@@ -527,7 +531,7 @@ func draw_case(tile: Dictionary, c: Vector2, s: float, turn: float, col: Color, 
 	for k in CUTS + 1:
 		var u := float(k)/CUTS
 		var a := (u - 0.5)*2.0
-		var p := 1.0/(1.0 + a*half.x*sin(turn)/620.0)
+		var p := 1.0/(1.0 + a*half.x*sin(turn)/(620.0 + 1100.0*away))
 		var x := c.x + a*half.x*cos(turn)*p
 		var lit := 1.0 - 0.28*absf(sin(turn))*(1.0 - u if sin(turn) < 0.0 else u)
 		var v := 1.0 - u if behind else u

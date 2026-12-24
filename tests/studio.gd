@@ -32,7 +32,7 @@ func go():
 	s.put("user://saves/ringside/mark.txt", "hello".to_utf8_buffer())
 	expect(lib.vault.install(FileAccess.get_file_as_bytes(tmp + "/beta.deck")), "beta installs")
 	expect(lib.vault.installed.has(BETA) and lib.vault.installed.has("ringside") and lib.vault.installed.ringside.version == lib.vault.installed[BETA].version, "beside the stable game")
-	expect(lib.shown_games().size() == 3 and lib.party_games().has(BETA) and lib.base_of(BETA) == "ringside", "on the home screen, and playable with friends")
+	expect(lib.shown_games().size() == 2 and lib.party_games().has(BETA) and lib.base_of(BETA) == "ringside", "on the home screen, and playable with friends")
 	expect(not JSON.stringify(lib.vault.shared()).contains("__mike"), "not handed out over Wi-Fi")
 	lib.change(9); await process_frame; lib.change(1); await process_frame; lib.change(0); await process_frame
 	lib.select(BETA); lib.launch()

@@ -14,11 +14,11 @@ const SIX := 6
 const PITCH := {
 	"vigil": "Light the lamp again. A drowned bell town, three weapons, breath that runs out and three great foes who punish every careless swing.",
 	"wheelies": "Kart racing through a toy box: eight little drivers and four worlds of felt, cardboard and string lights. Drift for a boost, throw yarn, bring friends.",
-	"redline": "Arcade racing with the gloves off. Slide through every bend, roll off the ramps, push your rivals into the wall and bring the road down on them, until the police decide they have seen enough.",
+	"redline": "Three roads, five cars and seven rivals. Brake in time, hold the weight through the bend and race them clean, or run with the police close behind.",
 	"scraps": "One to four friends in a world of felt and cardboard. Ten levels, a level maker with stickers and codes to give your levels away, and a board game with six small games in between.",
-	"recoil": "Step up to the line. Five weapons with real weight and full reloads, targets out to a hundred metres, and a course of rooms and corners that wants your best time.",
+	"recoil": "A small desert town, two teams and five weapons with real weight. Fight the bots street by street, then sharpen up on the range and the course.",
 	"ringside": "Boxing with your hands on the stick. Draw the punch, read the other corner, and settle it after dark: gloves or bare knuckle, alone or online.",
-	"clash": "Knock them off the stage. Eight original fighters, two stages, and all the movement a platform fighter should have.",
+	"clash": "Knock them off the stage. Eight heroes, gangsters and warriors, two stages, and all the movement a platform fighter should have.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
 	"vigil": [preload("shop/vigil_1.jpg"), preload("shop/vigil_2.jpg"), preload("shop/vigil_3.jpg")],
@@ -294,7 +294,7 @@ func page():
 	see_all()
 	if open != "" and entry(open).is_empty(): open = ""
 	if open != "": return game_page(entry(open))
-	lib.heading(45, 90, 330, 58, "CR8V STORE", 40)
+	lib.heading(45, 90, 330, 58, "STORE", 40)
 	var x := 372
 	for s in SHELVES:
 		var n: int = entries(s[0]).size()
@@ -303,7 +303,15 @@ func page():
 		lib.button(x, 98, w, 44, word, show_shelf.bind(s[0]), shelf == s[0])
 		x += w + 10
 	if entries(shelf).size() > SIX or words != "":
-		find = lib.edit(955, 97, 280, "Search", words, 30)
+		find = lib.edit(975, 98, 260, "Search", words, 30)
+		find.add_theme_font_size_override("font_size", 18)
+		for kind in ["normal", "focus"]:
+			var b: StyleBoxFlat = find.get_theme_stylebox(kind).duplicate()
+			b.set_corner_radius_all(22)
+			b.content_margin_top = 4
+			b.content_margin_bottom = 4
+			find.add_theme_stylebox_override(kind, b)
+		find.size = Vector2(260, 44)
 		find.text_submitted.connect(func (t):
 			words = t.strip_edges()
 			turn = 0
