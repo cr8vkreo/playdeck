@@ -12,6 +12,7 @@ const SHELVES := [["games", "Games"], ["beta", "Beta"], ["mine", "My library"]]
 const PAGES := [["about", "About"], ["new", "What’s new"], ["keys", "Controls"], ["facts", "Details"]]
 const SIX := 6
 const PITCH := {
+	"wheelies": "Kart racing through a toy box: eight little drivers and four worlds of felt, cardboard and string lights. Drift for a boost, throw yarn, bring friends.",
 	"redline": "Arcade racing with the gloves off. Slide through every bend, roll off the ramps, push your rivals into the wall and bring the road down on them, until the police decide they have seen enough.",
 	"scraps": "One to four friends in a world of felt and cardboard. Ten levels, a level maker with stickers and codes to give your levels away, and a board game with six small games in between.",
 	"recoil": "Step up to the line. Five weapons with real weight and full reloads, targets out to a hundred metres, and a course of rooms and corners that wants your best time.",
@@ -20,6 +21,7 @@ const PITCH := {
 	"clash": "Knock them off the stage. Eight original fighters, two stages, and all the movement a platform fighter should have.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
+	"wheelies": [preload("shop/wheelies_1.jpg"), preload("shop/wheelies_2.jpg"), preload("shop/wheelies_3.jpg")],
 	"redline": [preload("shop/redline_1.jpg"), preload("shop/redline_2.jpg"), preload("shop/redline_3.jpg")],
 	"scraps": [preload("shop/scraps_1.jpg"), preload("shop/scraps_2.jpg"), preload("shop/scraps_3.jpg")],
 	"recoil": [preload("shop/recoil_1.jpg"), preload("shop/recoil_2.jpg"), preload("shop/recoil_3.jpg")],
@@ -29,6 +31,7 @@ const SHOTS := {
 	"hoops": [preload("shop/hoops_1.jpg"), preload("shop/hoops_2.jpg"), preload("shop/hoops_3.jpg")]}
 # What came before the version the feed tells about. Later ones are kept as they pass.
 const PAST := {
+	"wheelies": [["0.1.0", "First playable: four tracks, eight drivers, ten items, cup, race and time trial."]],
 	"redline": [["0.1.0", "First playable: three roads, race, pursuit and time trial."]],
 	"scraps": [["0.1.0", "First playable: ten levels, the level maker and the party board."]],
 	"recoil": [["0.1.0", "First playable: the range, the course and five weapons."]],

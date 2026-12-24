@@ -95,8 +95,8 @@ func _draw():
 	var c := r.position + Vector2(43, 43)
 	draw_circle(c, 35, Color(ink, 0.16 + 0.10 * sin(t * 5.0)), true, -1.0, true)
 	Trophies.cup(self, c, 24.0 + 3.0 * exp(-t * 3.0) * sin(t * 14.0), w.tier)
-	if open > 0.4:
-		var a := (open - 0.4) / 0.6
+	if open > 0.85:
+		var a := (open - 0.85) / 0.15
 		var x := r.position.x + 92
 		var room := full - 118.0
 		draw_string(bold, Vector2(x, r.position.y + 24), "TROPHY WON", HORIZONTAL_ALIGNMENT_LEFT, room, 12, Color(ink, a))

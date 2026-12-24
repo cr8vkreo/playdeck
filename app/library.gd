@@ -23,10 +23,10 @@ var MUTED: Color:
 	get: return Look.muted
 var LINE: Color:
 	get: return Look.line
-const FILMS = {"redline": preload("play_redline.ogv"), "scraps": preload("play_scraps.ogv"), "recoil": preload("play_recoil.ogv"), "ringside_i": preload("play_one.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
-const ART = {"redline": preload("cover_redline.jpg"), "scraps": preload("cover_scraps.jpg"), "recoil": preload("cover_recoil.jpg"), "ringside_i": preload("cover_one.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
-const TINTS = {"redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "ringside_i": Color("ff9d2e"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
-const SUBS = {"redline": "Slide it, wreck them, lose the law", "scraps": "Four friends and a sewing box", "recoil": "Five weapons, one clock", "ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
+const FILMS = {"wheelies": preload("play_wheelies.ogv"), "redline": preload("play_redline.ogv"), "scraps": preload("play_scraps.ogv"), "recoil": preload("play_recoil.ogv"), "ringside_i": preload("play_one.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
+const ART = {"wheelies": preload("cover_wheelies.jpg"), "redline": preload("cover_redline.jpg"), "scraps": preload("cover_scraps.jpg"), "recoil": preload("cover_recoil.jpg"), "ringside_i": preload("cover_one.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
+const TINTS = {"wheelies": Color("6a4dff"), "redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "ringside_i": Color("ff9d2e"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
+const SUBS = {"wheelies": "Eight toys, four tracks, no brakes", "redline": "Slide it, wreck them, lose the law", "scraps": "Four friends and a sewing box", "recoil": "Five weapons, one clock", "ringside_i": "City Gloves", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
@@ -1728,18 +1728,20 @@ func keepsakes_grid():
 		for v in Persona.many(row):
 			var keep = Persona.keep(row, v)
 			var ours = keep.is_empty() or trophies.has(keep[0], keep[1])
-			var x = 62 + v * 109
+			var step = 763.0 / Persona.many(row)
+			var wide = int(step) - 6
+			var x = int(62 + v * step)
 			var y = top + 25
-			var b = pick_button(x, y, 103, 184, persona_look[row] == v, wear.bind(row, v, Vector2(x, y)), func (on):
+			var b = pick_button(x, y, wide, 184, persona_look[row] == v, wear.bind(row, v, Vector2(x, y)), func (on):
 				on.draw_style_box(box(Color(1, 1, 1, 0.10 if ours else 0.04), 12), Rect2(Vector2.ZERO, on.size))
-				if v: on.draw_texture_rect_region(KEEPS, Rect2(5, 8, 93, 93), Rect2((v - 1) * 144, part * 144, 144, 144), Color.WHITE if ours else Color(0, 0, 0, 0.45))
+				if v: on.draw_texture_rect_region(KEEPS, Rect2(5, 8, wide - 10, wide - 10), Rect2((v - 1) * 144, part * 144, 144, 144), Color.WHITE if ours else Color(0, 0, 0, 0.45))
 				else:
-					on.draw_arc(Vector2(51, 54), 20, 0, TAU, 40, MUTED, 2.5, true)
-					on.draw_line(Vector2(37, 68), Vector2(65, 40), MUTED, 2.5, true))
-			label(x + 2, y + 97, 99, 46, Persona.ROWS[row][2][v], 14, TEXT if ours else Color(TEXT, 0.7), true, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+					on.draw_arc(Vector2(wide / 2.0, 54), 20, 0, TAU, 40, MUTED, 2.5, true)
+					on.draw_line(Vector2(wide / 2.0 - 14, 68), Vector2(wide / 2.0 + 14, 40), MUTED, 2.5, true))
+			label(x + 2, y + 97, wide - 4, 46, Persona.ROWS[row][2][v], 14, TEXT if ours else Color(TEXT, 0.7), true, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			if v:
 				if not ours: cup_at(x + 51, y + 150, 8, "gold", false)
-				label(x + 2, y + 158, 99, 20, game_title(keep[0]).trim_prefix("CR8V "), 12, MINT if ours else MUTED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				label(x + 2, y + 158, wide - 4, 20, game_title(keep[0]).trim_prefix("CR8V "), 12, MINT if ours else MUTED, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			var tell = func ():
 				words[0].text = Persona.ROWS[row][2][v] if v else "Nothing"
 				words[1].text = "" if v == 0 else ("Yours from " if ours else keep[2] + " in ") + game_title(keep[0])

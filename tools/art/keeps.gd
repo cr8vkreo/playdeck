@@ -1,5 +1,5 @@
 extends SceneTree
-# Takes the small pictures of the avatar's keepsakes: app/keeps.png, six to a
+# Takes the small pictures of the avatar's keepsakes: app/keeps.png, seven to a
 # row. Needs a screen: godot --path app --script ../tools/art/keeps.gd
 func _initialize(): go.call_deferred()
 
@@ -15,9 +15,9 @@ func go():
 	var cam := Camera3D.new()
 	B.stage(root, cam)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	var sheet := Image.create(SIZE * 6, SIZE * 2, false, Image.FORMAT_RGBA8)
+	var sheet := Image.create(SIZE * 7, SIZE * 2, false, Image.FORMAT_RGBA8)
 	for row in 2:
-		for i in 6:
+		for i in 7:
 			var doll = P.new()
 			root.add_child(doll)
 			doll.look = P.FIRST.duplicate()

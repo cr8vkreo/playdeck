@@ -1,6 +1,6 @@
 extends RefCounted
 # Keepsakes for the avatar: a piece from each game, opened by one of its
-# trophies. Six to wear, six that stand beside you. Built like the rest of the
+# trophies. Seven to wear, seven that stand beside you. Built like the rest of the
 # figure (persona.gd), so they need no files either.
 const PAPER := Color("f4f3ee")
 const GOLD := Color("ffc93f")
@@ -13,6 +13,7 @@ static func worn(p, which: int, k: float, belly: float, puff: float):
 		4: vest(p, k, belly, puff)
 		5: scarf(p, k, puff)
 		6: wreath(p, k, puff)
+		7: buttons(p, k, puff)
 
 static func beside(p, which: int):
 	var at := Vector3(0.56, 0, 0.10)
@@ -23,6 +24,7 @@ static func beside(p, which: int):
 		4: target(p, at + Vector3(0, 0, -0.04))
 		5: pom(p, at + Vector3(0, 0, 0.04))
 		6: racer(p, at + Vector3(-0.06, 0, 0.10))
+		7: yarn(p, at + Vector3(0, 0, 0.04))
 
 static func block(p, at: Vector3, size: Vector3, ink: Color, kind := "gloss", turn := Basis.IDENTITY):
 	var m := BoxMesh.new()
@@ -289,3 +291,40 @@ static func racer(p, c: Vector3):
 	p.ball(at.call(0, 0.142, -0.050), Vector3(0.066, 0.046, 0.085), red, "gloss", turn)
 	block(p, at.call(0, 0.188, -0.225), Vector3(0.235, 0.012, 0.062), black, "gloss", turn)
 	for s in [-1.0, 1.0]: p.tube([at.call(0.022 * s, 0.128, 0.170), at.call(0.022 * s, 0.132, 0.110)], 0.012, PAPER, "gloss", 0.35, false)
+
+# Nine big buttons on a string.
+static func buttons(p, k: float, puff: float):
+	var inks := [Color("ff5d6c"), Color("ffc53d"), Color("38b6ff"), Color("5fd068"), Color("9a6bff")]
+	var at := func (w: float) -> Vector3: return Vector3(sin(w) * (0.200 * k + puff + 0.012), 0.925 + 0.135 * (1.0 - cos(w * 0.5)), cos(w) * (0.215 * k + puff + 0.010) * (1.0 if cos(w) > 0.0 else 0.9) + 0.028)
+	var ring := []
+	for i in 33: ring.append(at.call(i * TAU / 32.0 - PI))
+	p.tube(ring, 0.0075, PAPER, "cloth")
+	for i in 9:
+		var w := (i - 4) * 0.34
+		var o: Vector3 = at.call(w)
+		var out := Vector3(sin(w), 0.18, cos(w)).normalized()
+		var side := Vector3.UP.cross(out).normalized()
+		var turn := Basis(side, out, side.cross(out))
+		var r: float = [0.047, 0.040, 0.036, 0.033, 0.030][absi(i - 4)]
+		var ink: Color = inks[(i * 2) % 5]
+		disc(p, o + out * 0.012, r, 0.013, ink, "gloss", turn)
+		disc(p, o + out * 0.019, r * 0.72, 0.008, ink.darkened(0.22), "gloss", turn)
+		for q in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			disc(p, o + out * 0.0225 + turn * Vector3(q.x * r * 0.25, 0, q.y * r * 0.25), r * 0.13, 0.004, Color("2a1a30"), "cloth", turn)
+
+# As big as in the race, with its end trailing off.
+static func yarn(p, c: Vector3):
+	var pink := Color("ff5fa8")
+	var o := c + Vector3(0, 0.205, 0)
+	p.ball(o, Vector3.ONE * 0.188, pink.darkened(0.25), "cloth")
+	for part in 5:
+		var turn := Basis.from_euler([Vector3(0.3, 0, 0.5), Vector3(1.3, 0.6, 0), Vector3(-0.5, 0, 1.6), Vector3(0.9, 0, -0.9), Vector3(2.2, 0.4, 0.8)][part])
+		for i in 5:
+			var h := (i - 2) * 0.030
+			var r := sqrt(0.193 * 0.193 - h * h)
+			var line := []
+			for j in 21: line.append(o + turn * Vector3(cos(j * TAU / 20.0) * r, h, sin(j * TAU / 20.0) * r))
+			p.tube(line, 0.0135, pink.lightened(0.07 * float((i + part) % 3)), "cloth")
+	var end := []
+	for i in 12: end.append(c + Vector3(0.10 + i * 0.020, 0.014, 0.12 + 0.045 * sin(i * 0.9)))
+	p.tube(end, 0.0125, pink, "cloth", 1.0, false)

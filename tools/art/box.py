@@ -216,6 +216,24 @@ def scraps():
     im = title(im, 'SCRAPS', 'lilita-one', 430, W / 2, 1320, body=[(0, 'ffffff'), (.35, 'ffe45a'), (.7, 'ff9a2a'), (1, 'f0482a')], rimc='ffffff', edge=(('3a1050', 30), ('e8306a', 15)), side='8a1a2a', arc=60, bevel=20, shine=.5)
     print_(maker(im), 'scraps', con=1.10, vig=.25)
 
+def wheelies():
+    vx, vy = 760, 560; im = ramp([(0, '12062e'), (.18, '34107a'), (.31, 'b02a9a'), (.40, 'ff8a5a'), (.46, 'ffd98a'), (1, 'ffd98a')], yy / 1330)
+    g = np.random.default_rng(9)
+    for i in range(46):                                                         # lamps of paper on their strings, out of focus
+        x, y, r = g.uniform(0, W), g.uniform(20, 520), g.uniform(8, 44); q = np.hypot(xx - x, yy - y); im += (ss(r, r - 6, q) * (.45 + .55 * ss(r * .5, r, q)) * g.uniform(.12, .5))[..., None] * hx(['ffd060', 'ff6ac0', '6ae0ff', 'b08aff'][i % 4])
+    im += (rays(vx, vy, 30, 7) * .16)[..., None] * hx('ffe0a0')
+    z = 1 / np.clip((yy - vy) / 200, .004, 99); u = (xx - vx) / 1000 * z; u2 = u + .10 * z * z * .1; low = ss(vy, vy + 4, yy)
+    felt = .82 + .36 * cloud(9, 2, 5); grass = mix(np.broadcast_to(hx('2a8a5a'), im.shape), np.broadcast_to(hx('56c04a'), im.shape), (np.mod(z * 3.2, 1) < .5).astype(np.float32)) * felt[..., None]
+    road = np.broadcast_to(hx('4a3aa8'), im.shape) * (.75 + .5 * cloud(7, 2, 8))[..., None]; seam = ((np.abs(u2) < .012) & (np.mod(z * 5, 1) < .6)).astype(np.float32); road = mix(road, np.broadcast_to(hx('fff2c8'), im.shape), seam)
+    kerb = mix(np.broadcast_to(hx('ff4a6a'), im.shape), np.broadcast_to(hx('fff6e8'), im.shape), (np.mod(z * 6, 1) < .5).astype(np.float32)); k = np.abs(u2)
+    ground = mix(mix(grass, kerb, ss(.70, .69, k)), road, ss(.60, .59, k)); ground = zoom(ground.astype(np.float32), vx, vy, .10, 14); im = mix(im, ground, low); im += (halo(vx, vy, 240, 1.4) * .42)[..., None] * hx('ffd890')
+    for nm, h, x, y, t, f in (('wl_1', 350, 1110, 640, 3, False), ('wl_2', 390, 260, 660, -4, False), ('wl_3', 620, 985, 915, 5, False), ('wl_0', 640, 455, 985, -5, False)):
+        c = load(nm, h=h, turn=t, flip=f); a = place(c, x, y)[1]; d = np.clip(blur(nd.shift(a, (h * .10, 0), order=1), h * .06), 0, 1) * ss(y, y + h * .4, yy); im = im * (1 - .7 * d)[..., None]
+        im = stand(im, c, x, y, 'ffd890', 'ff5ac8', (1, -1), 10, .42, .7, curve=.82, rich=1.3)
+    im = sparks(im, 150, 'ffc850', 6, (20, 130), area=(0, 760, W, 1300), cx=vx, cy=vy); im = floor_dark(im, 1170, 1420, '1a0a3a', .85)
+    im = title(im, 'WHEELIES', 'lilita-one', 400, W / 2, 1330, body=[(0, 'f0ffff'), (.3, '7af0ff'), (.48, '1a9ae8'), (.52, '0a2a8a'), (.75, '2a7af0'), (1, 'a0f4ff')], rimc='ffffff', edge=(('1a0a4a', 30), ('ffc02a', 15)), side='0c1a6a', arc=60, bevel=20, shine=.5)
+    print_(maker(im), 'wheelies', con=1.10, vig=.3)
+
 def ropes(im, y, cols, tilt=0.0):
     for i, c in enumerate(cols):
         e = y + i * 150 + tilt * (xx - W / 2) * (1 - i * .6); d = np.abs(yy - e) / 17; m = np.clip((1 - d) * 9, 0, 1); im = im * (1 - .4 * np.exp(-np.clip(np.abs(yy - e - 22) / 30, 0, 9)))[..., None]; im = mix(im, hx(c) * (np.sqrt(np.clip(1 - d * d, 0, 1)) * .95 + .12)[..., None] + (np.exp(-((yy - e + 7) / 4) ** 2) * .5)[..., None], m)
@@ -246,5 +264,5 @@ def ring_two():
     im = title(im, 'RINGSIDE', 'b900i', 420, W / 2, 1360, rimc='bff0ff', edge=(('070214', 26), ('2a5ae0', 13)), side='0c1640', turn=.06, bevel=12, glow=('3a7aff', .5))
     im = words(im, 'AFTER DARK', 'disp', 92, 470, 1620, 'ffd0f0', 14, '070214'); print_(maker(im), 'two', con=1.15)
 
-ALL = dict(one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, redline=redline)
+ALL = dict(one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, wheelies=wheelies, redline=redline)
 for k in (sys.argv[4:] or ALL): ALL[k]()
