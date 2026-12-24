@@ -40,3 +40,24 @@ f = fbm(80, 40); g = noise(0.7, 86); chip = np.clip((noise(3.2, 88) * 0.6 + f * 
 u, v = (x * 64) % 1, (y * 64) % 1; w = np.where(((x * 64).astype(int) + (y * 64).astype(int)) % 2, np.sin(u * np.pi), np.sin(v * np.pi)); f = fbm(90, 30); c = tone(w * 0.6 + f * 0.4, (0.42, 0.35, 0.24), (0.74, 0.655, 0.48)); save("bag", c, w * 0.8 + f, 0.9)
 # the noise the shaders read
 r = np.random.default_rng(3).random((64, 64)); i = np.arange(256) / 4; a = nd.map_coordinates(r, np.meshgrid(i, i, indexing="ij"), order=1, mode="grid-wrap"); f = i % 1; f = f * f * (3 - 2 * f); j = i.astype(int) + f; a = nd.map_coordinates(r, np.meshgrid(j, j, indexing="ij"), order=1, mode="grid-wrap"); Image.fromarray((a * 255).astype(np.uint8)).save(O + "grain.jpg", quality=97)
+# ---- the town
+def cells(rows, cols, shift, gap, seed):     # brickwork, shingles, boards: which one, and how near its edge
+    r = np.random.default_rng(seed); j = np.floor(y * rows).astype(int); xs = (x * cols + shift * (j % 2)) % cols; i = np.floor(xs).astype(int); tint = r.random((rows, cols))[j % rows, i % cols]; u = xs % 1; v = (y * rows) % 1; d = np.minimum(np.minimum(u, 1 - u) / cols, np.minimum(v, 1 - v) / rows); return tint, u, v, np.clip(d / gap, 0, 1)
+# lap siding: twelve boards, paint worn off along the lower edge
+v = (y * 12) % 1; j = np.floor(y * 12).astype(int); t = np.random.default_rng(41).random(12)[j]; f = fbm(141, 40); g = nd.gaussian_filter(np.random.default_rng(42).normal(size=(N, N)), (0.8, 14), mode="wrap"); g = n01(g); peel = np.clip((noise((2.2, 7), 143) * 0.55 + f * 0.35 + 0.22 * (v > 0.80) - 0.80) * 16, 0, 1); joint = np.zeros((N, N))
+for k in range(12): cx = np.random.default_rng(k + 60).random(); joint = np.maximum(joint, (j == k) * (np.minimum(np.abs(x - cx), 1 - np.abs(x - cx)) < 0.0022))
+under = np.clip((v - 0.93) / 0.05, 0, 1); c = np.ones((N, N, 3)) * (0.80 + 0.06 * t + 0.08 * f + 0.05 * g)[..., None]; c = c * (1 - peel)[..., None] + peel[..., None] * tone(g, (0.34, 0.29, 0.23), (0.56, 0.49, 0.40)); c *= (1 - 0.62 * under - 0.5 * joint)[..., None]; save("siding", c, v * 3.2 - under * 7 - peel * 0.8 - joint * 2 + g * 0.3, 1.2)
+# asphalt with patches and cracks
+f = fbm(151, 60); g = noise(0.75, 152); st = np.clip((noise(1.1, 153) - 0.62) * 5, 0, 1); a = fbm(154, 70); cr = np.clip(1 - np.abs(a - 0.5) * 130, 0, 1) * np.clip((fbm(155, 40) - 0.45) * 6, 0, 1); c = tone(f * 0.55 + g * 0.35, (0.175, 0.175, 0.18), (0.32, 0.315, 0.305)); c += st[..., None] * 0.13; c *= (1 - 0.65 * cr)[..., None]; save("asphalt", c, g * 0.7 + st * 0.6 - cr * 2.4 + f, 1.1)
+# shingles
+t, u, v, e = cells(8, 8, 0.5, 0.0035, 161); g = noise(0.8, 162); f = fbm(163, 40); c = tone(t * 0.6 + g * 0.35, (0.20, 0.20, 0.21), (0.43, 0.42, 0.41)); c *= (0.70 + 0.30 * e)[..., None] * (0.72 + 0.28 * np.clip((v) * 5, 0, 1))[..., None] * (0.85 + 0.3 * f)[..., None]; save("shingle", c, v * 3.0 + e * 1.4 + g * 0.6, 1.2)
+# a lawn nobody waters
+g = n01(sum(nd.gaussian_filter(np.random.default_rng(170 + k).normal(size=(N, N)), s, mode="wrap") * w for k, (s, w) in enumerate((((3.4, 0.7), 1.0), ((0.7, 3.4), 1.0), ((1.6, 1.6), 1.2), ((0.7, 0.7), 0.35))))); f = fbm(175, 60); dry = np.clip((f - 0.46) * 3.2, 0, 1); c = tone(g, (0.13, 0.17, 0.065), (0.40, 0.46, 0.19)) * (1 - dry)[..., None] + tone(g, (0.29, 0.245, 0.13), (0.62, 0.54, 0.32)) * dry[..., None]; save("lawn", c, g * 5.0, 1.1)
+# floor boards
+t, u, v, e = cells(10, 2, 0.5, 0.0022, 181); g = n01(nd.gaussian_filter(np.random.default_rng(182).normal(size=(N, N)), (0.9, 26), mode="wrap")); f = fbm(183, 50); c = tone(t * 0.5 + g * 0.4, (0.235, 0.135, 0.075), (0.50, 0.32, 0.185)); c *= (0.35 + 0.65 * e)[..., None] * (0.86 + 0.24 * f)[..., None]; save("boards", c, e * 1.6 + g * 0.5, 1.0)
+# plaster, with the damp in it
+f = fbm(191, 70); g = noise(1.0, 192); cr = np.clip(1 - np.abs(fbm(193, 90) - 0.5) * 210, 0, 1) * np.clip((f - 0.55) * 5, 0, 1); c = np.ones((N, N, 3)) * (0.78 + 0.14 * f + 0.03 * g)[..., None]; c *= (1 - 0.4 * cr)[..., None]; save("plaster", c, g * 0.5 + f * 0.8 - cr * 1.8, 0.8)
+# bricks
+t, u, v, e = cells(16, 8, 0.5, 0.0055, 201); e = np.clip(blur(e, 0.8) * 1.5 - 0.25, 0, 1); g = noise(0.9, 202); f = fbm(203, 50); c = tone(t * 0.65 + g * 0.3, (0.31, 0.135, 0.095), (0.56, 0.285, 0.205)); m = tone(g, (0.42, 0.40, 0.37), (0.60, 0.575, 0.54)); c = c * e[..., None] + m * (1 - e)[..., None]; c *= (0.80 + 0.32 * f)[..., None]; save("brick", c, e * 3.0 + g * 0.6 + t * 0.4, 1.2)
+# checkered tiles
+j = (np.floor(y * 6) + np.floor(x * 6)).astype(int) % 2; u, v = (x * 6) % 1, (y * 6) % 1; e = np.clip(np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) / 0.025, 0, 1); f = fbm(211, 40); g = noise(1.2, 212); c = np.where(j[..., None] == 1, np.array((0.80, 0.78, 0.72)), np.array((0.16, 0.20, 0.21))) * (0.86 + 0.18 * f + 0.05 * g)[..., None]; c *= (0.45 + 0.55 * e)[..., None]; save("tiles", c, e * 1.0 + g * 0.1, 0.8)

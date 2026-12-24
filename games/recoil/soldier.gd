@@ -120,7 +120,7 @@ func move(dt: float) -> void:
 	if is_on_floor() and slide <= 0.0 and now > 0.4:
 		var before := floorf(stride); stride += gone / lerpf(lerpf(1.35, 0.95, float(low)), lerpf(1.95, 2.25, dash), run); if floorf(stride) != before: sounds.play("step", -21.0 + 6.0 * run + 3.0 * dash - 5.0 * float(low), 0.92 if yard.floor_kind(position) == "dirt" else 1.08, 0.08); did.emit("step", null)
 	bound = move_toward(bound, clampf(now / WALK, 0, 1) if is_on_floor() and slide <= 0.0 else 0.0, dt * 5.0)
-	if position.y < -4.0: put(yard.SPOTS.line[0], 0.0)
+	if position.y < -4.0: put(yard.home(), 0.0)
 func _go(dt: float) -> void:                # the engine moves by its own clock; ours may be capped or slowed
 	var f := dt / maxf(get_process_delta_time(), 0.0001); velocity *= f; move_and_slide(); velocity /= maxf(f, 0.0001)
 func _ledge() -> bool:                     # something to get over, not too high and with room on top

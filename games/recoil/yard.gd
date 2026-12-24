@@ -116,7 +116,7 @@ func course() -> void:
 	for v: float in [29.0, 31.0, 33.0, 35.0, 37.0]: box("paint", at_(21.4, v, 0.018), Vector3(0.35, 0.03, 1.0), Color(0.95, 0.94, 0.90), {solid = false, low = false, skirt = false})
 	sign_("FINISH", at_(23.92, 33.0, 2.0), -PI / 2, 0.5, Color("17181c"), Color("e8b41c")); box("concrete", at_(12, 19, 0.005), Vector3(24, 0.03, 38), Color(0.92, 0.88, 0.82), {solid = false, low = false, skirt = false})
 	container(at_(27.4, 9.0), PI / 2, Color(0.58, 0.27, 0.18), 12.2); container(at_(27.4, 24.0), PI / 2, Color(0.70, 0.55, 0.24), 12.2); container(at_(27.4, 10.0, 2.6), PI / 2, Color(0.30, 0.45, 0.46), 12.2); container(at_(6.0, 40.6), 0.0, Color(0.30, 0.45, 0.46), 12.2); container(at_(19.0, 40.6), 0.0, Color(0.58, 0.27, 0.18), 12.2); container(at_(18.0, 40.6, 2.6), 0.0, Color(0.70, 0.55, 0.24), 12.2)
-func far_away() -> void:
+func hills() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var noise := FastNoiseLite.new(); noise.seed = 9; noise.frequency = 1.0
 	for lay: Array in [[760.0, 118.0, Color(0.44, 0.43, 0.47), 0.70, 2.2], [560.0, 62.0, Color(0.42, 0.35, 0.29), 0.48, 3.7], [400.0, 20.0, Color(0.38, 0.34, 0.22), 0.26, 6.1]]:
 		var n := 180; var prev := []
@@ -125,6 +125,8 @@ func far_away() -> void:
 			if i > 0: for q: Array in [[prev[0], prev[2], prev[4], 1.0], [now[1], now[3], now[4], 0.0], [now[0], now[2], now[4], 1.0], [prev[0], prev[2], prev[4], 1.0], [prev[1], prev[3], prev[4], 0.0], [now[1], now[3], now[4], 0.0]]: st.set_color(q[1]); st.set_uv(Vector2(q[2], q[3])); st.add_vertex(q[0])
 			prev = now
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); var k := ShaderMaterial.new(); k.shader = preload("shaders/hill.gdshader"); k.set_shader_parameter("grain", Kit.picture("grain")); k.set_shader_parameter("haze", Color(0.80, 0.79, 0.76)); m.material_override = k; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+func far_away() -> void:
+	hills()
 	# a hangar, a water tower and a mast behind the far bank
 	var g := Color(0.50, 0.53, 0.54); box("ribs", Vector3(-34, 5.5, -150), Vector3(34, 11, 22), g, {solid = false, skirt = false, low = false}); box("ribs", Vector3(34, 4.5, -168), Vector3(26, 9, 20), Color(0.56, 0.40, 0.32), {solid = false, skirt = false, low = false}); box("concrete", Vector3(-30, 3.2, -138.8), Vector3(12, 6.4, 0.4), Color(0.30, 0.31, 0.32), {solid = false, skirt = false, low = false})
 	for x: float in [-2.4, 2.4]: for z: float in [-2.4, 2.4]: box("paint", Vector3(8 + x, 9, -156 + z), Vector3(0.35, 18, 0.35), Color(0.55, 0.56, 0.56), {solid = false, skirt = false, low = false})
@@ -143,6 +145,7 @@ func shoot_at() -> void:
 	for i in 6: var t := add_target("plate", Vector3(7.15 + i * 0.5, 1.22, -13.0), 0.0, {r = 0.115}); rack.append(t); range_.append(t)
 	for t: Node3D in rack: t.mates = rack
 	for q: Array in CAST: var t := add_target("friend" if q[3] else "foe", at_(q[0], q[1]), deg_to_rad(q[2]), {again = 0.0, hidden = true}); t.group = q[4]; cast.append(t)
+func home() -> Vector3: return SPOTS.line[0]
 func floor_kind(p: Vector3) -> String: return "stone" if p.x > -13 and p.x < 31 and p.z > -1.7 or (p.x > GATE.x and p.x < GATE.x + 24 and p.z < GATE.z and p.z > GATE.z - 38) else "dirt"
 func step(dt: float) -> void: for t: Node3D in targets: t.step(dt)
 # where a bullet ends: the nearest of the walls and the targets

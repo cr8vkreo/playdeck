@@ -2,7 +2,8 @@ extends Node3D
 # Building things out of a few surfaces: everything of one surface becomes one mesh, everything of one hardness one body.
 const Kit := preload("kit.gd")
 const LAYER := 16
-const SKIN := {concrete = [4.0, 4.0, 0.86, 0.0, 0.8, "stone"], ply = [4.88, 2.44, 0.80, 0.0, 0.7, "wood"], ribs = [1.6, 2.6, 0.50, 0.35, 1.0, "steel"], paint = [2.0, 2.0, 0.46, 0.25, 0.7, "steel"], bag = [0.55, 0.55, 0.94, 0.0, 1.0, "bag"], dirt = [4.0, 4.0, 0.95, 0.0, 0.6, "dirt"]}
+const SKIN := {concrete = [4.0, 4.0, 0.86, 0.0, 0.8, "stone"], ply = [4.88, 2.44, 0.80, 0.0, 0.7, "wood"], ribs = [1.6, 2.6, 0.50, 0.35, 1.0, "steel"], paint = [2.0, 2.0, 0.46, 0.25, 0.7, "steel"], bag = [0.55, 0.55, 0.94, 0.0, 1.0, "bag"], dirt = [4.0, 4.0, 0.95, 0.0, 0.6, "dirt"],
+	siding = [2.2, 2.2, 0.62, 0.0, 0.9, "wood"], asphalt = [6.0, 6.0, 0.90, 0.0, 0.7, "stone"], shingle = [2.4, 2.4, 0.92, 0.0, 1.0, "stone"], lawn = [3.4, 3.4, 0.96, 0.0, 1.0, "dirt"], boards = [2.2, 2.2, 0.48, 0.0, 0.7, "wood"], plaster = [3.0, 3.0, 0.86, 0.0, 0.7, "wood"], brick = [1.8, 1.35, 0.88, 0.0, 1.0, "stone"], tiles = [1.8, 1.8, 0.34, 0.0, 0.5, "stone"]}
 class Pile:
 	var p := PackedVector3Array(); var n := PackedVector3Array(); var t := PackedFloat32Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var i := PackedInt32Array()
 	func quad(a: Vector3, b: Vector3, cc: Vector3, d: Vector3, nn: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2, lo: Color, hi: Color) -> void:      # a b at the bottom, then round
@@ -23,16 +24,18 @@ func solid(kind: String, shape: Shape3D, at: Transform3D) -> void:
 func box(skin: String, mid: Vector3, size: Vector3, tint := Color.WHITE, how := {}) -> void:
 	var b := Basis.from_euler(Vector3(how.get("pitch", 0.0), how.get("yaw", 0.0), how.get("roll", 0.0))); var h := size * 0.5; var q := pile(skin); var su: float = SKIN[skin][0]; var sv: float = SKIN[skin][1]; var shift := Vector2(luck.randi() % 4 * 0.25 if skin == "ply" else luck.randf(), 0.0 if skin == "ply" else luck.randf())
 	if how.get("fit", false) and skin != "ply": shift = Vector2.ZERO
-	var foot: bool = how.get("low", mid.y - h.y < 0.06); var top := Color(tint, 1.0)
+	var foot: bool = how.get("low", mid.y - h.y < 0.06); var dim: float = how.get("shade", 1.0); var top := Color(tint, dim); var even: bool = how.get("world", false)
 	for f: Array in [[Vector3(1, 0, 0), Vector3(0, 0, 1)], [Vector3(-1, 0, 0), Vector3(0, 0, -1)], [Vector3(0, 0, 1), Vector3(-1, 0, 0)], [Vector3(0, 0, -1), Vector3(1, 0, 0)]]:
 		var r: Vector3 = f[0]; var nn: Vector3 = f[1]; var hw := absf(r.dot(h)); var hd := absf(nn.dot(h)); var o := mid + b * (nn * hd); var x := b * r * hw; var rows := [-h.y, h.y]; var w := hw * 2.0 / su
 		if foot and size.y > 0.5: rows = [-h.y, -h.y + minf(0.45, size.y * 0.5), h.y]
 		for k in rows.size() - 1:
-			var y0: float = rows[k]; var y1: float = rows[k + 1]; var lo := Color(tint * 0.52, 0.35) if foot and k == 0 else top; var v0 := (h.y - y0) / sv; var v1 := (h.y - y1) / sv
+			var y0: float = rows[k]; var y1: float = rows[k + 1]; var lo := Color(tint * 0.52, 0.35 * dim) if foot and k == 0 else top; var v0 := (h.y - y0) / sv; var v1 := (h.y - y1) / sv
 			var u := [Vector2(0, v0), Vector2(w, v0), Vector2(w, v1), Vector2(0, v1)]
-			for j in 4: u[j] = (Vector2(u[j].y, u[j].x) if how.get("turn", false) else u[j]) + shift
+			if even: var u0 := (o - x).dot(b * r) / su; v0 = -(mid.y + y0) / sv; v1 = -(mid.y + y1) / sv; u = [Vector2(u0, v0), Vector2(u0 + w, v0), Vector2(u0 + w, v1), Vector2(u0, v1)]
+			else: for j in 4: u[j] = (Vector2(u[j].y, u[j].x) if how.get("turn", false) else u[j]) + shift
 			q.quad(o - x + b.y * y0, o + x + b.y * y0, o + x + b.y * y1, o - x + b.y * y1, b * nn, u[0], u[1], u[2], u[3], lo, top)
-	var o2 := mid + b.y * h.y; var bx := b.x * h.x; var bz := b.z * h.z; var tw := size.x / su; var td := size.z / sv; q.quad(o2 - bx + bz, o2 + bx + bz, o2 + bx - bz, o2 - bx - bz, b.y, shift + Vector2(0, td), shift + Vector2(tw, td), shift + Vector2(tw, 0), shift, top, top)
+	var o2 := mid + b.y * h.y; var bx := b.x * h.x; var bz := b.z * h.z; var tw := size.x / su; var td := size.z / sv; if even: shift = Vector2(o2.x - h.x, o2.z - h.z) / su
+	q.quad(o2 - bx + bz, o2 + bx + bz, o2 + bx - bz, o2 - bx - bz, b.y, shift + Vector2(0, td), shift + Vector2(tw, td), shift + Vector2(tw, 0), shift, top, top)
 	if mid.y - h.y > 0.3: o2 = mid - b.y * h.y; q.quad(o2 - bx - bz, o2 + bx - bz, o2 + bx + bz, o2 - bx + bz, -b.y, shift, shift + Vector2(tw, 0), shift + Vector2(tw, td), shift + Vector2(0, td), Color(tint * 0.8, 0.6), Color(tint * 0.8, 0.6))
 	if how.get("solid", true): var s := BoxShape3D.new(); s.size = size; solid(how.get("kind", SKIN[skin][5]), s, Transform3D(b, mid))
 	if foot and how.get("skirt", true): shade(Vector2(mid.x, mid.z), Vector2(h.x, h.z), how.get("yaw", 0.0), minf(0.7, 0.16 + size.y * 0.30))
