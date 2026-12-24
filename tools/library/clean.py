@@ -2,6 +2,7 @@
 # clean(pose) -> pose whose knees and elbows only bend the way they bend, inside
 # the reach of living joints, feet pinned while they stand and never under the floor.
 import numpy as np, skeleton as K
+from scipy.ndimage import median_filter
 from scipy.ndimage import maximum_filter1d
 from skeleton import R, I, Pose, soft, unit, arc
 # Reach of the joints in degrees (from, to), generous enough for an acrobat.
@@ -33,12 +34,12 @@ def hinge(P, up, lo):
     a = P.q(up); d = (a.inv() * P.q(lo)).apply(K.WAY[lo]); arm = "arm" in up
     roll = np.arctan2(d[:, 1], d[:, 2]) if arm else np.arctan2(d[:, 0], -d[:, 2]); bent = np.sqrt(np.maximum(0, 1 - (d @ K.WAY[up]) ** 2)); back = np.abs(roll) > np.pi / 2
     w = np.clip((bent - .12) / .2, 0, 1); roll = np.where(back, 0, roll) * w
-    q = a * (spin("x", -roll) if arm else spin("y", roll)); low = P.q(lo); P.put(up, q)
+    q = a * (spin("x", -roll) if arm else spin("y", -roll)); low = P.q(lo); P.put(up, q)
     # and the lower part keeps its line, turned about itself to sit in the hinge
     want = q.inv() * low; d = want.apply(K.WAY[lo]); g = K.WAY[up][0]
     flex = np.arctan2(d[:, 2], d[:, 0] * g) if arm else np.arctan2(-d[:, 2], -d[:, 1]); top = np.radians(LIMIT["elbow" if arm else "knee"][1]); fine = np.clip(flex, 0, top); g_ = K.WAY[lo]
     base = arc(np.broadcast_to(g_, d.shape), np.where((np.abs(fine - flex) > 1e-4)[:, None], np.stack([np.cos(fine) * g, 0 * fine, np.sin(fine)], 1) if arm else np.stack([0 * fine, -np.cos(fine), -np.sin(fine)], 1), d))
-    left = base.inv() * want; tw = twist(left, [1, 0, 0]) if arm else twist(left, [0, 1, 0]); lim = np.radians(95 if arm else 25)
+    left = base.inv() * want; tw = np.unwrap(twist(left, [1, 0, 0])) if arm else twist(left, [0, 1, 0]); lim = np.radians(95 if arm else 25)
     P.put(lo, q * base * spin("x" if arm else "y", np.clip(tw, -lim, lim)))
 def bound(P):                                            # back, neck, wrists and ankles inside their reach
     for a, bs in (("pelvis", ("spine_01", "spine_02", "spine_03")), ("spine_03", ("neck_01", "Head"))):
@@ -47,10 +48,16 @@ def bound(P):                                            # back, neck, wrists an
             for i, b in enumerate(bs):
                 r = P.q(a).inv() * P.q(b); P.put(b, P.q(a) * R.from_rotvec(r.as_rotvec() * (1 - over[:, None])))
     for s, g in (("_l", 1), ("_r", -1)):
-        for a, b, top in (("lowerarm", "hand", 80), ("calf", "foot", 46), ("foot", "ball", 55)):
+        for a, b, top in (("lowerarm", "hand", 80), ("calf", "foot", 46)):
             e = (P.q(a + s).inv() * P.q(b + s)).as_rotvec(); big = np.degrees(np.linalg.norm(e, axis=1)); k = np.where(big > top, top / np.maximum(big, 1e-6), 1); P.put(b + s, P.q(a + s) * R.from_rotvec(e * k[:, None]))
+def toes(P):                                             # they only bend up and down, and a lost marker does not make them flip
+    for s in ("_l", "_r"):
+        d = (P.q("foot" + s).inv() * P.q("ball" + s)).apply([0, 0, 1.0]); a = np.arctan2(-d[:, 1], d[:, 2]); a = np.where(np.abs(a) > 1.5, 0, a)
+        a = np.clip(a, np.radians(-50), np.radians(28)); a = soft(median_filter(a, 5, mode="nearest"), .9, mode="nearest"); P.put("ball" + s, P.q("foot" + s) * R.from_euler("x", a[:, None]))
 def despike(P):                                          # a marker lost for a moment
     P.steady()
+    if len(P) >= 7:
+        m = median_filter(P.hip, (5, 1), mode="nearest"); w = np.clip((np.linalg.norm(P.hip - m, axis=1) - .07) / .05, 0, 1)[:, None]; P.hip = P.hip * (1 - w) + m * w
     for i in range(K.N):
         t = P.turn[:, i]
         if len(t) < 7: continue
@@ -120,4 +127,4 @@ def clean(P, on=None, level=True, pin=True):
         J = P.joints(); on = {s: [(x, y) for x, y in v if np.linalg.norm(np.ptp(J[x:y + 1, I["ball" + s]], 0)) < .16] for s, v in on.items()}
     plant(P, on, level=level, blend=4 if pin else 3)
     for s in ("_l", "_r"): hinge(P, "thigh" + s, "calf" + s)
-    P.info["on"] = on; return P.steady()
+    toes(P); P.info["on"] = on; return P.steady()

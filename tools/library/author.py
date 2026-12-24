@@ -29,7 +29,7 @@ def curve(keys, t):
 def eul(v): return R.from_euler("YXZ", np.stack([v[:, 0], v[:, 1], -v[:, 2]], 1), degrees=True)
 GRIP = np.array([.085, -.022, .0])                       # wrist to the middle of the handle: fingers, palm side, thumb
 class Act:
-    def __init__(s, sec): s.arm = {}; s.sec = sec; s.t = np.arange(int(round(sec * FPS)) + 1) / FPS; s.k = {}; s.miss = {}; s.base = None
+    def __init__(s, sec): s.arm = {}; s.sec = sec; s.t = np.arange(int(round(sec * FPS)) + 1) / FPS; s.k = {}; s.miss = {}; s.base = None; s.tilt = None
     def __getattr__(s, name):
         if name in ("hip", "pelvis", "chest", "head"): return lambda *k: s.k.__setitem__(name, list(k)) or s
         if name in ("hand", "foot", "elbow", "knee", "palm", "wrist"): return lambda side, *k: s.k.__setitem__(name + "_" + side, list(k)) or s
@@ -57,7 +57,10 @@ class Act:
         if gap is None: s.arm.pop(o)
         return s
     def fist(s, side, at, b, fore):                      # thumb up the handle, fingers as near to the forearm's way as the handle lets them
-        g = 1 if side == "l" else -1; p = unit(fore - b * (fore * b).sum(1, keepdims=True)); x = p * g; y = np.cross(b, x); h = R.from_matrix(np.stack([x, y, b], 2)); return at - h.apply(GRIP * [g, 1, 1]), h
+        g = 1 if side == "l" else -1; p = unit(fore - b * (fore * b).sum(1, keepdims=True))
+        # a handle may lie across the palm: `tilt` degrees nearer to the fingers' way, as in a thrust
+        if s.tilt: w = np.radians(curve(s.tilt, s.t)); b, p = b * np.cos(w) - p * np.sin(w), p * np.cos(w) + b * np.sin(w)
+        x = p * g; y = np.cross(b, x); h = R.from_matrix(np.stack([x, y, b], 2)); return at - h.apply(GRIP * [g, 1, 1]), h
     def gun(s, *keys, fore=.36):
         v = curve([x[:7] for x in keys], s.t); d = unit(v[:, 3:6]); left = unit(np.cross([0, 1.0, 0], d)); up = np.cross(d, left); s.blade = (v[:, :3], d); s.gunframe = R.from_matrix(np.stack([left, up, d], 2)); G = s.gunframe
         hand = lambda g, fi, th: R.from_matrix(np.stack([fi * g, np.cross(th, fi * g), th], 2))
@@ -136,3 +139,13 @@ class Act:
             pole = s.get("knee_" + side, None) if "knee_" + side in s.k else pel.apply([.12 * g, 0, 1.0]) + fq.apply([0, 0, .6]); kn = unit(pole - u * (pole * u).sum(1, keepdims=True)); ca = np.clip((a * a + L * L - b * b) / (2 * a * L), -1, 1); k_ = hp + (u * ca[:, None] + kn * np.sqrt(1 - ca ** 2)[:, None]) * a; an = hp + u * L[:, None]
             y = -unit(k_ - hp); z = unit(kn - y * (kn * y).sum(1, keepdims=True)); P.put("thigh" + S, R.from_matrix(np.stack([np.cross(y, z), y, z], 2))); P.put("calf" + S, arc(-y, unit(an - k_)) * P.q("thigh" + S)); r_ = P.q("calf" + S).inv() * fq; v = np.degrees(np.arcsin(np.clip(r_.apply([0, 0, 1])[:, 1], -1, 1))); fq = P.q("calf" + S) * r_ * R.from_euler("x", (v - np.clip(v, -52, 40))[:, None], degrees=True); P.put("foot" + S, fq); low = np.clip(ft[:, 4], 0, 50) * (F[:, 1] + fq.apply(K.OFF[I["ball" + S]])[:, 1] < K.SOLE_BALL + .02); P.put("ball" + S, fq * R.from_euler("x", -low[:, None], degrees=True))
         P.steady(); return P.smooth(.8) if tidy else P
+
+def handle(P, lead="r"):                                 # recorded with both hands on it: the hands say where the handle points
+    o = "l" if lead == "r" else "r"; J = P.joints(); f = lambda s: J[:, I["hand_" + s]] + unit(J[:, I["hand_" + s]] - J[:, I["lowerarm_" + s]]) * .075
+    a, b = f(lead), f(o); d = soft(a - b, 1.2, axis=0, mode="nearest"); gap = float(np.clip(np.median(np.linalg.norm(d, axis=1)), .09, .32)); m = (a + b) / 2; d = unit(d); return m + d * gap / 2, d, gap
+def rearm(P, lead="r"):                                  # recorded wrists cannot be trusted: arms and hands anew on the handle's path
+    s = Act((len(P) - 1) / FPS); at, b, gap = handle(P, lead); s.weapon(*[(t, *x, *y, gap) for t, x, y in zip(s.t, at, b)], gap=gap, lead=lead); n = len(P); top = P.q("spine_03"); J = P.joints()
+    for side, g in (("l", 1), ("r", -1)):
+        S = "_" + side; sh = J[:, I["upperarm" + S]]; e = J[:, I["lowerarm" + S]]; u = unit(J[:, I["hand" + S]] - sh); pole = unit(soft((e - sh) - u * ((e - sh) * u).sum(1, keepdims=True), 2, axis=0, mode="nearest") + top.apply([.05 * g, -.10, -.03]))
+        qu, lo, hq = s.swivel(sh, pole, lambda f: s.arm[side](n, f), g, False, top); P.put("upperarm" + S, qu); P.put("lowerarm" + S, lo); P.put("hand" + S, hq)
+    return P.steady().smooth(.6)

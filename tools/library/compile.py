@@ -53,16 +53,18 @@ def tiled(P, yaw, m=3, climb=False):
         q = R.from_euler("y", a); hips.append(q.apply(P.hip[:n] - o) + at); turns.append(np.stack([(q * P.q(i)[:n]).as_quat() for i in range(K.N)], 1)); at = at + q.apply(d); a += yaw
     q = R.from_euler("y", a); hips.append((q.apply(P.hip[:1] - o) + at)); turns.append(np.stack([(q * P.q(i)[:1]).as_quat() for i in range(K.N)], 1))
     return Pose(np.concatenate(hips), np.concatenate(turns), dict(P.info))
-def walk_on(P, go):                                      # captured on the spot: the standing foot tells how fast it goes
+def twin(P):                                             # a loop whose last frame is its first once more would stand still for a frame
+    d = lambda i, j: float(np.degrees((P.q("thigh_l")[i].inv() * P.q("thigh_l")[j]).magnitude() + (P.q("thigh_r")[i].inv() * P.q("thigh_r")[j]).magnitude() + (P.q("upperarm_r")[i].inv() * P.q("upperarm_r")[j]).magnitude())); n = len(P) - 1; return d(0, n) < .35 * d(0, 1) + .05
+def walk_on(P, go, pace=None):                                      # captured on the spot: the standing foot tells how fast it goes
     J = P.joints(); n = len(P); v = []
     for s in ("_l", "_r"):
         b = J[:, I["ball" + s]]; vel = np.gradient(b, axis=0) * 30; low = b[:, 1] < b[:, 1].min() + .035; v.append(vel[low])
-    v = -np.median(np.concatenate(v), 0) if v else np.zeros(3); a = GO.get(go, 0.0); way = np.array([np.sin(a), 0, np.cos(a)]); sp = max(0, v @ way)
+    v = -np.median(np.concatenate(v), 0) if v else np.zeros(3); a = GO.get(go, 0.0); way = np.array([np.sin(a), 0, np.cos(a)]); sp = float(pace) if pace else max(0, v @ way)
     P = Pose(P.hip.copy(), P.turn.copy(), dict(P.info)); P.hip += way * sp * np.arange(n)[:, None] / 30 / K.LEG; return P
 def posture(P, k):
     J = P.joints()[k]; up = P.q("spine_03")[k].apply([0, 1, 0])[1]; hip = J[0, 1]; low = min(J[I["ball_l"], 1], J[I["ball_r"], 1]); hands = max(J[I["hand_l"], 1], J[I["hand_r"], 1])
     if low > .22: return "hang" if hands > J[I["Head"], 1] + .15 and hands > 1.9 else "air"
-    if hip < .38 and up < .55: return "lie"
+    if hip < .38 and up < .55: f = P.q("spine_03")[k].apply([0, 0, 1])[1]; return "back" if f > .5 else "face" if f < -.5 else "side"
     if up < -.2: return "upside"
     if hip < .30: return "floor"
     if hip < .62: return "low"
@@ -75,6 +77,7 @@ def told(m):                                             # a movement from autho
     if "loop" in o: P, _ = close(P)
     h = getattr(A, "hits", None)
     if h: o.setdefault("hit", str(round(h[0][0] * 30))); m["live"] = [round(h[0][1] * 30), round(h[0][2] * 30)]
+    if A.tilt: m["tilt"] = [[round(t * 30), d] for t, d in A.tilt]
     at = P.hip[0] * [1, 0, 1]; m["place"] = [round(float(v) * K.LEG, 3) for v in at[[0, 2]]]; return P, C.stands(P), {k: v for k, v in A.miss.items() if v[0] > .10}
 def make(m):
     o = m["o"]
@@ -85,7 +88,7 @@ def make(m):
     if "smooth" in o: P = P.smooth(float(o["smooth"]))
     limb = o.get("limb", ""); go = o.get("go", ""); pin = o.get("pin", "1") != "0"; level = o.get("level", "1") != "0"; turn = o.get("yaw") == "turn"
     if looped:
-        if ual: P = P.cut(a, b) if rg else P; Q = walk_on(P, go) if go else P; yaw = 0.0; seam = 0.0; Q, yaw = close(Q, turn)
+        if ual: P = P.cut(a, b) if rg else P; P = P.cut(0, len(P) - 2) if twin(P) else P; Q = walk_on(P, go, o.get("pace")) if go else P; yaw = 0.0; seam = 0.0; Q, yaw = close(Q, turn)
         else:
             lo, hi = [int(x) for x in o["loop"].split("-")] if "-" in o["loop"] else (18, 44); P = P.cut(a, b); seam, i, L = find_loop(P, lo, hi, not turn, go, "calm" in o); info["from"] = [src, a + i, a + i + L]; Q, yaw = close(P.cut(i, i + L), turn, "climb" in o)
         n = len(Q) - 1; T = C.clean(tiled(Q, yaw, climb="climb" in o), level=level, pin=pin)
@@ -96,12 +99,13 @@ def make(m):
         ang += np.radians(float(o.get("face", 0))); Q = Q.turned(ang, (Q.hip[0, 0], Q.hip[0, 2])); m["ang"] = float(ang)
     else:
         pad = 6; x, y = max(0, a - pad), min(len(P) - 1, b + pad); W = P.cut(x, y)
-        if ual and go: W = walk_on(W, go)
+        if ual and go: W = walk_on(W, go, o.get("pace"))
         Q = C.clean(W, level=level, pin=pin); on = {s: [[max(0, p - (a - x)), min(b - a, q - (a - x))] for p, q in v if q > a - x and p < b - x] for s, v in Q.info["on"].items()}; Q = Q.cut(a - x, b - x)
         f = Q.facing(); ang = -np.arctan2(np.sin(f[:5]).mean(), np.cos(f[:5]).mean())
         if "hit" in o and limb and o.get("aim", "1") != "0" and "at" not in o: h = int(o["hit"]) - a; J = Q.joints(); d = J[h, I[limb]] - J[0, 0]; ang = -np.arctan2(d[0], d[2])
         elif go in GO: d = Q.hip[-1] - Q.hip[0]; ang = GO[go] - np.arctan2(d[0], d[2])
         ang += np.radians(float(o.get("face", 0))); Q = Q.turned(ang, (Q.hip[0, 0], Q.hip[0, 2])); m["ang"] = float(ang)
+    if "arm" in o: import author; keep = Q.info; Q = author.rearm(Q, "l" if o["arm"] == "left" else "r"); Q.info = keep
     if "lift" in o: Q.hip[:, 1] += float(o["lift"]) / K.LEG
     return finish(m, Q, on, info, looped, yaw if looped else 0.0, a, ual and not rg, limb, turn)
 def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
@@ -113,9 +117,12 @@ def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
     J = Q.joints(); sp = np.linalg.norm(np.gradient(Q.hip[:, [0, 2]], axis=0), axis=1) * 30 * K.LEG if n > 1 else np.zeros(n + 1); bad = {k: v for k, v in C.broken(Q).items() if v > 6}
     e = {"n": n + 1, "tags": m["tags"], "loop": looped, "sec": round(n / 30, 3), "go": [round(float((Q.hip[n] - Q.hip[0])[i]) * K.LEG, 3) for i in (0, 2)], "yaw": round(float(root[n, 2]), 3), "on": {s[1]: v for s, v in on.items()}, "start": posture(Q, 0), "end": posture(Q, n), "low": round(float(J[:, 0, 1].min()), 2), "high": round(float(J[:, 0, 1].max()), 2), "in": round(float(sp[:3].mean()), 2), "out": round(float(sp[-3:].mean()), 2), "src": m["src"], "slide": round(C.slide(Q, {s: v for s, v in on.items()}), 2)}
     if "with" in o and "ang" in m: e["was"] = was
-    for k in ("place", "live"):
+    for k in ("place", "live", "tilt"):
         if k in m: e[k] = m[k]
     if looped: e["speed"] = round(float(np.hypot(*e["go"])) / (n / 30), 2); e["seam"] = info.get("seam", 0)
+    for k in ("start", "end"):
+        if k in o: e[k] = o[k]
+    if "bridge" in o: e["bridge"] = True
     if "climb" in o: e["rise"] = round(float(Q.hip[n, 1] - Q.hip[0, 1]) * K.LEG, 3)
     if "from" in info: e["from"] = info["from"]
     if bad: e["bad"] = bad
@@ -127,7 +134,8 @@ def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
         while i > 0 and v[i - 1] > top * .45: i -= 1
         j = h
         while j < n and j < h + 4 and v[j + 1] > top * .5: j += 1
-        e["live"] = [int(i), int(max(j, h + 1))]; e["reach"] = round(float(np.hypot(J[h, I[limb], 0] - J[0, 0, 0], J[h, I[limb], 2] - J[0, 0, 2])), 2); e["height"] = round(float(J[h, I[limb], 1]), 2); e["power"] = round(float(top), 1)
+        if o.get("prop") not in (None, "shield", "ball"): i = min(i, h - 3); j = max(j, h + 2)      # an edge cuts on its way in
+        e["live"] = [int(max(i, 0)), int(max(j, h + 1))]; e["reach"] = round(float(np.hypot(J[h, I[limb], 0] - J[0, 0, 0], J[h, I[limb], 2] - J[0, 0, 2])), 2); e["height"] = round(float(J[h, I[limb], 1]), 2); e["power"] = round(float(top), 1)
     for k in ("with", "hands", "prop", "note", "gap", "carry"):
         if k in o: e[k] = o[k].replace("_", " ") if k == "note" else o[k]
     return m["name"], m["family"], e, Q, root
@@ -138,10 +146,10 @@ def local(t, back=False):                                # turns as seen from th
         if p < 0: out[:, i] = t[:, i]
         else: out[:, i] = (R.from_quat(out[:, p]) * R.from_quat(t[:, i])).as_quat() if back else (R.from_quat(t[:, p]).inv() * R.from_quat(t[:, i])).as_quat()
     return out
-def pack(Q, root):                                       # hip and path in 1/8000 leg lengths, turns as three numbers
-    t = local(Q.turn); t = t / np.linalg.norm(Q.turn, axis=-1, keepdims=True); t = t * np.where(t[..., 3:] < 0, -1, 1); r = np.concatenate([np.round(Q.hip * 8000), np.round(root * [8000, 8000, 5000]), np.round(t[..., :3] * 32767).reshape(len(t), -1)], 1); return np.clip(r, -32767, 32767).astype("<i2")
+def pack(Q, root):                                       # hip and path in 1/3000 leg lengths, turns as three numbers
+    t = local(Q.turn); t = t / np.linalg.norm(Q.turn, axis=-1, keepdims=True); t = t * np.where(t[..., 3:] < 0, -1, 1); r = np.concatenate([np.round(Q.hip * 3000), np.round(root * [3000, 3000, 5000]), np.round(t[..., :3] * 32767).reshape(len(t), -1)], 1); return np.clip(r, -32767, 32767).astype("<i2")
 def unpack(r):
-    r = r.astype(float); v = r[:, 6:].reshape(len(r), K.N, 3) / 32767; w = np.sqrt(np.maximum(0, 1 - (v ** 2).sum(-1, keepdims=True))); return Pose(r[:, :3] / 8000, local(np.concatenate([v, w], -1), True)), r[:, 3:6] / [8000, 8000, 5000]
+    r = r.astype(float); v = r[:, 6:].reshape(len(r), K.N, 3) / 32767; w = np.sqrt(np.maximum(0, 1 - (v ** 2).sum(-1, keepdims=True))); return Pose(r[:, :3] / 3000, local(np.concatenate([v, w], -1), True)), r[:, 3:6] / [3000, 3000, 5000]
 def load(path):
     a, b = open(path).read().split("\n")[:2]; h = json.loads(a); W = h["width"]; d = np.frombuffer(zlib.decompress(base64.b64decode(b)), "<i2").reshape(-1, W); out = {}
     for k, e in h["clips"].items(): out[k] = (e, *unpack(np.cumsum(d[e["at"]:e["at"] + e["n"]].astype(np.int32), 0).astype(np.int16)))

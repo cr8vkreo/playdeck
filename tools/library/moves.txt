@@ -12,10 +12,10 @@ walk_back | 111_01 | walk back retreat | loop=24-48 go=back
 walk_left | 111_26 | walk side strafe left | loop=22-56 go=left
 walk_right | 111_26 | walk side strafe right | loop=22-56 go=right mirror
 jog | 16_35 | jog run easy | loop=16-26 go=fwd
-jog_soft | u:Jog_Fwd_Loop | jog run easy | loop go=fwd
+jog_soft | u:Jog_Fwd_Loop | jog run easy | loop go=fwd pace=4.3
 run | 09_01 | run | loop=16-26 go=fwd
 run_hard | 09_05 | run fast | loop=16-26 go=fwd
-sprint | u:Sprint_Loop | sprint fastest run | loop go=fwd
+sprint | u:Sprint_Loop | sprint fastest run | loop go=fwd pace=6.6
 run_left | 16_37 | run lean curve left | loop=16-26 yaw=turn
 run_right | 16_39 | run lean curve right | loop=16-26 yaw=turn
 run_start | 104_53@27-74 | run start stand | go=fwd
@@ -30,7 +30,7 @@ run_corner_right | 16_43 | run turn corner right | yaw=turn
 walk_corner_left | 16_17 | walk turn corner left | yaw=turn
 walk_corner_right | 16_19 | walk turn corner right | yaw=turn
 carry_walk | u:Walk_Carry_Loop | walk carry box both hands | loop go=fwd hands=open prop=box
-stairs_up | 83_27 | stairs up climb steps walk | go=fwd level=0
+stairs_up | 83_27 | stairs up climb steps walk | go=fwd level=0 start=stand end=stand
 push_walk | 81_05@80-300 | push heavy box shove walk | loop=34-90 go=fwd hands=open
 push_soft | u:Push_Loop | push box shove walk | loop go=fwd hands=open
 pull_walk | 81_07@150-302 | pull heavy drag walk back | loop=26-80 go=back hands=grip
@@ -41,8 +41,8 @@ sneak | 139_14 | sneak stealth low walk creep | loop=30-80 go=fwd
 sneak_tall | 17_03 | sneak stealth tiptoe walk | loop=30-90 go=fwd
 duck_under | 127_29@8-38 | duck under run low | go=fwd
 duck_under_walk | 128_04 | duck under low | go=fwd
-crawl_under | 128_09 | crawl under roll low | go=fwd
-crawl | 111_03@120-320 | crawl hands knees low | loop=24-70 go=fwd level=0
+crawl_under | 128_09 | crawl under roll low | go=fwd start=stand end=stand
+crawl | 111_03@120-320 | crawl hands knees low | loop=24-70 go=fwd level=0 start=knees end=knees
 look_round_corner | 74_10 | peep look corner lean |
 [style]
 walk_drunk | 91_09 | walk drunk stagger | loop=60-120 go=fwd
@@ -77,68 +77,68 @@ jump_up | 16_03@28-80 | jump up high both feet |
 jump_up_big | 118_05@28-106 | jump up crouch big both feet |
 jump_forward | 13_11@34-92 | jump forward both feet | go=fwd
 jump_far | 118_09@10-70 | jump forward long both feet | go=fwd
-jump_run | 75_01@14-54 | jump run forward one foot | go=fwd
+jump_run | 75_01@28-108 | jump run forward one foot | go=fwd
 jump_run_over | 127_25@9-40 | jump run over obstacle hurdle | go=fwd
 jump_run_over_far | 127_27@13-42 | jump run over obstacle far | go=fwd
 leap | 49_04@28-62 | leap run long split graceful | go=fwd
-jump_turn_half | 75_06@28-66 | jump turn half | yaw=turn
-jump_turn_full | 75_08@56-100 | jump turn full spin | yaw=turn
+jump_turn_half | 75_06@56-132 | jump turn half | yaw=turn
+jump_turn_full | 75_08@112-200 | jump turn full spin | yaw=turn
 hop_one_foot | 49_02@245-370 | hop one foot | loop=9-24 pin=0
 hopscotch | 75_13 | hop playful game | go=fwd
-jump_start | u:Jump_Start | jump start takeoff | pin=0
+jump_start | u:Jump_Start | jump start takeoff | pin=0 start=stand end=air
 jump_air | u:Jump_Loop | jump air fall loop | loop pin=0 level=0
 jump_land | u:Jump_Land | jump land |
-jump_ninja_start | u:NinjaJump_Start | jump start flip agile | pin=0
+jump_ninja_start | u:NinjaJump_Start | jump start flip agile | pin=0 start=stand end=air
 jump_ninja_air | u:NinjaJump_Idle_Loop | jump air agile | loop pin=0 level=0
 jump_ninja_land | u:NinjaJump_Land | jump land agile |
-drop_ledge | 81_12@39-92 | drop ledge down land | level=0
-drop_ledge_hands | 82_02@300-403 | drop ledge down land forward | level=0
+drop_ledge | 81_12@39-92 | drop ledge down land | level=0 start=ledge end=stand bridge
+drop_ledge_hands | 82_02@300-403 | drop ledge down land forward | level=0 start=stand end=stand
 jump_reach | 13_10@0-70 | reach up tiptoe grab high shelf |
 reach_high | 13_10@16-110 | reach up tiptoe idle high | loop=30-80 calm
 [climb]
 climb_up_1m | u:ClimbUp_1m | climb up ledge vault mantle one meter | level=0 pin=0 hands=open
-climb_down_ledge | 81_14@300-480 | climb down ledge backwards careful | level=0
-ladder_up | 13_33@55-150 | climb ladder up rung | loop=30-80 level=0 climb=1 hands=grip
-ladder_on | 13_33@19-80 | climb ladder mount get on | level=0 hands=grip
-ladder_down | 13_33@250-372 | climb ladder down get off | level=0 hands=grip
-ladder_whole | 14_33@36-310 | climb ladder up down whole | level=0 hands=grip
+climb_down_ledge | 81_14@300-480 | climb down ledge backwards careful | level=0 start=stand end=stand
+ladder_up | 13_33@55-150 | climb ladder up rung | loop=30-80 level=0 climb=1 hands=grip start=ladder end=ladder
+ladder_on | 13_33@19-80 | climb ladder mount get on | level=0 hands=grip start=stand end=ladder bridge
+ladder_down | 13_33@250-372 | climb ladder down get off | level=0 hands=grip start=ladder end=stand bridge
+ladder_whole | 14_33@36-310 | climb ladder up down whole | level=0 hands=grip start=stand end=stand
 step_over | 40_07@325-425 | climb step over obstacle on top | go=fwd level=0
-step_up | 15_02@66-128 | climb step up onto box | go=fwd level=0
-step_down | 15_02@128-184 | climb step down from box | go=fwd level=0
+step_up | 15_02@66-128 | climb step up onto box | go=fwd level=0 start=stand end=stand
+step_down | 15_02@128-184 | climb step down from box | go=fwd level=0 start=stand end=stand
 bar_swing | 43_02 | swing hang bar | level=0 pin=0 hands=grip
-climb_bars_up | 01_03@86-170 | climb up bars frame | level=0 pin=0 hands=grip
-hang_lean | 01_03@980-1030 | hang lean swing out bars | level=0 pin=0 hands=grip
-hang_pull_up | 01_09@110-215 | climb pull up onto bar | level=0 pin=0 hands=grip
-hang_swing_drop | 01_09@378-500 | hang swing drop land bar | level=0 pin=0 hands=grip
+climb_bars_up | 01_03@86-170 | climb up bars frame | level=0 pin=0 hands=grip start=stand end=bar bridge
+hang_lean | 01_03@980-1030 | hang lean swing out bars | level=0 pin=0 hands=grip start=bar end=bar
+hang_pull_up | 01_09@110-215 | climb pull up onto bar | level=0 pin=0 hands=grip start=bar end=bar
+hang_swing_drop | 01_09@378-500 | hang swing drop land bar | level=0 pin=0 hands=grip start=bar end=stand bridge
 vault_hand | a:climb.vault_hand | vault wall over one hand run waist high | go=fwd carry=wall
 vault_dive | a:climb.vault_dive | vault wall over two hands dive run waist high | go=fwd carry=wall
-ledge_hang | a:climb.ledge_hang | hang ledge idle | loop calm hands=grip carry=ledge
-ledge_left | a:climb.ledge_side | hang ledge move sideways left shimmy | loop go=left hands=grip carry=ledge
-ledge_right | a:climb.ledge_side | hang ledge move sideways right shimmy | loop go=right mirror hands=grip carry=ledge
-ledge_up | a:climb.ledge_up | hang ledge climb up pull up | hands=grip carry=ledge
+ledge_hang | a:climb.ledge_hang | hang ledge idle | loop calm hands=grip carry=ledge start=ledge end=ledge
+ledge_left | a:climb.ledge_side | hang ledge move sideways left shimmy | loop go=left hands=grip carry=ledge start=ledge end=ledge
+ledge_right | a:climb.ledge_side | hang ledge move sideways right shimmy | loop go=right mirror hands=grip carry=ledge start=ledge end=ledge
+ledge_up | a:climb.ledge_up | hang ledge climb up pull up | hands=grip carry=ledge start=ledge end=stand bridge
 
 [acro]
 roll_forward | u:Roll | roll forward dodge | pin=0 carry=3.2
 dive_roll | 127_23@9-60 | roll dive run forward dodge | go=fwd pin=0
 dive_roll_far | 128_10@5-78 | roll dive run forward | go=fwd pin=0
 roll_back | 90_01@72-155 | roll back backward | pin=0
-backflip | 87_03@24-61 | flip back backflip | pin=0
-backflip_hands | 88_01@0-36 | flip back backflip | pin=0
-sideflip | 90_08@36-75 | flip side aerial | pin=0
+backflip | 87_03@48-122 | flip back backflip | pin=0
+backflip_hands | 88_01@0-72 | flip back backflip | pin=0
+sideflip | 90_08@72-150 | flip side aerial | pin=0
 frontflip_hands | 90_14@88-165 | flip front handspring | pin=0
-handspring | 90_11@0-20 | flip front handspring fast | pin=0
+handspring | 90_11@0-40 | flip front handspring fast | pin=0
 handspring_back | 90_09@28-60 | flip back handspring | pin=0
 cartwheel | 90_02@78-145 | cartwheel side hands | pin=0
 cartwheel_long | 49_06@25-107 | cartwheel side hands | pin=0
 cartwheel_flip | 88_05 | cartwheel backflip combo | pin=0
-handstand_kicks | 85_05@100-300 | handstand kicks breakdance | pin=0 level=0
+handstand_kicks | 85_05@100-300 | handstand kicks breakdance | pin=0 level=0 start=stand end=stand
 kick_flip | 85_06@160-212 | flip kick | pin=0
 helicopter | 85_08@133-226 | breakdance helicopter spin floor | pin=0
 spin_kick_air | 87_01 | kick jump spin aerial | pin=0
-spin_kick_air_2 | 88_06@0-40 | kick jump spin aerial | pin=0
-slide_start | u:Slide_Start | slide start run low | pin=0
-slide | u:Slide_Loop | slide low loop | loop pin=0 level=0
-slide_exit | u:Slide_Exit | slide exit stand up | pin=0
+spin_kick_air_2 | 88_06@0-80 | kick jump spin aerial | pin=0
+slide_start | u:Slide_Start | slide start run low | pin=0 start=stand end=slide bridge
+slide | u:Slide_Loop | slide low loop | loop pin=0 level=0 start=slide end=slide
+slide_exit | u:Slide_Exit | slide exit stand up | pin=0 start=slide end=stand bridge
 [box]
 box_idle | 15_13@700-738 | box guard idle stance orthodox | loop=20-34 calm hands=fist
 box_bounce | 14_02@0-1100 | box guard bounce stance orthodox | loop=14-34 hands=fist calm
@@ -177,7 +177,7 @@ kick_combo | 141_14@54-120 | punch kick combo low side | hit=68 limb=foot_r aim=
 kick_jump | 90_05@40-100 | kick jump flying | hit=70 limb=foot_r pin=0 aim=0
 kick_jump_2 | 90_06@81-130 | kick jump flying | hit=104 limb=foot_r pin=0 aim=0
 kick_jump_3 | 90_07@140-199 | kick jump flying | hit=168 limb=foot_r pin=0 aim=0
-kick_jump_run | 75_16@44-76 | kick jump run flying | hit=60 limb=foot_r pin=0 aim=0
+kick_jump_run | 75_16@88-152 | kick jump run flying | hit=120 limb=foot_r pin=0 aim=0
 block_left | 144_07@24-66 | block left arm parry high | hands=fist hold=45
 block_left_mid | 144_07@110-156 | block left arm parry middle | hands=fist hold=132
 block_right | 144_26@20-66 | block right arm parry step in | hands=fist hold=41
@@ -187,55 +187,59 @@ tai_chi | 12_04@1170-1480 | tai chi form slow calm | hands=open
 [hurt]
 hurt_chest | u:Hit_Chest | hurt hit chest flinch |
 hurt_head | u:Hit_Head | hurt hit head flinch |
-knock_back | u:Hit_Knockback | hurt hit knock back stagger | pin=0
+knock_back | u:Hit_Knockback | hurt hit knock back stagger | pin=0 start=stand end=back
 die_back | u:Death01 | die fall back dead | pin=0
-fall_back | 90_18@15-41 | fall back rug pulled | pin=0
+fall_back | 90_18@15-41 | fall back rug pulled | pin=0 start=stand end=back
 fall_face | 90_16@75-125 | fall face forward down | pin=0
-fall_slip | 90_17@71-111 | fall slip | pin=0
-fall_flip | 90_12@97-151 | fall failed flip crash | pin=0
+fall_slip | 90_17@71-111 | fall slip | pin=0 start=stand end=back
+fall_flip | 90_12@97-151 | fall failed flip crash | pin=0 start=stand end=back
 stumble | 22_12 | stumble bump into someone |
 stumble_walk | 104_13 | stumble walk trip | go=fwd
-up_face | 139_16@34-120 | get up from face down lie | pin=0
-up_face_slow | 140_01@54-152 | get up from face down lie slow | pin=0
+up_face | 139_16@34-120 | get up from face down lie | pin=0 bridge
+up_face_slow | 140_01@54-152 | get up from face down lie slow | pin=0 bridge
 up_face_tired | 114_02@136-376 | get up from face down lie very slow kneel | pin=0
-up_back | 139_18@44-145 | get up from back lie | pin=0
-up_back_slow | 140_08@36-164 | get up from back lie slow | pin=0
-up_back_fast | u:LayToIdle | get up from back lie fast | pin=0
-up_side | 140_03@40-187 | get up from side lie | pin=0
-lie_down | 113_08@20-180 | lie down floor sleep | pin=0
-roll_over | 111_21@118-330 | roll over floor lie | pin=0
+up_back | 139_18@44-145 | get up from back lie | pin=0 bridge start=back end=stand
+up_back_slow | 140_08@36-164 | get up from back lie slow | pin=0 bridge
+up_back_fast | u:LayToIdle | get up from back lie fast | pin=0 bridge
+up_side | 140_03@40-187 | get up from side lie | pin=0 bridge start=side end=stand
+lie_down | 113_08@20-180 | lie down floor sleep | pin=0 bridge
+roll_over | 111_21@118-330 | roll over floor lie | pin=0 bridge
 [blade]
 sword_idle | u:Sword_Idle | sword idle guard stance one hand | loop hands=grip prop=sword
 sword_a | u:Sword_Regular_A | sword slash combo first one hand | hit=6 limb=hand_r hands=grip prop=sword
 sword_a_back | u:Sword_Regular_A_Rec | sword slash recover | hands=grip prop=sword
 sword_b | u:Sword_Regular_B | sword slash combo second one hand | hit=7 limb=hand_r hands=grip prop=sword
 sword_b_back | u:Sword_Regular_B_Rec | sword slash recover | hands=grip prop=sword
-sword_c | u:Sword_Regular_C | sword slash combo third heavy one hand | hit=16 limb=hand_r hands=grip prop=sword
+sword_c | u:Sword_Regular_C | sword slash combo third heavy one hand | hit=19 limb=hand_r hands=grip prop=sword
 sword_combo | u:Sword_Regular_Combo | sword slash combo whole one hand | hands=grip prop=sword
 sword_heavy_combo | u:Sword_Heavy_Combo | sword slash combo heavy whole | hands=grip prop=sword
 sword_attack | u:Sword_Attack | sword slash overhead one hand | hit=18 limb=hand_r hands=grip prop=sword
 sword_dash | u:Sword_Dash | sword dash thrust charge | hands=grip prop=sword carry=4
 sword_block | u:Sword_Block | sword block parry guard | hands=grip prop=sword
-sword_side | 02_08@38-76 | sword slash side one hand | hit=57 limb=hand_r hands=grip prop=sword
-sword_side_wide | 02_08@184-232 | sword slash side wide one hand | hit=207 limb=hand_r hands=grip prop=sword
-sword_side_low | 02_08@252-316 | sword slash side low legs crouch | hit=284 limb=hand_r hands=grip prop=sword
-sword_thrust | 02_09@53-94 | sword thrust stab poke one hand | hit=76 limb=hand_r hands=grip prop=sword
-sword_thrust_deep | 02_09@112-157 | sword thrust stab deep | hit=137 limb=hand_r hands=grip prop=sword
-sword_thrust_low | 02_09@164-236 | sword thrust stab low crouch | hit=203 limb=hand_r hands=grip prop=sword
-great_down | 02_07@8-68 | sword great overhead cut two hands heavy | hit=46 limb=hand_r hands=grip prop=greatsword aim=0
-great_down_2 | 02_07@78-136 | sword great overhead cut two hands heavy | hit=106 limb=hand_r hands=grip prop=greatsword aim=0
-great_across | 02_07@196-262 | sword great diagonal cut two hands heavy | hit=228 limb=hand_r hands=grip prop=greatsword aim=0
-great_low | 02_07@440-530 | sword great low sweep two hands heavy crouch | hit=462 limb=hand_r hands=grip prop=greatsword aim=0
-axe_chop | 79_01@12-52 | axe chop down two hands wood | hit=31 limb=hand_r hands=grip prop=axe
-axe_chop_big | 79_01@56-110 | axe chop down two hands big overhead | hit=85 limb=hand_r hands=grip prop=axe
+cut_idle | a:cuts.idle | sword guard stance idle one hand | loop calm hands=grip prop=sword
+cut_right | a:cuts.right | sword slash cut from the right side one hand | limb=hand_r hands=grip prop=sword
+cut_left | a:cuts.left | sword slash cut backhand from the left side one hand | limb=hand_r hands=grip prop=sword
+cut_down | a:cuts.down | sword slash cut overhead down one hand | limb=hand_r hands=grip prop=sword
+cut_up | a:cuts.up | sword slash cut rising up from below one hand | limb=hand_r hands=grip prop=sword
+cut_low | a:cuts.low | sword slash cut low legs sweep one hand | limb=hand_r hands=grip prop=sword
+cut_thrust | a:cuts.thrust | sword thrust stab lunge one hand | limb=hand_r hands=grip prop=sword
+cut_poke | a:cuts.poke | sword thrust stab quick poke one hand | limb=hand_r hands=grip prop=sword
+cut_parry | a:cuts.parry | sword parry deflect block one hand | limb=hand_r hands=grip prop=sword
+great_down | 02_07@8-68 | sword great overhead cut two hands heavy | hit=46 limb=hand_r hands=grip prop=greatsword aim=0 mirror arm=two
+great_down_2 | 02_07@78-136 | sword great overhead cut two hands heavy | hit=106 limb=hand_r hands=grip prop=greatsword aim=0 mirror arm=two
+great_across | 02_07@196-262 | sword great diagonal cut two hands heavy | hit=220 limb=hand_r hands=grip prop=greatsword aim=0 mirror arm=two
+great_low | 02_07@440-530 | sword great low sweep two hands heavy crouch | hit=462 limb=hand_r hands=grip prop=greatsword aim=0 mirror arm=two
+axe_chop | 79_01@12-52 | axe chop down two hands wood | hit=31 limb=hand_r hands=grip prop=axe arm=two
+axe_chop_big | 79_01@56-110 | axe chop down two hands big overhead | hit=85 limb=hand_r hands=grip prop=axe arm=two
 axe_loop | u:TreeChopping_Loop | axe chop wood side work | loop hands=grip prop=axe
-hammer_down | 80_71@100-146 | hammer smash down two hands overhead | hit=128 limb=hand_r hands=grip prop=hammer
+hammer_down | 80_71@100-146 | hammer smash down two hands overhead | hit=128 limb=hand_r hands=grip prop=hammer arm=two
 shield_idle | u:Idle_Shield_Loop | shield idle guard up | loop hands=grip prop=shield
 shield_break | u:Idle_Shield_Break | shield broken guard stagger open | hands=grip prop=shield
 shield_dash | u:Shield_Dash | shield dash bash charge | hands=grip prop=shield carry=3.5
-shield_bash | u:Shield_OneShot | shield bash strike | hit=9 limb=hand_l hands=grip prop=shield
+shield_take | u:Shield_OneShot | shield block hit taken guard | hands=grip prop=shield
+shield_bash | a:cuts.bash | shield bash push strike | limb=hand_l hands=grip prop=shield
 bow_shoot | 79_86@30-146 | bow draw aim shoot arrow | let=112 hands=grip prop=bow
-claw | u:Zombie_Scratch | claw scratch creature attack | hit=22 limb=hand_r hands=open
+claw | u:Zombie_Scratch | claw scratch creature attack | hit=18 limb=hand_r hands=open
 great_idle | a:arms.great_idle | guard idle stance greatsword two hands | loop calm hands=both prop=greatsword
 great_over | a:arms.great_over | attack greatsword overhead heavy step two hands | hands=both prop=greatsword
 great_diag | a:arms.great_diag | attack greatsword diagonal down right to left step two hands | hands=both prop=greatsword
@@ -282,8 +286,8 @@ layup | 124_06@54-127 | basketball layup run finish | go=fwd let=96 hands=open p
 soccer_kick | 10_05@56-102 | soccer football kick ball | hit=80 limb=foot_r aim=0 prop=ball
 soccer_kick_run | 10_01@126-178 | soccer football kick ball run | hit=152 limb=foot_r aim=0 prop=ball
 pitch | 124_01@50-143 | baseball throw pitch windup | let=112 hands=grip prop=ball
-bat_swing | 124_07@68-136 | baseball bat swing two hands | hit=110 limb=hand_r aim=0 hands=grip prop=bat
-golf_swing | 63_01@40-111 | golf swing two hands | hit=88 limb=hand_r aim=0 hands=grip prop=club
+bat_swing | 124_07@68-136 | baseball bat swing two hands | hit=110 limb=hand_r aim=0 hands=grip prop=bat arm=two
+golf_swing | 63_01@40-111 | golf swing two hands | hit=88 limb=hand_r aim=0 hands=grip prop=club arm=two
 throw_ball | 141_10@24-64 | throw ball overhand | let=52 hands=grip prop=ball
 throw_ball_2 | 141_11@60-100 | throw ball overhand | let=75 hands=grip prop=ball
 football_throw | 33_01@110-165 | throw football catch | let=139 hands=grip prop=ball
@@ -325,17 +329,17 @@ very_happy | 79_69@26-180 | happy cheer jump celebrate win |
 bow_deep | 111_02@14-96 | bow balance lean forward leg |
 laugh | 13_14@280-372 | laugh hard bend |
 laugh_lean | 13_14@428-530 | laugh hard lean back |
-sit_down | u:Sitting_Enter | sit down chair | level=0 pin=0
-sit | u:Sitting_Idle_Loop | sit chair idle | loop level=0 pin=0
-sit_talk | u:Sitting_Talking_Loop | sit chair talk | loop level=0 pin=0
-stand_up | u:Sitting_Exit | stand up from chair | level=0 pin=0
-sit_stool_down | 13_04@44-140 | sit down stool | level=0
-sit_stool_think | 13_04@400-515 | sit stool think chin hand idle | loop=30-110 calm level=0
-sit_stool_up | 13_04@224-290 | stand up from stool | level=0
-steer | u:Driving_Loop | drive car steer wheel sit | loop level=0 pin=0 hands=grip prop=wheel
-swim | u:Swim_Fwd_Loop | swim forward water | loop level=0 pin=0
-swim_idle | u:Swim_Idle_Loop | swim tread water idle | loop level=0 pin=0
-swim_freestyle | 125_06@335-560 | swim freestyle crawl stroke | loop=26-80 level=0 pin=0
+sit_down | u:Sitting_Enter | sit down chair | level=0 pin=0 start=stand end=chair bridge
+sit | u:Sitting_Idle_Loop | sit chair idle | loop level=0 pin=0 start=chair end=chair
+sit_talk | u:Sitting_Talking_Loop | sit chair talk | loop level=0 pin=0 start=chair end=chair
+stand_up | u:Sitting_Exit | stand up from chair | level=0 pin=0 start=chair end=stand bridge
+sit_stool_down | 13_04@44-140 | sit down stool | level=0 start=stand end=stool bridge
+sit_stool_think | 13_04@400-515 | sit stool think chin hand idle | loop=30-110 calm level=0 start=stool end=stool
+sit_stool_up | 13_04@224-290 | stand up from stool | level=0 start=stool end=stand bridge
+steer | u:Driving_Loop | drive car steer wheel sit | loop level=0 pin=0 hands=grip prop=wheel start=chair end=chair
+swim | u:Swim_Fwd_Loop | swim forward water | loop level=0 pin=0 start=swim end=swim
+swim_idle | u:Swim_Idle_Loop | swim tread water idle | loop level=0 pin=0 start=swim end=swim
+swim_freestyle | 125_06@335-560 | swim freestyle crawl stroke | loop=26-80 level=0 pin=0 start=swim end=swim
 cast_start | u:Spell_Simple_Enter | magic cast start |
 cast_hold | u:Spell_Simple_Idle_Loop | magic cast hold | loop
 cast_shoot | u:Spell_Simple_Shoot | magic cast shoot | let=5
@@ -345,7 +349,7 @@ dance | u:Dance_Loop | dance groove party | loop
 dance_twist | 141_12 | dance twist |
 dance_salsa | 61_01@58-540 | dance salsa steps | yaw=turn
 dance_break | 90_28@60-192 | dance breakdance floor spin | pin=0
-dance_break_end | 85_10 | dance breakdance freeze end | pin=0
+dance_break_end | 85_10 | dance breakdance freeze end | pin=0 start=stand end=stand
 dance_russian | 90_30@113-301 | dance squat kicks | pin=0
 dance_glide | 90_32 | dance glide backwards smooth slide | pin=0
 dance_ballet | 05_06@60-190 | dance ballet turn leap | pin=0
@@ -370,7 +374,7 @@ bump_b | 23_12 | stumble bump pair | with=bump_a
 threaten_a | 22_20 | strike stool threaten pair | with=threaten_b
 threaten_b | 23_20 | strike stool threaten pair | with=threaten_a
 hip_throw_a | a:grips.hip_throw_a | throw hip judo grab | with=hip_throw_b
-hip_throw_b | a:grips.hip_throw_b | throw hip judo thrown | with=hip_throw_a
+hip_throw_b | a:grips.hip_throw_b | throw hip judo thrown | with=hip_throw_a start=stand end=back
 clinch_knee_a | a:grips.clinch_knee_a | clinch knee neck grab attack | with=clinch_knee_b limb=calf_r hit=16
 clinch_knee_b | a:grips.clinch_knee_b | clinch knee neck grabbed hurt body | with=clinch_knee_a
 stab_back_a | a:grips.stab_back_a | backstab stab behind sword grab execute | with=stab_back_b prop=sword
@@ -378,17 +382,17 @@ stab_back_b | a:grips.stab_back_b | backstab stab behind stabbed die | with=stab
 
 [ride]
 # On a mount: the frame is the mount's, see ride.py for its sizes. "at" in the file is where the hips start.
-horse_on | a:ride.horse_on | horse mount get on ride from the left | carry=horse
-horse_on_right | a:ride.horse_on | horse mount get on ride from the right | mirror carry=horse
-horse_off | a:ride.horse_off | horse dismount get off to the left | carry=horse
-horse_off_right | a:ride.horse_off | horse dismount get off to the right | mirror carry=horse
-horse_sit | a:ride.horse_sit | horse ride sit idle | loop calm carry=horse
-horse_walk | a:ride.horse_walk | horse ride walk | loop carry=horse
-horse_trot | a:ride.horse_trot | horse ride trot posting | loop carry=horse
-horse_gallop | a:ride.horse_gallop | horse ride gallop run two point | loop carry=horse
-horse_halt | a:ride.horse_halt | horse ride stop rein in | carry=horse
-bike_on | a:ride.bike_on | motorcycle bike mount get on | carry=bike
-bike_off | a:ride.bike_on | motorcycle bike dismount get off | rev carry=bike
-bike_sit | a:ride.bike_sit | motorcycle bike ride sit | loop calm carry=bike
-bike_lean_left | a:ride.bike_lean | motorcycle bike ride lean turn left | loop calm carry=bike
-bike_lean_right | a:ride.bike_lean | motorcycle bike ride lean turn right | loop calm mirror carry=bike
+horse_on | a:ride.horse_on | horse mount get on ride from the left | carry=horse start=stand end=horse bridge
+horse_on_right | a:ride.horse_on | horse mount get on ride from the right | mirror carry=horse start=stand end=horse bridge
+horse_off | a:ride.horse_off | horse dismount get off to the left | carry=horse start=horse end=stand bridge
+horse_off_right | a:ride.horse_off | horse dismount get off to the right | mirror carry=horse start=horse end=stand bridge
+horse_sit | a:ride.horse_sit | horse ride sit idle | loop calm carry=horse start=horse end=horse
+horse_walk | a:ride.horse_walk | horse ride walk | loop carry=horse start=horse end=horse
+horse_trot | a:ride.horse_trot | horse ride trot posting | loop carry=horse start=horse end=horse
+horse_gallop | a:ride.horse_gallop | horse ride gallop run two point | loop carry=horse start=horse end=horse
+horse_halt | a:ride.horse_halt | horse ride stop rein in | carry=horse start=horse end=horse
+bike_on | a:ride.bike_on | motorcycle bike mount get on | carry=bike start=stand end=bike bridge
+bike_off | a:ride.bike_on | motorcycle bike dismount get off | rev carry=bike start=bike end=stand bridge
+bike_sit | a:ride.bike_sit | motorcycle bike ride sit | loop calm carry=bike start=bike end=bike
+bike_lean_left | a:ride.bike_lean | motorcycle bike ride lean turn left | loop calm carry=bike start=bike end=bike
+bike_lean_right | a:ride.bike_lean | motorcycle bike ride lean turn right | loop calm mirror carry=bike start=bike end=bike

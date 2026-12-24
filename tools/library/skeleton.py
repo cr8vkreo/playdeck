@@ -75,8 +75,11 @@ def heading(*q):                                         # which way a body look
 # ---- CMU -------------------------------------------------------------------------
 MAP = {"pelvis": "Hips", "spine_01": "LowerBack", "spine_02": "Spine", "spine_03": "Spine1", "neck_01": "Neck1", "Head": "Head"}
 for s_, S_ in (("_l", "Left"), ("_r", "Right")): MAP.update({"clavicle" + s_: S_ + "Shoulder", "upperarm" + s_: S_ + "Arm", "lowerarm" + s_: S_ + "ForeArm", "hand" + s_: S_ + "Hand", "thigh" + s_: S_ + "UpLeg", "calf" + s_: S_ + "Leg", "foot" + s_: S_ + "Foot", "ball" + s_: S_ + "ToeBase"})
+# Gravity gives them away: these were filmed at half the pace of the others, though their files say otherwise.
+SLOW = {"75", "87", "88", "90_08", "90_11"}
+def slow(name): return name in SLOW or name.split("_")[0] in SLOW
 def raw(name):                                           # turns of their own rest, 30 a second
-    c = f"{CACHE}/{name}.npz"
+    c = f"{CACHE}/{name}{'.60' if slow(name) else ''}.npz"
     if os.path.exists(c): z = np.load(c); return z["hip"], z["turn"], z["rest"]
     names, parent, off, st = [], [], [], []; txt = open(f"{CMU}/{name}.bvh").read(); head, body = txt.split("MOTION", 1)
     for line in head.split("\n"):
@@ -86,7 +89,7 @@ def raw(name):                                           # turns of their own re
         elif p[0] == "End": st.append(-9)
         elif p[0] == "OFFSET" and st[-1] != -9: off[st[-1]] = [float(v) for v in p[1:]]
         elif p[0] == "}": st.pop()
-    lines = body.strip().split("\n")[2:]; D = np.array([np.array(l.split(), float) for l in lines[1::4]]); n = len(names); E = D[:, 3:].reshape(len(D), n, 3); off = np.array(off); Q = []; P = np.zeros((len(D), n, 3))
+    lines = body.strip().split("\n")[2:]; D = np.array([np.array(l.split(), float) for l in lines[1::2 if slow(name) else 4]]); n = len(names); E = D[:, 3:].reshape(len(D), n, 3); off = np.array(off); Q = []; P = np.zeros((len(D), n, 3))
     for j in range(n):
         loc = R.from_euler("ZYX", E[:, j], degrees=True)
         if parent[j] < 0: Q.append(loc); P[:, j] = D[:, :3]
@@ -136,7 +139,7 @@ def cmu(name):
     for up, a in w["hinge"].items():
         if a is None or abs(a) > 2: continue
         # turned about its own length until the joint bends the way it should
-        P.put(up, P.q(up) * (R.from_euler("x", -a) if "arm" in up else R.from_euler("y", a)))
+        P.put(up, P.q(up) * (R.from_euler("x", -a) if "arm" in up else R.from_euler("y", -a)))
     for s in ("_l", "_r"):
         for b in ("foot", "ball"): P.put(b + s, P.q(b + s) * R.from_euler("x", w["flat"][s]))
     J = P.joints(); low = np.minimum(J[:, I["ball_l"], 1] - SOLE_BALL, J[:, I["ball_r"], 1] - SOLE_BALL); P.hip[:, 1] -= np.percentile(low, 4) / LEG
@@ -168,6 +171,6 @@ def ual_hinge():
     return {k: float(np.angle(v)) for k, v in H.items()}
 def ual(name):
     P = ual_raw(name); P.hip[:, 1] -= .036 / LEG             # thicker soles than ours
-    for up, a in ual_hinge().items(): P.put(up, P.q(up) * (R.from_euler("x", -a) if "arm" in up else R.from_euler("y", a)))
+    for up, a in ual_hinge().items(): P.put(up, P.q(up) * (R.from_euler("x", -a) if "arm" in up else R.from_euler("y", -a)))
     return P
 def take(src): return ual(src[2:]) if src.startswith("u:") else cmu(src)
