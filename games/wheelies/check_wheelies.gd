@@ -221,8 +221,8 @@ func pages() -> void:
 	g.set_process(true)
 	await process_frame
 	ok(g.menu.name() == "main", "starts on the main page")
-	await tap(KEY_DOWN)
-	ok(g.menu.at == 1, "down")
+	await tap(KEY_RIGHT)
+	ok(g.menu.at == 1, "right")
 	await tap(KEY_ENTER)
 	ok(g.menu.name() == "tracks" and g.menu.rows.size() == 4, "four tracks in a grid")
 	await tap(KEY_D)
@@ -234,7 +234,7 @@ func pages() -> void:
 	await tap(KEY_ESCAPE)
 	await tap(KEY_ESCAPE)
 	ok(g.menu.name() == "main", "and back")
-	for p: String in ["keys", "options", "leave", "who"]:
+	for p: String in ["guide", "options", "leave", "who"]:
 		g.menu.go(p)
 		await process_frame
 		var all: Array = g.menu.rects(g.hud.w)

@@ -67,6 +67,7 @@ func fill() -> void:
 		"pause":
 			rows = [r("resume", "GO ON"), r("keys", "GUIDE"), r("options", "SETTINGS")]
 			if p.trial != "": rows.insert(1, r("again", "START THIS FIGHT AGAIN"))
+			if ring.launcher.has("feedback"): rows.append(r("feedback", "FEEDBACK", "Tell us what is broken or what you wish for"))
 			rows.append(r("quit", "BACK TO THE TITLE", "Your night is kept" if p.trial == "" else ""))
 		"options": rows = [t("ease", "THE NIGHT IS", Play.EASE[s.ease][0], Play.EASE[s.ease][1]), pips("sound", "SOUND", s.sound / 10), pips("music", "MUSIC", s.music / 10), pips("stick", "STICK SPEED", s.stick), pips("mouse", "MOUSE SPEED", s.mouse), t("invert", "UPSIDE DOWN LOOK", onoff(s.invert), "Stick or mouse up looks down"), t("rumble", "RUMBLE", onoff(s.rumble)), t("shake", "SCREEN SHAKE", onoff(s.shake)), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot. Softer picture, no shadows")]
 		"keys": rows = [r("back", "BACK")]
@@ -145,6 +146,7 @@ func press() -> void:
 		"again": ring.fight(p.trial)
 		"title": ring.to_menu("fights")
 		"quit": ring.to_menu()
+		"feedback": ring.launcher.feedback.call()
 		"yes": ring.leave()
 		"back": back()
 		"resume": ring.resume()

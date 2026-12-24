@@ -65,7 +65,7 @@ func fill() -> void:
 		"guide": rows = [r("done", "BACK")]
 		"options": rows = [t("line", "RACING LINE", ["OFF", "WHERE TO BRAKE", "ALWAYS"][s.line], "The colours on the road: green go, yellow lift, red brake"), t("assist", "STEERING HELP", ["OFF", "A LITTLE", "A LOT"][s.assist], "Catches slides for you. A LOT also follows the road"), t("manual", "GEARS", "YOU SHIFT" if s.manual else "AUTOMATIC"), t("tcs", "TRACTION CONTROL", ["OFF", "A LITTLE", "A LOT"][s.tcs], "Takes gas away when the back wheels spin"), t("esc", "STABILITY CONTROL", onoff(s.esc), "Brakes single wheels before the car turns round"), t("stops", "BRAKING HELP", onoff(s.stops), "Brakes for bends when you do not"), t("ghost", "GHOST CAR", onoff(s.ghost), "Your best lap drives along in a time trial"), t("auto", "AUTOMATIC GAS", onoff(s.auto), "You steer and brake"), t("police", "POLICE", onoff(s.police), "In street races. In the run they are always there"), t("traffic", "TRAFFIC", onoff(s.traffic), "In street races"), t("view", "VIEW", ["BEHIND, FAR", "BEHIND, NEAR", "BONNET"][s.view]), t("cuts", "SHOW TAKEDOWNS", onoff(s.cuts), "The camera follows a car that you wreck, and yours drives on"), t("kmh", "SPEED IN", "KM/H" if s.kmh else "MPH"), t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, no glow"), t("safe", "SAFE PICTURE", ["OFF", "ON", "PLAINEST"][s.safe], "Turns itself up when the computer closed the game. From the next race")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
-		"pause": rows = [r("resume", "GO ON"), r("again", "START AGAIN"), r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")]
+		"pause": rows = [r("resume", "GO ON"), r("again", "START AGAIN"), r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")]; if ring.launcher.has("feedback"): rows.insert(rows.size() - 1, r("feedback", "FEEDBACK"))
 		"over": rows = [r("again", "ONCE MORE"), r("garage", "GARAGE") if ring.kind == "run" else r("locals", "SOMEBODY ELSE") if ring.kind == "tandem" else r("next", "NEXT TEST" if ring.test_on() else "NEXT TRACK"), r("quit", "TO THE MENU")]
 	at = clampi(at, 0, maxi(0, rows.size() - 1))
 # Where everything stands, on a screen 1080 high and w wide.
@@ -143,3 +143,4 @@ func press() -> void:
 			if ring.test_on(): ring.test = (ring.test + 1) % 6; ring.start("test")
 			else: ring.next_track()
 		"quit": ring.to_menu()
+		"feedback": ring.launcher.feedback.call()

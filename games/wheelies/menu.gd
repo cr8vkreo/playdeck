@@ -3,7 +3,9 @@ extends RefCounted
 const Doll := preload("doll.gd")
 const Road := preload("road.gd")
 const Race := preload("race.gd")
-const KEYS := [["Left stick", "A D or arrows", "Steer"], ["Right trigger or A", "W or up", "Gas. Down on the second beep for a good start"], ["Left trigger or B", "S or down", "Brake, and backwards"], ["Right bumper", "Space or Enter", "Hop. Hold it while you turn to drift"], ["Let go of a drift", "", "A boost: blue, orange, pink. Longer is better"], ["Right bumper in the air", "Space or Enter", "A trick off a ramp, and a boost when you land"], ["Left bumper or X", "J, F or Shift", "Use what you carry"], ["Stick down with it", "S or down", "Throw a yarn ball behind you"], ["Y", "Q", "Look back"], ["Stay behind another kart", "", "Slipstream"]]
+# What it does, the button, the key, and more about it.
+const KEYS := [["GAS", "R2 or A", "W or up", "Press it on the second beep and you shoot off the line"], ["STEER", "Left stick", "A D or arrows", "Easy into a bend, then hold it"], ["BRAKE", "L2 or B", "S or down", "Keep holding it to go backwards"], ["LOOK BACK", "Y", "Q", "See who is about to pass you"], ["SLIPSTREAM", "Stay close behind", "Stay close behind", "Then swing out and fly past"],
+	["DRIFT", "R1 and turn", "Space and turn", "Let go for a boost: blue, orange, pink. Longer is better"], ["TRICK", "R1 off a ramp", "Space off a ramp", "A boost when you land"], ["USE AN ITEM", "L1 or X", "J, F or Shift", "Whatever the box gave you"], ["THROW IT BACK", "Stick down and L1", "S and J", "A yarn ball rolls behind you"], ["COINS", "Drive over them", "Drive over them", "Ten of them and you are at your fastest"]]
 const PACES := [["GENTLE", "Slower karts, and the others take it easy", "58c04c"], ["QUICK", "As it was meant to be", "ff9d2e"], ["WILD", "Very fast, and nobody waits for you", "ff3d5a"]]
 var ring: Node
 var trail: Array = ["main"]
@@ -42,19 +44,20 @@ func title() -> Array:
 		"tracks": return ["PICK A TRACK", "Beat the clock, alone with your own ghost" if ring.job == "trial" else "One race, eight karts"]
 		"pace": return ["HOW FAST?", "Four tracks. Points for every place, most points take the cup" if ring.job == "cup" else ring.road_name(ring.track)]
 		"who": return ["WHO IS DRIVING", "Press A, Space or Enter to join. Everybody picks at the same time"]
-		"keys": return ["CONTROLS", "Controller, or keyboard. Two can share a keyboard: WASD with Space and F, arrows with Enter and Shift"]
-		"options": return ["OPTIONS", ""]
+		"guide": return ["GUIDE", "Two can share a keyboard: WASD with Space and F, arrows with Enter and Shift"]
+		"options": return ["SETTINGS", ""]
 		"leave": return ["LEAVE THE GAME?", ""]
 		"pause": return ["PAUSED", ring.what()]
 	return ["", ""]
-static func onoff(v: bool) -> String: return "ON" if v else "OFF"
 static func r(k: String, n: String, hint := "") -> Dictionary: return {key = k, name = n, hint = hint}
-static func t(k: String, n: String, v: String, hint := "") -> Dictionary: return {key = k, name = n, value = v, hint = hint, turns = true}
+# A setting: every answer it has, and which one counts.
+static func t(k: String, n: String, all: Array, on: int, hint := "") -> Dictionary: return {key = k, name = n, all = all, on = on, hint = hint, turns = true}
+static func yes(k: String, n: String, v: bool, hint := "") -> Dictionary: return t(k, n, ["OFF", "ON"], int(v), hint)
 func fill() -> void:
 	var s: Dictionary = ring.set_
 	rows = []
 	match name():
-		"main": rows = [r("cup", "CUP", "Four races, one winner"), r("race", "SINGLE RACE", "Pick a track and go"), r("trial", "TIME TRIAL", "Alone against the clock and your own ghost"), r("who", "WHO IS DRIVING", ring.who_text()), r("keys", "CONTROLS"), r("options", "OPTIONS"), r("leave", "LEAVE")]
+		"main": rows = [r("cup", "CUP", "Four races, one winner"), r("race", "SINGLE RACE", "Pick a track and go"), r("trial", "TIME TRIAL", "Alone against the clock and your own ghost"), r("who", "WHO IS DRIVING", ring.who_text()), r("guide", "GUIDE", "Every button and every trick on one page"), r("options", "SETTINGS", "Sound, help with driving, the split screen"), r("leave", "LEAVE", "Out of the kart")]
 		"tracks": for i in Road.ORDER.size(): rows.append({key = "track", id = Road.ORDER[i], name = Road.data()[Road.ORDER[i]].name, hint = Road.data()[Road.ORDER[i]].words})
 		"pace": for i in 3: rows.append({key = "pace_", n = i, name = PACES[i][0], hint = PACES[i][1]})
 		"who":
@@ -63,10 +66,10 @@ func fill() -> void:
 			for i in 10: rows.append({key = "tone", n = i})
 			for i in Doll.HATS.size(): rows.append({key = "hat", name = Doll.HATS[i][1], n = i, icon = "hat%d" % i})
 			rows.append(r("done", "DONE"))
-		"keys": for q: Array in KEYS: rows.append({key = "", name = q[2], value = q[0] + ("    ·    " + q[1] if q[1] != "" else "")})
-		"options": rows = [t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("help", "STEERING HELP", onoff(s.help), "Keeps you on the road. Off for those who trust themselves"), t("auto", "GAS BY ITSELF", onoff(s.auto), "You only steer, drift and throw"), t("beside", "TWO PLAYERS", "SIDE BY SIDE" if s.beside else "ABOVE EACH OTHER", "How two people share the screen"), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, simple shadows")]
+		"guide": for q: Array in KEYS: rows.append({key = "", name = q[0], pad = q[1], keys = q[2], hint = q[3]})
+		"options": rows = [t("sound", "SOUND", [], s.sound / 10), t("music", "MUSIC", [], s.music / 10), yes("rumble", "RUMBLE", s.rumble), yes("help", "STEERING HELP", s.help, "Keeps you on the road. Off for those who trust themselves"), yes("auto", "GAS BY ITSELF", s.auto, "You only steer, drift and throw"), t("beside", "TWO PLAYERS", ["ABOVE", "BESIDE"], int(s.beside), "How two people share the screen: one above the other, or side by side"), yes("low", "LIGHTER GRAPHICS", s.low, "For a computer that gets hot: softer picture, simple shadows")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
-		"pause": rows = [r("resume", "GO ON"), r("again", "START THE RACE AGAIN"), r("keys", "CONTROLS"), r("options", "OPTIONS"), r("quit", "TO THE MENU")]
+		"pause": rows = [r("resume", "GO ON"), r("again", "START AGAIN"), r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")]; if ring.launcher.has("feedback"): rows.insert(rows.size() - 1, r("feedback", "FEEDBACK"))
 		"over":
 			if ring.job == "cup": rows = [r("next", "NEXT RACE" if ring.leg < 3 else "THE CUP")]
 			else: rows = [r("again", "ONCE MORE"), r("other", "ANOTHER TRACK"), r("quit", "TO THE MENU")]
@@ -78,7 +81,9 @@ func rects(w: float) -> Array:
 	var n := rows.size()
 	var mid := w * 0.5
 	match name():
-		"main": for i in n: o.append(Rect2(96, 350 + i * 88, 560, 76))
+		"main":
+			for i in 3: o.append(Rect2(mid - 790 + i * 370, 400, 350, 480))
+			for i in 4: o.append(Rect2(mid + 350 + (i % 2) * 226, 400 + (i / 2) * 245, 216, 235))
 		"tracks": for i in n: o.append(Rect2(mid - 740 + (i % 2) * 750, 212 + (i / 2) * 412, 730, 394))
 		"pace": for i in n: o.append(Rect2(mid - 720 + i * 490, 330, 460, 420))
 		"who":
@@ -87,7 +92,9 @@ func rects(w: float) -> Array:
 			for i in 10: o.append(Rect2(mid - 700 + i * 140.8, 808, 131, 52))
 			for i in 12: o.append(Rect2(mid - 700 + i * 117.4, 874, 108, 92))
 			o.append(Rect2(mid - 220, 980, 440, 72))
-		"keys": for i in n: o.append(Rect2(mid - 740, 214 + i * 82, 1480, 72))
+		"guide": for i in n: o.append(Rect2(mid - 770 + (i / 5) * 780, 210 + (i % 5) * 166, 760, 152))
+		"options": for i in n: o.append(Rect2(mid - 640, 196 + i * 112, 1280, 96))
+		"pause", "leave": for i in n: o.append(Rect2(mid - 330 + (40 if i % 2 else -40), (262 if n <= 5 else 236) + i * (142 if n <= 5 else 132), 660, 118))
 		"over":
 			if ring.job == "cup": o.append(Rect2(mid - 240, 968, 480, 76))
 			else: for i in n: o.append(Rect2(mid - 735 + i * 495, 968, 480, 76))
@@ -97,6 +104,7 @@ func rects(w: float) -> Array:
 func near(from: int, d: Vector2i, w: float) -> int:
 	var all := rects(w)
 	if from >= all.size(): return 0
+	if name() == "main" and from < 3 and d.y != 0: return from
 	var c: Vector2 = all[from].get_center()
 	var best := from
 	var low := 1e9
@@ -126,6 +134,14 @@ func move(d: Vector2i) -> void:
 	if n != at:
 		at = n
 		ring.sounds.pick()
+# One of the answers that lie open.
+func pick(n: int) -> void:
+	var k: String = rows[at].key
+	if k in ["sound", "music"]: ring.set_[k] = clampi(n, 0, 10) * 10
+	else: ring.set_[k] = n > 0
+	ring.sounds.pick()
+	ring.apply()
+	fill()
 func turn(d: int) -> void:
 	var k: String = rows[at].key
 	var s: Dictionary = ring.set_
@@ -158,7 +174,7 @@ func press() -> void:
 			ring.set_.pace = q.n
 			if ring.job == "cup": ring.start_cup()
 			else: ring.start_race()
-		"who", "keys", "options", "leave": go(q.key)
+		"who", "guide", "options", "leave": go(q.key)
 		"stay": back()
 		"leave_now": ring.leave()
 		"resume": ring.resume()
@@ -166,3 +182,4 @@ func press() -> void:
 		"next": ring.next_leg()
 		"other": ring.to_menu("tracks")
 		"quit": ring.to_menu()
+		"feedback": ring.launcher.feedback.call()

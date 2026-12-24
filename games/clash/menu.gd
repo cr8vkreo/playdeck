@@ -78,6 +78,7 @@ func fill():
 					for q in Guide.MOVES:
 						var m: Dictionary = k.moves[q[0]]
 						rows.append({key = "", name = m.get("name", q[2]), press = q[1], how = numbers(m), why = k.words.get(q[0], "")})
+	if name() in ["pause", "lab"] and ring.launcher and ring.launcher.has("feedback"): rows.insert(rows.size() - 1, r("feedback", "FEEDBACK"))
 	at = clampi(at, 0, maxi(0, rows.size() - 1))
 
 func numbers(m: Dictionary) -> String:
@@ -160,6 +161,7 @@ func choose():
 		"train": ring.to_select(true)
 		"guide", "options": go(q.key)
 		"leave": ring.leave()
+		"feedback": ring.launcher.feedback.call()
 		"resume": ring.resume()
 		"again": ring.begin(ring.world.training)
 		"setup": ring.to_select(ring.world.training, true)

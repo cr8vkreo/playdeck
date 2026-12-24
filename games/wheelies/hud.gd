@@ -1,5 +1,5 @@
 extends Control
-# Everything flat on the screen, cut from felt and sewn on. Drawn for a height of 1080 and scaled.
+# Everything flat on the screen: wheels, number plates and road signs. Drawn for a height of 1080 and scaled.
 const Kit := preload("kit.gd")
 const Doll := preload("doll.gd")
 const Items := preload("items.gd")
@@ -74,13 +74,29 @@ func skin(c: Color, r: int) -> StyleBoxFlat:
 		b.anti_aliasing_size = 0.8
 		skins[key] = b
 	return skins[key]
-func patch(r: Rect2, c: Color, thread := Color(1, 1, 1, 0.75), round_ := 22, lift := 6.0) -> void:
-	if lift > 0.0: draw_style_box(skin(Color(INK, 0.32), round_), Rect2(r.position + Vector2(0, lift), r.size))
+# A number plate: pressed tin, a raised rim and two screws.
+func patch(r: Rect2, c: Color, rim := Color(1, 1, 1, 0.75), round_ := 22, lift := 6.0) -> void:
+	round_ = mini(round_, int(r.size.y * 0.24))
+	if lift > 0.0: draw_style_box(skin(Color(INK, 0.35 * c.a), round_), Rect2(r.position + Vector2(0, lift), r.size))
 	draw_style_box(skin(c, round_), r)
-	if thread.a <= 0.0 or r.size.y < 40.0: return
-	var q := r.grow(-9.0)
-	var e := float(round_) * 0.6
-	for l: Array in [[Vector2(q.position.x + e, q.position.y), Vector2(q.end.x - e, q.position.y)], [Vector2(q.end.x, q.position.y + e), Vector2(q.end.x, q.end.y - e)], [Vector2(q.end.x - e, q.end.y), Vector2(q.position.x + e, q.end.y)], [Vector2(q.position.x, q.end.y - e), Vector2(q.position.x, q.position.y + e)]]: draw_dashed_line(l[0], l[1], thread, 3.0, 11.0)
+	if rim.a <= 0.0 or r.size.y < 40.0: return
+	draw_style_box(skin(Color(1, 1, 1, 0.16 * c.a), round_), Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, r.size.y * 0.42)))
+	draw_style_box(hoop(Color(rim, minf(rim.a, 0.55)), maxi(4, round_ - 5), 3), r.grow(-7.0))
+	if r.size.x > 170.0 and r.size.y < 130.0: for x: float in [r.position.x + 19.0, r.end.x - 19.0]: screw(Vector2(x, r.get_center().y))
+func screw(p: Vector2) -> void:
+	draw_circle(p + Vector2(0, 1.5), 6.5, Color(INK, 0.45))
+	draw_circle(p, 6.0, Color("cfd3de"))
+	draw_line(p - Vector2(3.6, 2.2), p + Vector2(3.6, 2.2), Color("6b7083"), 2.0)
+func hoop(c: Color, r: int, thick: int) -> StyleBoxFlat:
+	var key := "o%s%d_%d" % [c.to_html(), r, thick]
+	if not skins.has(key):
+		var b := StyleBoxFlat.new()
+		b.draw_center = false
+		b.border_color = c
+		b.set_border_width_all(thick)
+		b.set_corner_radius_all(r)
+		skins[key] = b
+	return skins[key]
 func icon(key: String, c: Vector2, s: float, m := Color.WHITE) -> void: if ring.icons.tex: draw_texture_rect_region(ring.icons.tex, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), ring.icons.rect(key), m)
 func level() -> void: draw_set_transform(o * k, 0, Vector2(k, k) * z)
 func whole() -> void:
@@ -109,13 +125,12 @@ func _draw() -> void:
 		txt(note, Vector2(w * 0.5, 1027), 30, Color(PAPER, a), 1)
 	if ring.wipe > 0.0: curtain(ring.wipe)
 func curtain(u: float) -> void:
-	# Two sheets of cloth close over the picture and open again.
-	var a := minf(1.0, u) * w * 0.52
+	# A chequered flag rolls over the picture and off again.
+	var a := minf(1.0, u) * (w * 0.5 + 180.0)
 	for s: int in [0, 1]:
-		var x := 0.0 if s == 0 else w - a
-		draw_rect(Rect2(x, 0, a, 1600), TEAL)
-		var e := a - 22 if s == 0 else w - a + 22
-		draw_dashed_line(Vector2(e, 0), Vector2(e, 1080), PAPER, 5.0, 20.0)
+		var x := a - 160.0 if s == 0 else w - a + 160.0
+		draw_rect(Rect2(0, 0, maxf(0.0, x), 1600) if s == 0 else Rect2(x, 0, maxf(0.0, w - x), 1600), INK)
+		for i in 28: draw_rect(Rect2((x + (i % 2) * 80.0) if s == 0 else (x - 80.0 - (i % 2) * 80.0), i * 80.0 * 0.5 - (i % 2) * 40.0, 80, 80) if i % 2 == 0 else Rect2(x + 80.0 if s == 0 else x - 160.0, (i - 1) * 40.0 + 80.0 - 80.0 * (1 if i % 4 == 1 else 0) * 0.0, 80, 80), PAPER if (i / 2) % 2 == 0 else INK)
 # ---- racing
 func race() -> void:
 	var g: Node = ring.show_.race
@@ -347,35 +362,213 @@ func podium() -> void:
 	rows_()
 # ---- pages
 func fade_top() -> void: draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, 420), Vector2(0, 420)]), PackedColorArray([Color(INK, 0.75), Color(INK, 0.75), Color(INK, 0), Color(INK, 0)]))
-func logo(p: Vector2, sz: int) -> void:
-	# Each letter on a patch of its own, rolling a little.
-	var x := p.x
+func logo(p: Vector2, sz: int, mid := false) -> void:
+	# The letters roll past like karts, one behind the other.
 	var tones := ["ff5d8f", "ffc53d", "3fa7f0", "58c04c", "ff7a2b", "7a5cff", "35c2a5", "e5484d"]
+	var x := p.x
+	if mid:
+		for ch: String in "WHEELIES": x -= (wide(ch, sz) + sz * 0.06) * 0.5
+	var from := x
 	var i := 0
 	for ch: String in "WHEELIES":
-		var much := wide(ch, sz) + sz * 0.12
+		var much := wide(ch, sz) + sz * 0.06
 		var m := Vector2(x + much * 0.5, p.y - sz * 0.36 + sin(clock * 2.2 + i * 0.7) * 5.0)
-		grow(m, 1.0, 0.05 * sin(clock * 1.7 + i * 1.3))
-		out(ch, m + Vector2(0, sz * 0.36), sz, Color(tones[i]), 1, 26)
+		grow(m, 1.0, 0.05 * sin(clock * 1.7 + i * 1.3) - (0.12 if i == 0 else 0.0))
+		out(ch, m + Vector2(0, sz * 0.36), sz, Color(tones[i]), 1, 30)
 		level()
 		x += much
 		i += 1
+	grow(Vector2(x + 20, p.y - sz * 0.72), 1.0, 0.16)
+	draw_style_box(skin(HOT, 10), Rect2(x - 26, p.y - sz * 0.72 - 22, 92, 42))
+	txt("BETA", Vector2(x + 20, p.y - sz * 0.72 + 11), 30, PAPER, 1)
+	level()
+	for j in 3: draw_line(Vector2(from - 60 - j * 34 + 10 * sin(clock * 9.0 + j), p.y - 16 - j * 40), Vector2(from - 24, p.y - 16 - j * 40), Color(PAPER, 0.7), 8.0)
+# ---- a wheel: tyre, rim, spokes, and a picture in the middle that stays upright
+var turned := {}
+var stood := {}
+func spin(id: String, on: bool) -> float:
+	stood[id] = move_toward(stood.get(id, 0.0), 1.0 if on else 0.0, 0.10)
+	turned[id] = fposmod(turned.get(id, 0.0) + lerpf(0.006, 0.13, stood[id]), TAU)
+	return stood[id]
+func disc(c: Vector2, rad: float, col: Color) -> void: draw_circle(c, rad, col, true, -1.0, true)
+func wheel(c: Vector2, rad: float, tone_: Color, a: float) -> void:
+	draw_set_transform_matrix(Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO) * Transform2D(a, c))
+	for i in 22:
+		var u := i * TAU / 22.0
+		draw_line(Vector2.from_angle(u) * rad * 0.94, Vector2.from_angle(u) * rad * 1.035, INK, rad * 0.17)
+	disc(Vector2.ZERO, rad, Color("2b2533"))
+	draw_arc(Vector2.ZERO, rad * 0.90, 0, TAU, 56, Color("4b4356"), rad * 0.05, true)
+	for i in 3: draw_arc(Vector2.ZERO, rad * 0.82, i * TAU / 3.0, i * TAU / 3.0 + 1.1, 16, Color(PAPER, 0.85), rad * 0.035, true)
+	disc(Vector2.ZERO, rad * 0.735, tone_.darkened(0.45))
+	disc(Vector2.ZERO, rad * 0.70, tone_)
+	for i in 5:
+		var u := i * TAU / 5.0
+		var p := PackedVector2Array()
+		for q: Array in [[0.40, 0.26], [0.64, 0.33], [0.64, -0.33], [0.40, -0.26]]: p.append(Vector2.from_angle(u + q[1]) * rad * q[0])
+		draw_colored_polygon(p, tone_.darkened(0.55))
+	level()
+	disc(c, rad * 0.435, tone_.darkened(0.35))
+	disc(c, rad * 0.41, PAPER)
+	draw_arc(c, rad * 0.66, -2.5, -1.2, 18, Color(1, 1, 1, 0.45), rad * 0.05, true)
+func mark(key: String, c: Vector2, s: float) -> void:
+	var d := INK
+	match key:
+		"cup":
+			for x: int in [-1, 1]: draw_arc(c + Vector2(x * s * 0.30, -s * 0.16), s * 0.15, 0, TAU, 20, Color("e09a00"), s * 0.07, true)
+			var p := PackedVector2Array()
+			for i in 13: p.append(c + Vector2(cos(i * PI / 12.0) * s * 0.32, -s * 0.36 + sin(i * PI / 12.0) * s * 0.52))
+			draw_colored_polygon(p, GOLD)
+			draw_rect(Rect2(c + Vector2(-s * 0.06, s * 0.12), Vector2(s * 0.12, s * 0.16)), Color("e09a00"))
+			draw_style_box(skin(d, 5), Rect2(c + Vector2(-s * 0.23, s * 0.25), Vector2(s * 0.46, s * 0.13)))
+			txt("1", c + Vector2(0, s * 0.03), int(s * 0.40), d, 1)
+		"race":
+			draw_line(c + Vector2(-s * 0.30, -s * 0.38), c + Vector2(-s * 0.30, s * 0.42), Color("9a6a3c"), s * 0.08)
+			for x in 4: for y in 3:
+				var wave := func (u: float) -> float: return sin(clock * 5.0 + u * 1.6) * s * 0.03
+				var a := c + Vector2(-s * 0.27 + x * s * 0.17, -s * 0.37 + y * s * 0.16)
+				draw_colored_polygon(PackedVector2Array([a + Vector2(0, wave.call(x)), a + Vector2(s * 0.17, wave.call(x + 1)), a + Vector2(s * 0.17, s * 0.16 + wave.call(x + 1)), a + Vector2(0, s * 0.16 + wave.call(x))]), d if (x + y) % 2 == 0 else Color.WHITE)
+		"trial":
+			draw_rect(Rect2(c + Vector2(-s * 0.07, -s * 0.46), Vector2(s * 0.14, s * 0.14)), d)
+			disc(c + Vector2(0, s * 0.05), s * 0.37, HOT)
+			disc(c + Vector2(0, s * 0.05), s * 0.29, Color.WHITE)
+			for i in 12: draw_line(c + Vector2(0, s * 0.05) + Vector2.from_angle(i * TAU / 12.0) * s * 0.22, c + Vector2(0, s * 0.05) + Vector2.from_angle(i * TAU / 12.0) * s * 0.27, Color(d, 0.6), 2.5)
+			draw_line(c + Vector2(0, s * 0.05), c + Vector2(0, s * 0.05) + Vector2.from_angle(floorf(clock * 4.0) * TAU / 40.0 - PI * 0.5) * s * 0.23, d, s * 0.055)
+			disc(c + Vector2(0, s * 0.05), s * 0.045, d)
+		"who": icon("seat0", c - Vector2(0, s * 0.02), s * 1.05)
+		"guide":
+			for x: int in [-1, 1]: draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 0.22), c + Vector2(x * s * 0.40, -s * 0.32), c + Vector2(x * s * 0.40, s * 0.22), c + Vector2(0, s * 0.32)]), TEAL if x < 0 else Color("2a9c86"))
+			for i in 3: for x: int in [-1, 1]: draw_line(c + Vector2(x * s * 0.08, -s * 0.10 + i * s * 0.13), c + Vector2(x * s * 0.32, -s * 0.16 + i * s * 0.13), Color(PAPER, 0.9), s * 0.045)
+		"options":
+			for i in 3:
+				var y := c.y - s * 0.24 + i * s * 0.24
+				draw_line(Vector2(c.x - s * 0.36, y), Vector2(c.x + s * 0.36, y), Color(d, 0.45), s * 0.07)
+				disc(Vector2(c.x + s * [-0.15, 0.18, -0.02][i], y), s * 0.10, [HOT, PLUM, TEAL][i])
+		"leave":
+			draw_style_box(skin(d, 6), Rect2(c + Vector2(-s * 0.36, -s * 0.36), Vector2(s * 0.34, s * 0.72)))
+			var x := s * 0.04 * sin(clock * 4.0)
+			draw_line(c + Vector2(-s * 0.10 + x, 0), c + Vector2(s * 0.24 + x, 0), HOT, s * 0.12)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.18 + x, -s * 0.20), c + Vector2(s * 0.43 + x, 0), c + Vector2(s * 0.18 + x, s * 0.20)]), HOT)
+const HUB := {cup = "ff9d1e", race = "3fa7f0", trial = "7a5cff", who = "ff5d8f", guide = "35b8a0", options = "58c04c", leave = "8a8296"}
+func wheels() -> void:
+	var m: Variant = ring.menu
+	var high := size.y / k
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, 420), Vector2(0, 420)]), PackedColorArray([Color(INK, 0.55), Color(INK, 0.55), Color(INK, 0), Color(INK, 0)]))
+	logo(Vector2(w * 0.5 - 20, 262), 190, true)
+	# The road they stand on.
+	var y0 := 812.0
+	draw_rect(Rect2(0, y0 - 12, w, high - y0 + 12), Color("4a4356"))
+	for i in int(w / 60.0) + 2: draw_rect(Rect2(i * 60.0 - 30, y0 - 12, 30, 24), HOT if i % 2 else PAPER)
+	draw_rect(Rect2(0, y0 + 12, w, 6), Color(INK, 0.35))
+	var run := fposmod(clock * 120.0, 220.0)
+	for i in int(w / 220.0) + 3: draw_rect(Rect2(i * 220.0 - run, 984, 120, 12), Color(PAPER, 0.85))
+	var all: Array = m.rects(w)
+	for i in all.size():
+		var r: Rect2 = all[i]
+		var q: Dictionary = m.rows[i]
+		var big := i < 3
+		var g := spin(q.key, i == m.at)
+		var late := clampf(slide * 1.7 - i * 0.10, 0.0, 1.0)
+		var rad := (150.0 if big else 66.0) * (1.0 + 0.13 * g)
+		# The big ones stand on the kerb, the small ones hang above it.
+		var c := Vector2(r.get_center().x + (1.0 - late) * (1.0 - late) * 900.0, (y0 - 12 - rad) if big else r.position.y + 82 - 6.0 * g)
+		if big: draw_colored_polygon(oval(Vector2(c.x, y0 + 4), rad * 0.9, 16), Color(INK, 0.35))
+		if g > 0.05 and big:
+			for j in 5:
+				var u := fposmod(clock * 2.2 + j * 0.2, 1.0)
+				disc(Vector2(c.x - rad * (0.5 + u * 0.9), y0 - 22 - u * 44.0 - (j % 2) * 16), (10.0 + 24.0 * u) * g, Color(PAPER, 0.55 * (1.0 - u)))
+		wheel(c, rad, Color(HUB[q.key]).lerp(Color.WHITE, 0.10 * g), turned[q.key] + late * 5.0)
+		mark(q.key, c, rad * (0.62 if big else 0.64))
+		var sz := 44 if big else 27
+		var tag := Rect2(0, 0, wide(q.name, sz) + (88.0 if big else 36.0), 72 if big else 44)
+		tag.position = Vector2(c.x - tag.size.x * 0.5, 832 if big else r.end.y - 62)
+		if big: patch(tag.grow(5.0 * g), GOLD if g > 0.5 else PAPER, Color(INK, 0.35), 16)
+		else: draw_style_box(skin(GOLD if g > 0.5 else PAPER, 12), tag.grow(3.0 * g))
+		txt(q.name, tag.get_center() + Vector2(0, sz * 0.36), sz, INK, 1)
+	var h: String = m.rows[m.at].get("hint", "")
+	txt(h, Vector2(w * 0.5, 954), 32, PAPER, 1, Kit.plain())
+	txt("A / Enter  choose", Vector2(w - 50, 1050), 24, Color(PAPER, 0.6), 2, Kit.plain())
+func oval(c: Vector2, a: float, b: float) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	for i in 28: p.append(c + Vector2(cos(i * TAU / 28.0) * a, sin(i * TAU / 28.0) * b))
+	return p
+# Road signs on one post, each pointing its own way.
+func signs() -> void:
+	var m: Variant = ring.menu
+	var all: Array = m.rects(w)
+	var high := size.y / k
+	var mid := w * 0.5
+	draw_rect(Rect2(mid - 17, 190, 34, high), Color("6b4a2c"))
+	draw_rect(Rect2(mid - 17, 190, 12, high), Color("8a6239"))
+	disc(Vector2(mid, 188), 25, GOLD)
+	for i in all.size():
+		var q: Dictionary = m.rows[i]
+		var g := spin(m.name() + q.key, i == m.at)
+		var r: Rect2 = all[i]
+		var away := 1.0 if i % 2 else -1.0
+		var late := clampf(slide * 1.8 - i * 0.12, 0.0, 1.0)
+		draw_set_transform_matrix(Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO) * Transform2D((1.0 - late) * 0.9 * away + [0.018, -0.014, 0.012, -0.02, 0.01][i % 5] + 0.012 * g * sin(clock * 6.0), Vector2.ONE * (1.0 + 0.05 * g), 0.0, r.get_center()) * Transform2D(0.0, -r.get_center()))
+		var tip := 64.0
+		var y := r.get_center().y
+		var p := PackedVector2Array([Vector2(r.position.x, r.position.y), Vector2(r.end.x - tip, r.position.y), Vector2(r.end.x, y), Vector2(r.end.x - tip, r.end.y), Vector2(r.position.x, r.end.y)]) if away > 0 else PackedVector2Array([Vector2(r.position.x + tip, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Vector2(r.position.x + tip, r.end.y), Vector2(r.position.x, y)])
+		var c := Color([TEAL, Color("3f7fe0"), PLUM, Color("4aa35a"), Color("d2483f")][(i if q.key != "leave_now" else 4) % 5])
+		draw_colored_polygon(Transform2D(0.0, Vector2(0, 8)) * p, Color(INK, 0.45))
+		draw_colored_polygon(p, c if g < 0.5 else GOLD)
+		var rim := PackedVector2Array()
+		for v: Vector2 in p: rim.append(r.get_center() + (v - r.get_center()) * Vector2(0.955, 0.80))
+		rim.append(rim[0])
+		draw_polyline(rim, PAPER if g < 0.5 else INK, 5.0, true)
+		txt(q.name, Vector2(r.get_center().x + away * -14.0, y + 20), 54, PAPER if g < 0.5 else INK, 1)
+		for x: float in [-13.0, 13.0]: screw(Vector2(mid + x, r.position.y + 25))
+		level()
+# Settings: a stretch of road with a wheel on it for loud and quiet, plates for the rest.
+func answers(r: Rect2, q: Dictionary) -> Array:
+	var o_: Array = []
+	if q.all.is_empty(): for i in 11: o_.append(Rect2(r.position.x + 520 + i * 63.0, r.position.y + 14, 63, r.size.y - 28))
+	else: for i in q.all.size(): o_.append(Rect2(r.end.x - 30 - (q.all.size() - i) * 236.0, r.position.y + 16, 224, r.size.y - 32))
+	return o_
+func answer(r: Rect2, q: Dictionary, p: Vector2) -> int:
+	var all := answers(r, q)
+	for i in all.size(): if all[i].has_point(p): return i
+	return -1
+func setting(r: Rect2, q: Dictionary, on: bool) -> void:
+	draw_style_box(skin(Color(GOLD if on else INK, 1.0 if on else 0.72), 24), r)
+	var c := INK if on else PAPER
+	txt(q.name, r.position + Vector2(40, r.size.y * 0.5 + 15), 42, c)
+	var all := answers(r, q)
+	if q.all.is_empty():
+		var y := r.get_center().y + 14
+		var a: float = all[0].get_center().x
+		var b: float = all[10].get_center().x
+		draw_line(Vector2(a - 12, y + 16), Vector2(b + 12, y + 16), Color("3a3346"), 16.0)
+		for i in 11: draw_line(Vector2(all[i].get_center().x, y + 10), Vector2(all[i].get_center().x, y + 22), Color(PAPER, 0.7), 3.0)
+		var at: float = all[clampi(q.on, 0, 10)].get_center().x
+		turned[q.key] = move_toward(turned.get(q.key, at), at, 14.0)
+		draw_line(Vector2(a, y + 16), Vector2(turned[q.key], y + 16), HOT, 8.0)
+		wheel(Vector2(turned[q.key], y - 18), 28, Color(HUB.race if q.key == "music" else HUB.cup), turned[q.key] / 28.0)
+		txt(str(q.on * 10), Vector2(r.position.x + 480, r.size.y * 0.5 + r.position.y + 14), 40, c, 2)
+	else:
+		for i in all.size():
+			var yes: bool = i == q.on
+			if yes: patch(all[i], HOT if on else PAPER, Color(PAPER if on else INK, 0.4), 14, 4.0)
+			else: draw_style_box(hoop(Color(c, 0.35), 14, 3), all[i])
+			txt(q.all[i], all[i].get_center() + Vector2(0, 12), 34, (PAPER if on else INK) if yes else Color(c, 0.55), 1)
 func page() -> void:
 	var m: Variant = ring.menu
 	var p: String = m.name()
 	var t: Array = m.title()
-	if ring.mode == "menu" and not p in ["main", "who"]: draw_rect(Rect2(0, 0, w, 1600), Color(INK, 0.55))
 	if p == "main":
-		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(1000, 0), Vector2(1000, 1300), Vector2(0, 1300)]), PackedColorArray([Color(INK, 0.72), Color(INK, 0), Color(INK, 0), Color(INK, 0.72)]))
-		logo(Vector2(100, 262), 150)
-		txt("BETA", Vector2(232, 262 - 134), 28, GOLD)
-	else:
-		if p == "who": fade_top()
-		out(t[0], Vector2(w * 0.5, 104), fit(t[0], w - 200, 72), PAPER, 1, 14)
-		if t[1] != "": txt(t[1], Vector2(w * 0.5, 158), 30, Color(PAPER, 0.92), 1, Kit.plain())
+		wheels()
+		return
+	if ring.mode == "menu" and p != "who": draw_rect(Rect2(0, 0, w, 1600), Color(INK, 0.55))
+	if p == "who": fade_top()
+	out(t[0], Vector2(w * 0.5, 104), fit(t[0], w - 200, 80), PAPER, 1, 16)
+	if t[1] != "": txt(t[1], Vector2(w * 0.5, 158), 30, Color(PAPER, 0.92), 1, Kit.plain())
 	if p == "who": crowd()
+	if p in ["pause", "leave"]:
+		signs()
+		return
 	rows_()
-	if p in ["main", "options"] and m.rows[m.at].get("hint", "") != "": txt(m.rows[m.at].hint, Vector2(100 if p == "main" else w * 0.5, 1030), 30, PAPER, 0 if p == "main" else 1, Kit.plain())
+	if p == "options" and m.rows[m.at].get("hint", "") != "": txt(m.rows[m.at].hint, Vector2(w * 0.5, 1030), 30, PAPER, 1, Kit.plain())
 func crowd() -> void:
 	for i in 4:
 		var x := w * 0.5 - 700 + i * 352
@@ -402,30 +595,37 @@ func rows_() -> void:
 			"tracks": card(r, q, on)
 			"pace":
 				patch(r, GOLD if on else PAPER, Color(INK, 0.3), 30)
-				var c := Color(m.PACES[i][2])
-				for j in i + 1: spool(r.position + Vector2(r.size.x * 0.5 + (j - i * 0.5) * 120.0, 150), c)
-				txt(q.name, Vector2(r.get_center().x, r.position.y + 290), 58, INK, 1)
-				flow(q.hint, r.position + Vector2(40, 340), r.size.x - 80, 28, Color(INK, 0.75))
-				if ring.job == "cup" and ring.cup_best[i] > 0: txt(["", "BRONZE", "SILVER", "GOLD"][ring.cup_best[i]], Vector2(r.get_center().x, r.position.y + 52), 28, HOT, 1)
+				dial(r.position + Vector2(r.size.x * 0.5, 172), 132, i, Color(m.PACES[i][2]), spin("pace%d" % i, on))
+				txt(q.name, Vector2(r.get_center().x, r.position.y + 298), 62, INK, 1)
+				flow(q.hint, r.position + Vector2(40, 344), r.size.x - 80, 28, Color(INK, 0.75))
+				if ring.job == "cup" and ring.cup_best[i] > 0: txt(["", "BRONZE", "SILVER", "GOLD"][ring.cup_best[i]], Vector2(r.get_center().x, r.position.y + 236), 30, HOT, 1)
 			"who": person(i, q, r)
-			"keys":
-				patch(r, Color(INK, 0.72), Color(1, 1, 1, 0.16), 18, 0.0)
-				txt(q.name, r.position + Vector2(34, 46), 31, PAPER, 0, Kit.plain())
-				txt(q.value, Vector2(r.end.x - 34, r.position.y + 46), 29, GOLD, 2)
+			"guide":
+				draw_style_box(skin(Color(INK, 0.88 if on else 0.70), 26), r)
+				var c := Vector2(r.position.x + 78, r.get_center().y)
+				var g := spin("g%d" % i, on)
+				wheel(c, 56 + 5 * g, Color(["3fa7f0", "35b8a0", "e5484d", "8a8296", "7a5cff", "ff9d1e", "ff5d8f", "58c04c", "ff7a2b", "ffc53d"][i]), turned["g%d" % i])
+				txt(str(i + 1), c + Vector2(0, 13), 38, INK, 1)
+				txt(q.name, r.position + Vector2(160, 52), 40, GOLD if on else PAPER)
+				var pad: bool = ring.last >= 0
+				txt(q.pad, Vector2(r.position.x + 160, r.position.y + 92), 29, PAPER if pad else Color(PAPER, 0.5))
+				if q.keys != q.pad: txt(q.keys, Vector2(r.position.x + 200 + wide(q.pad, 29), r.position.y + 92), 29, PAPER if not pad else Color(PAPER, 0.5))
+				txt(q.hint, r.position + Vector2(160, 129), 24, Color(PAPER, 0.8), 0, Kit.plain())
+			"options": setting(r, q, on)
 			_:
-				if p == "main" and on: grow(r.get_center(), 1.0, 0.012 * sin(clock * 3.0) - 0.008)
 				patch(r, HOT if on else PAPER, Color(1, 1, 1, 0.8) if on else Color(INK, 0.22))
-				var c := PAPER if on else INK
-				if q.get("turns", false):
-					txt(q.name, r.position + Vector2(34, 53), 34, c)
-					txt(q.value, Vector2(r.end.x - 34, r.position.y + 53), 34, c, 2)
-				elif p == "main": txt(q.name, r.position + Vector2(36, 53), 42, c)
-				else: txt(q.name, r.get_center() + Vector2(0, 13), 36, c, 1)
-				level()
-func spool(c: Vector2, t: Color) -> void:
-	for y: int in [-1, 1]: draw_style_box(skin(Color("c68e4e"), 8), Rect2(c.x - 46, c.y + y * 52 - 11, 92, 22))
-	draw_style_box(skin(t, 8), Rect2(c.x - 34, c.y - 42, 68, 84))
-	for i in 5: draw_line(Vector2(c.x - 34, c.y - 30 + i * 15), Vector2(c.x + 34, c.y - 34 + i * 15), t.darkened(0.22), 3.0)
+				txt(q.name, r.get_center() + Vector2(0, 14), 40, PAPER if on else INK, 1)
+# How fast: a dial, and the needle of the chosen one trembles.
+func dial(c: Vector2, rad: float, n: int, t: Color, g: float) -> void:
+	draw_arc(c, rad, PI * 0.86, PI * 2.14, 44, INK, 34.0, true)
+	draw_arc(c, rad, PI * 0.88, PI * 0.88 + PI * 1.24 * [0.30, 0.62, 1.0][n], 36, t, 22.0, true)
+	for i in 9:
+		var v := Vector2.from_angle(PI * 0.88 + PI * 1.24 * i / 8.0)
+		draw_line(c + v * (rad - 40), c + v * (rad - 26), Color(INK, 0.6), 5.0)
+	var a: float = PI * 0.88 + PI * 1.24 * [0.27, 0.59, 0.95][n] * lerpf(0.55, 1.0, g) + 0.03 * g * sin(clock * 31.0)
+	draw_line(c, c + Vector2.from_angle(a) * (rad - 34), HOT, 11.0, true)
+	disc(c, 20, INK)
+	disc(c, 9, t)
 func card(r: Rect2, q: Dictionary, on: bool) -> void:
 	patch(r, GOLD if on else PAPER, Color(INK, 0.3), 30)
 	var s := Rect2(r.position + Vector2(18, 18), Vector2(r.size.x - 36, r.size.y - 120))

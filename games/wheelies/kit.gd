@@ -21,6 +21,6 @@ static func picture(file: String) -> Texture2D:
 			var img := Image.new()
 			if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path)) == OK: img.generate_mipmaps(); pictures[file] = ImageTexture.create_from_image(img)
 	return pictures[file]
-static func bold() -> Font: return font("fredoka-700")
+static func bold() -> Font: return font("lilita-one")
 static func plain() -> Font: return font("fredoka-500")
-static func big() -> Font: return font("fredoka-700")
+static func big() -> Font: return font("lilita-one")

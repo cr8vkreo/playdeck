@@ -1,10 +1,10 @@
 {
   "id": "clash",
-  "version": "0.6.0",
-  "build": 9,
+  "version": "0.6.1",
+  "build": 10,
   "title": "Clash",
   "genre": "PLATFORM FIGHTER",
   "players": "1 – 4 PLAYERS",
-  "notes": "A menu of its own: the screen is cut into slanted pieces, with your fighters standing in them. Controls, techniques and moves are now one guide with three pages. Settings and training show every answer at once. The pause has its own look. While a menu is open nothing is drawn behind it, so the computer stays cooler. Controllers that only show up once a button is pressed are found.",
+  "notes": "There is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the game. A menu of its own: the screen is cut into slanted pieces, with your fighters standing in them. Controls, techniques and moves are now one guide with three pages. Settings and training show every answer at once. The pause has its own look. While a menu is open nothing is drawn behind it, so the computer stays cooler. Controllers that only show up once a button is pressed are found.",
   "controls": "Left stick moves, A attacks, B specials, X or Y jumps, L1 or the triggers shield, R1 grabs, the right stick smashes. On keyboard: WASD, J attack, K special, Space jump, L shield, U grab, arrows smash. Esc pauses."
 }

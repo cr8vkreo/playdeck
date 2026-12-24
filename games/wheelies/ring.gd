@@ -596,7 +596,9 @@ func mouse(e: InputEvent) -> void:
 			menu.at = i
 			sounds.pick()
 		if tap and (since > 0.7 or not mode in ["over", "podium"]):
-			if menu.rows[i].get("turns", false): menu.turn(-1 if p.x < all[i].position.x + all[i].size.x * 0.6 else 1)
+			if menu.rows[i].get("turns", false):
+				var n: int = hud.answer(all[i], menu.rows[i], p)
+				if n >= 0: menu.pick(n)
 			else: menu.press()
 		return
 func steer() -> void:
