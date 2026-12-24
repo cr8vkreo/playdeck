@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.1.1",
+  "build": 2,
   "title": "CR8V Redline",
   "genre": "ARCADE RACER",
   "players": "1 PLAYER",
-  "notes": "First beta. Three roads, five cars, seven rivals and the police. Slide through the bends to fill your nitro, follow the coloured line on the road, roll off the ramps, push rivals into the wall, and bring cranes and rocks down on them. Patrol cars turn up when you have earned them: they keep up, spin you round, box you in and block the road. Race, Pursuit and Time Trial.",
+  "notes": "The front wheels turn the right way in a slide. Three roads, five cars, seven rivals and the police. Slide through the bends to fill your nitro, follow the coloured line on the road, roll off the ramps, push rivals into the wall, and bring cranes and rocks down on them. Patrol cars turn up when you have earned them: they keep up, spin you round, box you in and block the road. Race, Pursuit and Time Trial.",
   "controls": "Left stick steers, R2 gas, L2 or B while turning starts a slide, A or R1 nitro (tap, then hold for the hot burn), X sets off what is marked ahead, L1 looks back, Y changes the view, Start pauses. In the air, brake spins the car, with the stick to a side it rolls. On keyboard: WASD or arrows, Space slides, Shift nitro, E sets off, Q looks back, C view, Esc pauses."
 }
