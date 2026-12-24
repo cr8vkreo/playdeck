@@ -70,14 +70,16 @@ func maker() -> void:
 	var n: Node3D = load("res://Ring.tscn").instantiate(); root.add_child(n); await process_frame; expect(n.mine[0].get("name", "") == "Ok", "it is still there the next time")
 func menus() -> void:
 	await up(); r.set_.low = true; expect(r.menu.name() == "main", "opens on the menu"); var i := 0
-	for p: String in ["worlds", "minis", "rounds", "mine", "who", "keys", "options", "leave"]:
+	for p: String in ["worlds", "minis", "rounds", "mine", "who", "guide", "options", "leave"]:
 		r.menu.open("main"); to(p); await tap(KEY_ENTER); expect(r.menu.name() == p, "opens " + p + " not " + r.menu.name()); var all: Array = r.menu.rects(1920.0); expect(all.size() == r.menu.rows.size() and all.size() > 0, p + " has a place for every row")
 		for wide: float in [1660.0, 1728.0, 1920.0, 2340.0]:
 			all = r.menu.rects(wide); for a in all.size(): expect(all[a].position.x >= 0 and all[a].end.x <= wide and all[a].end.y <= 1080 and all[a].position.y >= 0, "%s row %d is on the screen at %d: %s" % [p, a, wide, all[a]]); for b in a: expect(not all[a].intersects(all[b]), "%s %d and %d do not lie on each other" % [p, a, b])
 		# Everything on the page can be reached with the four directions.
 		var seen := {0: true}; var todo := [0]; while todo.size() > 0: var at: int = todo.pop_back(); for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: var n: int = r.menu.near(at, d, 1728.0); if not seen.has(n): seen[n] = true; todo.append(n)
 		expect(seen.size() == r.menu.rows.size(), p + " reaches %d of %d" % [seen.size(), r.menu.rows.size()]); await tap(KEY_ESCAPE); expect(r.menu.name() == "main", "back from " + p); i += 1
-	r.menu.open("main"); to("options"); await tap(KEY_ENTER); await tap(KEY_LEFT); expect(r.set_.sound == 80, "sound down"); await tap(KEY_ESCAPE)
+	r.menu.open("main"); to("options"); await tap(KEY_ENTER); await tap(KEY_LEFT); expect(r.set_.sound == 80, "sound down"); await tap(KEY_DOWN); await tap(KEY_DOWN); await tap(KEY_LEFT); expect(r.set_.rumble == false, "left is off"); await tap(KEY_RIGHT); expect(r.set_.rumble == true, "right is on")
+	var row: Rect2 = r.menu.rects(r.hud.w)[0]; var way: Rect2 = r.menu.tape(row); await click((way.position + way.size * Vector2(0.4, 0.5)) * r.hud.k); expect(r.set_.sound == 40, "a click on the tape sets it: %d" % r.set_.sound); row = r.menu.rects(r.hud.w)[2]; await click(r.menu.pair(row)[0].get_center() * r.hud.k); expect(r.set_.rumble == false, "a click on OFF is off"); r.set_.rumble = true; r.menu.at = 0; for j in 4: await tap(KEY_RIGHT)
+	expect(r.set_.sound == 80, "four steps up: %d" % r.set_.sound); await tap(KEY_ESCAPE)
 	# The mouse.
 	r.menu.open("main"); await process_frame; var q: Rect2 = r.menu.rects(r.hud.w)[2]; await click(q.get_center() * r.hud.k); expect(r.menu.name() == "minis", "a click opens the small games, not " + r.menu.name())
 	r.menu.open("main"); to("worlds"); await tap(KEY_ENTER); r.menu.at = 1; await tap(KEY_ENTER); expect(r.mode == "game" and r.level == 1, "a level starts"); await tap(KEY_ESCAPE); expect(r.mode == "pause", "paused"); await tap(KEY_ESCAPE); expect(r.mode == "game", "on again"); r.stage.got = [true, true, false]; r.took = 61.0; r.stage.state = "won"; r.since = 9.0; for k in 4: await process_frame

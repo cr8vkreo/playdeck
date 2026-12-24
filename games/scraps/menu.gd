@@ -1,7 +1,17 @@
 extends RefCounted
 # The pages: what stands on them, where, and what a press does. hud.gd draws them.
 const Doll := preload("doll.gd"); const Tiles := preload("tiles.gd"); const Games := preload("games.gd"); const Pads := preload("pads.gd")
-const KEYS := [["Left stick or D-pad", "WASD or arrows", "Move. Keep going and you run"], ["A or B", "Space", "Jump. Hold for higher"], ["A again in the air", "Space again", "A little hover to steer with"], ["Against a wall", "", "Slide, and jump off it"], ["Down in the air", "S or down", "Pound: breaks blocks, hits switches"], ["Down on the ground", "S or down", "Duck. On a shelf with jump: drop through"], ["X, Y or R1", "J or Shift", "Lift a friend, throw a friend, throw yarn"], ["Up and X", "W and J", "Throw a friend straight up"], ["Start", "Esc", "Pause"]]
+# What the guide shows: name, on a controller, on a keyboard, what it does, and the picture sewn beside it.
+const KEYS := [
+	["MOVE", "Left stick or D-pad", "WASD or arrows", "Keep going and you run", "move"],
+	["JUMP", "A or B", "Space", "Hold it for higher", "jump"],
+	["HOVER", "A again in the air", "Space again", "A little longer up there, to steer with", "hover"],
+	["WALL", "Towards it, then A", "Towards it, then Space", "Slide down slowly, and jump off", "wall"],
+	["POUND", "Down in the air", "S or down in the air", "Breaks blocks and hits switches", "pound"],
+	["DUCK", "Down on the ground", "S or down", "On a shelf with jump: drop through it", "duck"],
+	["LIFT AND THROW", "X, Y or R1", "J or Shift", "A friend, or the yarn you carry", "lift"],
+	["THROW HIGH", "Up and X", "W and J", "Sends a friend straight up", "up"],
+	["PAUSE", "Start", "Esc", "Second on the keyboard? Arrows and Enter", "pause"]]
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?'-"
 const SPEND := [[5, "SHORT", "About ten minutes"], [10, "MIDDLE", "About twenty minutes"], [15, "LONG", "About half an hour"]]
 var ring: Node; var trail: Array = ["main"]; var rows: Array = []; var at := 0; var word := ""
@@ -30,8 +40,8 @@ func title() -> Array:
 		"slot": o = ring.mine[ring.slot]; return [o.name, "%d wide, %d high%s" % [o.rows[0].length(), o.rows.size(), "" if o.by == "" else ", made by " + o.by]]
 		"sure": return ["THROW IT AWAY?", ring.mine[ring.slot].name + " is gone for good then"]
 		"who": return ["WHO IS PLAYING", "Press jump to join. Everybody picks at the same time"]
-		"keys": return ["CONTROLS", "Controller, or keyboard. Two can share a keyboard: WASD with Space, arrows with Enter"]
-		"options": return ["OPTIONS", ""]
+		"guide": return ["GUIDE", "Red is the controller, green the keyboard"]
+		"options": return ["SETTINGS", ""]
 		"leave": return ["LEAVE THE GAME?", ""]
 		"pause": return ["PAUSED", ring.what()]
 		"make": return [m.data.name, "Saved" if m.saved else "Not saved yet"]
@@ -47,7 +57,7 @@ static func t(k: String, n: String, v: String, hint := "") -> Dictionary: return
 func fill() -> void:
 	var s: Dictionary = ring.set_; rows = []; var m: Variant = ring.maker
 	match name():
-		"main": rows = [r("worlds", "ADVENTURE", "Ten levels for one to four"), r("rounds", "PARTY", "A board, a die and six small games"), r("minis", "SMALL GAMES", "Just the small games"), r("mine", "MAKE A LEVEL", "Build your own and give it away"), r("who", "WHO IS PLAYING", ring.who_text()), r("keys", "CONTROLS"), r("options", "OPTIONS"), r("leave", "LEAVE")]
+		"main": rows = [r("worlds", "ADVENTURE", "Ten levels for one to four"), r("rounds", "PARTY", "A board, a die and six small games"), r("minis", "SMALL GAMES", "Just the small games"), r("mine", "MAKE A LEVEL", "Build your own and give it away"), r("who", "PLAYERS", ring.who_text()), r("guide", "GUIDE", "Every move on one page"), r("options", "SETTINGS", "Sound, rumble, lighter graphics"), r("leave", "LEAVE", "Back to the games")]
 		"worlds": for i in ring.levels.size(): rows.append({key = "lv", name = ring.levels[i].name, n = i, theme = ring.levels[i].theme})
 		"minis": for q: Array in Games.LIST: rows.append({key = "mini", name = q[1], hint = q[2], id = q[0], icon = q[3]})
 		"rounds": for q: Array in SPEND: rows.append({key = "rounds_", name = q[1], hint = q[2], n = q[0]})
@@ -59,13 +69,14 @@ func fill() -> void:
 			for i in 10: rows.append({key = "tone", n = i})
 			for i in Doll.HATS.size(): rows.append({key = "hat", name = Doll.HATS[i][1], n = i, icon = "hat%d" % i})
 			rows.append_array([r("done", "DONE"), r("cpu", "ADD A COMPUTER"), r("less", "ONE LESS")])
-		"keys": for q: Array in KEYS: rows.append({key = "", name = q[2], value = q[0] + ("    ·    " + q[1] if q[1] != "" else "")})
+		"guide": for q: Array in KEYS: rows.append({key = "", name = q[0], pad = q[1], board = q[2], hint = q[3], sewn = q[4]})
 		"options": rows = [t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, no shadows")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
 		"pause":
 			rows = [r("resume", "GO ON")]; if ring.job in ["story", "own"]: rows.append(r("again", "START THE LEVEL AGAIN"))
 			if ring.job == "test": rows.append(r("to_maker", "BACK TO BUILDING"))
-			rows.append_array([r("keys", "CONTROLS"), r("options", "OPTIONS")]); if ring.job == "story": rows.append(r("levels", "TO THE LEVELS"))
+			rows.append_array([r("guide", "GUIDE"), r("options", "SETTINGS")]); if ring.job == "story": rows.append(r("levels", "TO THE LEVELS"))
+			if ring.launcher.has("feedback"): rows.append(r("feedback", "FEEDBACK"))
 			if ring.job != "test": rows.append(r("quit", "TO THE MENU"))
 		"over":
 			rows = [r("next", "NEXT LEVEL"), r("again", "ONCE MORE"), r("levels", "TO THE LEVELS")] if ring.job == "story" else [r("again", "ONCE MORE"), r("levels", "BACK")]
@@ -85,7 +96,12 @@ func fill() -> void:
 func rects(w: float) -> Array:
 	var o: Array = []; var n := rows.size(); var mid := w * 0.5
 	match name():
-		"main": for i in n: o.append(Rect2(96, 330 + i * 86, 560, 76))
+		"main":      # a quilt of four, and four buttons sewn on beside it
+			for i in 4: o.append(Rect2(96 + (i % 2) * 476, 300 + (i / 2) * 306, 470, 300))
+			for i in n - 4: o.append(Rect2(w - 300, 250 + i * 196, 220, 184))
+		"pause", "leave", "slot", "sure", "drop", "make", "over": return pegged(n, w, LINE.get(name(), 400.0))
+		"options", "size":
+			for i in n: o.append(Rect2(mid - 620, 236 + i * 146, 1240, 122) if rows[i].get("turns", false) else Rect2(mid - 200, 262 + i * 146, 400, 80))
 		"worlds": for i in n: o.append(Rect2(mid - 795 + (i % 5) * 322, 230 + (i / 5) * 372, 300, 340))
 		"minis": for i in n: o.append(Rect2(mid - 720 + (i % 3) * 490, 240 + (i / 3) * 372, 460, 340))
 		"rounds": for i in n: o.append(Rect2(mid - 720 + i * 490, 330, 460, 420))
@@ -103,11 +119,30 @@ func rects(w: float) -> Array:
 				if x >= 11: x = 0; y += 1
 				o.append(Rect2(mid - 500 + x * 118, 164 + y * 112, 108, 104) if q.group < 5 else Rect2(mid - 500 + x * 118, 168 + y * 112, 108, 60)); x += 1
 		"name": for i in n: o.append(Rect2(mid - 595 + (i % 10) * 120, 400 + (i / 10) * 104, 108, 92) if i < 40 else Rect2(mid - 595 + (i - 40) * 400, 836, 388, 84))
-		"over": for i in n: o.append(Rect2(mid - 280, 720 + i * 88, 560, 76))
 		"podium": o.append(Rect2(mid - 200, 960, 400, 76))
-		"keys": for i in n: o.append(Rect2(mid - 780, 220 + i * 86, 1560, 76))
+		"guide": for i in n: o.append(Rect2(mid - 795 + (i % 3) * 540, 220 + (i / 3) * 276, 510, 256))
 		_: for i in n: o.append(Rect2(mid - 330, 300 + i * 82, 660, 72))
 	return o
+# Cloth on a line, in one row or two. The line hangs through in the middle.
+const LINE := {"over": 730.0, "make": 300.0}
+static func sag(x: float, w: float) -> float: var u := (x - w * 0.5) / (w * 0.5); return 30.0 * (1.0 - u * u)
+static func in_line(n: int) -> int: return n if n <= 4 else ceili(n * 0.5)
+static func pegged(n: int, w: float, y: float) -> Array:
+	var o: Array = []; var per := in_line(n); if n > per: y = minf(y, 290.0)
+	for i in n:
+		var here := per if i < per else n - per; var x := w * 0.5 + ((i % per if i < per else i - per) - (here - 1) * 0.5) * 318.0
+		o.append(Rect2(x - 148.0, y + (340.0 if i >= per else 0.0) + sag(x, w), 296, 200))
+	return o
+# Where the answers lie on a row that has them: a tape to slide along, or two pieces to choose from.
+static func tape(r: Rect2) -> Rect2: return Rect2(r.end.x - 700, r.position.y + 38, 650, 46)
+static func pair(r: Rect2) -> Array: return [Rect2(r.end.x - 450, r.position.y + 22, 200, 78), Rect2(r.end.x - 240, r.position.y + 22, 200, 78)]
+# From, to, step, and where it stands. Empty for yes and no.
+func span(k: String) -> Array:
+	match k:
+		"sound", "music": return [0, 100, 10, ring.set_[k]]
+		"wide": return [Tiles.LEAST_W, Tiles.MOST_W, 10, ring.maker.w()]
+		"high": return [Tiles.LEAST_H, Tiles.MOST_H, 2, ring.maker.h()]
+	return []
 func near(from: int, d: Vector2i, w: float) -> int:
 	var all := rects(w); if from >= all.size(): return 0
 	var c: Vector2 = all[from].get_center(); var best := from; var low := 1e9; var v := Vector2(d); var side := Vector2(v.y, v.x).abs()
@@ -116,7 +151,7 @@ func near(from: int, d: Vector2i, w: float) -> int:
 			if i == from: continue
 			var q: Vector2 = all[i].get_center() - c; var along := q.dot(v); var off := absf(q.dot(side)); if wrap == 1: along = 6000.0 + along
 			if along < 20.0: continue
-			if d.x != 0 and off > all[from].size.y * 0.6: continue
+			if d.x != 0 and off >= (all[from].size.y + all[i].size.y) * 0.49: continue
 			var s := along + off * 2.4; if s < low: low = s; best = i
 		if best != from: break
 	return best
@@ -130,13 +165,27 @@ func turn(d: int) -> void:
 		"sound", "music": s[k] = clampi(s[k] + d * 10, 0, 100)
 		"wide": ring.maker.resize(ring.maker.w() + d * 10, ring.maker.h())
 		"high": ring.maker.resize(ring.maker.w(), ring.maker.h() + d * 2)
-		_: s[k] = not s[k]
+		_: s[k] = d > 0
+	ring.apply(); fill()
+# The mouse on such a row: the place on the tape, or the piece under it.
+func tap(p: Vector2) -> void:
+	var r: Rect2 = rects(ring.hud.w)[at]; var k: String = rows[at].key; var q := span(k); var s: Dictionary = ring.set_
+	if q.is_empty():
+		var two := pair(r); if two[0].has_point(p): turn(-1)
+		elif two[1].has_point(p): turn(1)
+		return
+	var t_ := tape(r); if not t_.grow_individual(30, 24, 30, 24).has_point(p): return
+	var v := clampi(q[0] + roundi((p.x - t_.position.x) / t_.size.x * (q[1] - q[0]) / q[2]) * q[2], q[0], q[1]); ring.sounds.pick()
+	match k:
+		"sound", "music": s[k] = v
+		"wide": ring.maker.resize(v, ring.maker.h())
+		"high": ring.maker.resize(ring.maker.w(), v)
 	ring.apply(); fill()
 func letter(c: String) -> void: if word.length() < 28 and Tiles.words("a" + c, 2, "") != "": word += c; ring.sounds.play("put")
 func rub() -> void: word = word.left(-1); ring.sounds.play("wipe")
 func press() -> void:
 	if at >= rows.size(): return
-	var q: Dictionary = rows[at]; if q.get("turns", false): turn(1); return
+	var q: Dictionary = rows[at]; if q.get("turns", false): turn(1 if not span(q.key).is_empty() or not ring.set_[q.key] else -1); return
 	if q.key == "": return
 	var m: Variant = ring.maker; ring.sounds.pick(true)
 	if name() == "palette":
@@ -145,7 +194,7 @@ func press() -> void:
 		else: m.take(q.key)
 		ring.resume(); return
 	match q.key:
-		"worlds", "minis", "rounds", "mine", "who", "keys", "options", "leave", "sure", "drop", "name", "theme", "size": go(q.key)
+		"worlds", "minis", "rounds", "mine", "who", "guide", "options", "leave", "sure", "drop", "name", "theme", "size": go(q.key)
 		"stay", "done": back()
 		"leave_now": ring.leave()
 		"lv": ring.play_level(q.n)
@@ -162,6 +211,7 @@ func press() -> void:
 		"again": ring.once_more()
 		"next", "levels": ring.after_level(q.key)
 		"quit": ring.to_menu()
+		"feedback": ring.launcher.feedback.call()
 		"to_maker": ring.to_maker()
 		"try": ring.test_level(false)
 		"try_here": ring.test_level(true)

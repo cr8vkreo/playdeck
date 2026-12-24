@@ -145,30 +145,121 @@ func logo(p: Vector2, sz: float) -> void:
 	var cols := ["ff5d5d", "ffc53d", "35b8a0", "7a5cff", "ff8a3c", "3fa7f0"]
 	for i in 6: var r := Rect2(p.x + i * sz * 0.86, p.y - sz * 0.70, sz * 0.82, sz * 0.92); tip(r, [-0.07, 0.05, -0.03, 0.06, -0.05, 0.04][i] + 0.015 * sin(clock * 1.7 + i), 1.0); patch(r, Color(cols[i]), Color(1, 1, 1, 0.8), 20, 8.0); txt("SCRAPS"[i], Vector2(r.get_center().x, r.end.y - sz * 0.20), int(sz * 0.76), PAPER, 1)
 	level()
+const CLOTHS := ["ff5d5d", "35b8a0", "7a5cff", "ff8a3c", "3fa7f0", "d8589f", "6cb043", "ff5d5d", "35b8a0"]
+const QUILT := {"worlds": ["3fa7f0", "O", "dots"], "rounds": ["ff5d5d", "spool", "stripes"], "minis": ["35b8a0", "bomb", "checks"], "mine": ["7a5cff", "B", "stars"]}
+# Pictures sewn with thread, each a few strokes from -1 to 1.
+const SEWN := {
+	"move": [[-1, 0, 1, 0], [-0.6, -0.4, -1, 0, -0.6, 0.4], [0.6, -0.4, 1, 0, 0.6, 0.4]], "jump": [[0, 1, 0, -1], [-0.55, -0.45, 0, -1, 0.55, -0.45]],
+	"hover": [[-1, 0.6, -0.5, 0.3, 0, 0.6, 0.5, 0.3, 1, 0.6], [-1, 1, -0.5, 0.7, 0, 1, 0.5, 0.7, 1, 1], [0, 0.1, 0, -1], [-0.45, -0.55, 0, -1, 0.45, -0.55]],
+	"wall": [[-0.9, -1, -0.9, 1], [-0.65, 0.7, 0.8, -0.5], [0.2, -0.65, 0.8, -0.5, 0.65, 0.1]], "pound": [[0, -1, 0, 0.5], [-0.55, 0, 0, 0.5, 0.55, 0], [-1, 0.95, 1, 0.95]],
+	"duck": [[-0.7, -0.9, 0, -0.25, 0.7, -0.9], [-0.7, -0.15, 0, 0.5, 0.7, -0.15], [-1, 0.95, 1, 0.95]], "lift": [[-0.5, -1, 0.5, -1, 0.5, -0.1, -0.5, -0.1, -0.5, -1], [-0.85, 0.95, -0.85, 0.2, 0.85, 0.2, 0.85, 0.95]],
+	"up": [[-0.7, -0.2, 0, -0.9, 0.7, -0.2], [-0.7, 0.5, 0, -0.2, 0.7, 0.5]], "pause": [[-0.4, -0.8, -0.4, 0.8], [0.4, -0.8, 0.4, 0.8]]}
+func sewn(key: String, c: Vector2, s: float, col: Color) -> void:
+	for l: Array in SEWN[key]:
+		for i in range(0, l.size() - 2, 2):
+			var a := c + Vector2(l[i], l[i + 1]) * s; var b := c + Vector2(l[i + 2], l[i + 3]) * s; draw_line(a, b, Color(INK, 0.30), 15.0); draw_line(a, b, col, 8.0); draw_circle(a, 4.0, col); draw_circle(b, 4.0, col)
+# Printed cloth: what is on it stays inside the seam.
+func print_(r: Rect2, how: String, c: Color) -> void:
+	var q := r.grow(-18.0)
+	match how:
+		"dots":
+			for y in range(0, int(q.size.y), 44): for x in range(0, int(q.size.x) - 24, 48): draw_circle(q.position + Vector2(x + (24 if (y / 44) % 2 else 0) + 12, y + 18), 7.0, c)
+		"stripes": for x in range(14, int(q.size.x), 46): draw_rect(Rect2(q.position.x + x, q.position.y, 18, q.size.y), c)
+		"checks":
+			for x in range(0, int(q.size.x) - 30, 64): draw_rect(Rect2(q.position.x + x, q.position.y, 32, q.size.y), Color(c, c.a * 0.6))
+			for y in range(0, int(q.size.y) - 30, 64): draw_rect(Rect2(q.position.x, q.position.y + y, q.size.x, 32), Color(c, c.a * 0.6))
+		"stars":
+			for y in range(0, int(q.size.y), 62): for x in range(0, int(q.size.x) - 30, 72):
+				var p := q.position + Vector2(x + (36 if (y / 62) % 2 else 0) + 16, y + 24); draw_line(p - Vector2(10, 0), p + Vector2(10, 0), c, 5.0); draw_line(p - Vector2(0, 10), p + Vector2(0, 10), c, 5.0)
+# A real button, held by a cross of thread.
+func button(c: Vector2, s: float, col: Color, turn := 0.0, on := false) -> void:
+	draw_circle(c + Vector2(0, s * 0.10), s, Color(INK, 0.4)); if on: draw_circle(c, s + 7.0, PAPER)
+	draw_circle(c, s, col.darkened(0.22)); draw_circle(c - Vector2(0, s * 0.04), s * 0.95, col); draw_circle(c, s * 0.70, col.darkened(0.16)); draw_circle(c + Vector2(0, s * 0.03), s * 0.66, col.lightened(0.10))
+	var h: Array = []; for i in 4: h.append(c + Vector2.from_angle(turn + PI * 0.25 + i * PI * 0.5) * s * 0.30)
+	for p: Vector2 in h: draw_circle(p, s * 0.115, Color(INK, 0.85))
+	if s > 20.0: draw_line(h[0], h[2], PAPER, s * 0.10); draw_line(h[1], h[3], PAPER, s * 0.10)
+func rope(y: float) -> void:
+	var l := PackedVector2Array(); for i in 25: var x := w * i / 24.0; l.append(Vector2(x, y + ring.menu.sag(x, w)))
+	draw_polyline(l, Color(INK, 0.5), 9.0); draw_polyline(l, Color("e9dcc0"), 5.0)
+func peg(p: Vector2) -> void: draw_style_box(skin(Color("8a5f38"), 5), Rect2(p.x - 9, p.y - 18, 18, 52)); draw_style_box(skin(Color("d9a970"), 5), Rect2(p.x - 9, p.y - 20, 12, 50)); draw_line(p + Vector2(-9, 2), p + Vector2(9, 2), Color(INK, 0.55), 4.0)
+# Words broken over lines, in the middle of a place.
+func words(s: String, c: Vector2, wide: float, sz: int, col: Color) -> void:
+	var l: Array = [""]
+	for q: String in s.split(" "):
+		if l[-1] == "": l[-1] = q
+		elif Kit.bold().get_string_size(l[-1] + " " + q, 0, -1, sz).x <= wide: l[-1] += " " + q
+		else: l.append(q)
+	for i in l.size(): txt(l[i], c + Vector2(0, sz * 0.35 + (i - (l.size() - 1) * 0.5) * sz * 1.08), fit(l[i], wide, sz), col, 1)
+func ribbon(s: String, y: float, sz: int) -> void:
+	sz = fit(s, w - 340.0, sz); var wide := Kit.bold().get_string_size(s, 0, -1, sz).x + 130.0; var r := Rect2(w * 0.5 - wide * 0.5, y, wide, sz * 1.5); tip(r, -0.012)
+	for e: float in [r.position.x - 34.0, r.end.x - 26.0]: draw_style_box(skin(HOT.darkened(0.3), 8), Rect2(e, y + 14, 60, r.size.y))
+	patch(r, HOT, Color(1, 1, 1, 0.8), 14); txt(s, Vector2(w * 0.5, y + sz * 1.09), sz, PAPER, 1); level()
 func page() -> void:
-	var m: Variant = ring.menu; var p: String = m.name(); var t: Array = m.title()
-	if ring.mode == "menu" and not p in ["main", "who"]: draw_rect(Rect2(0, 0, w, 1600), Color(INK, 0.5))
-	if p == "main": draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(900, 0), Vector2(900, 1300), Vector2(0, 1300)]), PackedColorArray([Color(INK, 0.6), Color(INK, 0), Color(INK, 0), Color(INK, 0.6)])); logo(Vector2(100, 190), 150.0); txt("BETA", Vector2(100 + Kit.bold().get_string_size("CR8V", 0, -1, 45).x + 26.0, 71), 28, GOLD)
+	var m: Variant = ring.menu; var p: String = m.name(); var t: Array = m.title(); var q: Dictionary = m.rows[m.at] if m.at < m.rows.size() else {}
+	if ring.mode == "menu" and not p in ["main", "who"]: lining()
+	if p == "main":
+		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(1200, 0), Vector2(1200, 1600), Vector2(0, 1600)]), PackedColorArray([Color(INK, 0.62), Color(INK, 0), Color(INK, 0), Color(INK, 0.62)])); logo(Vector2(100, 190), 150.0)
+		var b := Rect2(896, 56, 132, 54); tip(b, 0.10); patch(b, GOLD, Color(INK, 0.35), 14, 4.0); txt("BETA", b.get_center() + Vector2(0, 11), 32, INK, 1); level()
 	else:
 		if p == "who": fade_top()
-		out(t[0], Vector2(w * 0.5, 120 if p != "palette" else 90), fit(t[0], w - 200, 76) if p != "palette" else 52, PAPER, 1, 14); if t[1] != "": txt(t[1], Vector2(w * 0.5, 172), 32, Color(PAPER, 0.92), 1, Kit.plain())
+		ribbon(t[0], 34.0 if p != "palette" else 20.0, 64 if p != "palette" else 48); if t[1] != "": txt(t[1], Vector2(w * 0.5, 180), 30, Color(PAPER, 0.92), 1, Kit.plain())
 	if p == "name": patch(Rect2(w * 0.5 - 600, 230, 1200, 110), PAPER, Color(INK, 0.3)); txt(m.word + ("|" if fmod(clock, 1.0) < 0.5 else ""), Vector2(w * 0.5, 306), 56, INK, 1)
 	if p == "who": crowd()
 	rows_()
-	if p == "main" and m.rows[m.at].hint != "": txt(m.rows[m.at].hint, Vector2(100, 1050), 30, PAPER, 0, Kit.plain())
-	if p in ["options", "slot", "make"] and m.rows[m.at].get("hint", "") != "": txt(m.rows[m.at].hint, Vector2(w * 0.5, 1050), 30, PAPER, 1, Kit.plain())
-	if p == "palette": var q: Dictionary = m.rows[m.at]; txt("%s   %s" % [q.get("name", "Sticker colour"), q.get("hint", "")], Vector2(w * 0.5, 1052), 32, PAPER, 1)
+	var hint: String = q.get("hint", "")
+	if p == "main" and hint != "": var wide := Kit.plain().get_string_size(hint, 0, -1, 30).x + 70.0; patch(Rect2(96, 946, wide, 66), PAPER, Color(INK, 0.28), 14, 4.0); txt(hint, Vector2(96 + wide * 0.5, 989), 30, INK, 1, Kit.plain())
+	if p in ["options", "slot", "make"] and hint != "": txt(hint, Vector2(w * 0.5, 1000), 32, PAPER, 1, Kit.plain())
+	if p == "palette": txt("%s   %s" % [q.get("name", "Sticker colour"), hint], Vector2(w * 0.5, 1052), 32, PAPER, 1)
+# The inside of the sewing box: quilted cloth behind every page.
+func lining() -> void:
+	draw_rect(Rect2(0, 0, w, 1600), Color("43305c", 0.93)); var tall := size.y / k
+	for i in range(-int(tall / 170.0) - 1, int(w / 170.0) + 2): var x := i * 170.0; draw_dashed_line(Vector2(x, 0), Vector2(x + tall, tall), Color(1, 1, 1, 0.10), 3.0, 15.0); draw_dashed_line(Vector2(x + tall, 0), Vector2(x, tall), Color(1, 1, 1, 0.10), 3.0, 15.0)
+func quilt(i: int, q: Dictionary, r: Rect2, on: bool) -> void:
+	if i > 3: return sewn_on(i, q, r, on)
+	var o: Array = QUILT[q.key]; var c := Color(o[0]); tip(r, 0.012 * sin(clock * 3.0) if on else 0.004 * sin(clock * 1.3 + i), 1.05 if on else 1.0)
+	patch(r, c if on else c.darkened(0.10), Color(0, 0, 0, 0), 16, 14.0 if on else 6.0); print_(r, o[2], Color(1, 1, 1, 0.16)); patch(r, Color(0, 0, 0, 0), GOLD if on else Color(1, 1, 1, 0.75), 16, 0.0)
+	var a := r.position + Vector2(r.size.x * 0.5, 112); draw_circle(a + Vector2(0, 5), 84, Color(INK, 0.25)); draw_circle(a, 84, PAPER); draw_arc(a, 74, clock * 0.4 if on else 0.0, TAU + (clock * 0.4 if on else 0.0), 40, Color(INK, 0.22), 3.0); icon(o[1], a + Vector2(0, sin(clock * 5.0) * 5.0 if on else 0.0), 146)
+	var l := Rect2(r.position.x + 34, r.end.y - 92, r.size.x - 68, 62); patch(l, GOLD if on else PAPER, Color(INK, 0.3), 12, 4.0); txt(q.name, l.get_center() + Vector2(0, 14), 40, INK, 1); level()
+func sewn_on(i: int, q: Dictionary, r: Rect2, on: bool) -> void:
+	var c := Vector2(r.get_center().x, r.position.y + 68); button(c, 66.0 if on else 58.0, Color(["ff8a3c", "35b8a0", "3fa7f0", "d8589f"][i - 4]), sin(clock * 2.2) * 0.5 if on else 0.15, on)
+	var l := Rect2(r.position.x + 4, r.end.y - 48, r.size.x - 8, 46); patch(l, GOLD if on else PAPER, Color(0, 0, 0, 0), 10, 3.0); txt(q.name, l.get_center() + Vector2(0, 11), 30, INK, 1)
+func tag(i: int, q: Dictionary, r: Rect2, on: bool) -> void:
+	var c := Color(CLOTHS[i % CLOTHS.size()]); var a := 0.030 * sin(clock * 3.2) if on else 0.010 * sin(clock * 1.1 + i * 1.7); tip(r, a, 1.06 if on else 1.0)
+	patch(r, c if on else PAPER, Color(1, 1, 1, 0.85) if on else Color(INK, 0.25), 12, 12.0 if on else 6.0)
+	if not on: draw_style_box(skin(c, 6), Rect2(r.position.x + 22, r.end.y - 40, r.size.x - 44, 16))
+	words(q.name, r.get_center() + Vector2(0, 6 if on else -6), r.size.x - 50, 38, PAPER if on else INK)
+	for x: float in [r.position.x + 46, r.end.x - 46]: peg(Vector2(x, r.position.y + 2))
+	level()
+func answers(q: Dictionary, r: Rect2, on: bool) -> void:
+	patch(r, GOLD if on else PAPER, Color(INK, 0.28), 20); txt(q.name, r.position + Vector2(44, 76), fit(q.name, 440, 42), INK); var v: Array = ring.menu.span(q.key)
+	if v.is_empty():
+		var two: Array = ring.menu.pair(r); var yes: bool = q.value == "ON"
+		for i in 2: var have: bool = yes == (i == 1); patch(two[i], TEAL if have else Color(INK, 0.10), Color(1, 1, 1, 0.8) if have else Color(INK, 0.2), 14, 4.0 if have else 0.0); txt(["OFF", "ON"][i], two[i].get_center() + Vector2(0, 13), 38, PAPER if have else Color(INK, 0.55), 1)
+		return
+	# A measuring tape with a button on it.
+	var t: Rect2 = ring.menu.tape(r); var u: float = float(v[3] - v[0]) / float(v[1] - v[0]); draw_style_box(skin(Color("fff0a8") if on else Color("ffe27a"), 6), t.grow_individual(14, 0, 14, 0)); draw_rect(Rect2(t.position, Vector2(t.size.x * u, 9)), HOT)
+	for i in 21: draw_line(Vector2(t.position.x + t.size.x * i / 20.0, t.end.y), Vector2(t.position.x + t.size.x * i / 20.0, t.end.y - (20 if i % 2 == 0 else 11)), Color(INK, 0.6), 3.0)
+	txt(q.value.trim_suffix("%"), Vector2(t.position.x - 34, r.position.y + 76), 42, INK, 2); button(Vector2(t.position.x + t.size.x * u, t.get_center().y), 34, HOT if on else TEAL, u * 6.0)
+func move_card(q: Dictionary, r: Rect2, i: int, on: bool) -> void:
+	patch(r, PAPER, Color(INK, 0.25), 18); var c := Color(CLOTHS[i]); var a := Rect2(r.position + Vector2(24, 24), Vector2(122, r.size.y - 48)); draw_style_box(skin(c, 14), a); sewn(q.sewn, a.get_center(), 40.0, PAPER); if on: draw_style_box(edge(GOLD), r)
+	var x := a.end.x + 24.0; var wide := r.end.x - x - 22.0; txt(q.name, Vector2(x, r.position.y + 62), fit(q.name, wide, 38), INK); txt(q.pad, Vector2(x, r.position.y + 104), fit(q.pad, wide, 27), Color("d63c3c")); txt(q.board, Vector2(x, r.position.y + 140), fit(q.board, wide, 27), Color("1f8a76"))
+	draw_multiline_string(Kit.plain(), Vector2(x, r.position.y + 178), q.hint, HORIZONTAL_ALIGNMENT_LEFT, wide, 24, 3, Color(INK, 0.8))
 func crowd() -> void:
 	for i in 4:
 		var x := w * 0.5 - 610 + i * 310; var r := Rect2(x, 196, 290, 78)
 		if i < ring.seats.size(): var s: Dictionary = ring.seats[i]; patch(r, tone(i)); txt("COMPUTER" if s.cpu else "PLAYER %d" % (i + 1), Vector2(x + 145, 234), 32, PAPER, 1); txt(Pads.named(s.dev) if not s.cpu else "Plays by itself", Vector2(x + 145, 260), 20, PAPER, 1, Kit.plain())
 		else: patch(r, Color(INK, 0.45), Color(1, 1, 1, 0.35), 22, 0.0); txt("Press jump", Vector2(x + 145, 245), 30, Color(PAPER, 0.8), 1)
 func rows_() -> void:
-	var m: Variant = ring.menu; var p: String = m.name(); var all: Array = m.rects(w)
+	var m: Variant = ring.menu; var p: String = m.name(); var all: Array = m.rects(w); var drop := (1.0 - slide) * (1.0 - slide)
+	if p == "main":
+		rope(272.0); draw_dashed_line(Vector2(w - 190, 0), Vector2(w - 190, 1080), PAPER, 5.0, 18.0)
+	elif p in ["pause", "leave", "slot", "sure", "drop", "make", "over"]:
+		var per: int = m.in_line(all.size()); var at: Array = [0] if all.size() <= per else [0, per]
+		for i: int in at: rope(all[i].position.y - m.sag(all[i].get_center().x, w) + drop * 30.0)
 	for i in all.size():
-		var q: Dictionary = m.rows[i]; var r: Rect2 = all[i]; var on: bool = i == m.at and p != "who"; r.position.y += (1.0 - slide) * (1.0 - slide) * (30.0 + i * 6.0); if on: r = r.grow(6.0)
+		var q: Dictionary = m.rows[i]; var r: Rect2 = all[i]; var on: bool = i == m.at and p != "who"; r.position.y += (1.0 - slide) * (1.0 - slide) * (30.0 + i * 6.0); if on and not p in ["main", "pause", "leave", "slot", "sure", "drop", "make", "over", "guide"]: r = r.grow(6.0)
 		match p:
-			"worlds": card(r, q, on); var got: Array = ring.gold[q.n]; txt(str(q.n + 1), r.position + Vector2(r.size.x * 0.5, 148), 120, PAPER, 1); txt(q.name, Vector2(r.get_center().x, r.position.y + 238), fit(q.name, r.size.x - 36, 32), INK, 1); for g in 3: icon("O", Vector2(r.get_center().x + (g - 1) * 62, r.end.y - 44), 60, Color.WHITE if got[g] else Color(0.12, 0.1, 0.16, 0.22)); if ring.best[q.n] > 0.0: txt(ring.clocked(ring.best[q.n]), r.position + Vector2(r.size.x - 20, 40), 26, PAPER, 2)
+			"worlds": card(r, q, on); var got: Array = ring.gold[q.n]; out(str(q.n + 1), r.position + Vector2(r.size.x * 0.5, 148), 116, PAPER, 1, 16); txt(q.name, Vector2(r.get_center().x, r.position.y + 238), fit(q.name, r.size.x - 36, 32), INK, 1); for g in 3: icon("O", Vector2(r.get_center().x + (g - 1) * 62, r.end.y - 44), 60, Color.WHITE if got[g] else Color(0.12, 0.1, 0.16, 0.22)); if ring.best[q.n] > 0.0: txt(ring.clocked(ring.best[q.n]), r.position + Vector2(r.size.x - 20, 40), 26, PAPER, 2)
 			"minis": patch(r, GOLD if on else PAPER, Color(INK, 0.3), 28); icon(q.icon, r.position + Vector2(r.size.x * 0.5, 104), 180); txt(q.name, Vector2(r.get_center().x, r.position.y + 226), fit(q.name, 420, 40), INK, 1); flow(q.hint, Vector2(r.position.x + 26, r.position.y + 266), r.size.x - 52, 25, Color(INK, 0.8))
 			"rounds": patch(r, GOLD if on else PAPER, Color(INK, 0.3), 28); txt(str(q.n), Vector2(r.get_center().x, r.position.y + 210), 190, HOT, 1); txt("ROUNDS", Vector2(r.get_center().x, r.position.y + 270), 40, INK, 1); txt(q.hint, Vector2(r.get_center().x, r.position.y + 340), 30, Color(INK, 0.75), 1, Kit.plain())
 			"mine": card(r, q, on); txt(q.name if not q.empty else "+", Vector2(r.get_center().x, r.position.y + (194 if not q.empty else 116)), fit(q.name, r.size.x - 40, 30) if not q.empty else 110, INK if not q.empty else Color(INK, 0.5), 1); if q.empty: txt("New level", Vector2(r.get_center().x, r.position.y + 194), 28, Color(INK, 0.6), 1)
@@ -180,13 +271,13 @@ func rows_() -> void:
 				if i == 0 or m.rows[i - 1].group != q.group: txt((ring.maker.TABS + [["", "COLOUR"]])[q.group][1], Vector2(r.position.x - 26, r.get_center().y + 10), 30, PAPER, 2)
 			"who": person(i, q, r)
 			"name": patch(r, GOLD if on else PAPER, Color(INK, 0.3), 18, 4.0); txt(q.name, r.get_center() + Vector2(0, 15), 44 if i < 40 else 36, INK, 1)
-			"keys": patch(r, Color(INK, 0.72), Color(1, 1, 1, 0.16), 18, 0.0); txt(q.name, r.position + Vector2(34, 49), 32, PAPER, 0, Kit.plain()); txt(q.value, Vector2(r.end.x - 34, r.position.y + 49), 30, GOLD, 2)
+			"main": quilt(i, q, r, on)
+			"pause", "leave", "slot", "sure", "drop", "make", "over": tag(i, q, r, on)
+			"guide": move_card(q, r, i, on)
 			_:
-				if p == "main": tip(r, 0.012 * sin(clock * 3.0) - 0.01 if on else 0.0)
-				patch(r, HOT if on else PAPER, Color(1, 1, 1, 0.8) if on else Color(INK, 0.22)); var c := PAPER if on else INK; if q.get("turns", false): txt(q.name, r.position + Vector2(34, 50), 34, c); txt("<  %s  >" % q.value, Vector2(r.end.x - 34, r.position.y + 50), 34, c, 2)
-				elif p == "main": txt(q.name, r.position + Vector2(36, 53), 42, c)
-				else: txt(q.name, r.get_center() + Vector2(0, 13), 38, c, 1)
-				level()
+				if q.get("turns", false): answers(q, r, on)
+				else: patch(r, HOT if on else PAPER, Color(1, 1, 1, 0.8) if on else Color(INK, 0.22)); txt(q.name, r.get_center() + Vector2(0, 13), 38, PAPER if on else INK, 1)
+	if p == "main": for x: float in [140, 522, 616, 998]: peg(Vector2(x, 300 + drop * 32.0))
 func fade_top() -> void: draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, 420), Vector2(0, 420)]), PackedColorArray([Color(INK, 0.75), Color(INK, 0.75), Color(INK, 0), Color(INK, 0)]))
 func edge(c: Color) -> StyleBoxFlat: var b: StyleBoxFlat = skin(Color(c, 0.0), 18).duplicate(); b.set_border_width_all(6); b.border_color = c; b.draw_center = false; return b
 func card(r: Rect2, q: Dictionary, on: bool) -> void:

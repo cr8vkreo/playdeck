@@ -313,7 +313,7 @@ func mouse(e: InputEvent) -> void:
 			return
 		if menu.at != i: menu.at = i; sounds.pick()
 		if tap:
-			if menu.rows[i].get("turns", false): menu.turn(-1 if p.x < all[i].position.x + all[i].size.x * 0.75 else 1)
+			if menu.rows[i].get("turns", false): menu.tap(p)
 			else: menu.press()
 		return
 func steer() -> void:
