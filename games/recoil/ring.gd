@@ -16,7 +16,7 @@ const MISS := 2.0
 const WRONG := 5.0
 const RANKS := [[25.0, "GHOST"], [31.0, "ELITE"], [38.0, "SHARP"], [48.0, "STEADY"], [9999.0, "ROOKIE"]]
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
-var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6}
+var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6}
 const GOALS := {true: [20, 35, 60], false: [10, 20, 30]}
 var mode := "menu"
 var yard: Node3D                 # where you are: the town, or the yard with the range

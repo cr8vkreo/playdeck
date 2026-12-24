@@ -7,9 +7,9 @@ const Pads := preload("pads.gd")
 const FALL := 18.0; const JUMP := 6.0; const WALK := 4.6; const RUN := 6.7; const DASH := 7.9; const LOW := 2.5; const TALL := 1.80; const SHORT := 1.12
 const EYE := 1.66; const EYE_LOW := 1.02; const EYE_SLIDE := 0.76
 var yard: Node3D; var fx: Node3D; var sounds: Node; var o: Dictionary = Pads.blank()
-var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, hold_low = false, toggle_aim = false}
+var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false}
 var cam := Camera3D.new(); var view := View.new(); var shape := CollisionShape3D.new(); var form := CapsuleShape3D.new()
-var yaw := 0.0; var pitch := 0.0; var eye := EYE; var low := false; var slide := 0.0; var slide_dir := Vector3.ZERO; var slide_rest := 0.0; var run := 0.0; var dash := 0.0; var dash_left := 2.4; var running := false; var dashing := false; var no_run := 0.0
+var yaw := 0.0; var pitch := 0.0; var eye := EYE; var low := false; var slide := 0.0; var slide_dir := Vector3.ZERO; var slide_rest := 0.0; var rise := false; var run := 0.0; var dash := 0.0; var dash_left := 2.4; var running := false; var dashing := false; var no_run := 0.0
 var coyote := 0.0; var want_jump := 0.0; var flying := false; var top_fall := 0.0; var stride := 0.0; var bound := 0.0; var climb := {}; var lean := 0.0
 var slots: Array = ["rifle", "pistol"]; var hand := 0; var ammo := {}; var next_slot := -1; var ads := 0.0; var aiming := false; var cool := 0.0; var burst := 0; var since := 9.0; var heat := 0.0; var held_fire := 0.0; var was_empty := false; var enough := false; var cycle_in := -1.0; var idle_empty := 0.0
 var punch := Vector2.ZERO; var bank := Vector2.ZERO; var scoped := 0.0; var breath := 4.0; var gasp := 0.0; var clock := 0.0; var turn_time := 0.0; var trace_n := 0; var last_look := Vector2.ZERO; var helped: Node3D; var helped_dir := Vector3.ZERO; var frozen := false; var alone := false
@@ -23,7 +23,7 @@ func build() -> void:
 	for g: String in slots: view.ready_gun(g)
 	view.take(id()); cam.fov = _fov(0.0)
 func put(at: Vector3, turn: float) -> void:
-	position = at; yaw = turn; pitch = 0.0; velocity = Vector3.ZERO; climb = {}; slide = 0.0; low = false; eye = EYE; punch = Vector2.ZERO; bank = Vector2.ZERO; run = 0.0; dash = 0.0; ads = 0.0; aiming = false; scoped = 0.0; _size(TALL); reset_physics_interpolation()
+	position = at; yaw = turn; pitch = 0.0; velocity = Vector3.ZERO; climb = {}; slide = 0.0; low = false; rise = false; eye = EYE; punch = Vector2.ZERO; bank = Vector2.ZERO; run = 0.0; dash = 0.0; ads = 0.0; aiming = false; scoped = 0.0; _size(TALL); reset_physics_interpolation()
 func arm(a: String, b: String) -> void: slots = [a, b]; hand = 0; fill(); view.take(a); view.empty = false; view.play("draw", _draw()); cool = 0.0; cycle_in = -1.0; next_slot = -1
 func fill() -> void: for g: String in ammo: ammo[g] = int(Arsenal.ALL[g].mag)
 func give(g: String) -> void:             # into the hand; what was there goes
@@ -84,13 +84,18 @@ func move(dt: float) -> void:
 	run = move_toward(run, 1.0 if running and not busy else 0.0, dt / (0.22 if running else maxf(0.05, float(it.ready)))); dash = move_toward(dash, 1.0 if dashing else 0.0, dt / 0.20)
 	# down
 	if o.crouched:
-		if ground and slide <= 0.0 and flat().length() > 5.4 and slide_rest <= 0.0 and m.y > 0.3: slide = 0.85; slide_dir = flat().normalized(); var v := slide_dir * maxf(flat().length() + 1.4, 8.7); velocity.x = v.x; velocity.z = v.z; low = true; dashing = false; running = false; view.landed(0.12); sounds.play("slide", -5.0); did.emit("slide", null)
+		rise = false
+		if ground and slide <= 0.0 and flat().length() > 5.4 and slide_rest <= 0.0 and m.y > 0.3: slide = 0.85; slide_dir = flat().normalized(); rise = true; var v := slide_dir * maxf(flat().length() + 1.4, 8.7); velocity.x = v.x; velocity.z = v.z; low = true; dashing = false; running = false; view.landed(0.12); sounds.play("slide", -5.0); did.emit("slide", null)
 		elif slide > 0.0:
 			slide = 0.0
 			if not roof(): low = false
 		elif not low: low = true
 		elif not roof(): low = false
 	elif set_.hold_low and low and not o.crouch and slide <= 0.0 and not roof(): low = false
+	# out of a slide they come up by themselves, as soon as nothing is overhead and they still want to go somewhere
+	if rise and slide <= 0.0:
+		if not low: rise = false
+		elif set_.stand_up and m.length() > 0.3 and not (set_.hold_low and o.crouch) and not aiming and not roof(): low = false; rise = false
 	# up
 	if want_jump > 0.0:
 		if _ledge(): return
@@ -107,7 +112,7 @@ func move(dt: float) -> void:
 	if slide > 0.0:
 		slide -= dt; var left := clampf(slide / 0.85, 0, 1); var speed := maxf(v.length() - (3.0 + 9.5 * (1.0 - left)) * dt, 0.0); slide_dir = slide_dir.lerp((slide_dir + wishd * 0.6).normalized(), 1.0 - exp(-2.0 * dt)).normalized(); v = slide_dir * speed
 		if luck.randf() < dt * 30.0: fx.puff(position + slide_dir * 0.4, Vector3(0, 0.4, 0) - slide_dir + fx.r3(0.3), 0.6, 0.06, 0.32, 0.0, Color(0.72, 0.64, 0.52, 0.28), 0.0, 2.0)
-		if slide <= 0.0 or speed < 2.4: slide = 0.0; slide_rest = 0.30; if (running or push) and not o.crouch and not roof(): low = false
+		if slide <= 0.0 or speed < 2.4: slide = 0.0; slide_rest = 0.30
 	else: v = v.lerp(go, 1.0 - exp(-(13.0 if go.length() > 0.1 else 15.0) * dt)) if ground else v.lerp(go, 1.0 - exp(-1.7 * dt)) if go.length() > 0.1 else v
 	velocity.x = v.x; velocity.z = v.z; velocity.y -= FALL * dt * 0.5; top_fall = minf(top_fall, velocity.y)
 	_size(move_toward(form.height, SHORT if low else TALL, dt * 9.0) if ground or not low else form.height)

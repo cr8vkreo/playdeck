@@ -28,7 +28,7 @@ func fill() -> void:
 		"training": rows = [r("line", "THE RANGE", "Targets from ten to a hundred meters, and nobody in a hurry"), r("gate", "THE COURSE", "Rooms, corners and a clock.  " + ring.best_text()), r("guns", "WEAPONS", "Take what you want to try")]
 		"pause": rows = [r("resume", "GO ON"), r("guns", "WEAPONS"), r("fight", "START AGAIN"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "END IT")] if ring.fight else [r("resume", "GO ON"), r("guns", "WEAPONS"), r("gate", "THE COURSE" if ring.run.state != "on" else "START AGAIN"), r("line", "FIRING LINE"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "END IT")]
 		"guns": for g: String in Arsenal.ORDER: rows.append({key = g, name = Arsenal.ALL[g].name})
-		"settings": rows = [much("stick", "STICK SPEED", s.stick, 1, 20, 1, str(s.stick), "How fast the right stick turns you"), much("mouse", "MOUSE SPEED", s.mouse, 1, 20, 1, str(s.mouse)), much("ads", "SPEED WHILE AIMING", s.ads, 30, 150, 5, "%d%%" % s.ads), much("fov", "FIELD OF VIEW", s.fov, 64, 110, 2, "%d°" % s.fov, "Wider shows more and makes everything smaller"), few("assist", "AIM ASSIST", ["ON", "OFF"], 0 if s.assist else 1, "Controller only. The crosshair gets heavier near a target"), few("invert", "INVERT LOOK", ["ON", "OFF"], 0 if s.invert else 1), few("auto_run", "RUN BY ITSELF", ["ON", "OFF"], 0 if s.auto_run else 1, "Controller: push the stick all the way. No click needed"), few("hold_low", "CROUCH", ["HOLD", "PRESS"], 0 if s.hold_low else 1), few("toggle_aim", "MOUSE AIM", ["PRESS", "HOLD"], 0 if s.toggle_aim else 1),
+		"settings": rows = [much("stick", "STICK SPEED", s.stick, 1, 20, 1, str(s.stick), "How fast the right stick turns you"), much("mouse", "MOUSE SPEED", s.mouse, 1, 20, 1, str(s.mouse)), much("ads", "SPEED WHILE AIMING", s.ads, 30, 150, 5, "%d%%" % s.ads), much("fov", "FIELD OF VIEW", s.fov, 64, 110, 2, "%d°" % s.fov, "Wider shows more and makes everything smaller"), few("assist", "AIM ASSIST", ["ON", "OFF"], 0 if s.assist else 1, "Controller only. The crosshair gets heavier near a target"), few("invert", "INVERT LOOK", ["ON", "OFF"], 0 if s.invert else 1), few("auto_run", "RUN BY ITSELF", ["ON", "OFF"], 0 if s.auto_run else 1, "Controller: push the stick all the way. No click needed"), few("stand_up", "AFTER A SLIDE", ["STAND UP", "STAY LOW"], 0 if s.stand_up else 1, "Stand up: on your feet and running again by yourself"), few("hold_low", "CROUCH", ["HOLD", "PRESS"], 0 if s.hold_low else 1), few("toggle_aim", "MOUSE AIM", ["PRESS", "HOLD"], 0 if s.toggle_aim else 1),
 			much("sound", "SOUND", s.sound, 0, 100, 10, "%d%%" % s.sound), much("music", "MENU MUSIC", s.music, 0, 100, 10, "%d%%" % s.music), much("bob", "CAMERA MOVEMENT", s.bob, 0, 10, 1, "%d%%" % (s.bob * 10), "Turn it down if moving pictures bother you"), few("rumble", "RUMBLE", ["ON", "OFF"], 0 if s.rumble else 1), few("low", "LIGHTER GRAPHICS", ["ON", "OFF"], 0 if s.low else 1, "For a computer that gets hot. Softer picture, fewer shadows"), few("cross", "CROSSHAIR", ["WHITE", "YELLOW", "GREEN", "PINK"], s.cross), few("words", "WORDS ON HITS", ["ON", "OFF"], 0 if s.words else 1), r("clear", "CLEAR BEST TIMES", "Best run and best plates start over")]
 		"guide": rows = [r("stay", "BACK")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
@@ -46,7 +46,7 @@ func places(w: float) -> Array:
 		"pause": var n := rows.size(); for k in n: l.append(Rect2(x + k * ((W - gap * (n - 1)) / n + gap), 912, (W - gap * (n - 1)) / n, 76))
 		"training": for k in 3: l.append(Rect2(x + k * ((W - gap * 2) / 3.0 + gap), 560, (W - gap * 2) / 3.0, 330))
 		"set": for k in rows.size(): l.append(Rect2(x, 262 + k * 92, minf(W, 1500.0), 78))
-		"settings": for k in rows.size(): l.append(Rect2(x + (0.0 if k < 9 else W / 2 + 14), 236 + (k if k < 9 else k - 9) * 78, W / 2 - 14, 68))
+		"settings": for k in rows.size(): l.append(Rect2(x + (0.0 if k < 10 else W / 2 + 14), 236 + (k if k < 10 else k - 10) * 78, W / 2 - 14, 68))
 		"leave": for k in 2: l.append(Rect2(x + k * 420, 560, 400, 110))
 		"guide": l.append(Rect2(w - 72 - 300, 912, 300, 76))
 	return l
@@ -65,7 +65,7 @@ func move(d: Vector2i) -> void:
 		if best >= 0: at = best; ring.sounds.pick()
 		elif d.x != 0: at = posmod(at + d.x, rows.size()); ring.sounds.pick()
 	elif d.y != 0: at = posmod(at + d.y, rows.size()); ring.sounds.pick()
-	elif name() == "settings": at = clampi(at + 9 * d.x, 0, rows.size() - 1)
+	elif name() == "settings": at = clampi(at + 10 * d.x, 0, rows.size() - 1)
 func turn(d: int) -> void:              # one step, or as many as it takes to get to what was clicked
 	if at >= rows.size() or d == 0 or not rows[at].get("turns", false): return
 	var q: Dictionary = rows[at]; var s: Dictionary = ring.set_; ring.sounds.pick()

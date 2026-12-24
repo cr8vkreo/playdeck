@@ -1,10 +1,10 @@
 {
   "id": "recoil",
-  "version": "0.3.0",
-  "build": 4,
+  "version": "0.3.1",
+  "build": 5,
   "title": "Recoil",
   "genre": "FIRST-PERSON SHOOTER",
   "players": "1 PLAYER",
-  "notes": "The others move like people now. After a hit they could start to shake and spin on slower computers: that is gone. They side step, walk backwards and crouch walk with proper footwork, keep their feet planted when they turn, no longer flip from side to side in a corner and do not run on the spot. New menus: pictures instead of a list, every answer on the page instead of arrows, one guide for buttons and habits, one page for settings, and the scoreboard when you pause. Controllers work from the title on without setting anything up.",
+  "notes": "Out of a slide you are back on your feet and running by yourself. If you would rather stay low, there is a setting for it: After a slide. The others move like people now. After a hit they could start to shake and spin on slower computers: that is gone. They side step, walk backwards and crouch walk with proper footwork, keep their feet planted when they turn, no longer flip from side to side in a corner and do not run on the spot. New menus: pictures instead of a list, every answer on the page instead of arrows, one guide for buttons and habits, one page for settings, and the scoreboard when you pause. Controllers work from the title on without setting anything up.",
   "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes the weapon you look at, Y switches, A jumps or climbs, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 hits, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V hits, T looks it over, Tab shows who is ahead. Esc pauses."
 }
