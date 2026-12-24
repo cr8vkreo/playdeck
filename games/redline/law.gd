@@ -17,11 +17,20 @@ func put(u: Dictionary, s: float, d: float, yaw: float, steer: float) -> void: v
 # Drives a way of its own, from where it stands to a place on the road. yaw: which way it looks there, 0 = with the traffic.
 func roll_out(u: Dictionary, s: float, d: float, yaw: float, fast: float, then: Callable) -> void: u.state = "rolling"; u.t = 0.0; u.v = 0.0; u.fast = fast; u.then = then; u.from = [u.s, u.d, u.yaw]; u.to = [s, d, yaw]; u.long = Vector2(road.gap(u.s, s), d - u.d).length() * 1.12; u.gone = 0.0; u.car.get_meta("bar").set_shader_parameter("bright", 6.0)
 func rolling(u: Dictionary, dt: float) -> void:
-	var stops: bool = u.fast < 1.0; u.t += dt; var left: float = u.long - u.gone; u.v = minf(u.v + dt * 11.0, sqrt(maxf(0.4, 2.0 * 13.0 * left)) if stops else 30.0); u.gone = minf(u.long, u.gone + u.v * dt); var q: float = u.gone / u.long; var a: Array = u.from; var b: Array = u.to; var g: float = road.gap(a[0], b[0]); var k: float = u.long * 0.42
+	var stops: bool = u.fast < 1.0; u.t += dt; var left: float = u.long - u.gone; u.v = minf(u.v + dt * 11.0, sqrt(maxf(0.4, 2.0 * 13.0 * left)) if stops else 30.0); if in_the_way(u): u.v = maxf(0.0, u.v - dt * 36.0)
+	u.gone = minf(u.long, u.gone + u.v * dt); var q: float = u.gone / u.long; var a: Array = u.from; var b: Array = u.to; var g: float = road.gap(a[0], b[0]); var k: float = u.long * 0.42
 	var p0 := Vector2(0, a[1]); var p1 := p0 + Vector2(cos(a[2]), sin(a[2])) * k; var p3 := Vector2(g, b[1]); var p2 := p3 - Vector2(cos(b[2]), sin(b[2])) * k; var i := 1.0 - q; var p := p0 * i * i * i + p1 * 3.0 * i * i * q + p2 * 3.0 * i * q * q + p3 * q * q * q; var t := (p1 - p0) * i * i + (p2 - p1) * 2.0 * i * q + (p3 - p2) * q * q; var yaw := atan2(t.y, t.x)
 	u.at = [road.lap(a[0] + p.x), p.y, yaw]; put(u, u.at[0], p.y, yaw, clampf(wrapf(yaw - u.get("yaw_", yaw), -PI, PI) / maxf(0.002, dt) * 0.12, -0.5, 0.5)); u.yaw_ = yaw
 	if q >= 0.999 or stops and left < 0.12: u.state = "there"; u.v = 0.0 if stops else u.v; var f: Callable = u.then; u.then = Callable(); f.call(u)
 	elif not stops: for c: RefCounted in race.racers: if c.wrecked <= 0.0 and c.ghost <= 0.0 and absf(road.gap(c.s, u.at[0])) < 3.6 and absf(c.d - p.y) < 2.2: join(u); return
+# Looks before it pulls out: somebody where the nose is going next?
+func in_the_way(u: Dictionary) -> bool:
+	if not u.has("at") or u.t > 6.0: return false
+	var nose: Vector2 = Vector2(cos(u.at[2]), sin(u.at[2])) * (3.2 + u.v * 0.28)
+	for c: RefCounted in race.racers + race.cops: if absf(road.gap(u.at[0], c.s) + c.u * 0.25 - nose.x) < 4.2 and absf(c.d - u.at[1] - nose.y) < 2.6: return true
+	if race.busy: for t: Dictionary in race.others.all: if absf(road.gap(u.at[0], t.s) + t.v * t.dir * 0.25 - nose.x) < (4.6 if t.kind < 2 else 7.0) and absf(t.d - u.at[1] - nose.y) < 2.8: return true
+	for o: Dictionary in posts: for v: Dictionary in o.units: if v != u and v.state in ["rolling", "there"] and v.has("at") and v.t > u.t and absf(road.gap(u.at[0], v.at[0]) - nose.x) < 3.6 and absf(v.at[1] - u.at[1] - nose.y) < 2.4: return true
+	return false
 func join(u: Dictionary) -> void:          # from here it is a driver like the others
 	var c := Racer.new(); var heavy: bool = u.heavy; c.who = "cop"; c.name = "Police"; c.spec = Racer.SPECS["bruiser" if heavy else "mako"].duplicate(); c.spec.top = 88.0; c.spec.kg = 2150.0 if heavy else 1550.0; c.spec.hp = 760.0 if heavy else 600.0; c.spec.grip = 1.52; c.spec.front = 0.35; c.tough = 1.4; c.assist = 0.94; c.wet = race.slick; c.nitro = 1.0; c.lift = race.events.lift; var free: Vector2 = road.room(u.at[0], 0.0); c.put(road, u.at[0], clampf(u.at[1], free.x, free.y), u.v); c.turned = u.at[2]; c.tell_(); c.info = u.car.info
 	race.cops.append(c); var m := Mind.new(); m.race = race; race.minds[c] = m; u.car.get_meta("under").visible = false; race.adopt(c, u.car); c.set_meta("unit", u); u.state = "out"

@@ -14,7 +14,12 @@ if go("rifle"):
     add("rifle", "fore", close("L", T["rifle"], (-8, -34, -300), (0.40, 0.92, 0.0), (0.74, -0.20, -0.64), thumb=(-0.1, -0.2, 0, 0)))
     add("rifle", "mag", close("L", gun("rifle", ["mag"]), (-24, -128, -72), (0.96, 0.0, -0.20), (0.22, 0.42, -0.88), thumb=(0.0, -0.1, 0, 0)))
     add("rifle", "charge", close("L", T["rifle"], (-34, 34, 92), (0.35, -0.55, -0.75), (0.75, 0.60, -0.10), slide=False, reach={2: (-19, 23, 58), 1: (-20, 30, 80)}))
-    add("rifle", "catch", flat("L", (-30, -20, -14), (1, 0, 0), (0.1, 0.5, -0.86), {1: [0, 0, 0, 0], 2: [0, 0.1, 0.1, 0], 3: [0, .15, .15, .1], 4: [0, .25, .2, .1], 5: [0, .35, .3, .1]}))
+    # a flat hand on the side of the receiver: comes in until the first bit of it touches
+    slap = {1: [-0.45, 0.0, 0.0, 0.0], 2: [0.03, 0, 0, 0], 3: [0.01, 0, 0.03, 0], 4: [-0.01, 0.02, 0.04, 0], 5: [-0.03, 0.04, 0.05, 0]}
+    for x in range(-60, -14, 1):
+        r = flat("L", (x, -46, 0), (0.97, 0.16, 0.0), (0.02, 0.16, -0.98), slap); H = [np.array(r[0]["turn"]).reshape(3, 3)]; H.append(np.array(r[0]["at"]) - H[0] @ HANDS["L"].J["hand"]); h = HANDS["L"]; d = [max(deep(T["rifle"], h.points(slap, k, i, H)).max() for i in (1, 2, 3)) for k in range(1, 6)] + [deep(T["rifle"], GV[h.pv] @ H[0].T + H[1]).max()]
+        if max(d) > 0.002: break
+    add("rifle", "catch", (r[0], [x] + [round(1000 * float(v), 1) for v in d]))
 if go("smg"):
     pistol_grip("smg", T["smg"], (16, -72, 76), trig=(3, -49, -6), rest=(18, -26, -44))
     add("smg", "fore", close("L", T["smg"], (-8, -38, -205), (0.40, 0.92, 0.0), (0.74, -0.20, -0.64), thumb=(-0.1, -0.2, 0, 0)))

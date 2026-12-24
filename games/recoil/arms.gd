@@ -7,8 +7,8 @@ var index := {}
 var parent: PackedInt32Array = []
 var info := {}
 var looks := {}
-var shoulders := {R = Vector3(0.175, -0.215, 0.13), L = Vector3(-0.175, -0.215, 0.11)}
-var elbows := {R = Vector3(0.55, -0.80, 0.25), L = Vector3(-0.55, -0.85, 0.10)}
+var wrist := {}; var elbow_at := {}          # how the wrists are bent, in degrees, and where the elbows are
+var shoulders := {R = Vector3(0.20, 0.0, 0.15), L = Vector3(-0.20, 0.0, 0.06)}
 
 static func read() -> Dictionary:
 	if not kept.is_empty(): return kept
@@ -37,7 +37,7 @@ func build() -> void:
 		var h: Dictionary = it.hands[s]; var one := {at = {}, flex = {}, fwd = vec(h.fwd), palm = vec(h.palm)}
 		for k: String in h.joints: one.at[k] = vec(h.joints[k])
 		for k: String in h.flex: one.flex[k] = vec(h.flex[k])
-		one.upper = one.at.arm.distance_to(one.at.fore); one.lower = one.at.fore.distance_to(one.at.hand)
+		var t: Vector3 = one.at.f21 - one.at.f51; t -= one.fwd * t.dot(one.fwd); one.thumb = (t - one.palm * t.dot(one.palm)).normalized(); one.upper = one.at.arm.distance_to(one.at.fore); one.lower = one.at.fore.distance_to(one.at.hand)
 		var u: Vector3 = (one.at.fore - one.at.arm).normalized(); var l: Vector3 = (one.at.hand - one.at.fore).normalized(); var n := u.cross(l).normalized()
 		one.ru = Basis(u, n, u.cross(n)); one.rl = Basis(l, n, l.cross(n)); one.axis = l; info[s] = one
 	for k in it.bones.size():
@@ -52,14 +52,28 @@ func set_lens(deg: float) -> void:
 	for k: String in looks: looks[k].set_shader_parameter("lens", deg)
 
 # at: where the wrist is and how the hand is turned; fingers: five of [spread, three bends]; all in front of the eye.
+# The gun says where the hand is; a person would then put the elbow where the wrist stays straight, and so does this. The shoulder, which nobody sees, may give a little.
+const EASY := {flex = 0.38, back = 0.36, thumb = 0.17, little = 0.40, over = 1.05, under = 1.15}          # what a wrist does without being asked twice (radians)
+var lies := {}; var near_ := {}; var quick := 1.0
 func hold(s: String, at: Transform3D, fingers: Array) -> void:
-	var h: Dictionary = info[s]; var S: Vector3 = shoulders[s]; var W := at.origin; var a: float = h.upper; var b: float = h.lower; var d := W - S; var far := d.length(); var most := (a + b) * 0.985
-	if far > most: S = W - d.normalized() * most; d = W - S; far = most
-	elif far < absf(a - b) + 0.03: far = absf(a - b) + 0.03; S = W - d.normalized() * far; d = W - S
-	# the elbow hangs down, and gives way to the side the forearm comes from
-	var dir := d / far; var want: Vector3 = elbows[s] - at.basis * h.fwd * 0.25; var pole := (want - dir * want.dot(dir)).normalized(); var x := (a * a - b * b + far * far) / (2.0 * far); var y := sqrt(maxf(0.0, a * a - x * x)); var E := S + dir * x + pole * y
-	var u := (E - S) / a; var l := (W - E).normalized(); var n := u.cross(l).normalized()
+	var h: Dictionary = info[s]; var W := at.origin; var a: float = h.upper; var b: float = h.lower; var fwd: Vector3 = at.basis * h.fwd
+	var low := Vector3(shoulders[s].x * 0.95, -0.24, 0.04); near_[s] = shoulders[s].lerp(low, smoothstep(0.40, 0.58, W.distance_to(low)))          # the longer the reach, the more it is the real shoulder
+	var l: Vector3 = lies.get(s, fwd); var best := l; var least := strain(s, at, l) * (0.92 if lies.has(s) else 1.0)
+	var over: Vector3 = at.basis * h.palm; var side: Vector3 = at.basis * h.thumb
+	for k: Vector2 in TRY:
+		var q := (fwd + over * k.x + side * k.y).normalized(); var c := strain(s, at, q)
+		if c < least: least = c; best = q
+	var step := 0.16
+	for turn in 4:
+		var x := best.cross(Vector3.UP if absf(best.y) < 0.9 else Vector3.RIGHT).normalized(); var y := best.cross(x); var from := best
+		for k: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var q := (from + (x * k.x + y * k.y) * step).normalized(); var c := strain(s, at, q)
+			if c < least: least = c; best = q
+		step *= 0.5
+	if lies.has(s) and quick < 1.0 and l.angle_to(best) > 0.002: best = l.slerp(best, quick).normalized() if l.dot(best) > -0.99 else best
+	lies[s] = best; l = best; var E := W - l * b; var S := shoulder(s, E, a); var u := (E - S).normalized(); var n := u.cross(l).normalized()
 	var U: Basis = Basis(u, n, u.cross(n)) * h.ru.transposed(); var F: Basis = Basis(l, n, l.cross(n)) * h.rl.transposed()
+	var now := bent(s, at.basis, u, l); wrist[s] = {flex = rad_to_deg(now.x), side = rad_to_deg(now.y), turn = rad_to_deg(now.z), off = S.distance_to(near_[s])}; elbow_at[s] = E
 	# the turn of the hand runs up the forearm
 	var rel := Quaternion((F.transposed() * at.basis).orthonormalized()); var ax: Vector3 = h.axis; var turn := 2.0 * atan2(Vector3(rel.x, rel.y, rel.z).dot(ax), rel.w); turn = wrapf(turn, -PI, PI)
 	var F1 := F * Basis(ax, turn * 0.35); var F2 := F * Basis(ax, turn * 0.80)
@@ -69,4 +83,21 @@ func hold(s: String, at: Transform3D, fingers: Array) -> void:
 		for j in 3:
 			var name_ := "f%d%d" % [k + 1, j + 1]; R = R * Basis(h.flex[name_], f[j + 1]); _put(name_ + s, R, p)
 			if j < 2: p = p + R * (h.at["f%d%d" % [k + 1, j + 2]] - h.at[name_])
+const TRY := [Vector2(0, 0), Vector2(0.4, 0), Vector2(-0.4, 0), Vector2(0, 0.3), Vector2(0, -0.3), Vector2(0.7, 0.2), Vector2(-0.7, 0.2), Vector2(0.7, -0.4), Vector2(-0.7, -0.4), Vector2(0.3, 0.5), Vector2(-0.3, 0.5)]
+func shoulder(s: String, E: Vector3, a: float) -> Vector3: var d: Vector3 = near_[s] - E; return E + (d.normalized() if d.length() > 0.02 else Vector3.UP) * a
+# How uncomfortable it would be if the forearm came from there.
+func strain(s: String, at: Transform3D, l: Vector3) -> float:
+	var h: Dictionary = info[s]; var E := at.origin - l * float(h.lower); var S := shoulder(s, E, h.upper); var u := (E - S).normalized(); var q := bent(s, at.basis, u, l); var c := 0.0
+	c += _over(q.x, EASY.flex, EASY.back) + _over(q.y, EASY.thumb, EASY.little) + _over(q.z, EASY.over, EASY.under) * 1.3
+	var off: float = S.distance_to(near_[s]) / 0.10; c += off * off * 0.8
+	var out: float = E.x * (1.0 if s == "R" else -1.0); c += maxf(0.0, 0.04 - out) * 9.0 + maxf(0.0, E.y - minf(-0.22, lerpf(S.y, at.origin.y, 0.5) - 0.05)) * 50.0 + maxf(0.0, out - 0.40) * 6.0          # beside the ribs, not in them, and never up in the picture
+	return c + maxf(0.0, -u.dot(l) - 0.55) * 12.0          # an elbow does not fold flat
+static func _over(x: float, plus: float, minus: float) -> float: var q := x / plus if x > 0.0 else -x / minus; return q * q * 0.35 + maxf(0.0, q - 1.0) * maxf(0.0, q - 1.0) * 5.0
+# What the wrist has to do for it: bent towards the palm (+) or back (-), towards the thumb (+) or the little finger (-), and the forearm turned
+# from thumb-up: palm down (+), palm up (-).
+func bent(s: String, hand: Basis, u: Vector3, l: Vector3) -> Vector3:
+	var h: Dictionary = info[s]; var q: Vector3 = hand.transposed() * l; var side: Vector3 = h.thumb; var out := Vector3(asin(clampf(-q.dot(h.palm), -1, 1)), 0, 0); out.y = atan2(-q.dot(side), q.dot(h.fwd))
+	var hinge := u.cross(l).normalized() * (-1.0 if s == "R" else 1.0); var p: Vector3 = hand * h.palm; p = (p - l * p.dot(l)).normalized(); out.z = atan2(hinge.cross(p).dot(l), hinge.dot(p)) * (-1.0 if s == "R" else 1.0)
+	out.z *= smoothstep(0.10, 0.75, u.cross(l).length())          # a straight arm turns from the shoulder, not from the wrist
+	return out
 func _put(n: String, b: Basis, o: Vector3) -> void: skel.set_bone_global_pose(index[n], Transform3D(b, o))

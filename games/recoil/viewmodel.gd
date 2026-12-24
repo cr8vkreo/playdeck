@@ -50,7 +50,7 @@ func ready_gun(which: String, look: Dictionary = {}) -> Node3D:
 func take(which: String) -> void:
 	ready_gun(which)
 	for k: String in guns: guns[k].visible = k == which
-	gun = guns[which]; id = which; it = Arsenal.ALL[which]; follows = Arsenal.FOLLOWS[which]; shell.material_override = gun.paint; shell.visible = false; _bolt = 0.0; _open = 0.0; clip = ""; _mix = 0.0; _lastg.fill(0.0)
+	gun = guns[which]; id = which; arms.lies.clear(); it = Arsenal.ALL[which]; follows = Arsenal.FOLLOWS[which]; shell.material_override = gun.paint; shell.visible = false; _bolt = 0.0; _open = 0.0; clip = ""; _mix = 0.0; _lastg.fill(0.0)
 	for p: String in gun.parts: gun.parts[p].visible = true
 
 func play(what: String, speed := 1.0) -> void:
@@ -99,7 +99,11 @@ func _blend(a: Array, b: Array, u: float, arc := 0.0) -> Array:
 		var one := PackedFloat32Array(); one.resize(4)
 		for j in 4: one[j] = lerpf(lerpf(a[1][k][j], b[1][k][j], clampf(u * 1.25 - 0.1, 0, 1)), open[k][j] * 0.6, o)
 		f.append(one)
-	var x: Transform3D = a[0]; var y: Transform3D = b[0]; var t := Transform3D(Basis(x.basis.get_rotation_quaternion().slerp(y.basis.get_rotation_quaternion(), u)), x.origin.lerp(y.origin, u)); return [t, f]
+	var x: Transform3D = a[0]; var y: Transform3D = b[0]; var t := Transform3D(Basis(_turned(x.basis.get_rotation_quaternion(), y.basis.get_rotation_quaternion(), u)), x.origin.lerp(y.origin, u)); return [t, f]
+# From one hold to a very different one the hand passes through how it hangs loose, not over the back of the wrist.
+func _turned(a: Quaternion, b: Quaternion, u: float) -> Quaternion:
+	var straight := a.slerp(b, u); var far := smoothstep(1.0, 2.0, a.angle_to(b)); if far <= 0.0: return straight
+	var m: Quaternion = (Basis.from_euler(Vector3(0.1, 0.0, 0.2)) * (grips.any.loose[0] as Transform3D).basis).get_rotation_quaternion(); return straight.slerp(a.slerp(m, u).slerp(m.slerp(b, u), u), far)
 func _track(list: Array, side: String, G: Transform3D, t: float) -> Array:
 	var i := 0
 	while i + 1 < list.size() and list[i + 1][0] <= t: i += 1
@@ -111,7 +115,7 @@ func _track(list: Array, side: String, G: Transform3D, t: float) -> Array:
 
 func step(dt: float) -> void:
 	if gun == null: return
-	_time += dt; _mix = maxf(0.0, _mix - dt / 0.17)
+	_time += dt; arms.quick = 1.0 - exp(-dt * 24.0); _mix = maxf(0.0, _mix - dt / 0.17)
 	for s: Spring in [_back, _turn, _lag, _lagp, _bump, _camk, _land]: s.step(dt)
 	# ---- the written move
 	var g := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var c := Vector3.ZERO; var left: Array = [[0.0, 0.0, "fore"]]; var right: Array = []; var moved := {}
@@ -176,8 +180,9 @@ func step(dt: float) -> void:
 	var part := lerpf(1.0, 0.55, aim) * (1.0 - 0.0 * r); var G := Transform3D(Basis.from_euler(rot * PI / 180.0), pos); G = G * _pose(PackedFloat32Array([g[0] * part, g[1] * part, g[2] * part, g[3] * part, g[4] * part, g[5] * part]))
 	gun.transform = G; var hid := 1.0 if hidden_scope > 0.98 else 0.0; gun.visible = hid < 0.5; arms.visible = gun.visible
 	# ---- the shell in the fingers
-	if clip == "shell": var home := Vector3(0, -0.046, -0.058); shell_rel = Transform3D(Basis(), home) * _pose(Arsenal.along(script_.shell, at)) * Transform3D(Basis(), -home); shell.transform = G * shell_rel * Transform3D(Basis(), home); shell.visible = at < script_.gone and gun.visible
-	# ---- the hands
+	if id == "shotgun": var home := Vector3(0, -0.046, -0.058); var now: bool = clip == "shell"; shell_rel = Transform3D(Basis(), home) * _pose(Arsenal.along(Arsenal.CLIPS.shotgun.shell.shell, at if now else 0.0)) * Transform3D(Basis(), -home); shell.transform = G * shell_rel * Transform3D(Basis(), home); shell.visible = (now and at < script_.gone or clip == "reload" and at > 0.36) and gun.visible
+	# ---- the hands: aiming, the head comes over to the gun, so the shoulders are further to the left of it
+	arms.shoulders.R.x = lerpf(0.20, 0.13 if id != "pistol" else 0.17, aim); arms.shoulders.L.x = lerpf(-0.20, -0.25 if id != "pistol" else -0.17, aim)
 	var L := _track(left, "L", G, at)
 	if clip == "" and d > 0.0 and not small: L = _blend(L, _hold("L", "swing", G), d, 0.3)
 	if _mix > 0.0 and _from.size() == 2: L = _blend(L, _from, smoothstep(0.0, 1.0, _mix))

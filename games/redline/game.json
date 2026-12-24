@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.5.1",
-  "build": 9,
+  "version": "0.6.0",
+  "build": 10,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "There is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the game. Kuromori Pass is a new place: dusk instead of plain night, a big moon on one side and a lone mountain against the last light on the other, mist lying in the valleys, avenues of cherry trees under paper lanterns, great red gates over the road, a five storey pagoda, waterfalls, a bamboo wood, an open gallery against the hill, a stairway of gates, a damp road that mirrors the lamps, and fireworks over the valley. The first drive opens with three pictures of it (gas skips them). Still in from 0.4.1: safer drawing for computers that closed the other modes, and a black box that names the moment if it happens again.",
+  "notes": "Cars are solid now. Nothing on the road goes through anything else: rivals, police, vans, wrecks and what has been knocked over all take their real room, in bends and against the wall too. Drive into a wreck or a van lying on its side and you feel its weight, and it moves on from there. Traffic looks before it turns and rivals steer round what is lying in the road. A car that comes back onto the road picks a free place. Police look before they pull out, and when they have gone past you they back up round whoever stands in the way. Still in: the pass at dusk with its lanterns and gates, and the feedback button in the pause menu.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, Esc pauses."
 }

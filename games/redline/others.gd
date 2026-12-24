@@ -1,7 +1,7 @@
 extends RefCounted
 # The other people on the road: vans, saloons and lorries that are only on their way home. In the endless run some of them come towards you, on their own side.
 const Shade := preload("shade.gd"); const Racer := preload("racer.gd"); const Body := preload("body.gd")
-const SIZE := [[2.35, 0.98, 1500.0], [2.35, 0.98, 1700.0], [4.6, 1.2, 7000.0]]          # half as long, half as wide, kilograms
+const SIZE := [[2.46, 0.99, 1500.0], [2.46, 0.99, 1700.0], [4.80, 1.23, 7000.0]]          # half as long, half as wide, kilograms
 var race: Node3D; var road: RefCounted; var all: Array = []; var oncoming := 0.0; var brisk := 1.0; var tall := [1.6, 1.9, 3.2]
 func build(r: Node3D, n: int) -> void: race = r; road = r.road; for i in n: more(160.0 + i * 95.0 + randf() * 40.0)
 func more(ahead: float) -> void:
@@ -13,7 +13,7 @@ func place(t: Dictionary, ahead: float) -> void:
 	for turn in 6:          # not inside another one
 		if all.all(func(o: Dictionary) -> bool: return o == t or absf(o.d - t.d) > 2.3 or absf(road.gap(o.s, t.s)) > 16.0): break
 		t.s = road.lap(t.s + 19.0)
-	t.home = t.d; t.to = t.d; t.wait = 0.0; t.v = randf_range(20.0, 28.0) * brisk; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0)
+	t.home = t.d; t.to = t.d; t.wait = 0.0; t.v = randf_range(20.0, 28.0) * brisk; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0); t.node.transform = Transform3D(frame(t), road.at(t.s, t.d))
 func dent(t: Dictionary, at: Vector3, way: Vector3, hard: float) -> void:
 	if hard < 1.5 or t.dents.size() >= 6: return
 	t.dents.append([at, way.normalized(), clampf(0.35 + hard * 0.03, 0.4, 1.1), clampf(hard * 0.022, 0.03, 0.5)]); var a: Array = []; var b: Array = []; for o: Array in t.dents: a.append(Vector4(o[0].x, o[0].y, o[0].z, o[2])); b.append(Vector4(o[1].x, o[1].y, o[1].z, o[3]))
@@ -36,7 +36,7 @@ func step(dt: float) -> void:
 			var g: float = road.gap(me.s, t.s); if g < -170.0: place(t, randf_range(520.0, 900.0))
 			continue
 		t.s = road.lap(t.s + t.dir * t.v * dt / maxf(0.4, 1.0 - road.num(road.k, t.s) * t.d)); var g: float = road.gap(me.s, t.s); if g < -160.0: place(t, randf_range(520.0, 900.0)); continue
-		t.wild = move_toward(t.wild, 0.0, dt * 0.8); var f := frame(t); var was: float = t.d; t.d = move_toward(t.d, t.to, dt * clampf(0.3 + t.v * 0.5, 0.0, 3.0)); t.lean = lerpf(t.get("lean", 0.0), clampf(atan2((t.d - was) / dt * t.dir, maxf(t.v, 2.0)), -0.45, 0.45), 1.0 - exp(-dt * 6.0)); t.node.transform = Transform3D(f * Basis(Vector3.UP, sin(race.show_t * 9.0) * t.wild * 0.10 - t.lean), road.at(t.s, t.d))
+		t.wild = move_toward(t.wild, 0.0, dt * 0.8); var f := frame(t); var was: float = t.d; t.d = move_toward(t.d, t.to, dt * clampf(0.3 + t.v * 0.5, 0.0, 3.0)); t.lean = lerpf(t.get("lean", 0.0), clampf(atan2((t.d - was) / dt * t.dir, maxf(t.v, 2.0)), -0.45, 0.45), 1.0 - exp(-dt * 6.0)); t.turn = t.lean - sin(race.show_t * 9.0) * t.wild * 0.10; t.node.transform = Transform3D(f * Basis(Vector3.UP, -t.turn), road.at(t.s, t.d))
 		var slow: float = t.want; var on := INF          # brakes for what stands in its lane
 		for o: Dictionary in all: if o != t and absf(o.d - t.d) < 2.0: var q: float = road.gap(t.s, o.s) * t.dir; if q > 0.0 and q < (16.0 if o.gone <= 0.0 else 55.0): slow = minf(slow, minf(o.v + 1.0 if o.dir == t.dir else 0.0, maxf(0.0, (q - SIZE[o.kind][0] - SIZE[t.kind][0] - 2.5) * 0.9)) if o.gone <= 0.0 else maxf(0.0, (q - 12.0) * 0.6)); on = o.d if o.gone > 0.0 else on
 		for c: RefCounted in race.racers + race.cops: if absf(c.d - t.d) < 2.2 and c.v < 14.0: var q: float = road.gap(t.s, c.s) * t.dir; if q > 0.0 and q < 50.0: slow = minf(slow, maxf(0.0, (q - 10.0) * 0.6)); on = c.d
@@ -62,14 +62,15 @@ func clear(t: Dictionary, d: float, far: float) -> bool:
 func meetings(t: Dictionary, _g: float, _dt: float) -> void:
 	var z: Array = SIZE[t.kind]; var m: float = z[2]
 	for c: RefCounted in race.racers + race.cops:
-		if c.ghost > 0.0 and c.wrecked <= 0.0 or c.d > 500.0 or c.y > road.at(t.s, t.d).y + tall[t.kind]: continue
+		if c.d > 500.0 or c.y > road.at(t.s, t.d).y + tall[t.kind]: continue
 		var q: float = road.gap(c.s, t.s); var side: float = absf(c.d - t.d); if absf(q) > z[0] + 3.0 or side > 4.0: continue
 		if c == race.me and not t.seen and c.wrecked <= 0.0 and q < 0.0:
 			t.seen = true; var rush: float = c.v - t.v * t.dir; if side < 3.1 and rush > 12.0: race.close_call(t.dir < 0.0, side)
-		var turned: float = c.turned if c.wrecked <= 0.0 else race.lies(c); var o: Array = race.meet(Vector2(0.0, c.d), turned, Racer.LONG, Racer.WIDE, Vector2(q, t.d), 0.0, z[0], z[1]); if o.is_empty(): continue
+		var o: Array = race.contact.between(race.contact.thing(0, c), race.contact.thing(2, t)); if o.is_empty(): continue
 		var n: Vector2 = o[0]; var ma: float = c.spec.kg; var close: float = (race.speed_of(c) - Vector2(t.v * t.dir, 0.0)).dot(n); var at: Vector3 = road.at(c.s + o[2].x, o[2].y, 0.6)
 		if c.wrecked <= 0.0: c.s = road.lap(c.s - n.x * o[1]); c.d -= n.y * o[1]
 		if close < 0.3: continue
+		if c.ghost > 0.0: c.take(-n.x * close, -n.y * close, 0.0, 0.0); continue
 		var j: float = close * 1.12 / (1.0 / ma + 1.0 / m); var way: Vector3 = road.vec(road.T, t.s) * n.x + road.vec(road.R, t.s) * n.y; var arm: Vector2 = o[2] - Vector2(q, t.d)
 		race.shove(c, o[2] - Vector2(0.0, c.d), -n * j / ma, close * m / (ma + m) * 1.25); dent(t, Vector3(-arm.y * t.dir, 0.7, arm.x * t.dir), Vector3(-n.y * t.dir, 0.0, n.x * t.dir), close * ma / (ma + m) * 1.25)
 		race.fx.sparks(at, road.vec(road.T, c.s) * c.v * 0.6, int(clampf(close * 1.6, 3.0, 22.0)), 5.0); if close > 6.0: race.fx.shards(at, road.vec(road.T, c.s) * c.v * 0.5, int(clampf(close, 6.0, 18.0)))

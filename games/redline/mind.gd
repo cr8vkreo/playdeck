@@ -26,6 +26,7 @@ func dodge(c: RefCounted, to: float, _vt: float) -> float:      # the free place
 		var due: float = clampf(g / maxf(c.v, 5.0), 0.0, 3.0); if h.has("free") and race.clock + due < h.free: hold = minf(hold, sqrt(2.0 * 9.0 * maxf(0.0, g - 14.0))); continue
 		var go: float = h.get("v", 0.0) * due; shut.append([minf(h.d0, h.d0 + go) - 1.35, maxf(h.d1, h.d1 + go) + 1.35, 40.0])
 	for t: Dictionary in race.others.all: var g: float = road.gap(c.s, t.s); if g > -8.0 and g < see * (1.1 if t.dir > 0.0 else 2.0) + (40.0 if t.kind == 2 else 0.0): shut.append([t.d - 2.9, t.d + 2.9, 30.0 if t.kind == 2 or t.dir < 0.0 or t.gone > 0.0 else 16.0])
+	for o: RefCounted in race.racers + race.cops: if o != c and (o.wrecked > 0.0 or o.v < 9.0): var g: float = road.gap(c.s, o.s); if g > -5.0 and g < see: shut.append([o.d - 2.6, o.d + 2.6, 24.0])          # nobody drives into a wreck on purpose
 	if shut.is_empty(): c.remove_meta("dodge"); return to
 	var best := to; var cost := 1e9; var d: float = -road.half
 	while d <= road.half:
@@ -67,6 +68,17 @@ func rival(c: RefCounted, dt: float) -> Dictionary:
 	return o_
 # To a standstill, whichever way it rolls: in reverse the brake pedal is what drives it.
 func halt(c: RefCounted) -> Dictionary: return {x = 0.0, gas = 0.55 if c.u < -0.5 else 0.0, stop = 1.0 if c.u > 0.5 else 0.0, brake = c.u > 0.5, boost = 0}
+# Backing up: somebody stands behind it. Goes round them, on the side with more road.
+func past(c: RefCounted, goal: Vector2) -> Vector2:
+	var road: RefCounted = c.road; var near_ := -24.0; var out := goal
+	for t: Variant in race.others.all + race.cops:
+		if is_same(t, c): continue
+		var q: float = road.gap(c.s, t.s); if q > -1.5 or q < maxf(near_, goal.x + 3.0) or absf(t.d - lerpf(c.d, goal.y, clampf(q / goal.x, 0.0, 1.0))) > 2.5 and absf(t.d - c.d) > 2.4: continue
+		var side := 1.0 if c.d > t.d else -1.0
+		if absf(c.d - t.d) < 1.8: side = -1.0 if t.d > 0.0 else 1.0
+		if absf(t.d + side * 3.0) > road.half - 0.8: side = -side
+		near_ = q; out = Vector2(minf(q - 3.0, -6.0) if absf(c.d - t.d) > 2.3 else minf(q + 2.5, -5.0), t.d + side * 3.0)
+	return out
 func cop(c: RefCounted, dt: float) -> Dictionary:
 	var road: RefCounted = c.road; plan_t -= dt; if prey == null or prey.wrecked > 0.0 or prey.done or think <= 0.0: choose(c)
 	if c.lost_for > 1.5 and absf(road.gap(c.s, race.me.s)) > 80.0 or c.lost_for > 5.0: c.back()
@@ -84,7 +96,7 @@ func cop(c: RefCounted, dt: float) -> Dictionary:
 		return aim(c, dt, road.num(road.best, c.s + see_), see_, minf(road.num(road.plan, c.s + c.v * 0.10) * 1.08, prey.v + clampf(far * 0.4, -8.0, 14.0)), 3.2)
 	var g: float = road.gap(c.s, prey.s); var ahead: float = 9.0 + c.v * 0.45; var to: float = road.num(road.best, c.s + ahead); var vt: float = prey.v + clampf(g * 0.55, -9.0, 26.0); c.nitro = 1.0
 	if g < -3.0 and g > -300.0 and prey.u < 9.0 and c.d < 500.0:          # it went past: stops, and backs up to you
-		var way := atan2(clampf(prey.d, 3.0 - road.half, road.half - 3.0) - c.d, g); var off := wrapf(way - c.turned, -PI, PI); var fast := clampf(sqrt(2.0 * 3.5 * maxf(0.0, absf(g) - 7.0)) + maxf(0.0, -prey.u), 0.0, 9.0 + maxf(0.0, -prey.u)); if c.u > 11.0 or absf(g) < 7.5 and prey.u > -1.0: return halt(c)
+		var goal := Vector2(g, clampf(prey.d, 3.0 - road.half, road.half - 3.0)); goal = past(c, goal); var way := atan2(goal.y - c.d, goal.x); var off := wrapf(way - c.turned, -PI, PI); var fast := clampf(sqrt(2.0 * 3.5 * maxf(0.0, absf(g) - 7.0)) + maxf(0.0, -prey.u), 0.0, 9.0 + maxf(0.0, -prey.u)); if c.u > 11.0 or absf(g) < 7.5 and prey.u > -1.0: return halt(c)
 		if absf(off) < PI * 0.5: return {x = clampf(off * 1.6, -1.0, 1.0), gas = 0.5 if c.u < fast else 0.0, stop = 0.4 if c.u > fast + 1.5 else 0.0, brake = false, boost = 0}
 		return {x = clampf(-wrapf(off + PI, -PI, PI) * 1.6, -1.0, 1.0), gas = 0.35 if c.u < -fast - 1.5 else 0.0, stop = 0.7 if c.u > -fast else 0.0, brake = c.u > 0.5, boost = 0}
 	if g < 34.0 and g > -14.0:

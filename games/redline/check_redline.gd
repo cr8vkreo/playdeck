@@ -28,9 +28,12 @@ func fresh() -> void: r = load("res://Ring.tscn").instantiate(); root.add_child(
 func sane(c: RefCounted, race_: Node3D) -> bool: return is_finite(c.s) and is_finite(c.d) and is_finite(c.v) and is_finite(c.y) and c.v < 125.0 and c.v >= 0.0 and absf(c.r) < 6.5 and (c.wrecked > 0.0 or inside(c, race_.road)) and (c.wrecked > 0.0 or c.y > race_.road.at(c.s, c.d).y - 0.2)
 func inside(c: RefCounted, road: RefCounted) -> bool: var w: Vector2 = road.room(c.s, c.d); return c.d > w.x - 1.6 and c.d < w.y + 1.6
 func race(track: String, how: String) -> void:
-	fresh(); r.track = track; r.begin(how); var g: Node3D = r.race; g.brain(g.me, 0.95); g.auto = true; var t := 0.0; var insane := 0; var n := {felled = 0, thump = 0, hard = 0, wall = 0, laps = 0.0}; g.told.connect(func(w: String, m: Variant) -> void: n.felled += int(w == "felled"); n.thump += int(w == "thump"); n.hard += int(w == "thump" and m[2] > 6.0); n.wall += int(w == "wall" or w == "other_wall"))
-	var worst := 0; var all := 0; while t < 420.0 and not g.racers.all(func(c: RefCounted) -> bool: return c.done): t += 1.0 / 60.0; var t0 := Time.get_ticks_usec(); g.step(1.0 / 60.0, NONE); var took := Time.get_ticks_usec() - t0; g.me.frozen = false; all += took; worst = maxi(worst, took); for c: RefCounted in g.racers + g.cops: if not sane(c, g): insane += 1; print("  lost: %s s %.0f d %.2f v %.1f r %.2f wrecked %.2f air %s turned %.2f" % [c.name, c.s, c.d, c.v, c.r, c.wrecked, c.air, c.turned])
-	ok(insane == 0, "%d times a car was somewhere it cannot be" % insane); ok(g.racers.all(func(c: RefCounted) -> bool: return c.done), "not everybody got home"); var times: Array = g.order.map(func(c: RefCounted) -> float: return c.time); for i in 7: ok(times[i] <= times[i + 1] + 0.001, "the order does not match the times"); ok(g.order[i].place == i + 1, "places are muddled")
+	fresh(); seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3); var still := {}; var stuck := 0.0; r.track = track; r.begin(how); var g: Node3D = r.race; g.brain(g.me, 0.95); g.auto = true; var t := 0.0; var insane := 0; var n := {felled = 0, thump = 0, hard = 0, wall = 0, laps = 0.0}; g.told.connect(func(w: String, m: Variant) -> void: n.felled += int(w == "felled"); n.thump += int(w == "thump"); n.hard += int(w == "thump" and m[2] > 6.0); n.wall += int(w == "wall" or w == "other_wall"))
+	var worst := 0; var all := 0
+	while t < 420.0 and not g.racers.all(func(c: RefCounted) -> bool: return c.done):
+		t += 1.0 / 60.0; var t0 := Time.get_ticks_usec(); g.step(1.0 / 60.0, NONE); var took := Time.get_ticks_usec() - t0; g.me.frozen = false; all += took; worst = maxi(worst, took); for c: RefCounted in g.racers: still[c] = still.get(c, 0.0) + 1.0 / 60.0 if g.go <= 0.0 and not c.done and c.wrecked <= 0.0 and c.v < 8.0 else 0.0; stuck = maxf(stuck, still[c])
+		for c: RefCounted in g.racers + g.cops: if not sane(c, g): insane += 1; print("  lost: %s s %.0f d %.2f v %.1f r %.2f wrecked %.2f air %s turned %.2f" % [c.name, c.s, c.d, c.v, c.r, c.wrecked, c.air, c.turned])
+	ok(stuck < 7.0, "somebody stood on the road for %.1f s" % stuck); ok(insane == 0, "%d times a car was somewhere it cannot be" % insane); ok(g.racers.all(func(c: RefCounted) -> bool: return c.done), "not everybody got home"); var times: Array = g.order.map(func(c: RefCounted) -> float: return c.time); for i in 7: ok(times[i] <= times[i + 1] + 0.001, "the order does not match the times"); ok(g.order[i].place == i + 1, "places are muddled")
 	var lap := 999.0; for c: RefCounted in g.racers: ok(c.laps_t.size() == g.laps, "%s has %d lap times" % [c.name, c.laps_t.size()]); for q: float in c.laps_t: lap = minf(lap, q)
 	ok(lap > 70.0 and lap < 112.0, "best lap %.1f s" % lap); ok(times[7] - times[0] < (45.0 if how == "clean" else 70.0), "the last one is %.1f s behind" % (times[7] - times[0])); ok(times[7] - times[0] > 1.5, "they all cross the line together")
 	if how == "clean": ok(n.felled == 0, "somebody was wrecked on the circuit"); ok(n.hard < 14, "%d hard knocks" % n.hard)
@@ -57,7 +60,7 @@ func hits() -> void:
 		a.put(r.road, at + q[1], q[2], q[3]); a.turned = q[4]; a.tell_(); b.put(r.road, at + q[5], q[6], q[7]); b.tell_(); var pa: Vector2 = g.speed_of(a) * a.spec.kg + g.speed_of(b) * b.spec.kg; var ea := energy(a) + energy(b); g.touch(a, b); var pb: Vector2 = g.speed_of(a) * a.spec.kg + g.speed_of(b) * b.spec.kg
 		ok(pa.distance_to(pb) < pa.length() * 0.001 + 20.0, q[0] + ": momentum out of nowhere"); ok(energy(a) + energy(b) <= ea + 1.0, q[0] + ": energy out of nowhere"); print("%-8s  a %.1f m/s turning %.2f   b %.1f m/s turning %.2f" % [q[0], a.u, a.r, b.u, b.r])
 		for i in 12: g.touch(a, b)
-		ok(g.meet(Vector2(0, a.d), a.turned, 2.15, 0.90, Vector2(r.road.gap(a.s, b.s), b.d), b.turned, 2.15, 0.90).is_empty(), q[0] + ": still inside each other")
+		ok(g.contact.between(g.contact.thing(0, a), g.contact.thing(0, b)).is_empty(), q[0] + ": still inside each other")
 	# into the wall: bounces a little, loses what went into it, scrapes along, does not stick and does not climb
 	for q: Array in [[8.0, 0.10], [40.0, 0.12], [40.0, 0.5], [30.0, 1.4]]:
 		a.put(r.road, at, 6.0, q[0]); a.turned = q[1]; a.tell_(); var worst := 0.0; for i in 90: a.step(1.0 / 60.0, {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0}); var c := cos(a.turned); var n := sin(a.turned); worst = maxf(worst, absf(a.d) + 2.18 * absf(n) + 0.93 * absf(c) - r.road.half - 1.45)
@@ -115,7 +118,8 @@ func law(track: String) -> void:
 			if old.has(c): continue
 			old.append(c); var home := 999.0; for o: Dictionary in g.law_.posts: home = minf(home, absf(r.road.gap(o.s, c.s)))
 			ok(home < 60.0, "a patrol car %d m from the nearest place" % int(home))
-		for o: Dictionary in g.law_.posts: for u: Dictionary in o.units: if is_instance_valid(u.car) and u.state in ["rolling", "there"]:
+		for o: Dictionary in g.law_.posts: for u: Dictionary in o.units:
+			if not is_instance_valid(u.car) or not u.state in ["rolling", "there"]: was.erase(u.car); continue          # put back in its yard, far away
 			var p: Vector3 = u.car.global_position; if was.has(u.car): jump = maxf(jump, p.distance_to(was[u.car]))
 			was[u.car] = p
 		if g.chase: on += 1.0 / 60.0; for c: RefCounted in g.cops: if absf(r.road.gap(c.s, g.me.s)) < 25.0: near += 1.0 / 60.0; break

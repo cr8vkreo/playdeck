@@ -60,7 +60,7 @@ for s in "RL":
         a = J[f"f{k}1"] - pn * 0.012; d = np.linalg.norm((X - a - fwd * 0.004) / [1, 1, 1], axis=1); hard = np.maximum(hard, sm(0.0165, 0.0115, d) * sm(0.15, 0.5, back))
         for j, r in ((2, 0.010), (3, 0.0085)):
             a = J[f"f{k}{j}"]; b = J[f"f{k}3"] if j == 2 else tail[k]; m = a * 0.45 + b * 0.55; dd = (b - a) / np.linalg.norm(b - a); q = X - m; along = np.abs(q @ dd); off = np.linalg.norm(q - np.outer(q @ dd, dd), axis=1); near = off < 0.017; pads = np.maximum(pads, sm(1.0, 0.72, along / (np.linalg.norm(b - a) * 0.46)) * sm(0.25, 0.62, back) * near)
-    cuff = np.linalg.norm(wr - el) and sm(0.035, 0.028, np.abs((X - wr) @ ax + 0.020)); lift = 0.0013 + 0.0032 * hard + 0.0016 * pads + 0.0011 * cuff + 0.0010 * sm(0.4, 0.9, palm) * hand
+    cuff = sm(0.044, 0.020, np.abs((X - wr) @ ax + 0.020)); lift = 0.0013 + 0.0032 * hard + 0.0016 * pads + 0.0011 * cuff + 0.0010 * sm(0.4, 0.9, palm) * hand
     crease = 0.0005 * np.sin(((X - wr) @ fwd) * 700) * sm(0.03, 0.0, np.abs((X - wr) @ fwd)); G = X + N * (lift + crease)[:, None]
     fg = (gm[F] > 0.5).all(1); fs_ = (t[F] < 0.60).any(1) | (tu[F] < 1.0).all(1)
     ks = (~(gm[F] > 0.75).all(1)) & (t[F] > 0.18).all(1)
@@ -78,8 +78,24 @@ for s in "RL":
     def even(V, F_, along, goal):      # the hem runs straight round the arm
         b = np.unique(C.border(tri(F_))); b = b[np.abs(goal - along[b]) < 0.045]; V = V.copy(); V[b] += np.outer((goal - along[b]), ax); return V
     G = even(G, F[fg], (X - el) @ ax, 0.805 * L)
-    part("glove", lip(G, F[fg], 0.0024), F[fg], U[fg], np.stack([np.ones(len(X)), np.maximum(hard, pads * 0.6), sm(0.30, 0.65, palm) * (hand > 0.5), cuff * (np.abs(gm) > 0)], 1), W)
-    under = X - N * (0.0055 * (t > 0.815) * (t < 0.90))[:, None]      # the arm dips under the hem, so the edge of the glove is the edge you see
+    # the cuff: a knit band that lies on the arm all the way round, with a rolled edge that turns back in under itself
+    skin_ = BVHTree.FromPolygons([Vector(p) for p in X], [tuple(map(int, f)) for f in F]); d_ = (G - el) @ ax; q_ = G - el - np.outer(d_, ax); rad = np.linalg.norm(q_, axis=1); band = np.unique(F[fg]); band = band[(d_[band] < 0.905 * L)]; hem = set(np.unique(C.border(tri(F[fg]))).tolist())
+    Wg = W.copy(); FT = F
+    for i in band:
+        o = el + ax * (0.805 * L if i in hem else max(d_[i], 0.813 * L)); u_ = q_[i] / rad[i]; hit = skin_.ray_cast(Vector(o + u_ * 0.09), Vector(-u_), 0.09); r0 = 0.09 - hit[3] if hit[0] is not None else rad[i]; z_ = max(d_[i] / L, 0.805); roll = np.exp(-((z_ - 0.822) / 0.010) ** 2) * 0.0012; k_ = 1 - sm(0.865, 0.905, z_)
+        r1 = r0 + 0.0024 + roll if i not in hem else r0 - 0.0012; G[i] = G[i] * (1 - k_) + (o + u_ * r1) * k_
+        if hit[0] is not None: f_ = FT[hit[2]]; w_ = 1 / (np.linalg.norm(X[f_] - np.array(hit[0]), axis=1) + 1e-5) ** 2; Wg[i] = W[i] * (1 - k_) + (W[f_] * (w_ / w_.sum())[:, None]).sum(0) * k_          # and bends with the arm under it
+    part("glove", G, F[fg], U[fg], np.stack([np.ones(len(X)), np.maximum(hard, pads * 0.6), sm(0.30, 0.65, palm) * sm(0.35, 0.75, hand), cuff * (np.abs(gm) > 0)], 1), Wg)
+    # the band itself: fine enough to follow the arm, both edges rolled in
+    e1 = np.cross(ax, [0, 1, 0.0]); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1); NA = 56; prof = [(0.792, -0.0022), (0.792, 0.0014), (0.795, 0.0030), (0.803, 0.0036), (0.822, 0.0034), (0.845, 0.0033), (0.868, 0.0034), (0.880, 0.0036), (0.887, 0.0030), (0.889, 0.0004)]; bv, bw = [], []
+    for z_, th_ in prof:
+        for k_ in range(NA):
+            a_ = k_ / NA * 6.283185; u_ = e1 * np.cos(a_) + e2 * np.sin(a_); o = el + ax * z_ * L; hit = skin_.ray_cast(Vector(o + u_ * 0.09), Vector(-u_), 0.09); f_ = F[hit[2]]; w_ = 1 / (np.linalg.norm(X[f_] - np.array(hit[0]), axis=1) + 1e-5) ** 2
+            bv.append(o + u_ * (0.09 - hit[3] + th_ + 0.0003 * np.cos(a_ * 28))); bw.append((W[f_] * (w_ / w_.sum())[:, None]).sum(0))
+    bv, bw = np.array(bv), np.array(bw); bf = np.array([[r_ * NA + k_, r_ * NA + (k_ + 1) % NA, (r_ + 1) * NA + (k_ + 1) % NA, (r_ + 1) * NA + k_] for r_ in range(len(prof) - 1) for k_ in range(NA)]); m_ = C.normals(bv, tri(bf)); mid_ = 4 * NA + 3
+    if m_[mid_] @ (bv[mid_] - el - ax * ((bv[mid_] - el) @ ax)) < 0: bf = bf[:, ::-1]
+    part("glove", bv, bf, np.tile(U[fg].reshape(-1, 2).mean(0), (len(bf), 4, 1)), np.tile([1.0, 0.0, 0.0, 1.0], (len(bv), 1)), bw)
+    under = X - N * (0.0055 * sm(0.822, 0.836, t) * (t < 0.90))[:, None]      # the arm dips under the hem, so the edge of the glove is the edge you see
     part("skin", under, F[ks], U[ks], np.ones((len(X), 4)), W)
     # sleeve: pushed up below the elbow, folds piling up at the cuff
     st = np.where(tu < 1.0, tu - 1, t); d = (X - el) @ ax; ph = np.arctan2((X - el - np.outer(d, ax)) @ np.cross(ax, [0, 1, 0.0]), (X - el - np.outer(d, ax)) @ np.cross(ax, np.cross(ax, [0, 1, 0.0])))

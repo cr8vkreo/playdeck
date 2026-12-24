@@ -6,6 +6,7 @@ printf 'config_version=5\n[application]\nconfig/name="Recoil checks"\n[rendering
 for f in "$module"/*; do ln -s "$f" "$work/$(basename "$f")"; done
 godot --headless --path "$work" --import >/dev/null 2>&1 || true
 one() { PART=$1 XDG_DATA_HOME="$work/home_$1" timeout 100 godot --headless --fixed-fps 60 --path "$work" -s check_recoil.gd > "$work/$1.log" 2>&1; }
-one hands & (one body; one course; one menus; one keys) & wait
-bad=0; for p in hands body course menus keys; do grep -E "WRONG|ready again|course in|SCRIPT ERROR|RECOIL" -A2 "$work/$p.log" | head -20; grep -q "RECOIL $p ALL GOOD" "$work/$p.log" && ! grep -q "SCRIPT ERROR" "$work/$p.log" || bad=1; done
+wrists() { XDG_DATA_HOME="$work/home_wrists" timeout 100 godot --headless --path "$work" -s check_wrists.gd > "$work/wrists.log" 2>&1; }          # how far every wrist is bent in every move
+(one hands; wrists) & (one body; one course; one menus; one keys) & wait
+bad=0; for p in hands body course menus keys wrists; do grep -E "WRONG|ready again|course in|SCRIPT ERROR|RECOIL" -A2 "$work/$p.log" | head -20; grep -q "RECOIL $p ALL GOOD" "$work/$p.log" && ! grep -q "SCRIPT ERROR" "$work/$p.log" || bad=1; done
 exit $bad
