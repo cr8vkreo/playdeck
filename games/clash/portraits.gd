@@ -5,13 +5,14 @@ const Body = preload("body.gd")
 const SIZE := Vector2i(360, 440)
 var made := {}
 
-func of(id: String, coat := 0) -> Texture2D:
-	var tag := id + str(coat)
+# k: how many times larger, for the pages where they fill the screen.
+func of(id: String, coat := 0, k := 1) -> Texture2D:
+	var tag := "%s%d_%d" % [id, coat, k]
 	if made.has(tag): return made[tag]
 	made[tag] = null
 	if DisplayServer.get_name() == "headless": return null
 	var room := SubViewport.new()
-	room.size = SIZE
+	room.size = SIZE * k
 	room.own_world_3d = true
 	room.transparent_bg = true
 	room.msaa_3d = Viewport.MSAA_4X

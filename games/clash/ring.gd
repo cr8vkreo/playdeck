@@ -1,5 +1,5 @@
 extends Node3D
-# CR8V Clash. Puts the pieces together sixty times a second: hands to rules
+# Clash. Puts the pieces together sixty times a second: hands to rules
 # (world.gd, fighter.gd), rules to pictures (body.gd, fx.gd, place.gd, hud.gd).
 const World = preload("world.gd")
 const Brain = preload("brain.gd")
@@ -50,7 +50,6 @@ var study := {damage = 0.0, kb = 0.0, angle = 0, stun = 0, combo = 0, total = 0.
 var watch := {}              # who is free first after a hit
 var last_pads: Array = []
 var nav := {}                # held directions in the menus
-var demo := 0
 var luck := RandomNumberGenerator.new()
 var dummy_plan := 0
 var smooth_before := Viewport.MSAA_DISABLED
@@ -193,12 +192,11 @@ func coats_of(who: Array, kind: Callable) -> Array:
 		out.append(c)
 	return out
 
-# The fight behind the menu.
+# Somebody to ask while no fight is on.
 func show_room():
 	var who := seats()
 	while who.size() < 2: who.append({who = "brick", type = 1, seat = 1})
 	build(who, set_.stage, false, 99, 0)
-	demo = 0
 
 func begin(training: bool):
 	var who := seats()
@@ -277,6 +275,7 @@ func tag(seat: int) -> String:
 
 # ---- Input -----------------------------------------------------------------
 func _input(e):
+	Pads.meet(e)
 	if mode == "select": return choice.handle(e)
 	if not e.is_pressed() or e.is_echo(): 
 		if not e is InputEventMouseMotion: return
@@ -306,6 +305,8 @@ func _input(e):
 		return
 	if yes: menu.choose()
 	elif no: sounds.pick(); menu.back()
+	elif key in [KEY_Q, KEY_PAGEUP] or button == JOY_BUTTON_LEFT_SHOULDER: menu.leaf(-1)
+	elif key in [KEY_E, KEY_PAGEDOWN] or button == JOY_BUTTON_RIGHT_SHOULDER: menu.leaf(1)
 	elif button == JOY_BUTTON_START:
 		if mode == "pause": resume()
 
@@ -324,26 +325,22 @@ func mouse(e):
 	if e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: return menu.move(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT: return menu.back()
 	for h in hud.hits:
-		if h[1] < 0:
-			# A face on the page of moves.
-			if h[0].has_point(p) and not e is InputEventMouseMotion:
-				menu.study_of = -1 - h[1]
-				menu.fill()
-				sounds.pick(true)
-				return
-			continue
-		if h[0].has_point(p):
-			if menu.at != h[1]: menu.at = h[1]; sounds.pick()
-			if not e is InputEventMouseMotion:
-				# The left half of a value turns it back.
-				if menu.rows[menu.at].get("turns", false): menu.turn(-1 if p.x < h[0].position.x + h[0].size.x * 0.68 else 1)
-				else: menu.choose()
+		if not hud.inside(h, p): continue
+		var press: bool = not e is InputEventMouseMotion and not (e is InputEventMouseButton and e.button_index != MOUSE_BUTTON_LEFT)
+		if h[1] < 0:                                            # a leaf of the guide
+			if press: menu.show_tab(h[2])
 			return
+		if menu.at != h[1]: menu.at = h[1]; sounds.pick()
+		if press:
+			if h.size() < 3: menu.choose()
+			elif menu.rows[menu.at].get("key", "") == "faces": menu.study(h[2])
+			else: menu.pick(h[2])
+		return
 
 # Sticks and arrows in the menus, with repeats.
 func steer_menu():
 	var d := Vector2i.ZERO
-	for j in Input.get_connected_joypads():
+	for j in Pads.all():
 		var s := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))
 		if absf(s.y) > 0.6 and absf(s.y) > absf(s.x): d.y = int(signf(s.y))
 		elif absf(s.x) > 0.6: d.x = int(signf(s.x))
@@ -384,7 +381,7 @@ func _process(dt: float):
 
 func tick():
 	# Nothing behind the portraits needs drawing, and the computer stays cool.
-	if get_viewport().disable_3d != (mode == "select"): get_viewport().disable_3d = mode == "select"
+	if get_viewport().disable_3d != still(): get_viewport().disable_3d = still()
 	choice.visible = mode == "select"
 	hud.visible = not choice.visible
 	if mode == "select": return choice.tick()
@@ -393,7 +390,6 @@ func tick():
 		"title":
 			step(world.fighters.map(func (_f): return Brain.none()), true)
 			dress()
-		"menu": tick_demo()
 		"fight":
 			if count > 0:
 				count -= 1
@@ -412,6 +408,8 @@ func tick():
 			dress()
 	hud.tick()
 	camera()
+
+func still() -> bool: return mode in ["select", "menu"]
 
 func span() -> int: return (INTRO - FACES) / maxi(1, world.fighters.size())
 
@@ -442,18 +440,6 @@ func podium():
 		fx.dust(f.pos, 10, 0.0, 1.4)
 	look = Vector3(16, 16, 118)
 	fx.bits.clear()
-
-func tick_demo():
-	demo += 1
-	# They only look alive: a taunt now and then.
-	var all: Array = []
-	for i in world.fighters.size():
-		var p := Brain.none()
-		if menu.name() in ["main", "tech", "moves", "keys", "options"]: p = brains[i].think(world, world.fighters[i])
-		elif (demo + i * 90) % 420 == 60: p.held = F.TAUNTS
-		all.append(p)
-	step(all, true)
-	dress()
 
 func tick_fight():
 	if world.done: return
@@ -636,11 +622,6 @@ func camera():
 		far = f.kit.h * 3.6
 		mid = Vector2(f.pos.x + f.kit.h * 0.45 * f.face, f.kit.h * 0.62)
 		look = look.lerp(Vector3(mid.x, mid.y, far), 0.16)
-	if mode == "menu":
-		# The menu covers the left; the fight moves over.
-		far = maxf(far, 235.0)
-		mid.x = clampf(mid.x, -20, 20) - far * 0.13
-		mid.y = clampf(mid.y, 10, 34)
 	look = look.lerp(Vector3(mid.x, mid.y, far), 0.075)
 	shake = maxf(0.0, shake * 0.86 - 0.02)
 	var j := Vector3(sin(world.frame * 2.1 + over_for), cos(world.frame * 2.7 + over_for), 0) * shake

@@ -62,7 +62,7 @@ func _draw():
 	hits.clear()
 	if not ring or not ring.world: return
 	if ring.mode == "title": return title()
-	if ring.mode in ["fight", "pause", "over"]: fight()
+	if ring.mode in ["fight", "over"]: fight()
 	if ring.mode == "over" and ring.over_for > 110: results()
 	elif ring.mode in ["menu", "pause"]: menu()
 
@@ -250,71 +250,319 @@ func sheet():
 			i += 1
 
 # ---- Menus -----------------------------------------------------------------
+# Shards: the screen is cut along one slant, and every choice is a piece of it.
+const SLANT := 0.24                  # how far an edge leans for every pixel down
+const RED := Color("f0304f")
+const BLUE := Color("2a7bff")
+const TEAL := Color("0fb5a6")
+const VIOLET := Color("8a4bf5")
+const DULL := Color("3a4170")
+var page_t := 0.0
+var lit := {}                        # how far a piece stands out
+const PAIRS := [["kite", "sable"], ["brick", "wren"], ["juno", "mako"], ["pepper", "pip"]]
+
+func slab(x0: float, x1: float, y0: float, y1: float, base := 0.0) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0 - (y0 - base) * SLANT, y0), Vector2(x1 - (y0 - base) * SLANT, y0), Vector2(x1 - (y1 - base) * SLANT, y1), Vector2(x0 - (y1 - base) * SLANT, y1)])
+func inside(h: Array, p: Vector2) -> bool: return h[0].has_point(p) if h[0] is Rect2 else Geometry2D.is_point_in_polygon(p, h[0])
+func out(i: int) -> float: return lit.get("%s%d" % [ring.menu.name(), i], 0.0)
+func ink_line(poly: PackedVector2Array, c: Color, w: float):
+	var o := poly.duplicate()
+	o.append(poly[0])
+	draw_polyline(o, c, w, true)
+static func moved(poly: PackedVector2Array, by: Vector2, k := 1.0) -> PackedVector2Array:
+	var mid := Vector2.ZERO
+	for p in poly: mid += p / poly.size()
+	var o := PackedVector2Array()
+	for p in poly: o.append(mid + (p - mid) * k + by)
+	return o
+# A picture, only where the piece is.
+func pictured(poly: PackedVector2Array, pic: Texture2D, r: Rect2, tone: Color, flip := false):
+	if pic == null: return
+	for part in Geometry2D.intersect_polygons(poly, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])):
+		var uv := PackedVector2Array()
+		for p in part:
+			var q: Vector2 = (p - r.position) / r.size
+			uv.append(Vector2(1.0 - q.x if flip else q.x, q.y))
+		draw_colored_polygon(part, tone, uv, pic)
+func striped(poly: PackedVector2Array, box: Rect2, c: Color):
+	for i in 14:
+		var x := box.position.x - 200 + fposmod(i * 110.0 + t * 22.0, box.size.x + 500.0)
+		for part in Geometry2D.intersect_polygons(poly, slab(x, x + 34, box.position.y - 40, box.end.y + 40, box.position.y)): draw_colored_polygon(part, c)
+static func box_of(poly: PackedVector2Array) -> Rect2:
+	var r := Rect2(poly[0], Vector2.ZERO)
+	for p in poly: r = r.expand(p)
+	return r
+func leaning(p: Vector2, s: String, px: int, c: Color, deep: Color, thick := 6, how := 0):
+	var f := Kit.big()
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	draw_set_transform(p, -0.05, Vector2.ONE)
+	solid(Vector2(-w * 0.5 * how, 0), s, px, c, deep, 1.0, thick)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func menu():
 	var m = ring.menu
-	var page: Dictionary = m.page()
-	if ring.mode == "pause": draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.55))
-	var wide: float = page.get("wide", 470.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(wide + 120, 0), Vector2(wide + 10, size.y), Vector2(0, size.y)]), Color(INK, 0.80))
-	draw_colored_polygon(PackedVector2Array([Vector2(wide + 120, 0), Vector2(wide + 130, 0), Vector2(wide + 20, size.y), Vector2(wide + 10, size.y)]), HOT)
-	if page.title != "": text(Vector2(56, 108), page.title, 74 if page.title.length() < 13 else 54, PAPER, Kit.big())
-	if page.has("sub"): text(Vector2(60, 140), page.sub, 19, HOT, Kit.bold())
-	var rows: Array = m.rows
-	var top := 176.0 if page.title != "" else 214.0
-	var tall: float = page.get("tall", 50.0)
-	var room := int((size.y - top - 96) / tall)
-	m.scroll = clampi(m.scroll, maxi(0, m.at - room + 1), maxi(0, m.at))
-	m.scroll = clampi(m.scroll, 0, maxi(0, rows.size() - room))
-	for i in mini(room, rows.size() - m.scroll):
-		var n: int = i + m.scroll
-		var q: Dictionary = rows[n]
-		var r := Rect2(44, top + i * tall, wide - 44, tall - 6)
-		var on: bool = n == m.at
+	page_t += 1.0 / 60.0
+	for i in m.rows.size():
+		var id := "%s%d" % [m.name(), i]
+		lit[id] = move_toward(lit.get(id, 0.0), 1.0 if i == m.at else 0.0, 0.12)
+	match m.name():
+		"main": first_page(m)
+		"pause":
+			draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.60))
+			strips(m)
+		"lab", "options": chips(m)
+		"guide": guide(m)
+
+# One big piece with two fighters in it, and four to the right of it.
+func pieces() -> Array:
+	var W := size.x
+	var H := size.y - 54.0
+	var x := W * 0.655
+	return [slab(-40, x - 8, 0, H), slab(x + 4, W + 300, 0, H * 0.40), slab(x + 4, W + 300, H * 0.40 + 12, H * 0.655), slab(x + 4, W + 300, H * 0.655 + 12, H * 0.855), slab(x + 4, W + 300, H * 0.855 + 12, H)]
+func first_page(m):
+	var W := size.x
+	var k := 1.0 - pow(1.0 - clampf(page_t / 0.35, 0, 1), 3.0)
+	draw_rect(Rect2(Vector2.ZERO, size), INK)
+	var all := pieces()
+	var tone := [RED, Color("ff9d1e"), VIOLET, TEAL, DULL]
+	var who := ["", "brick" , "juno", "pip", ""]
+	var pair: Array = PAIRS[ring.cast_ % PAIRS.size()] if ring.cast_ >= 0 else PAIRS[0]
+	if "brick" in pair: who[1] = "mako"
+	if "juno" in pair: who[2] = "wren"
+	if "pip" in pair: who[3] = "kite"
+	var order := range(5)
+	order.sort_custom(func (a, b): return out(a) < out(b))
+	for i in order:
+		var g := out(i)
+		var poly := moved(all[i], Vector2((-1.0 if i == 0 else 1.0) * (1.0 - k) * W * 0.7 - (10.0 * g if i > 0 else 0.0), 0), 1.0 + (0.012 if i == 0 else 0.035) * g)
+		var b := box_of(poly)
+		hits.append([all[i], i])
+		if g > 0.0: draw_colored_polygon(moved(poly, Vector2(10, 12) * g), Color(0, 0, 0, 0.5))
+		var c: Color = tone[i].darkened(0.52 * (1.0 - g))
+		draw_polygon(poly, [c.lightened(0.10), c.lightened(0.04), c.darkened(0.35), c.darkened(0.25)])
+		var dim := Color.WHITE.lerp(Color(0.50, 0.50, 0.66), 1.0 - g)
+		if i == 0:
+			# Two halves, and the crack between them.
+			var mid := b.size.x * 0.44
+			var other := slab(mid, 3000, -60, size.y + 60)
+			for part in Geometry2D.intersect_polygons(poly, other): draw_colored_polygon(part, BLUE.darkened(0.52 * (1.0 - g)))
+			striped(poly, b, Color(1, 1, 1, 0.05 + 0.04 * g))
+			var tall := size.y * 1.02
+			pictured(poly, ring.faces.of(pair[0], 0, 2), Rect2(-size.x * 0.055 + 8.0 * sin(t * 0.7), size.y * 0.10, tall * 0.80, tall * 0.98), dim)
+			for part in Geometry2D.intersect_polygons(poly, other): pictured(part, ring.faces.of(pair[1], 0, 2), Rect2(size.x * 0.215 - 8.0 * sin(t * 0.7), size.y * 0.10, tall * 0.80, tall * 0.98), dim, true)
+			var crack := PackedVector2Array()
+			for j in 15:
+				var y := j * size.y / 14.0
+				crack.append(Vector2(mid - y * SLANT + (13.0 if j % 2 else -13.0) + 3.0 * sin(t * 13.0 + j * 2.0), y))
+			draw_polyline(crack, INK, 22.0, true)
+			draw_polyline(crack, HOT if g > 0.5 else Color("8a86b8"), 9.0, true)
+			if g > 0.5: draw_polyline(crack, Color.WHITE, 3.0, true)
+		else:
+			striped(poly, b, Color(1, 1, 1, 0.05 + 0.05 * g))
+			if who[i] != "":
+				var tall: float = b.size.y * [0, 1.35, 1.75, 2.0][i]
+				pictured(poly, ring.faces.of(who[i], 0, 2 if i == 1 else 1), Rect2(W - tall * [0, 0.74, 0.70, 0.66][i], b.position.y + b.size.y * [0, 0.02, 0.0, -0.10][i], tall * 0.82, tall), dim, true)
+		shade_poly(poly, b, Color(INK, 0.0), Color(INK, 0.62))
+		ink_line(poly, HOT if g > 0.5 else INK, 6.0 if g > 0.5 else 3.0)
+		if g > 0.0 and g < 1.0 and i == m.at:
+			var x := b.position.x + b.size.x * g * 1.3
+			for part in Geometry2D.intersect_polygons(poly, slab(x - 90, x, -60, size.y + 60, b.get_center().y)): draw_colored_polygon(part, Color(1, 1, 1, 0.35 * (1.0 - g)))
+		var px: int = [150, 76, 60, 52, 40][i]
+		var low: Vector2 = poly[3]
+		var c2 := PAPER if g > 0.5 else Color("b9bbdc")
+		leaning(Vector2(64, b.end.y - 46) if i == 0 else low + Vector2(30 + (b.size.y - 16) * SLANT * 0.0 + 22, -20), m.rows[i].name, px, c2, tone[i].lightened(0.25) if g > 0.5 else tone[i].darkened(0.2), 8 if i == 0 else 5)
+	logo(Vector2(196, 74), 0.40, k)
+	var y := size.y - 54.0
+	draw_rect(Rect2(0, y, W, 54), INK)
+	draw_rect(Rect2(0, y, W, 3), HOT)
+	text(Vector2(34, y + 36), m.rows[m.at].hint, 22, PAPER, Kit.bold())
+	text(Vector2(0, y + 35), "✕ / Enter  choose", 16, Color(PAPER, 0.55), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, W - 34)
+func shade_poly(poly: PackedVector2Array, b: Rect2, up: Color, low: Color):
+	for part in Geometry2D.intersect_polygons(poly, slab(b.position.x - 400, b.end.x + 400, b.position.y + b.size.y * 0.55, b.end.y + 10, b.end.y)):
+		var c := PackedColorArray()
+		for p in part: c.append(up.lerp(low, clampf((p.y - b.position.y - b.size.y * 0.55) / (b.size.y * 0.45), 0, 1)))
+		draw_polygon(part, c)
+
+# Paused: strips that shoot in along the slant, and whoever stopped the fight.
+func strips(m):
+	var k := 1.0 - pow(1.0 - clampf(page_t / 0.22, 0, 1), 3.0)
+	var W := size.x
+	var f = ring.world.fighters[0]
+	var c: Color = SEATS[f.seat]
+	var wall := moved(slab(-60, W * 0.50, 0, size.y), Vector2((k - 1.0) * W * 0.6, 0))
+	draw_colored_polygon(wall, Color(c.darkened(0.55), 0.94))
+	striped(wall, box_of(wall), Color(1, 1, 1, 0.05))
+	var tall := size.y * 1.05
+	pictured(wall, ring.faces.of(f.kit.id, ring.coats[f.seat] if f.seat < ring.coats.size() else 0, 2), Rect2(-70 + (k - 1.0) * W * 0.6, size.y * 0.12, tall * 0.82, tall), Color.WHITE)
+	draw_polyline(PackedVector2Array([wall[1], wall[2]]), HOT, 8.0, true)
+	leaning(Vector2(40, size.y - 40), "PAUSED", 104, PAPER, c, 7)
+	var n: int = m.rows.size()
+	var h := 74.0
+	var y0 := (size.y - n * (h + 12)) * 0.5
+	for i in n:
+		var g := out(i)
+		var y := y0 + i * (h + 12)
+		var late := 1.0 - pow(1.0 - clampf((page_t - 0.03 * i) / 0.20, 0, 1), 3.0)
+		var poly := moved(slab(W * 0.565 - 34 * g, W + 260, y, y + h), Vector2((1.0 - late) * W * 0.6, 0))
+		hits.append([poly, i])
+		draw_colored_polygon(moved(poly, Vector2(6, 7)), Color(0, 0, 0, 0.4))
+		draw_colored_polygon(poly, Color(INK, 0.92).lerp(HOT, g))
+		if g < 0.5: draw_polyline(PackedVector2Array([poly[0], poly[3]]), Color(PAPER, 0.35), 5.0, true)
+		text(poly[3] + Vector2(48, -20), m.rows[i].name, 44, PAPER.lerp(INK, g), Kit.big())
+
+# Settings and the training page: every answer lies open, the one that counts is lit.
+func chips(m):
+	var W := size.x
+	var lab: bool = m.name() == "lab"
+	var pausing: bool = ring.mode == "pause"
+	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.86 if pausing else 1.0))
+	if not pausing:
+		striped(PackedVector2Array([Vector2.ZERO, Vector2(W, 0), size, Vector2(0, size.y)]), Rect2(Vector2.ZERO, size), Color(BLUE, 0.05))
+	headline("TRAINING" if lab else "SETTINGS", TEAL if not lab else Color("ff9d1e"))
+	var most: int = mini(m.rows.size(), m.beside())
+	var h := 58.0
+	var gap := minf(78.0, (size.y - 330.0) / most)
+	var y0 := 150.0
+	for i in most:
+		var q: Dictionary = m.rows[i]
+		var g := out(i)
+		var y := y0 + i * gap
+		var tag_ := slab(40 + 18 * g + (y0 + 500 - y) * SLANT * 0.5, 372 + 18 * g + (y0 + 500 - y) * SLANT * 0.5, y, y + h, y + h)
+		hits.append([Rect2(0, y, 400, h), i])
+		draw_colored_polygon(tag_, DULL.darkened(0.45).lerp(HOT, g))
+		text(tag_[3] + Vector2(24, -20), q.name, 25, PAPER.lerp(INK, g), Kit.bold())
+		var x := tag_[2].x + 12
+		var n: int = q.chips.size()
+		var all := 0.0
+		for s: String in q.chips: all += maxf(56.0, Kit.big().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 38.0) + 8.0
+		var tight := minf(1.0, (W - 50.0 - x) / all)
+		for j in n:
+			var on: bool = j == q.on
+			var s: String = q.chips[j]
+			var wide := (maxf(56.0, Kit.big().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 38.0) + 8.0) * tight - 8.0
+			var poly := slab(x, x + wide, y + 6, y + h - 6, y + h)
+			var fill := HOT if on and g > 0.5 else PAPER if on else Color(PAPER, 0.09 + 0.05 * g)
+			draw_colored_polygon(poly, fill)
+			var px := 23
+			while px > 13 and Kit.big().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > wide - 20: px -= 1
+			text(Vector2(poly[3].x + (h - 12) * SLANT * 0.5, y + h * 0.5 + px * 0.36), s, px, INK if on else Color(PAPER, 0.70), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, wide)
+			hits.append([poly, i, j])
+			x += wide + 8.0
+	if lab:
+		var n: int = m.rows.size() - most
+		var wide := (W - 150.0) / n
+		var y := size.y - 142.0
+		for i in n:
+			var g := out(most + i)
+			var poly := slab(60 + i * wide, 60 + (i + 1) * wide - 10, y - 8 * g, y + 60, y + 60)
+			hits.append([poly, most + i])
+			draw_colored_polygon(poly, DULL.darkened(0.25).lerp(HOT, g))
+			var px := 27
+			while px > 12 and Kit.big().get_string_size(m.rows[most + i].name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > wide - 40: px -= 1
+			text(Vector2(poly[3].x + 7, y + 40), m.rows[most + i].name, px, PAPER.lerp(INK, g), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, wide - 10)
+	footer(m.rows[m.at].get("hint", ""), "‹ ›  change        ○ / Esc  back")
+func headline(s: String, c: Color):
+	var poly := PackedVector2Array([Vector2(-10, -10), Vector2(560, -10), Vector2(530, 112), Vector2(-10, 112)])
+	draw_colored_polygon(poly, c.darkened(0.15))
+	striped(poly, Rect2(0, 0, 560, 112), Color(1, 1, 1, 0.08))
+	draw_colored_polygon(PackedVector2Array([Vector2(-10, 112), Vector2(size.x * 0.8, 112), Vector2(size.x * 0.8 - 6, 118), Vector2(-10, 118)]), HOT)
+	leaning(Vector2(44, 96), s, 84, PAPER, c.darkened(0.45), 6)
+func footer(hint: String, how: String):
+	text(Vector2(44, size.y - 26), hint, 20, PAPER, Kit.bold())
+	text(Vector2(0, size.y - 26), how, 16, Color(PAPER, 0.55), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 40)
+
+# One guide with three leaves.
+func guide(m):
+	var W := size.x
+	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.90 if ring.mode == "pause" else 1.0))
+	headline("GUIDE", VIOLET)
+	var x := 590.0
+	for i in m.TABS.size():
+		var on: bool = i == m.tab
+		var wide := Kit.big().get_string_size(m.TABS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 56.0
+		var poly := slab(x, x + wide, 38 if on else 48, 104, 104)
+		draw_colored_polygon(poly, HOT if on else DULL.darkened(0.2))
+		text(poly[3] + Vector2(34, -18), m.TABS[i], 30, INK if on else PAPER, Kit.big())
+		hits.append([poly, -1, i])
+		x += wide + 8.0
+	match m.tab:
+		0: controls(m)
+		1: reading(m, 150.0)
+		2:
+			faces(m)
+			reading(m, 262.0)
+	footer("", "L1  R1  or  Q  E   turn the page        ○ / Esc  back")
+func controls(m):
+	var n: int = m.rows.size()
+	var gap := (size.y - 240.0) / (n + 1)
+	var y0 := 148.0
+	var a := size.x * 0.30
+	var b := size.x * 0.66
+	text(Vector2(a + 26, y0 + 28), "CONTROLLER", 22, HOT, Kit.big())
+	text(Vector2(b + 26, y0 + 28), "KEYBOARD", 22, HOT, Kit.big())
+	for i in n:
+		var q: Dictionary = m.rows[i]
+		var y := y0 + (i + 1) * gap
+		var g := out(i)
+		draw_colored_polygon(slab(40, a, y, y + gap - 6, y + gap), DULL.darkened(0.35).lerp(HOT, g))
+		draw_colored_polygon(slab(a + 6, b, y, y + gap - 6, y + gap), Color(PAPER, 0.08 + 0.05 * g))
+		draw_colored_polygon(slab(b + 6, size.x - 30, y, y + gap - 6, y + gap), Color(PAPER, 0.08 + 0.05 * g))
+		var ty := y + gap * 0.5 + 5
+		text(Vector2(60, ty), q.name, 21, PAPER.lerp(INK, g), Kit.bold())
+		text(Vector2(a + 28, ty), q.pad, 21, PAPER, Kit.bold())
+		text(Vector2(b + 28, ty), q.keys, 21, PAPER, Kit.bold())
+		hits.append([Rect2(40, y, size.x - 80, gap), i])
+func reading(m, top: float):
+	var tall := 38.0
+	var wide := 500.0
+	var room := int((size.y - top - 74.0) / tall)
+	var from := 1 if m.tab == 2 else 0
+	var count: int = m.rows.size() - from
+	m.scroll = clampi(m.scroll, m.at - from - room + 1, maxi(0, m.at - from))
+	if m.at - from <= 1: m.scroll = 0
+	m.scroll = clampi(m.scroll, 0, maxi(0, count - room))
+	for i in mini(room, count - m.scroll):
+		var n: int = i + m.scroll + from
+		var q: Dictionary = m.rows[n]
+		var y := top + i * tall
 		if q.get("head", false):
-			text(r.position + Vector2(12, tall * 0.62), q.name, 20, HOT, Kit.big())
+			text(Vector2(52, y + 28), q.name, 22, HOT, Kit.big())
+			draw_rect(Rect2(52, y + 33, wide - 40, 2), Color(HOT, 0.5))
 			continue
-		hits.append([r, n])
-		if on: plate(r.grow_individual(0, 0, 14 + sin(t * 5.0) * 3.0, 0), q.get("tint", HOT), 10)
-		var c := INK if on else PAPER if not q.get("dim", false) else Color(PAPER, 0.45)
-		var px := int(clampf(tall * 0.50, 17, 26))
-		if q.has("tint") and not on: plate(Rect2(r.position, Vector2(7, r.size.y)), q.tint, 2)
-		text(r.position + Vector2(22, tall * 0.60), q.name, px, c, Kit.bold())
-		if q.has("value"):
-			var v: String = ("‹  " + q.value + "  ›") if q.get("turns", false) and on else q.value
-			text(r.position + Vector2(r.size.x * 0.36, tall * 0.60), v, px, c if on else Color(PAPER, 0.85), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x * 0.64 - 12)
-	if rows.size() > room:
-		var bar := Rect2(wide + 34, top, 5, room * tall)
-		draw_rect(bar, Color(PAPER, 0.15))
-		draw_rect(Rect2(bar.position + Vector2(0, bar.size.y * m.scroll / rows.size()), Vector2(5, bar.size.y * room / rows.size())), HOT)
-	var hint: String = rows[m.at].get("hint", "") if m.at < rows.size() else ""
-	if hint != "" and not page.has("card"): draw_multiline_string(Kit.plain(), Vector2(60, size.y - 62), hint, HORIZONTAL_ALIGNMENT_LEFT, wide - 30, 17, 2, Color(PAPER, 0.8))
-	text(Vector2(60, size.y - 16), "✕ / Enter  choose      ○ / Esc  back      ‹ ›  change", 14, Color(PAPER, 0.5), Kit.plain())
-	if page.has("card") and m.at < rows.size(): card(rows[m.at], wide)
-	if page.has("faces"): faces()
-	if page.title == "": logo(Vector2(300, 112), 0.52)
-
-func card(q: Dictionary, wide: float):
-	if q.get("how", "") == "" and q.get("why", "") == "": return
-	var r := Rect2(wide + 150, size.y - 330, size.x - wide - 190, 290)
-	round_box(r, Color(INK, 0.88), 18)
-	text(r.position + Vector2(26, 48), q.name, 34, HOT, Kit.big(), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40)
-	draw_multiline_string(Kit.bold(), r.position + Vector2(26, 88), q.get("how", ""), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 50, 21, 4, PAPER)
-	draw_multiline_string(Kit.plain(), r.position + Vector2(26, 186), q.get("why", ""), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 50, 19, 5, Color(PAPER, 0.75))
-
-# Whose moves these are: everybody in a row.
-func faces():
-	var all: Array = ring.menu.Moves.ORDER
-	var gap := 8.0
-	var left := 640.0
-	var wide := minf(104.0, (size.x - left - 30.0 + gap) / all.size() - gap)
+		var g := out(n)
+		hits.append([Rect2(40, y, wide, tall - 4), n])
+		if g > 0.0: draw_colored_polygon(slab(44, 44 + wide * lerpf(0.6, 1.0, g), y, y + tall - 4, y + tall), Color(HOT, g))
+		text(Vector2(66, y + 25), q.name, 20, PAPER.lerp(INK, g), Kit.bold())
+		if q.has("press"): text(Vector2(66, y + 25), q.press, 20, Color(PAPER, 0.75).lerp(INK, g), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, wide - 52)
+	if count > room:
+		var r := Rect2(26, top, 5, room * tall)
+		draw_rect(r, Color(PAPER, 0.15))
+		draw_rect(Rect2(r.position + Vector2(0, r.size.y * m.scroll / count), Vector2(5, r.size.y * room / count)), HOT)
+	var now: Dictionary = m.rows[m.at]
+	var x := 600.0
+	var w := size.x - x - 50.0
+	var card := PackedVector2Array([Vector2(x + 36, top), Vector2(size.x - 24, top), Vector2(size.x - 50, size.y - 74), Vector2(x - 24, size.y - 74)])
+	draw_colored_polygon(card, Color(DULL.darkened(0.55), 0.95))
+	draw_polyline(PackedVector2Array([card[0], card[3]]), HOT, 5.0, true)
+	if m.tab == 2: pictured(card, ring.faces.of(m.Moves.ORDER[m.study_of]), Rect2(size.x - 330, size.y - 74 - 366, 300, 366), Color(1, 1, 1, 0.9))
+	var ww := w - (250.0 if m.tab == 2 else 40.0)
+	text(Vector2(x + 56, top + 62), now.name, 46 if now.name.length() < 18 else 36, HOT, Kit.big())
+	draw_multiline_string(Kit.bold(), Vector2(x + 50, top + 116), now.get("how", ""), HORIZONTAL_ALIGNMENT_LEFT, ww, 24, 4, PAPER)
+	draw_multiline_string(Kit.plain(), Vector2(x + 40, top + 246), now.get("why", ""), HORIZONTAL_ALIGNMENT_LEFT, ww, 22, 6, Color(PAPER, 0.8))
+# Whose moves these are: everybody side by side.
+func faces(m):
+	var all: Array = m.Moves.ORDER
+	var gap := (size.x - 96.0) / all.size()
+	var on_row: bool = m.at == 0
 	for i in all.size():
-		var r := Rect2(size.x - 30.0 - (all.size() - i) * (wide + gap) + gap, 34, wide, wide)
-		var on: bool = i == ring.menu.study_of
-		round_box(r.grow(4), HOT if on else Color(PAPER, 0.25), 13)
-		round_box(r, Color("39407a") if on else INK, 10)
-		var pic: Texture2D = ring.faces.of(all[i])
-		if pic: draw_texture_rect_region(pic, r, Rect2(30, 10, 300, 300), Color.WHITE if on else Color(0.55, 0.55, 0.65))
-		hits.append([r, -1 - i])
+		var on: bool = i == m.study_of
+		var poly := slab(60 + i * gap, 60 + (i + 1) * gap - 10, 136, 240, 240)
+		draw_colored_polygon(poly, DULL.darkened(0.45) if not on else VIOLET)
+		pictured(poly, ring.faces.of(all[i]), Rect2(poly[3].x + 10 + (gap - 130) * 0.5, 128, 120, 146), Color.WHITE if on else Color(0.55, 0.55, 0.68))
+		for part in Geometry2D.intersect_polygons(poly, slab(0, size.x + 100, 214, 240, 240)): draw_colored_polygon(part, Color(INK, 0.8))
+		text(Vector2(poly[3].x + 3, 234), m.Moves.of(all[i]).name, 18, HOT if on else PAPER, Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, gap - 10)
+		if on: ink_line(poly, HOT if on_row else PAPER, 5.0 if on_row else 3.0)
+		hits.append([poly, 0, i])
 
 func results():
 	var a := clampf((ring.over_for - 114) / 16.0, 0, 1)

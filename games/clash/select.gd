@@ -324,7 +324,7 @@ func handle(e: InputEvent):
 		return
 	if not e.is_pressed() or e.is_echo(): return
 	if e is InputEventJoypadButton:
-		var at := Input.get_connected_joypads().find(e.device)
+		var at: int = ring.Pads.all().find(e.device)
 		if at >= hands.size() and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_START]: join(); return
 		if e.button_index == JOY_BUTTON_START: start()
 	elif e is InputEventKey:
@@ -530,7 +530,7 @@ func rules():
 	for n in range(1, 11): knob(Rect2(320 + (n - 1) * 64, 316, 56, 44), str(n), set_rule.bind("stocks", n), s.stocks == n, 22)
 	text(Vector2(322, 396), "MINUTES", 20, HOT, Kit.big())
 	for n in 11: knob(Rect2(320 + n * 58.2, 408, 51, 44), str(n) if n else "∞", set_rule.bind("minutes", n), s.minutes == n, 22)
-	text(Vector2(322, 500), "Everything else is under OPTIONS in the first menu.", 17, Color(PAPER, 0.6), Kit.plain())
+	text(Vector2(322, 500), "Everything else is under SETTINGS in the first menu.", 17, Color(PAPER, 0.6), Kit.plain())
 
 func stages_():
 	var all := stages()

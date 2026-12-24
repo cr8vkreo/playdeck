@@ -1,10 +1,10 @@
 {
   "id": "clash",
-  "version": "0.5.1",
-  "build": 8,
+  "version": "0.6.0",
+  "build": 9,
   "title": "Clash",
   "genre": "PLATFORM FIGHTER",
   "players": "1 – 4 PLAYERS",
-  "notes": "A cleaner title screen. The whole cast is new: drawn like anime heroes, gangsters and warriors, with real faces, hair, capes and coats that move. Punches, kicks, flips, runs, falls and get-ups are now captured from real people, so hits wind up, land and recover with weight. Every move keeps its timing and reach. Thirteen trophies, and two of them open a cape and a battle flag for your avatar. Four new fighters, eight in all. Pepper throws a bouncing hot potato and eats a chilli to hit harder. Mako bites through shields and suplexes people out of the air. Wren draws an arrow you can aim and sets a snare. Pip has five extra jumps, a rocket fist you steer and a magnet that swallows shots. Everybody has their own moves, voice, colours and place on the roster.",
+  "notes": "A menu of its own: the screen is cut into slanted pieces, with your fighters standing in them. Controls, techniques and moves are now one guide with three pages. Settings and training show every answer at once. The pause has its own look. While a menu is open nothing is drawn behind it, so the computer stays cooler. Controllers that only show up once a button is pressed are found.",
   "controls": "Left stick moves, A attacks, B specials, X or Y jumps, L1 or the triggers shield, R1 grabs, the right stick smashes. On keyboard: WASD, J attack, K special, Space jump, L shield, U grab, arrows smash. Esc pauses."
 }
