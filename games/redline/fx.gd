@@ -3,8 +3,8 @@ const Body := preload("body.gd")
 # Smoke, sparks, fire, bits of car and rubber on the road. Fixed pools, so a big crash costs no more than a small one.
 const Shade := preload("shade.gd")
 const SMOKE := """
-varying flat vec4 cu; varying flat vec4 col; void vertex() { cu = INSTANCE_CUSTOM; col = COLOR; float s = length(MODEL_MATRIX[0].xyz); float a = cu.y * 6.283; vec2 p = VERTEX.xy; p = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)) * s; vec3 c = MODEL_MATRIX[3].xyz; wp = c + INV_VIEW_MATRIX[0].xyz * p.x + INV_VIEW_MATRIX[1].xyz * p.y; POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(wp, 1.0)); }
-uniform sampler2D puff : filter_linear_mipmap; void fragment() { float f = floor(cu.z * 3.99); float t = texture(puff, (UV + vec2(mod(f, 2.0), floor(f / 2.0))) * 0.5).r; vec3 c = col.rgb; if (moon > 0.5) c *= moonlit(wp, vec3(0.0, 1.0, 0.0), 0.8) * 0.80 + 0.05; ALBEDO = far(c * (0.75 + 0.5 * t), wp, CAMERA_POSITION_WORLD); ALPHA = t * cu.x; }
+varying flat vec4 cu; varying flat vec4 col; void vertex() { cu = INSTANCE_CUSTOM; col = COLOR; float s = length(MODEL_MATRIX[0].xyz); float a = cu.y * 6.283; vec2 p = VERTEX.xy; p = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)) * s; vec3 c = MODEL_MATRIX[3].xyz; wp = c + INV_VIEW_MATRIX[0].xyz * p.x + INV_VIEW_MATRIX[1].xyz * p.y; dome = above(vec3(0.0, 1.0, 0.0)); fog = foggy(wp, CAMERA_POSITION_WORLD); POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(wp, 1.0)); }
+uniform sampler2D puff : filter_linear_mipmap; void fragment() { float f = floor(cu.z * 3.99); float t = texture(puff, (UV + vec2(mod(f, 2.0), floor(f / 2.0))) * 0.5).r; vec3 c = col.rgb; if (moon > 0.5) c *= moonlit(wp, vec3(0.0, 1.0, 0.0), 0.8, 1.0) * 0.80 + 0.05; ALBEDO = veil(c * (0.75 + 0.5 * t), wp, CAMERA_POSITION_WORLD); ALPHA = t * cu.x; }
 """
 const STREAK := "varying flat vec4 col; void vertex() { col = COLOR; } void fragment() { ALBEDO = col.rgb * 2.2; ALPHA = col.a * smoothstep(1.0, 0.2, abs(UV.x * 2.0 - 1.0)); }"
 const SKID := "varying flat vec4 col; void vertex() { col = COLOR; } void fragment() { ALBEDO = vec3(0.004); ALPHA = col.a * smoothstep(1.0, 0.55, abs(UV.x * 2.0 - 1.0)); }"

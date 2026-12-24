@@ -91,14 +91,6 @@ def agave(): s = Leaves(); [s.card("agave", (0, -0.05, 0), 1.7, 1.15, i * math.p
 def bloom(): s = Leaves(); [s.card("bloom", (x, 0, z), 2.6, 1.9, a, (0, -0.4, 0), (0.55, 0.55, 1, 1), 0.3) for x, z, a in ((0, 0, 0.1), (1.0, 0.3, -0.2), (-1.0, 0.3, 0.3), (0, 0.4, 1.6))]; return s
 @plant
 def hedge(): s = Leaves(); [s.card("hedge", (0, -0.05, z), 6.0, 1.35, 0.0, (0, 0, 0), (0.5, 0.5, 1, 1), l) for z, l in ((-0.45, 0.12), (0.45, -0.12))]; s.quad("hedge", [(-3, 1.15, -0.4), (3, 1.15, -0.4), (3, 1.2, 0.4), (-3, 1.2, 0.4)], (0, 0, 0)); return s
-@plant
-def cedar():          # tall and dark, bare below: a mountain is covered with them
-    s = Leaves(); [s.card("cypress", (0, 3.0, 0), 5.2, 14.5, i * math.pi / 3 + 0.3, (0, 7.0, 0), (0.55, 0.55, 1, 1)) for i in range(3)]; [s.quad("pine", [(-1.9, y, -1.9), (1.9, y, -1.9), (1.9, y + 0.3, 1.9), (-1.9, y + 0.3, 1.9)], (0, y - 3, 0), (0.5,) * 4) for y in (4.6, 7.8)]; return s
-@plant
-def sakura():         # cherry, wide and low, in bloom
-    s = Leaves(); r = np.random.default_rng(11); c = np.array([0, 4.3, 0])
-    for i in range(30): z = 1 - 1.5 * (i + 0.5) / 30; a = i * 2.4; q = math.sqrt(1 - z * z); n = np.array([math.cos(a) * q, z, math.sin(a) * q]); p = c + n * [2.6, 1.35, 2.6]; w = r.uniform(2.1, 2.9); x = np.cross(n, [0, 1, 0.01]); x /= np.linalg.norm(x); y = np.cross(x, n); s.quad("petal", [p - (x + y) * w / 2, p + (x - y) * w / 2, p + (x + y) * w / 2, p + (y - x) * w / 2], c, tuple([0.70 + 0.30 * z] * 4))
-    return s
 def shadows():          # the same leaves, smaller, for whoever works out the shade on the road
     for n, f in L.items():
         V, N, C, F = f().get(); c = V[F].mean(1, keepdims=True); W = (V[F] - c) * 0.72 + c; yield n, W.reshape(-1, 3), np.arange(len(F) * 3).reshape(-1, 3)

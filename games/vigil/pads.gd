@@ -3,6 +3,13 @@ extends RefCounted
 const DEAD := 0.15
 const PAD := {MOVE = "the left stick", LOOK = "the right stick", LIGHT = "RB", HEAVY = "RT", GUARD = "LB", LOCK = "LT", ROLL = "B", HEAL = "X", SWAP = "Y", USE = "A"}
 const KEYS := {MOVE = "W A S D", LOOK = "the mouse", LIGHT = "Left mouse button", HEAVY = "F", GUARD = "right mouse button", LOCK = "Q", ROLL = "Space", HEAL = "R", SWAP = "Tab", USE = "E"}
+# Every controller there is, also one that only shows itself by a pressed button.
+static var met := {}
+static func all() -> Array:
+	var l: Array = Array(Input.get_connected_joypads())
+	for d: int in met: if not l.has(d): l.append(d)
+	return l
+static func meet(e: InputEvent) -> void: if e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: met[e.device] = true
 var mouse := Vector2.ZERO
 var by_pad := false
 var was := {}
@@ -26,7 +33,7 @@ func read(dt: float) -> Dictionary:
 	var arrows := Vector2(float(k.call(KEY_RIGHT)) - float(k.call(KEY_LEFT)), float(k.call(KEY_UP)) - float(k.call(KEY_DOWN)))
 	if o.move != Vector2.ZERO or mouse != Vector2.ZERO or h.light: by_pad = false
 	var pad_roll := false
-	for d in Input.get_connected_joypads():
+	for d: int in all():
 		var l := clean(Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), -Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)))
 		var r := clean(Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y)))
 		if l != Vector2.ZERO: o.move = l

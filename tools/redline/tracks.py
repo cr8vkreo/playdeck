@@ -43,9 +43,9 @@ class Track:
         # Land: is the sun hidden behind higher land, and how deep does a place lie. Road: rays towards the sun through everything that stands there.
         sun = np.array(sun) / np.linalg.norm(sun); X, Z = np.meshgrid(t.gx, t.gz); vis = np.ones(X.shape); st = np.concatenate([np.arange(8, 60, 8), np.arange(60, 600, 24)]); h = math.hypot(sun[0], sun[2])
         for d in st: q = map_coordinates(t.H, [(Z + sun[2] / h * d - t.gz[0]) / t.cell, (X + sun[0] / h * d - t.gx[0]) / t.cell], order=1, mode="nearest") - (t.H + sun[1] / h * d + 0.8); vis = np.minimum(vis, 1 - np.clip(q / (0.6 + d * 0.03), 0, 1))
-        t.vis = gaussian_filter(vis, 0.5); t.ao = np.clip(0.75 + (t.H - gaussian_filter(t.H, 4)) / 26, 0.25, 1.0); parts = {n: g for n, g, *_ in props.all_parts()}; import green; leafy = {n: (v, f, None) for n, v, f in green.shadows()}; V, F, n = [], [], 0; r, c = t.H.shape; gv, gf = S.grid(np.stack([X, t.H - 0.4, Z], 2)); keep = ~getattr(t, "hole", np.zeros((r - 1) * (c - 1), bool)); gf = gf[np.tile(keep, 2)]; V.append(gv); F.append(gf); n = len(gv)
+        t.vis = gaussian_filter(vis, 0.5); t.ao = np.clip(0.75 + (t.H - gaussian_filter(t.H, 4)) / 26, 0.25, 1.0); parts = {n: g for n, g, *_ in props.all_parts()}; import green; import garden; leafy = {n: (v, f, None) for n, v, f in [*green.shadows(), *garden.shadows()]}; V, F, n = [], [], 0; r, c = t.H.shape; gv, gf = S.grid(np.stack([X, t.H - 0.4, Z], 2)); keep = ~getattr(t, "hole", np.zeros((r - 1) * (c - 1), bool)); gf = gf[np.tile(keep, 2)]; V.append(gv); F.append(gf); n = len(gv)
         for o in objects:
-            if o[0] in ("rails", "tuft", "dry", "scrub"): continue
+            if o[0] in ("rails", "tuft", "dry", "scrub", "plume", "fern", "dot"): continue
             if o[0] in leafy: v, f, _ = leafy[o[0]]; v = S.turn(v * np.array(o[5:8]), o[4]) + np.array(o[1:4]); V.append(v); F.append(f + n); n += len(v)
             if o[0] not in parts: continue
             v, f, _ = parts[o[0]]; v = S.turn(v * np.array(o[5:8]), o[4]) + np.array(o[1:4]); V.append(v); F.append(f + n); n += len(v)
@@ -260,48 +260,94 @@ def pass_():          # a mountain at night: down on one side by hairpins, up th
         y = np.zeros(X.size); w = np.zeros(X.size); q = np.stack([X.ravel(), Z.ravel()], 1)
         for j in range(0, t.n, 3): g = 1 / (40 + ((q - t.P[j][[0, 2]]) ** 2).sum(1)) ** 1.6; y += g * t.P[j, 1]; w += g
         y = (y / w).reshape(sh); f = fbm(sh, 22, 60, 5); return y - 0.32 * np.maximum(dist - 60, 0) * smooth(60, 200, dist) + f * (3 + 26 * smooth(20, 160, dist)) + 6 * smooth(6, 30, dist) * smooth(60, 20, dist) * np.sign(np.sin(X * 0.011 + Z * 0.017))
-    t.land(nat, cell=7.0, pad=300, soft=16, near=3, drop=0.7); info = dict(name="Kuromori Pass", theme="pass", sun=[-0.45, 0.62, 0.40], inside=1, laps=1, tunnels=[], wires=[], ramps=[], events=[], posts=[], strings=[], signs=[], boards=[]); O = []; t.keep = []
+    t.land(nat, cell=7.0, pad=300, soft=16, near=3, drop=0.7); info = dict(name="Kuromori Pass", theme="pass", sun=[-0.45, 0.30, 0.40], inside=1, laps=1, tunnels=[], wires=[], ramps=[], events=[], posts=[], strings=[], signs=[], boards=[]); O = []; t.keep = []
     LP = []; WARM, SODIUM, COOL, RED = (1.0, .74, .42), (1.0, .56, .22), (.62, .82, 1.0), (1.0, .30, .16); outer = lambda s: -int(np.sign(t.k[int(s / t.ds) % t.n]) or 1); K = np.abs(t.k); runs = []; q = K > 1 / 45
     for i in range(1, t.n):          # the tight bends, each with its middle
         if q[i] and not q[i - 1]: a = i
         if q[i - 1] and not q[i] and i - a > 6: runs.append((a + i) / 2 * t.ds)
     def glowing(s, side, off, up, col, a, reach): p = t.at(np.array(float(s)), np.array(side * (t.half + off)), up); LP.append((*p, *col, a, reach))
-    def lamp(s, side, col=SODIUM, a=1.0): p = t.at(np.array(float(s)), np.array(side * (t.half + 2.5))); i = int(s / t.ds) % t.n; w = -t.R[i] * side; O.append(["lamp", p[0], p[1] - 0.25, p[2], math.atan2(w[2], -w[0]), 1, 1, 1]); glowing(s, side, -0.6, 9.4, col, a, 13)
+    def lamp(s, side, col=SODIUM, a=1.0): p = t.at(np.array(float(s)), np.array(side * (t.half + 2.5))); i = int(s / t.ds) % t.n; w = -t.R[i] * side; O.append(["lamp", p[0], p[1] - 0.25, p[2], math.atan2(w[2], -w[0]), 1, 1, 1]); glowing(s, side, -0.6, 9.4, col, a, 13); g = p + w * 3.0 + [0, 9.2, 0]; halo(g, 0, 3.6, 3.6, ORANGE if col == SODIUM else AMBER); halo(g, 1, 9.0, 9.0, ORANGE if col == SODIUM else AMBER)
     def ledge(s, side, off, rad): i = int(s / t.ds) % t.n; p = t.P[i] + t.R[i] * side * (t.half + off); pad(t, p[0], p[2], rad, t.P[i, 1] - side * t.half * math.tan(t.bank[i]) - 0.15, 9) if spare(t, p[0], p[2], rad - 2.5) else print("   no ledge at", s)
     COATS = ["8c2f39", "2f4858", "d9d2c5", "3d405b", "f2cc8f", "1f6f5c", "e07a5f", "4a4e69", "b8c0cc", "26272b"]
     def people(s0, s1, side, n, lo=3.4, hi=6.5):
         for _ in range(n): by(t, O, f"folk{r.integers(1, 4)}", r.uniform(s0, s1), side, r.uniform(lo, hi), r.uniform(-0.5, 0.5), r.uniform(0.94, 1.06), COATS[r.integers(len(COATS))])
+    H = []; hold = lambda p, off, rad: t.keep.append((p[0], p[2], rad)); info["falls"] = []
+    def halo(p, kind, w, h, col): H.append([round(float(v), 2) for v in (*p, kind, w, h)] + [col])          # 0 a soft glow, 1 a shaft of light under a lamp, 2 a light far away, 3 a breath of mist
+    ORANGE, AMBER, ICE, ROSE = "ff9a48", "ffc27a", "9fd0ff", "ff5a34"
+    spot = lambda s, side, off, up=0.0: t.at(np.array(float(s)), np.array(side * (t.half + off)), up); place = lambda s, side, off: (lambda i: t.P[i] + t.R[i] * side * (t.half + off))(int(s / t.ds) % t.n)
+    def free(s, side, off, rad): q = place(s, side, off); return spare(t, q[0], q[2], min(rad, 5.4)) and t.kd.query([q[0], q[2]])[0] > t.half + rad and all(math.hypot(q[0] - a, q[2] - b) > rad + c for a, b, c in t.keep)
+    def rise(s, side, off): q = place(s, side, off); return float(t.height(q[0], q[2])[0]) - q[1]
     info["parked"] = []; PC = ["wasp", "vesper", "mako", "bruiser", "halo"]
     def parked(s, side, off, turn): x, y, z, w = beside(t, s, side, off); info["parked"].append([round(float(v), 2) for v in (x, t.P[int(s / t.ds) % t.n, 1] - 0.13, z, w + turn)] + [PC[len(info["parked"]) % 5], len(info["parked"]) * 3 % 11]); t.keep.append((x, z, 3.0))
     # the top: tea house, drinks machines, cars that came to watch, lanterns over the road
     top = 96; sd = next((k for k in (1, -1) if spare(t, *(t.P[int(top / t.ds)] + t.R[int(top / t.ds)] * k * (t.half + 13))[[0, 2]], 9)), 1); [ledge(s, sd, 12, 13) for s in range(62, 150, 8)]
     house(t, O, "teahouse", top, sd, 16, 9, -0.12, 0, 1.0, False); [by(t, O, "vending", top + 12 + k * 1.3, sd, 10.5, 0, 1) for k in range(4)]; [by(t, O, "toro", top + d, sd, 8.6, 0, 1.1) for d in (-9, 9)]; [by(t, O, "bench", top + d, sd, 9.6) for d in (-5, 5)]; glowing(top, sd, 11, 2.4, WARM, 1.0, 11); glowing(top + 14, sd, 8.5, 1.4, COOL, 0.8, 5); [glowing(top + d, sd, 8.6, 1.4, SODIUM, 0.35, 4) for d in (-9, 9)]
-    [parked(s, sd, 5.6, w) for s, w in ((66, 0.5), (71, 0.5), (76, 0.45), (126, -0.5), (131, -0.55))]; people(80, 122, sd, 12, 3.6, 9.0); info["strings"] = [[s, 7.0] for s in (72, 92, 112, 132)]; [glowing(s, d, -5, 5.5, RED, 0.40, 9) for s in (72, 92, 112, 132) for d in (-1, 1)]
-    # the gate and its path, on the way down
-    for s in (590, 2210, 3300):
-        k = next((k for k in (1, -1) if spare(t, *(t.P[int(s / t.ds)] + t.R[int(s / t.ds)] * k * (t.half + 9))[[0, 2]], 5)), 0)
-        if k: ledge(s, k, 8, 7); by(t, O, "torii", s, k, 7.0, 0, 1.15); by(t, O, "torii", s, k, 11.0, 0, 1.0); [by(t, O, "toro", s + d, k, 5.2, 0, 1.0) for d in (-3.4, 3.4)]; glowing(s, k, 6.0, 2.0, WARM, 0.75, 8); i = int(s / t.ds); p = t.P[i] + t.R[i] * k * (t.half + 8); t.keep.append((p[0], p[2], 6))
+    [parked(s, sd, 5.6, w) for s, w in ((66, 0.5), (71, 0.5), (76, 0.45), (126, -0.5), (131, -0.55))]; people(80, 122, sd, 16, 3.6, 9.0); FEST = [*range(58, 160, 14), *range(2436, 2560, 18), *range(3352, 3480, 18)]; info["strings"] = [[s, 7.4] for s in FEST]; [glowing(s, d, -5, 5.5, RED, 0.42, 9) for s in FEST for d in (-1, 1)]; [halo(spot(s, 1, -t.half + d, 6.2), 0, 7.0, 4.2, ROSE) for s in FEST for d in (-5, 0, 5)]; halo(spot(top, sd, 12, 2.4), 0, 17, 8, AMBER); halo(spot(top + 14, sd, 9.6, 1.5), 0, 6, 4, ICE); [halo(spot(top + d, sd, 8.6, 1.5), 0, 2.6, 2.6, AMBER) for d in (-9, 9)]
+    far = lambda s, L: min(min(abs(s - v), t.len - abs(s - v)) for v in L) if L else 9e9; seen = []; SPOTS = np.arange(160, t.len - 40, 12); flat = lambda a, b, k: K[[int(s / t.ds) % t.n for s in np.arange(a, b, 4)]].max() < k
+    # an open gallery against the hill: stone on one side, posts and the view on the other
+    info["sheds"] = []
+    for goal, L in ((1500, 104), (3010, 96)):
+        c = [s for s in SPOTS if flat(s - 10, s + L + 10, 1 / 75) and far(s + L / 2, runs) > L / 2 + 16 and far(s + L / 2, [top]) > 160 and far(s + L / 2, FEST) > L / 2 + 20 and far(s + L / 2, [x[0] + 50 for x in info["sheds"]]) > 500]
+        if not c: print("   no gallery near", goal); continue
+        a = min(c, key=lambda s: abs(s - goal) * 0.02 - abs(np.mean([rise(s + d, 1, 9) - rise(s + d, -1, 9) for d in range(0, L, 12)]))); hill_ = 1 if np.mean([rise(a + d, 1, 9) - rise(a + d, -1, 9) for d in range(0, L, 12)]) > 0 else -1; info["sheds"].append([int(a), L, hill_]); seen.append(a + L / 2)
+        for k, s in enumerate(np.arange(a, a + L, 4.0)):
+            i = int(s / t.ds) % t.n; q = t.P[i]; O.append(["gallerylit" if k % 3 == 1 else "gallery", q[0], q[1], q[2], math.atan2(-t.R[i, 2] * hill_, t.R[i, 0] * hill_), 1, 1, 1]); [hold(place(s, sg, 4.5), 0, 4.0) for sg in (-1, 1)]
+            if k % 3 == 1: glowing(s, -hill_, 0.6, 3.4, WARM, 1.15, 6.5); glowing(s, hill_, 0.4, 3.4, WARM, 0.8, 6.0); glowing(s, 1, -t.half, 3.6, WARM, 1.0, 5.5); halo(spot(s, 1, -t.half, 4.3), 0, 6.0, 3.0, AMBER); halo(spot(s, 1, -t.half, 4.4), 1, 7.0, 4.6, AMBER); halo(spot(s, -hill_, 2.4, 3.75), 0, 3.4, 3.4, AMBER); halo(spot(s, hill_, 2.0, 3.6), 0, 3.0, 3.0, AMBER)
+    # great gates over the road, lit from their feet
+    for goal in (236, 1180, 2400, 3320):
+        c = [s for s in SPOTS if flat(s - 26, s + 26, 1 / 90) and far(s, runs) > 40 and far(s, seen) > 90 and all(free(s, k, 3.2, 1.0) for k in (-1, 1))]
+        if not c: print("   no gate near", goal); continue
+        s = min(c, key=lambda v: abs(v - goal)); seen.append(s); i = int(s / t.ds) % t.n; q = t.P[i]; O.append(["bigtorii", q[0], q[1] - 0.1, q[2], math.atan2(-t.R[i, 2], t.R[i, 0]), 1, 1, 1])
+        for k in (-1, 1): hold(place(s, k, 3.2), 0, 4.5); glowing(s - 3, k, 1.6, 1.6, WARM, 0.8, 6); glowing(s + 3, k, 1.6, 1.6, WARM, 0.8, 6); [(by(t, O, "toro", s + d, k, 7.9, 0, 1.25), halo(spot(s + d, k, 7.9, 1.6), 0, 2.8, 2.8, AMBER)) for d in (-6, 6)]; halo(spot(s, k, 2.9, 5.5), 0, 7, 13, "ff6a3a")
+    info["gates"] = [int(s) for s in seen[len(info["sheds"]):]]
+    # the pagoda, on the highest ground beside the road
+    c = [(rise(s, k, off) + 0.1 * off, s, k, off) for s in SPOTS for k in (-1, 1) for off in (24, 32, 40) if far(s, seen) > 60 and free(s, k, off, 13)]; _, s, k, off = max(c); q = place(s, k, off); y = float(t.height(q[0], q[2])[0]) + 1.5; pad(t, q[0], q[2], 8, y, 14); O.append(["pagoda", q[0], y, q[2], t.yaw(int(s / t.ds)), 1.15, 1.15, 1.15]); hold(q, 0, 13); [t.keep.append((q[0] - d, q[2] - 8 * d / 58, 5 + d * 0.13)) for d in range(12, 72, 6)]; seen.append(s); info["pagoda"] = [round(float(v), 1) for v in (q[0], y, q[2])]; print("   pagoda", s, k, off, round(y - q[1], 1))
+    for h_ in (4, 11, 18): halo((q[0], y + h_, q[2]), 0, 24 - h_ * 0.5, 14, AMBER)
+    LP.append((q[0], y + 3, q[2], *WARM, 1.0, 15)); [(O.append(["cherry", q[0] + math.cos(a) * 11.5, float(t.height(q[0] + math.cos(a) * 11.5, q[2] + math.sin(a) * 11.5)[0]), q[2] + math.sin(a) * 11.5, a, 1.1, 1.1, 1.1])) for a in np.linspace(0, 6.28, 8)[:-1]]
+    # water coming down a wall of rock, where the hill is steepest
+    for n in range(2):
+        c = [(rise(s, k, 27), s, k) for s in SPOTS for k in (-1, 1) if far(s, seen) > 90 and free(s, k, 23, 13)]
+        if not c: print("   no fall"); continue
+        _, s, k = max(c); i = int(s / t.ds) % t.n; q = place(s, k, 22); w = -t.R[i] * k; yaw = math.atan2(w[2], -w[0]); y = q[1]; pad(t, q[0], q[2], 6, y - 1.0, 9); O.append(["cliff", q[0], y - 0.5, q[2], yaw, 1, 1, 1]); hold(q, 0, 12); hold(place(s, k, 12), 0, 5); seen.append(s); p = q + w * 1.5; info["falls"].append([round(float(v), 2) for v in (p[0], y - 1.2, p[2], yaw, 5.2, 19.6)]); print("   fall", s, k, round(_, 1))
+        for d in (0, 1.5, 3): halo(p + w * d + [0, 1.0 + d * 0.3, 0], 3, 9 + 3 * d, 5, "b8c8e8")
+        LP.append((*(p + w * 5 + [0, 1.5, 0]), *COOL, 1.3, 11)); [by(t, O, "rock2", s + d, k, 13 + abs(d) * 0.3, d, 0.9) for d in (-9, 8, 12)]; [by(t, O, "fern", s + d, k, 9.5 + (d % 3), d, 1.5) for d in range(-10, 11, 2)]
+    # a stairway of gates up the hillside
+    c = [(min(rise(s, k, off + 8) - rise(s, k, off) for off in (8, 14, 20, 26)), s, k) for s in SPOTS for k in (-1, 1) if far(s, seen) > 50 and all(free(s, k, off, 3.5) for off in (9, 16, 23, 30, 36))]
+    for n in range(2):
+        c = [v for v in c if far(v[1], seen) > 60]
+        if not c: print("   no stairway"); continue
+        _, s, k = max(c); seen.append(s); print("   stairway", s, k, round(_, 1))
+        for j in range(13): off = 6.0 + j * 2.6; by(t, O, "torii", s, k, off, 0, 1.12); halo(spot(s, k, off, rise(s, k, off) + 2.6), 0, 4.5, 4.0, ROSE) if j % 3 == 0 else None; glowing(s, k, off, 1.5, RED, 0.5, 6) if j % 2 == 0 else None
+        [(by(t, O, "toro", s + d, k, off, 0, 1.0), halo(spot(s + d, k, off, rise(s, k, off) + 1.3), 0, 2.2, 2.2, AMBER)) for d in (-3.2, 3.2) for off in (5.2, 13, 21, 29)]; glowing(s, k, 5.0, 2.0, WARM, 0.8, 8); [hold(place(s, k, off), 0, 4) for off in (8, 15, 22, 29, 36)]
+    # lay-bys: cold light of drinks machines, someone's car, a bench
+    done = 0
+    for s in SPOTS:
+        if done == 4 or far(s, seen) < 110 or far(s, runs) < 40 or not flat(s - 14, s + 14, 1 / 60): continue
+        k = next((k for k in (1, -1) if free(s, k, 8, 6) and free(s + 9, k, 8, 4)), 0)
+        if k: done += 1; seen.append(s); [ledge(s + d, k, 7, 8) for d in (-6, 2, 10)]; [by(t, O, "vending", s + j * 1.3, k, 8.4, 0, 1) for j in range(4)]; by(t, O, "bench", s - 3, k, 7.6); glowing(s + 2, k, 6.4, 1.6, COOL, 1.0, 7); halo(spot(s + 2, k, 7.4, 1.6), 0, 8, 5, ICE); people(s - 4, s + 6, k, 4, 4.4, 6.4); parked(s + 11, k, 6.4, 0.5); by(t, O, "maple", s - 7, k, 9.5, 1.0, 1.1); hold(place(s, k, 8), 0, 7)
     for n, s in enumerate(runs):          # every tight bend: light, a mirror, and people behind the rail
-        o = outer(s); [ledge(s + d, o, 6, 6) for d in (-12, 0, 12)]; lamp(s, o, SODIUM, 1.25); by(t, O, "mirror", s + 5, o, 2.3, 0, 1); people(s - 20, s + 18, o, 11 if n % 2 == 0 else 6); glowing(s, o, 2.0, 3.0, WARM, 0.35, 9)
+        o = outer(s); [ledge(s + d, o, 6, 6) for d in (-12, 0, 12)]; lamp(s, o, SODIUM, 1.25); by(t, O, "mirror", s + 5, o, 2.3, 0, 1); people(s - 20, s + 18, o, 12 if n % 2 == 0 else 7); glowing(s, o, 2.0, 3.0, WARM, 0.35, 9)
         if n % 3 == 1: parked(s - 27, o, 6.2, 1.3) if spare(t, *(t.P[int((s - 27) / t.ds)] + t.R[int((s - 27) / t.ds)] * o * (t.half + 6.2))[[0, 2]], 3) else None
     for s in np.arange(30, t.len - 20, 88):
         if min(abs(s - v) for v in runs) > 48 and abs(s - top) > 40: lamp(s, outer(s) if K[int(s / t.ds)] > 1 / 200 else (1 if int(s / 88) % 2 else -1), WARM if int(s / 88) % 4 == 0 else SODIUM, 0.9)
     dressing(t, O, info, r); info["boards"] = []
-    for a, b, off in ((10, 420, 6), (2420, 2700, 6), (3330, 3700, 6), (1330, 1520, 7)):          # cherry trees where the road opens up
-        for side in (-1, 1): [by(t, O, "sakura", s + r.uniform(-2, 2), side, off + r.uniform(-0.5, 2.5), r.uniform(0, 6.28), r.uniform(0.85, 1.25)) for s in np.arange(a, b, 15)]
-    blossom = [(o[1], o[3]) for o in O if o[0] == "sakura"]; t.keep += [(x, z, 3.5) for x, z in blossom]
-    verge(t, O, r, ["tuft", "tuft", "bush", "dry"], 5.5, lo=2.7, hi=5.5, size=(0.7, 1.3)); verge(t, O, r, ["bush", "scrub", "rock"], 16, lo=4.5, hi=8, size=(0.5, 1.1))
-    scatter(t, O, r, 2300, lambda x, z, d, e, y: y > -40, [("cedar", 0.8, 1.45, 10), ("tree", 0.9, 1.4, 1.2), ("bush", 0.8, 1.6, 1.2), ("rock", 0.6, 1.6, 0.5)], None)
+    for a, b, off in ((10, 420, 5.6), (2420, 2700, 5.6), (3330, 3700, 5.6), (1230, 1420, 6)):          # cherry trees where the road opens up
+        for side in (-1, 1): [by(t, O, "cherry", s + r.uniform(-1.5, 1.5), side, off + r.uniform(-0.4, 1.6), r.uniform(0, 6.28), r.uniform(1.0, 1.35)) for s in np.arange(a, b, 11)]; [glowing(s, side, 4.5, 1.0, (1.0, .72, .62), 0.38, 8) for s in np.arange(a + 5, b, 22)]
+    for s in runs[1::2]: o = -outer(s); by(t, O, "weeping", s, o, 7.5, 0, 1.0) if free(s, o, 7.5, 1.0) else None; glowing(s, o, 5.0, 1.5, (1.0, .72, .62), 0.7, 9)
+    for a, b in ((800, 930), (2010, 2140), (3080, 3200)): [by(t, O, "bamboo", s, side, off + r.uniform(-0.6, 0.6), r.uniform(0, 6.28), r.uniform(0.9, 1.25)) for side in (-1, 1) for off in (5.0, 7.6, 10.2) for s in np.arange(a, b, 3.6)]
+    blossom = [(o[1], o[3]) for o in O if o[0] in ("cherry", "weeping")]; t.keep += [(x, z, 3.5) for x, z in blossom]
+    verge(t, O, r, ["tuft", "plume", "fern", "plume"], 4.0, lo=2.7, hi=5.0, size=(0.7, 1.25)); verge(t, O, r, ["shrub", "fern", "rock", "plume"], 11, lo=4.5, hi=8, size=(0.6, 1.2))
+    scatter(t, O, r, 2300, lambda x, z, d, e, y: y > -40, [("fir", 0.75, 1.4, 10), ("shrub", 0.8, 1.6, 1.6), ("cherry", 0.9, 1.3, 0.5), ("rock", 0.6, 1.6, 0.5)], None)
     # the town far below
     a = 0
-    while a < 420:
+    while a < 620:
         x, z = r.uniform(t.gx[0] - 700, t.gx[-1] + 700), r.uniform(t.gz[0] - 700, t.gz[-1] + 700); inside = t.gx[2] < x < t.gx[-3] and t.gz[2] < z < t.gz[-3]
-        if not inside and math.sin(x * 0.006) + math.cos(z * 0.0072) + r.normal() * 0.6 > 0.5: g = r.uniform(1.0, 2.4); O.append(["dot", x, float(t.H.min()) + r.uniform(1, 9), z, 0, g, g, g, ["ffb866", "ffd9a0", "ff9a4a", "cfe0ff"][r.integers(4)]]); a += 1
+        if not inside and math.sin(x * 0.006) + math.cos(z * 0.0072) + r.normal() * 0.5 > 0.7: g = r.uniform(3.0, 6.0); halo((x, float(t.H.min()) + r.uniform(4, 12), z), 2, g, g, ["ffb866", "ffd9a0", "ff9a4a", "cfe0ff"][r.integers(4)]); a += 1
     M, w = t.light(info["sun"], O, 0.03); t.lw = w; D = M.shape; ns, nd = D[1], D[0]; SS, DD = np.meshgrid((np.arange(ns) + 0.5) * t.len / ns, (np.arange(nd) + 0.5) / nd * 2 * w - w); G = t.at(SS.ravel(), DD.ravel(), 0.1)
     def pools(P): o = np.zeros((len(P), 3)); [np.add.at(o, slice(None), np.outer(l[6] / (1 + (((P - l[:3]) * [1, 0.5, 1]) ** 2).sum(1) / l[7] ** 2) ** 2.6, l[3:6])) for l in LP]; return o
     L = np.clip(M[:, :, None] * np.array((.20, .27, .42)) * 0.85 + pools(G).reshape(nd, ns, 3) * 0.62, 0, 1) ** (1 / 2.2)
     # from above: moonlight through the trees, warm light, cold light
-    st = 2.0; X, Z = np.meshgrid(np.arange(t.gx[0], t.gx[-1], st), np.arange(t.gz[0], t.gz[-1], st)); sh = X.shape; Y = t.height(X.ravel(), Z.ravel()); P = np.stack([X.ravel(), Y, Z.ravel()], 1); c = pools(P + [0, 1.0, 0]); vis = map_coordinates(t.vis, [(P[:, 2] - t.gz[0]) / t.cell, (P[:, 0] - t.gx[0]) / t.cell], order=1, mode="nearest"); sun = np.array(info["sun"]) / np.linalg.norm(info["sun"]); C = np.array([(o[1], o[2], o[3], o[5]) for o in O if o[0] in ("cedar", "tree")]); fold = np.ones(sh)
+    st = 2.0; X, Z = np.meshgrid(np.arange(t.gx[0], t.gx[-1], st), np.arange(t.gz[0], t.gz[-1], st)); sh = X.shape; Y = t.height(X.ravel(), Z.ravel()); P = np.stack([X.ravel(), Y, Z.ravel()], 1); c = pools(P + [0, 1.0, 0]); vis = map_coordinates(t.vis, [(P[:, 2] - t.gz[0]) / t.cell, (P[:, 0] - t.gx[0]) / t.cell], order=1, mode="nearest"); sun = np.array(info["sun"]) / np.linalg.norm(info["sun"]); C = np.array([(o[1], o[2], o[3], o[5]) for o in O if o[0] == "fir"]); info["halos"] = H; info["fire"] = [[float(t.gx[-1]) + 420, 150.0, float(t.gz.mean()) - 60], [float(t.gx.mean()) + 80, 150.0, float(t.gz[-1]) + 380]]; fold = np.ones(sh)
     for x, y, z, g in C:          # every tall tree lays a soft stripe of shade
         for h in (5, 8, 11, 14):
             px, pz = x - sun[0] / sun[1] * h * g, z - sun[2] / sun[1] * h * g; i, j = int((pz - t.gz[0]) / st), int((px - t.gx[0]) / st)

@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.4.1",
-  "build": 7,
+  "version": "0.5.0",
+  "build": 8,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "For computers that closed the game in every mode but Drift: the parts of the picture that only those modes used (traffic, moving scenery, dents) are now drawn in a simpler and safer way. Redline also keeps a small black box: if a computer still closes it in the middle of a drive, the next start says so, names the moment, and switches to a safer picture by itself. You can change that under Settings, Safe picture.",
+  "notes": "Kuromori Pass is a new place: dusk instead of plain night, a big moon on one side and a lone mountain against the last light on the other, mist lying in the valleys, avenues of cherry trees under paper lanterns, great red gates over the road, a five storey pagoda, waterfalls, a bamboo wood, an open gallery against the hill, a stairway of gates, a damp road that mirrors the lamps, and fireworks over the valley. The first drive opens with three pictures of it (gas skips them). Still in from 0.4.1: safer drawing for computers that closed the other modes, and a black box that names the moment if it happens again.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, Esc pauses."
 }

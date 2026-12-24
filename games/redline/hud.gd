@@ -83,6 +83,7 @@ func field() -> void:
 	if red_ > 0.0: draw_rect(Rect2(0, 0, w, 1600), Color(0.6, 0.0, 0.02, red_ * 0.30))
 	streaks(me)
 	if ring.watch: draw_rect(Rect2(0, 0, w, 92), Color(0, 0, 0, 0.92)); draw_rect(Rect2(0, 988, w, 640), Color(0, 0, 0, 0.92)); banner(); return
+	if race.go < -3.6: film(race.go + 3.6 + ring.cam.SHOT * 3.0); return
 	if race.go < -1.7: intro(); return
 	if ring.gone > 0.0: banner(); return
 	if race.judge: slide.field(self, race, me)
@@ -95,6 +96,10 @@ func streaks(me: RefCounted) -> void:
 func lights() -> void:
 	if count_age > 1.0: return
 	var a := clampf((1.0 - count_age) * 2.5, 0.0, 1.0); var s := int(lerpf(330, 210, clampf(count_age * 5.0, 0.0, 1.0))); edge("GO" if count == 0 else str(count), Vector2(w * 0.5, 470), s, Color(GREEN if count == 0 else ICE, a), 1, 18)
+func film(t: float) -> void:
+	var shot: float = ring.cam.SHOT; var q := fmod(t, shot); var dark := maxf(clampf(1.0 - q * 3.0, 0.0, 1.0), clampf(1.0 - (shot - q) * 3.5, 0.0, 1.0)); draw_rect(Rect2(0, 0, w, 1600), Color(0, 0, 0, dark)); draw_rect(Rect2(0, 0, w, 118), Color.BLACK); draw_rect(Rect2(0, 962, w, 640), Color.BLACK)
+	var a := clampf(t * 0.9 - 0.5, 0.0, 1.0) * clampf((shot * 2.0 - 0.3 - t) * 1.5, 0.0, 1.0); var x := 120.0; for c in "KUROMORI PASS": txt(c, Vector2(x, 900), 54, Color(ICE, a * 0.95)); x += long(c, 54) + 15.0 + t * 0.8
+	draw_rect(Rect2(122, 922, (x - 137) * clampf(t * 0.5 - 0.3, 0.0, 1.0), 2), Color(RED, a)); txt("GAS TO DRIVE", Vector2(w - 120, 1030), 26, Color(DIM, clampf(t - 0.8, 0.0, 0.8)), 2)
 func intro() -> void:
 	var u := clampf((ring.race.go + 3.6) * 2.2, 0.0, 1.0); var x := lerpf(-900.0, 90.0, 1.0 - pow(1.0 - u, 3.0)); draw_rect(Rect2(0, 0, w, 76), Color(0, 0, 0, 0.9)); draw_rect(Rect2(0, 1004, w, 640), Color(0, 0, 0, 0.9)); slab(Rect2(x, 700, 860, 190), DARK); draw_rect(Rect2(x + 40, 726, 8, 140), RED); edge(ring.where_text().to_upper(), Vector2(x + 76, 806), 92, ICE, 0, 0); txt({race = "STREET RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], clean = "CIRCUIT RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], run = "THE RUN  ·  AS FAR AS IT GOES", time = "TIME TRIAL", drift = "PRACTICE  ·  40 BENDS, NO CLOCK", tandem = ("YOU FOLLOW " if ring.duel.run == 0 else "YOU LEAD, BEHIND YOU ") + Slide.Tandem.LOCALS[ring.duel.local].name}[ring.key_()], Vector2(x + 80, 858), 34, DIM)
 func corner(race: Node3D, me: RefCounted) -> void:

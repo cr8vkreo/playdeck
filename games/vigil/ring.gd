@@ -1,5 +1,5 @@
 extends Node3D
-# CR8V Vigil. A keeper, a drowned town, three who will not lie down, and a lamp to light again.
+# Vigil. A keeper, a drowned town, three who will not lie down, and a lamp to light again.
 const Play := preload("play.gd")
 const Menu := preload("menu.gd")
 const Hud := preload("hud.gd")
@@ -105,7 +105,7 @@ func ease_off(dt: float) -> void:
 	elif play.world.moon.shadow_enabled: play.world.moon.shadow_enabled = false
 func buzz(a: float, b: float, t: float) -> void:
 	if not set_.rumble or not pads.by_pad: return
-	for d in Input.get_connected_joypads(): Input.start_joy_vibration(d, a, b, t)
+	for d: int in Pads.all(): Input.start_joy_vibration(d, a, b, t)
 # ---- going places. The picture goes dark, then it happens.
 func through(f: Callable) -> void:
 	if DisplayServer.get_name() == "headless":
@@ -278,6 +278,7 @@ func title(dt: float) -> void:
 	play.world.step(dt, c.position)
 # ---- pressing things outside play
 func _input(e: InputEvent) -> void:
+	Pads.meet(e)
 	if e is InputEventMouseMotion and mode == "game": if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: pads.mouse += e.relative
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1
@@ -308,7 +309,7 @@ func mouse(e: InputEvent) -> void:
 			menu.at = h[1]
 			sounds.play("pick", -12.0)
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-			if menu.rows[menu.at].get("turns", false): menu.turn(-1 if p.x < h[0].position.x + h[0].size.x * 0.72 else 1)
+			if menu.rows[menu.at].get("turns", false): menu.turn(-1 if p.x < h[2] else 1)
 			else: menu.press()
 		return
 func steer_menu() -> void:
@@ -316,7 +317,7 @@ func steer_menu() -> void:
 		nav = {}
 		return
 	var d := Vector2i.ZERO
-	for j in Input.get_connected_joypads():
+	for j: int in Pads.all():
 		var s := Vector2(Input.get_joy_axis(j, JOY_AXIS_LEFT_X), Input.get_joy_axis(j, JOY_AXIS_LEFT_Y))
 		if absf(s.y) > 0.6 and absf(s.y) > absf(s.x): d.y = int(signf(s.y))
 		elif absf(s.x) > 0.6: d.x = int(signf(s.x))

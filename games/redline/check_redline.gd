@@ -20,6 +20,7 @@ func go() -> void:
 		"pages": pages()
 		"keep": keep()
 		"slide": slide()
+		"mountain": mountain()
 		"tandem": tandem(p[1].to_int())
 	if r and is_instance_valid(r): r.free()
 	print("REDLINE ", OS.get_environment("PART"), " ", "ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(bad)
@@ -238,8 +239,25 @@ func one(late: int) -> void:          # what they do is what they saw a few fram
 	if g.guest and g.tandem.leads: var gap: float = g.road.gap(c.s, g.guest.s); if gap < 9.0 and gap > 0.0: w.gas = minf(w.gas, clampf((gap - 6.0) * 0.4, 0.0, 1.0)); w.stop = maxf(w.stop, clampf((7.5 - gap) * 0.4 + (c.v - g.guest.v) * 0.2, 0.0, 0.6))
 	g.step(1.0 / 60.0, w); if not sane(c, g) or g.guest and not sane(g.guest, g): lost_ += 1
 var lost_ := 0
+# Nothing of the mountain may stand on the road, and its opening pictures come once and can be left.
+func mountain() -> void:
+	fresh(); r.shown = false; r.begin("drift"); var ro: RefCounted = r.road; var in_way := {}; var kinds := {}
+	for o: Array in ro.objects:
+		kinds[o[0]] = kinds.get(o[0], 0) + 1; if o[0] in ["gantry", "gallery", "gallerylit"]: continue
+		var spots: Array = [Vector2(o[1], o[3])]; if o[0] == "bigtorii": spots = [-8.4, 8.4].map(func(x: float) -> Vector2: var q: Vector3 = Vector3(o[1], 0, o[3]) + Basis(Vector3.UP, o[4]) * Vector3(x, 0, 0); return Vector2(q.x, q.z))
+		for p: Vector2 in spots:
+			var near := 999.0; for i in range(0, ro.n, 1): near = minf(near, Vector2(ro.P[i].x, ro.P[i].z).distance_squared_to(p))
+			if sqrt(near) < ro.half + 1.9: in_way[o[0]] = in_way.get(o[0], 0) + 1
+	print("mountain ", kinds); ok(in_way.is_empty(), "on the road: %s" % in_way); for k: String in ["bigtorii", "pagoda", "cliff", "gallery", "cherry", "weeping", "bamboo", "torii", "lamp"]: ok(kinds.has(k), "no " + k)
+	ok(ro.info.halos.size() > 400 and ro.info.fire.size() == 2 and ro.info.falls.size() == 2, "lights, fireworks or water missing")
+	ok(r.race.go < -12.0, "the pictures do not start: %.1f" % r.race.go); var before := INF; for i in 40: r._process(1.0 / 30.0)
+	ok(r.cam.global_position.distance_to(Vector3(ro.info.pagoda[0], ro.info.pagoda[1], ro.info.pagoda[2])) < 80.0, "the first picture is not of the pagoda"); for i in 300: r._process(1.0 / 30.0); before = minf(before, r.race.go)
+	ok(r.race.go > -2.6, "the pictures do not end: %.1f" % r.race.go); r.begin("drift"); ok(r.race.go > -3.7, "the pictures come twice")
+	r.shown = false; r.begin("drift"); for i in 30: r._process(1.0 / 30.0)
+	var k := InputEventKey.new(); k.physical_keycode = KEY_W; k.keycode = KEY_W; k.pressed = true; Input.parse_input_event(k); Input.flush_buffered_events(); for i in 12: r._process(1.0 / 30.0)
+	ok(r.race.go >= -3.7, "gas does not skip them: %.1f" % r.race.go); k = k.duplicate(); k.pressed = false; Input.parse_input_event(k); Input.flush_buffered_events(); r.shown = true
 func slide() -> void:
-	fresh(); r.slid = {}
+	fresh(); r.slid = {}; r.shown = true
 	for help: int in [1, 0]:
 		r.set_.assist = help; r.begin("drift"); var g: Node3D = r.race; g.go = 1.0; hist.clear(); turn = 0.0; var said := {}; g.told.connect(func(w: String, _m: Variant) -> void: said[w] = said.get(w, 0) + 1); var t := 0.0
 		while t < 75.0: t += 1.0 / 60.0; one(4)

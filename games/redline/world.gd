@@ -5,15 +5,15 @@ const LOOK := {
 	coast = {sun = Vector3(2.5, 1.45, 0.80), amb = Vector3(0.84, 0.76, 0.86), hazecol = Vector3(0.80, 0.50, 0.34), haze = 0.00085, night = 0.0, tone = Vector3(0.128, 0.122, 0.124), kerb = Vector3(0.55, 0.05, 0.03), wet = 0.0, gain = 1.25, shade = 1.0},
 	canyon = {sun = Vector3(2.0, 1.70, 1.28), amb = Vector3(0.46, 0.50, 0.62), hazecol = Vector3(0.62, 0.56, 0.54), haze = 0.0007, night = 0.0, tone = Vector3(0.118, 0.106, 0.098), kerb = Vector3(0.55, 0.05, 0.03), wet = 0.0, gain = 1.2, shade = 1.0},
 	neon = {sun = Vector3(0.0, 0.0, 0.0), amb = Vector3(0.10, 0.08, 0.15), hazecol = Vector3(0.070, 0.036, 0.075), haze = 0.0021, night = 1.0, tone = Vector3(0.040, 0.041, 0.047), kerb = Vector3(0.05, 0.35, 0.45), wet = 1.0, gain = 2.2, shade = 0.0},
-	pass_ = {sun = Vector3(0.095, 0.125, 0.190), amb = Vector3(0.042, 0.056, 0.092), hazecol = Vector3(0.020, 0.028, 0.048), haze = 0.0021, night = 1.0, tone = Vector3(0.050, 0.051, 0.055), kerb = Vector3(0.50, 0.05, 0.03), wet = 0.0, gain = 1.6, shade = 2.0, beams = true}}
+	pass_ = {sun = Vector3(0.150, 0.172, 0.260), amb = Vector3(0.012, 0.012, 0.020), hazecol = Vector3(0.10, 0.075, 0.12), haze = 0.0011, night = 1.0, tone = Vector3(0.050, 0.051, 0.055), kerb = Vector3(0.50, 0.05, 0.03), wet = 0.85, gain = 1.6, shade = 2.0, beams = true}}
 const THEMES := ["coast", "canyon", "neon", "pass"]
 const STRIP := 24
 static func th_(t: String) -> String: return "pass_" if t == "pass" else t          # the word belongs to the language
-var road: RefCounted; var shade: RefCounted; var look := {}; var props: Dictionary; var green: Dictionary; var leaf: ShaderMaterial; var mono: Array = []; var mono_at := 0.0; var line: ShaderMaterial; var road_mat: ShaderMaterial; var clocked: Array = []; var time := 0.0; var env := Environment.new()
+var road: RefCounted; var shade: RefCounted; var look := {}; var props: Dictionary; var green: Dictionary; var garden: Dictionary; var leaf: ShaderMaterial; var mono: Array = []; var mono_at := 0.0; var line: ShaderMaterial; var road_mat: ShaderMaterial; var clocked: Array = []; var time := 0.0; var env := Environment.new()
 func build(r: RefCounted) -> Node3D:
-	road = r; shade = Shade.new(); look = LOOK[th_(r.info.theme)]; props = Car.read("../world/props"); green = Car.read("../world/green"); var s: Array = r.info.sun; var sky := Shade.pic("art/sky_" + r.info.theme); shade.share({sky = sky, sun_dir = Vector3(s[0], s[1], s[2]).normalized(), sun = look.sun, amb = look.amb, hazecol = look.hazecol, haze = look.haze, night = look.night, course = r.len, edge = {coast = Vector3(0.075, 0.075, 0.035), canyon = Vector3(0.27, 0.12, 0.065), neon = Vector3(0.02, 0.02, 0.03), pass_ = Vector3(0.012, 0.018, 0.016)}[th_(r.info.theme)], ground = Shade.pic("art/ground"), floor_ = look.tone * (look.amb * 0.7 + look.sun * 0.35)})
+	road = r; shade = Shade.new(); look = LOOK[th_(r.info.theme)]; props = Car.read("../world/props"); green = Car.read("../world/green"); garden = Car.read("../world/garden") if r.info.theme == "pass" else {}; var s: Array = r.info.sun; var sky := Shade.pic("art/sky_" + r.info.theme); shade.share({sky = sky, sun_dir = Vector3(s[0], s[1], s[2]).normalized(), sun = look.sun, amb = look.amb, hazecol = look.hazecol, haze = look.haze, night = look.night, course = r.len, edge = {coast = Vector3(0.075, 0.075, 0.035), canyon = Vector3(0.27, 0.12, 0.065), neon = Vector3(0.02, 0.02, 0.03), pass_ = Vector3(0.012, 0.018, 0.016)}[th_(r.info.theme)], ground = Shade.pic("art/ground"), floor_ = look.tone * (look.amb * 0.7 + look.sun * 0.35)})
 	if r.info.theme == "neon": shade.share({glow = Shade.pic("world/neon_glow")})
-	if r.info.has("chart"): var a: Array = r.info.chart; shade.share({moon = 1.0, chart = Shade.pic("world/%s_chart" % r.id, false), plot = Vector4(a[0], a[1], a[2], a[3])})
+	if r.info.has("chart"): var a: Array = r.info.chart; shade.share({moon = 1.0, mist = Vector4(r.info.hlo + 6.0, 20.0, 0.0085, 1.0), chart = Shade.pic("world/%s_chart" % r.id, false), plot = Vector4(a[0], a[1], a[2], a[3])})
 	var sh := Shader.new(); sh.code = "shader_type sky; uniform sampler2D pic : source_color, filter_linear, repeat_enable; void sky() { COLOR = textureLod(pic, vec2(atan(EYEDIR.x, EYEDIR.z) * 0.15915494 + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) * 0.31830989), 0.0).rgb; }"
 	var sm := ShaderMaterial.new(); sm.shader = sh; sm.set_shader_parameter("pic", sky); env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); env.sky.sky_material = sm; env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.glow_enabled = true; env.glow_hdr_threshold = 1.0; env.glow_intensity = 0.55; env.glow_bloom = 0.0; env.glow_strength = 1.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; var we := WorldEnvironment.new(); we.environment = env; add_child(we)
@@ -21,7 +21,7 @@ func build(r: RefCounted) -> Node3D:
 	if r.info.theme == "neon": town()
 	lanes(); aprons(); wires(); if r.info.has("strings"): over_street()
 	if r.info.has("parked"): parked()
-	if r.info.theme == "pass": petals()
+	if r.info.theme == "pass": petals(); halos(); fireworks(); falls()
 	birds(); boards(); racing_line(); for t: Array in r.info.tunnels: tunnel(int(t[0] / r.ds), int(t[1] / r.ds))
 	return self
 func show_mesh(m: Mesh, mat: Material, order := 0) -> MeshInstance3D:
@@ -185,7 +185,7 @@ func fields() -> void:
 	if road.info.theme == "canyon": var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); var e := show_mesh(pm, shade.mat(Shade.LAND, "", {ground = Shade.pic("art/ground"), rock = Shade.pic("art/rock"), kind = 1})); e.position = Vector3(road.P[0].x, 6.0, road.P[0].z)
 func sea() -> void: var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); var m: ShaderMaterial = shade.mat(Shade.SEA, "", {waves = Shade.pic("art/water")}); clocked.append(m); var e := show_mesh(pm, m); e.position = Vector3(road.P[0].x, -0.4 if road.info.theme == "coast" else -3.0, road.P[0].z)
 # many of the same thing, in patches so that what lies behind you is not drawn
-func crowd(mesh: Mesh, places: Array, tints: Array, mat: Material, tint := Color.WHITE, custom: Array = [], reach := 0.0) -> void:
+func crowd(mesh: Mesh, places: Array, tints: Array, mat: Material, tint := Color.WHITE, custom: Array = [], reach := 0.0, spread := 0.0) -> void:
 	var bins := {}
 	for i in places.size():
 		var o: Vector3 = places[i].origin; var k := Vector2i(int(floorf(o.x / 170.0)), int(floorf(o.z / 170.0))); if not bins.has(k): bins[k] = []
@@ -193,7 +193,7 @@ func crowd(mesh: Mesh, places: Array, tints: Array, mat: Material, tint := Color
 	for k: Vector2i in bins:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = not custom.is_empty(); mm.mesh = mesh; mm.instance_count = bins[k].size()
 		for j in bins[k].size(): var i: int = bins[k][j]; mm.set_instance_transform(j, places[i]); mm.set_instance_color(j, tints[i] if i < tints.size() else tint); if not custom.is_empty(): mm.set_instance_custom_data(j, custom[i])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if reach > 0.0: mi.visibility_range_end = reach
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.extra_cull_margin = spread; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if reach > 0.0: mi.visibility_range_end = reach
 		add_child(mi)
 func things() -> void:
 	var by := {}; var tint := {}; var rockcol := {coast = Color("9a8468"), canyon = Color("b0643c"), neon = Color("666a72"), pass_ = Color("5c6266")}; var rng := RandomNumberGenerator.new(); rng.seed = 5
@@ -202,13 +202,15 @@ func things() -> void:
 		if not by.has(o[0]): by[o[0]] = []; tint[o[0]] = []
 		by[o[0]].append(Transform3D(Basis(Vector3.UP, o[4]) * Basis.from_scale(Vector3(o[5], o[6], o[7])), Vector3(o[1], o[2], o[3]))); var c := Color.WHITE
 		if o[0] in ["rock", "rock2", "arch"]: c = rockcol[th_(road.info.theme)].lerp(Color.WHITE, rng.randf() * 0.12)
-		elif o[0] in ["cactus", "villa", "cottage"] or green.has(o[0]): c = Color(rng.randf_range(0.8, 1.1), rng.randf_range(0.85, 1.05), rng.randf_range(0.75, 1.0))
+		elif o[0] in ["cactus", "villa", "cottage"] or green.has(o[0]) or garden.has(o[0]): c = Color(rng.randf_range(0.8, 1.1), rng.randf_range(0.85, 1.05), rng.randf_range(0.75, 1.0)) if not o[0] in ["cherry", "weeping"] else Color(1.0, rng.randf_range(0.86, 1.04), rng.randf_range(0.92, 1.04))
 		tint[o[0]].append(c if o.size() < 9 else Color(o[8]))
-	leaf = shade.mat(Shade.LEAF, ", cull_disabled", {leaves = Shade.pic("world/leaves")}); clocked.append(leaf); var solid: ShaderMaterial = shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.2})
+	leaf = shade.mat(Shade.LEAF, ", cull_disabled", {leaves = Shade.pic("world/leaves")}); clocked.append(leaf); var leaf2: ShaderMaterial; var solid: ShaderMaterial = shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.2})
+	if garden: leaf2 = shade.mat(Shade.GARDEN, ", cull_disabled", {leaves = Shade.pic("world/garden"), mask = Shade.pic("world/garden_a")}); clocked.append(leaf2)
 	for k: String in by:
-		var far: float = {tuft = 90.0, dry = 90.0, scrub = 200.0, agave = 180.0, bush = 260.0, cactus = 420.0, chevron = 420.0, fence = 260.0, barrel = 160.0, crates = 160.0, folk1 = 150.0, folk2 = 150.0, folk3 = 150.0, vending = 220.0, stall = 240.0, bench = 130.0, stop = 260.0, toro = 160.0, torii = 420.0, mirror = 200.0, sakura = 420.0, teahouse = 420.0, lights = 300.0, tree = 260.0, hedge = 260.0, bloom = 220.0, van = 260.0, pole = 420.0}.get(k, 0.0); far *= Shade.reach
-		if props.has(k): crowd(props[k], by[k], tint[k] if not green.has(k) else [], solid, Color.WHITE, [], far if k != "cedar" else 190.0 * Shade.reach)
+		var far: float = {tuft = 90.0, dry = 90.0, scrub = 200.0, agave = 180.0, bush = 260.0, cactus = 420.0, chevron = 420.0, fence = 260.0, barrel = 160.0, crates = 160.0, folk1 = 150.0, folk2 = 150.0, folk3 = 150.0, vending = 220.0, stall = 240.0, bench = 130.0, stop = 260.0, toro = 160.0, torii = 420.0, mirror = 200.0, cherry = 420.0, weeping = 420.0, maple = 260.0, plume = 100.0, fern = 90.0, shrub = 240.0, bamboo = 260.0, gallery = 420.0, gallerylit = 420.0, teahouse = 420.0, lights = 300.0, tree = 260.0, hedge = 260.0, bloom = 220.0, van = 260.0, pole = 420.0}.get(k, 0.0); far *= Shade.reach
+		if props.has(k): crowd(props[k], by[k], tint[k] if not green.has(k) and not garden.has(k) else [], solid, Color.WHITE, [], far)
 		if green.has(k): crowd(green[k], by[k], [], leaf, Color.WHITE, tint[k], far)
+		if garden.has(k): crowd(garden[k], by[k], [], leaf2, Color.WHITE, tint[k], far)
 	var q: Transform3D = by.gantry[0]; var gm := QuadMesh.new(); gm.size = Vector2(9.4, 2.4); var m := show_mesh(gm, shade.mat(Shade.SIGN, ", cull_disabled", {words = Shade.pic("art/boards"), cells = Vector2(2, 3), neon = 0.0})); m.transform = Transform3D(Basis(Vector3.UP, road.info.get("turn", 0.0) + q.basis.get_euler().y + PI), q.origin + Vector3(0, 8.6, 0) - q.basis.z.normalized() * 0.8)
 # cars that somebody left beside the road
 func parked() -> void:
@@ -217,6 +219,23 @@ func parked() -> void:
 		var c := Car.new(); add_child(c); c.dress({car = q[4], paint = int(q[5]), livery = 0, mark = 9}, false, shade); c.light("gain", look.gain); c.light("solid", 1.0); c.light("shade", 1.6); c.light("lamps", 0.0); c.position = Vector3(q[0], q[1], q[2]); c.rotation.y = q[3]
 		var m := PlaneMesh.new(); m.size = Vector2(2.5, 5.2); var sh := show_mesh(m, dark, 6); sh.position = c.position + Vector3(0, 0.03, 0); sh.rotation.y = q[3]
 		for n: Node in c.get_children() + [sh]: if n is GeometryInstance3D: n.visibility_range_end = 170.0
+# light in damp air
+func halos() -> void:
+	var t := []; var col := []; var cu := []; for h: Array in road.info.halos: t.append(Transform3D(Basis(), Vector3(h[0], h[1], h[2]))); cu.append(Color(h[3], h[4], h[5], 0)); col.append(Color(h[6]))
+	crowd(QuadMesh.new(), t, col, shade.mat(Shade.HALO, ", blend_add, depth_draw_never, cull_disabled"), Color.WHITE, cu, 0.0, 9.0)
+func fireworks() -> void:
+	var m: ShaderMaterial = shade.mat(Shade.FIRE, ", blend_add, depth_draw_never, cull_disabled"); clocked.append(m); var rng := RandomNumberGenerator.new(); rng.seed = 8
+	for n in road.info.fire.size():
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = QuadMesh.new(); mm.instance_count = 330; var f: Array = road.info.fire[n]
+		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D()); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), (i % 3) * 0.031 + n * 0.047, rng.randf()))
+		mm.custom_aabb = AABB(Vector3(-260, -260, -260), Vector3(520, 520, 520)); var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.material_override = m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.position = Vector3(f[0], f[1], f[2]); add_child(i)
+func falls() -> void:
+	var m: ShaderMaterial = shade.mat(Shade.FALL, ", cull_disabled", {waves = Shade.pic("art/water")}); clocked.append(m)
+	for f: Array in road.info.falls:
+		var p := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+		for j in 9: var y := j / 8.0; for i in 5: var x := i / 4.0; p.append(Vector3(-2.6 * pow(1.0 - y, 0.5) - 1.1 + 3.4 * y, f[5] * y, (x - 0.5) * f[4] * (1.45 - 0.45 * y))); nn.append(Vector3(-1, 0.3, 0).normalized()); uv.append(Vector2(x, 1.0 - y))
+		for j in 8: for i in 4: var o := j * 5 + i; idx.append_array([o, o + 1, o + 5, o + 1, o + 6, o + 5])
+		var e := show_mesh(pack(p, nn, idx, {Mesh.ARRAY_TEX_UV: uv}), m); e.position = Vector3(f[0], f[1], f[2]); e.rotation.y = f[3]; e.visibility_range_end = 420.0
 # blossom in the air: always the same few hundred, wrapped round whoever looks
 func petals() -> void:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var q := QuadMesh.new(); q.size = Vector2(0.075, 0.055); mm.mesh = q; mm.instance_count = 360; var rng := RandomNumberGenerator.new(); rng.seed = 4

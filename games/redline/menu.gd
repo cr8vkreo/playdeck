@@ -48,7 +48,7 @@ static func t(k: String, n: String, v: String, hint := "") -> Dictionary: return
 func fill() -> void:
 	var s: Dictionary = ring.set_; rows = []
 	match name():
-		"main": rows = [r("run", "THE RUN", "One road after another, for as long as the car holds"), r("slide", "DRIFT", "A mountain pass at night. Alone, or door to door"), r("drives", "RACES", "Street, circuit, against the clock, and a driving school"), r("garage", "GARAGE", "Five cars, your colours"), r("guide", "GUIDE", "The controls and what to look out for"), r("options", "SETTINGS", "Help, view, sound"), r("leave", "LEAVE", "")]
+		"main": rows = [r("run", "THE RUN", "One road after another, for as long as the car holds"), r("slide", "DRIFT", "A mountain pass at dusk. Alone, or door to door"), r("drives", "RACES", "Street, circuit, against the clock, and a driving school"), r("garage", "GARAGE", "Five cars, your colours"), r("guide", "GUIDE", "The controls and what to look out for"), r("options", "SETTINGS", "Help, view, sound"), r("leave", "LEAVE", "")]
 		"drives": rows = [r("race", "STREET RACE", "Eight cars, traffic, nitro and police"), r("clean", "CIRCUIT RACE", "Eight cars, three laps. Only driving counts"), r("time", "TIME TRIAL", "You, the clock and the ghost of your best lap"), r("school", "DRIVING SCHOOL", "Six short tests with a medal each")]
 		"slide": rows = [r("drift", "PRACTICE", "Link the bends. No clock"), r("tandem", "TANDEM", "You and one of the locals. Follow, then lead"), r("bends", "EVERY BEND", "Forty bends and your best slide in each")]
 		"locals": for i in 5: rows.append({key = "local", n = i, name = Tandem.LOCALS[i].name, hint = ""})

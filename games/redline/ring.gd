@@ -89,7 +89,9 @@ func begin(k: String, carry := {}, place := "") -> void:
 	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
 	if carry.is_empty(): wrecks = 0
 	downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); race.set_up(world, {kind = kind, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind == "run", traffic = (set_.traffic or kind == "run") and street, aid = aids(), carry = carry, scores = slid, local = duel.local, first = duel.run == 0}); race.set_meta("top", best.get("chain", 0.0)); race.set_meta("had", duel.runs[0] if duel.run == 1 else [0.0, 0.0]); race.fx.low = set_.low; race.helper = Mind.new(); race.helper.race = race; race.helper.skill = 0.92
-	world.line.set_shader_parameter("reach", reach()); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); mode = "race"; since = 0.0; watched = 9.0; stop_ = 0.0; gone = 0.0; hud.start(); pads.forget(); sounds.gear = 1; sounds.voice(race.me_car()); sounds.tune("song_race"); cam.reset(); fresh_best = false; if kind == "time" and exam.is_empty(): old_read()
+	world.line.set_shader_parameter("reach", reach()); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); mode = "race"; since = 0.0; watched = 9.0; stop_ = 0.0; gone = 0.0; if slides and duel.run == 0 and not shown and race.go < -3.0: shown = true; race.go -= cam.SHOT * 3.0
+	hud.start(); pads.forget(); sounds.gear = 1; sounds.voice(race.me_car()); sounds.tune("song_race"); cam.reset(); fresh_best = false; if kind == "time" and exam.is_empty(): old_read()
+var shown := false          # the pictures of the mountain, once each time the game is opened
 func reach() -> float: return 170.0 if set_.line > 0 and not kind in ["drift", "tandem"] else 0.01
 func next_track() -> void: for i in 3: if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % 3][0]; start(key_()); return
 func pause() -> void: mode = "pause"; menu.open("pause"); sounds.pick()
@@ -203,6 +205,7 @@ func drive(dt: float) -> void:
 		if race.chase: hunted += dt; if hunted >= 240.0: cups.win("long_night")
 		if me.total - race.run_from > road.len * 0.955 and me.wrecked <= 0.0 and gone <= 0.0 and not then.is_valid() and me.d < 500.0: var o := race; through(cross_over); if race != o: return
 	if w.again and race.go > 1.0 and me.wrecked <= 0.0 and not me.done and stop_ <= 0.0: race.once_more() if race.judge else me.back(); cam.reset(); why_lost = "You had to be put back" if test_on() else ""
+	if race.go < -3.6 and race.go > -3.0 - cam.SHOT * 3.0 and (w.gas > 0.5 or w.hand or w.boost): race.go = -3.6          # whoever wants to drive drives
 	if w.view: set_.view = (set_.view + 1) % 3
 	if stop_ > 0.0: stop_ -= dt; w.gas = 0.0; w.boost = 0; if stop_ <= 0.0: me.frozen = false; if gone <= 0.0: me.ghost = 2.5
 	var want := 1.0
@@ -214,6 +217,7 @@ func drive(dt: float) -> void:
 	world.line.set_shader_parameter("me", me.s); world.line.set_shader_parameter("speed", me.v); var dark: bool = world.look.night > 0.5 or road.inside(me.s); var f: Basis = road.frame(me.s, me.d) * Basis(Vector3.UP, -me.psi - me.slip); var p: Vector3 = n.global_position; world.road_mat.set_shader_parameter("lampcar", Vector4(p.x, p.y + 0.6, p.z, 1.6 if dark and me.wrecked <= 0.0 else 0.0)); world.road_mat.set_shader_parameter("lampdir", f.z); if world.look.has("beams"): world.beams(race); n.light("lamps", 1.0 if dark else 0.35); n.visible = n.visible and not (set_.view == 2 and watch == null and me.wrecked <= 0.0 and race.go > 0.0 and mode == "race" and not me.done)
 	if watch: cam.wreck(road, watch, dt, told_first, true); told_first = false
 	elif me.wrecked > 0.0: cam.wreck(road, me, dt * slow, told_first); told_first = false
+	elif race.go < -3.6: cam.film(road, race.go + 3.6 + cam.SHOT * 3.0)
 	elif race.go < -1.6 and kind != "x": cam.intro(road, me, clampf((race.go + 3.6) / 2.0, 0.0, 1.0))
 	elif me.done or gone > 0.0 and stop_ <= 0.0: finale(dt, me)
 	else: cam.behind(road, me, dt, set_.view, w.look, set_.low); world.line.set_shader_parameter("reach", reach())

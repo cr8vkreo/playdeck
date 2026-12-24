@@ -31,5 +31,13 @@ func wreck(road: RefCounted, c: RefCounted, dt: float, first: bool, jump := fals
 	var r := Vector3(-way_.z, 0, way_.x); var want := -way_ * 6.4 + r * around * 2.6 + Vector3.UP * 1.25; off_ = off_.lerp(want, 1.0 - exp(-dt * 1.9)); seen_ = seen_.lerp(p, 1.0 - exp(-dt * 14.0)); var q := p + off_; var at: Vector2 = c.shell.near(q) if c.shell else Vector2(c.s, c.d); var free: Vector2 = road.room(at.x, at.y); var over := at.y - clampf(at.y, free.x - 0.6, free.y + 0.6)
 	if absf(over) > 0.0 and absf(over) < 30.0: q -= road.across(at.x, at.y) * over
 	q.y = maxf(q.y, road.at(at.x, clampf(at.y, free.x, free.y)).y + 0.65); shake = maxf(0.0, shake - dt * 1.7); global_position = q + Vector3(sin(time * 71.0) + sin(time * 43.0), sin(time * 83.0) + sin(time * 57.0), 0) * 0.07 * shake * shake; near = 0.1; fov = lerpf(fov, 56.0, 1.0 - exp(-dt * 5.0)); look_at(seen_ + Vector3.UP * 0.25); ease_in(p, dt, 0.35)
+# The first time on the mountain: three slow pictures of it before the car. t runs from 0; each picture has SHOT seconds.
+const SHOT := 3.2
+func film(road: RefCounted, t: float) -> void:
+	var n := clampi(int(t / SHOT), 0, 2); var u := clampf(t / SHOT - n, 0.0, 1.0); var e := u * u * (3.0 - 2.0 * u) * 0.6 + u * 0.4; near = 0.2; fresh = true; h_offset = 0.0; v_offset = 0.0; var i: Dictionary = road.info
+	match n:
+		0: var p := Vector3(i.pagoda[0], i.pagoda[1], i.pagoda[2]); fov = lerpf(40.0, 37.0, e); global_position = p + Vector3(-58.0, lerpf(9.0, 17.0, e), lerpf(-13.0, -4.0, e)); look_at(p + Vector3(0, lerpf(15.0, 17.5, e), -2.0))
+		1: var s: float = i.gates[0]; var a := lerpf(s - 74.0, s - 34.0, e); fov = 50.0; global_position = road.at(a, lerpf(-2.6, -0.8, e), lerpf(0.55, 1.5, e)); look_at(road.at(s, 0.0, lerpf(5.5, 7.0, e)))
+		_: var f: Array = i.falls[1]; var b := Basis(Vector3.UP, f[3]); var p := Vector3(f[0], f[1], f[2]); fov = 48.0; global_position = p + b * Vector3(lerpf(-23.0, -19.0, e), lerpf(5.0, 6.5, e), lerpf(-14.0, -9.0, e)); look_at(p + b * Vector3(0, lerpf(4.0, 10.5, e), 0))
 # Before the start: from beside the front wheel round to behind.
 func intro(road: RefCounted, c: RefCounted, u: float) -> void: var e := smoothstep(0.0, 1.0, u); var a := lerpf(0.55, PI, e); var t: Transform3D = c.where(); var b := road.frame(c.s) as Basis; var o := b * Vector3(-sin(a) * lerpf(3.6, 5.9, e), lerpf(0.55, 1.95, e), cos(a) * lerpf(4.4, 5.9, e)); global_position = t.origin + o; near = 0.1; look_at(t.origin + b * Vector3(0, 0.6 + 0.35 * e, 7.0 * smoothstep(0.55, 1.0, e))); fov = lerpf(42.0, 58.0, e); fresh = true
