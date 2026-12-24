@@ -12,6 +12,7 @@ const Pads = preload("pads.gd")
 const Sounds = preload("sounds.gd")
 const Faces = preload("faces.gd")
 const People = preload("people.gd")
+const Cups = preload("cups.gd")
 const C = preload("court.gd")
 const SAVE := "user://hoops.cfg"
 class Pick:
@@ -33,6 +34,8 @@ var eye := Eye.new()
 var hud := Hud.new()
 var menu := Menu.new()
 var pads := Pads.new()
+var cups := Cups.new()
+var greens := 0
 var sounds := Sounds.new()
 var faces := Faces.new()
 var pick := Pick.new()
@@ -56,7 +59,7 @@ var hand_back := 0
 
 func _ready():
 	luck.randomize(); smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(faces); add_child(men_node); add_child(eye); eye.near = 0.12; eye.far = 420.0; eye.make_current()
-	var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; dress_court(); apply(); to_menu()
+	var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; dress_court(); apply(); cups.wake(self); to_menu()
 func _exit_tree(): get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Engine.time_scale = 1.0
 func keep_load():
 	var f := ConfigFile.new()
@@ -125,7 +128,7 @@ func picked():
 	else: crews = [pick.slots.slice(0, pick.per), pick.slots.slice(pick.per)]
 	begin(pick.practice)
 func begin(practice = null):
-	var pr: bool = world.practice if practice == null else practice; fill(crews, [set_.mine, set_.theirs]); world.practice = pr; world.rules.merge({to = set_.to, winners = set_.winners, clear = not pr}, true); mode = "game"; place.sun.rotation = Place.ALL[stage].turn; mine = {0: 0}; done.clear(); over_for = 0.0; legend = 11.0; wipe = 1.0; hud.words.clear(); hud.shot.age = 9.0
+	var pr: bool = world.practice if practice == null else practice; fill(crews, [set_.mine, set_.theirs]); world.practice = pr; world.rules.merge({to = set_.to, winners = set_.winners, clear = not pr}, true); mode = "game"; greens = 0; place.sun.rotation = Place.ALL[stage].turn; mine = {0: 0}; done.clear(); over_for = 0.0; legend = 11.0; wipe = 1.0; hud.words.clear(); hud.shot.age = 9.0
 	if set_.second == 1 and not pr: mine[1] = world.per
 	elif set_.second == 2 and world.per > 1 and not pr: mine[1] = 1
 	pads.people = mine.size(); held = [pads.read(0), pads.read(1)]; dummy_changed(); sounds.tune("street1"); eye.fresh = true; eye.yaw = 0.0
@@ -193,6 +196,8 @@ func note(e: Dictionary):
 		if world.phase == "over": world.score = [0, 0]
 		return
 	sounds.note(e, world); var b = world.men[e.seat] if e.has("seat") and e.seat >= 0 else null; var me: int = mine.values().find(e.get("seat", -1)); var by_me: bool = me >= 0; var seat: int = mine.keys()[me] if by_me else -1; var tone: Color = hud.tone_of(b.team) if b else hud.PAPER
+	if by_me: earned(e)
+	elif e.kind == "over": honours(e.team)
 	match e.kind:
 		"style": if set_.words and (by_me or e.points >= 25): hud.tell("%s  +%d" % [e.word, e.points], tone, e.seat, 40 if e.points >= 25 else 28)
 		"handle": if by_me and world.practice: done[e.move] = true; if set_.words: hud.tell(world.H.ALL[e.move].name, hud.PAPER, e.seat, 30)
@@ -222,6 +227,39 @@ func note(e: Dictionary):
 		"check": hand_out(); eye.fresh = eye.fresh or set_.low
 		"clear_first": if by_me: hud.nudge = 1.0; sounds.play("tick", -2.0, 0.6)
 		"over": hud.shout("GAME", "%s take it" % Menu.CREWS[set_.mine if e.team == 0 else set_.theirs].name.capitalize(), hud.tone_of(e.team))
+# What somebody by hand just did, and what the game was worth.
+func earned(e: Dictionary):
+	if e.kind == "handle":
+		if cups.one_of("moves", e.move) >= 15: cups.win("whole_bag")
+		return
+	if world.practice: return
+	match e.kind:
+		"ankles": if e.big: cups.win("ankles")
+		"slam":
+			cups.win("dunk")
+			if e.over >= 0: cups.win("poster")
+			if e.get("oop", false): cups.win("oop")
+		"block": cups.win("block")
+		"strip": cups.win("steal")
+		"lights": cups.win("lights")
+		"score":
+			if e.green:
+				greens += 1
+				cups.win("green")
+				if greens >= 3: cups.win("green_machine")
+func honours(team: int):
+	greens = 0
+	if world.practice: return
+	var teams: Array = mine.values().map(func (i): return world.men[i].team)
+	if team in teams:
+		cups.win("first_win")
+		if cups.add("wins") >= 10: cups.win("ten_wins")
+		if set_.per == 3: cups.win("full_run")
+		# These only against the computer.
+		if not (1 - team) in teams:
+			if set_.level == 3: cups.win("legend")
+			if set_.to >= 11 and world.score[1 - team] <= 3: cups.win("lockdown")
+	cups.keep()
 func big(t: float): if set_.slow: slow = maxf(slow, t)
 func buzz(i: int, a: float, b: float, t: float):
 	if not set_.rumble: return

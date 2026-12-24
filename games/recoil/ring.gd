@@ -8,6 +8,7 @@ const Menu := preload("menu.gd")
 const Pads := preload("pads.gd")
 const Sounds := preload("sounds.gd")
 const Arsenal := preload("arsenal.gd")
+const Cups := preload("cups.gd")
 const SAVE := "user://recoil.cfg"
 const MISS := 2.0
 const WRONG := 5.0
@@ -20,6 +21,7 @@ var man := Man.new()
 var fx := Effects.new()
 var sounds := Sounds.new()
 var pads := Pads.new()
+var cups := Cups.new()
 var hud := Hud.new()
 var menu := Menu.new()
 var eye := Camera3D.new()        # the one behind the menus
@@ -34,7 +36,7 @@ var scale_before := 1.0
 var foes := 0
 func _ready() -> void:
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(yard); yard.build(); man.yard = yard; man.fx = fx; man.sounds = sounds; add_child(man); man.slots = [set_.one, set_.two]; man.build(); add_child(fx); fx.build(yard, man.cam, man.view, sounds); man.did.connect(note)
-	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; foes = yard.cast.filter(func (t: Node3D) -> bool: return t.kind == "foe").size(); apply(); to_menu()
+	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; foes = yard.cast.filter(func (t: Node3D) -> bool: return t.kind == "foe").size(); apply(); cups.wake(self); to_menu()
 func _exit_tree() -> void: get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "game" and DisplayServer.get_name() != "headless": pause()
 func keep_load() -> void:
@@ -95,6 +97,13 @@ func end_run() -> void:
 	run.state = "done"; var left: int = foes - run.down; run.raw = run.time; run.left = left; run.total = run.time + left * MISS + run.wrong * WRONG; run.shots = man.shots; run.hits = man.hits; run.heads = man.heads; run.rank = rank(run.total); run.new = set_.best <= 0.0 or run.total < set_.best; run.old = set_.best
 	if run.new: set_.best = run.total
 	run.wait = 0.9; sounds.play("done", -2.0, 1.0, 0.0); keep_save()
+	cups.win("course")
+	if left == 0 and run.wrong == 0: cups.win("clean")
+	if run.shots >= 15 and run.hits >= run.shots * 0.9: cups.win("no_waste")
+	if run.heads >= 10: cups.win("heads")
+	if run.total < 31.0: cups.win("elite")
+	if run.total < 25.0: cups.win("ghost")
+	cups.keep()
 func course(dt: float) -> void:
 	var g: Vector3 = man.position - Yard.GATE; var u := g.x; var v := -g.z
 	match run.state:
@@ -120,18 +129,27 @@ func struck(e: Dictionary) -> void:
 		return
 	if e.live or k == "gong": sounds.play("head" if e.head else "hit", -9.0 if not e.head else -8.0)
 	if e.killed:
+		if k in ["foe", "plate"]:
+			if cups.add("downs") >= 250: cups.win("regular")
+			if e.get("bash", false): cups.win("up_close")
+			elif cups.one_of("guns", man.id()) >= 5: cups.win("whole_wall")
+			cups.keep()
 		sounds.play("down", -7.0); buzz(0.0, 0.35, 0.08); if k == "foe" and run.state == "on": run.down += 1
 		if k == "foe" and set_.words: hud.tell("%s   %d m" % ["HEADSHOT" if e.head else "UP CLOSE" if e.get("bash", false) else "DOWN", roundi(e.far)], hud.HOT if e.head else hud.PAPER, 34 if e.head else 28)
 		if k == "plate":
 			if not rack.on: rack = {on = true, time = 0.0}
 			if e.target.mates.all(func (m: Node3D) -> bool: return not m.up):
-				rack.on = false; if set_.plates <= 0.0 or rack.time < set_.plates: set_.plates = rack.time; keep_save()
+				rack.on = false; cups.win("rack"); if rack.time < 6.0: cups.win("fast_rack")
+				if set_.plates <= 0.0 or rack.time < set_.plates: set_.plates = rack.time; keep_save()
 			if not rack.on: hud.shout("PLATES %.2f" % rack.time, "New best" if rack.time <= set_.plates else "Best %.2f" % set_.plates); sounds.play("done", -6.0, 1.0, 0.0)
 	elif k == "paper":
+		if e.points == 10: cups.win("bullseye")
 		var all := 0
 		for s: int in e.get("sheet", []): all += s
 		hud.tell("%s   %d of 10, %d points" % ["10" if e.points == 10 else str(e.points), e.sheet.size(), all], hud.HOT if e.points >= 9 else hud.PAPER, 30)
-	elif k == "gong" and set_.words: hud.tell("STEEL   %d m" % roundi(e.far), hud.PAPER, 28)
+	elif k == "gong":
+		if e.far >= 100.0: cups.win("long_steel")
+		if set_.words: hud.tell("STEEL   %d m" % roundi(e.far), hud.PAPER, 28)
 func buzz(a: float, b: float, t: float) -> void: if set_.rumble: pads.rumble(a, b, t)
 
 # ---- one picture

@@ -1,0 +1,18 @@
+[
+  {"id": "first_win", "name": "Next", "how": "Win a game.", "tier": "bronze"},
+  {"id": "green", "name": "All Green", "how": "Hit a green release.", "tier": "bronze"},
+  {"id": "ankles", "name": "Broken Ankles", "how": "Put a defender on the floor.", "tier": "bronze"},
+  {"id": "dunk", "name": "Above the Rim", "how": "Dunk it.", "tier": "bronze"},
+  {"id": "block", "name": "Get That Out", "how": "Block a shot.", "tier": "bronze"},
+  {"id": "steal", "name": "Thank You", "how": "Take the ball away.", "tier": "bronze"},
+  {"id": "full_run", "name": "Full Run", "how": "Win a three on three.", "tier": "silver"},
+  {"id": "poster", "name": "On the Wall", "how": "Dunk over a defender.", "tier": "silver"},
+  {"id": "oop", "name": "Up Top", "how": "Finish an alley-oop.", "tier": "silver"},
+  {"id": "lights", "name": "Lights Out", "how": "Turn the lights out.", "tier": "silver"},
+  {"id": "green_machine", "name": "Green Machine", "how": "Hit three greens in one game.", "tier": "silver"},
+  {"id": "whole_bag", "name": "Whole Bag", "how": "Do 15 different dribble moves.", "tier": "silver"},
+  {"id": "ten_wins", "name": "Court Is Yours", "how": "Win 10 games.", "tier": "silver"},
+  {"id": "lockdown", "name": "Lockdown", "how": "Win to 11 or more, give up 3 at most.", "tier": "gold"},
+  {"id": "legend", "name": "King of the Court", "how": "Beat the hardest crew.", "tier": "gold"},
+  {"id": "everything", "name": "Street Legend", "how": "Win every other trophy.", "tier": "crown"}
+]

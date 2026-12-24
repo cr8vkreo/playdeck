@@ -1,19 +1,20 @@
 extends Node3D
 # CR8V Scraps. A world of felt, cardboard and thread for one to four: ten levels, a board game, and a table to build your own.
 const Tiles := preload("tiles.gd"); const Stage := preload("stage.gd"); const Brain := preload("brain.gd"); const Show := preload("show.gd"); const Board := preload("board.gd"); const Party := preload("party.gd"); const Games := preload("games.gd"); const Maker := preload("maker.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Icons := preload("icons.gd"); const Doll := preload("doll.gd"); const Props := preload("props.gd")
+const Cups := preload("cups.gd")
 const SAVE := "user://scraps.cfg"; const MINE := "user://scraps_levels.cfg"; const TONES := Props.TONES; const SLOTS := 11
 var launcher := {}               # filled by CR8V Station: {home = Callable, ...}
 var set_ := {sound = 90, music = 60, rumble = true, low = false}
 var mode := "menu"; var job := "demo"; var levels: Array = []; var level := 0; var gold: Array = []; var best: Array = []; var mine: Array = []; var slot := 0
 var seats: Array = [{dev = -1, cpu = false, look = {kind = 0, tone = 0, hat = 0}}]; var spare: Array = [{kind = 1, tone = 1, hat = 3}, {kind = 2, tone = 2, hat = 8}, {kind = 3, tone = 3, hat = 1}, {kind = 0, tone = 4, hat = 2}]
-var curs := {}; var stage: Variant; var show_ := Show.new(); var board: Variant = null; var party: Variant = null; var maker := Maker.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new(); var icons := Icons.new()
+var cups := Cups.new(); var curs := {}; var stage: Variant; var show_ := Show.new(); var board: Variant = null; var party: Variant = null; var maker := Maker.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new(); var icons := Icons.new()
 var wipe := 0.0; var then := Callable(); var since := 0.0; var took := 0.0; var record := ""; var nav := {}; var lately_pad := false; var filled := 0; var smooth_before := 0; var scale_before := 1.0; var laggy := 0.0; var mouse_down := 0; var foot := 0.0; var held := {}; var last_mini := "rain"
 func _ready() -> void:
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale
 	for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://levels.json")): levels.append(Tiles.check(d)); gold.append([false, false, false]); best.append(0.0)
 	for i in SLOTS: mine.append({})
 	keep_load(); add_child(sounds); add_child(icons); add_child(show_); var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; maker.ring = self; show_.cued_.connect(cue); apply(); for i in seats.size(): icons.seat(i, seats[i].look)
-	menu.open("main"); attract()
+	menu.open("main"); attract(); cups.wake(self); stored()
 func _exit_tree() -> void:
 	if stage: stage.let_go()
 	get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before
@@ -109,7 +110,7 @@ func heard(k: String, more: Variant) -> void:
 		"card": sounds.play("go")
 		"mini": through(func () -> void: mini_now(party.game))
 		"pay": sounds.play("win")
-		"end": mode = "podium"; menu.open("podium"); since = 0.0; sounds.duck = 3.0; sounds.play("win")
+		"end": party_cups(); mode = "podium"; menu.open("podium"); since = 0.0; sounds.duck = 3.0; sounds.play("win")
 func pause() -> void: var was := mode; mode = "pause"; held = {was = was}; menu.open("make" if was == "maker" else "pause"); hud.slide = 0.0; sounds.pick()
 func resume() -> void: mode = held.get("was", "game"); pads.forget(); sounds.pick(true)
 # ---- building
@@ -122,9 +123,9 @@ func test_level(here: bool) -> void:
 	through(func () -> void: job = "test"; begin(d, maker.cur + Vector2(0.5, 0.0) if here else Vector2(-1, -1)))
 func save_level() -> bool:
 	var d := Tiles.check(maker.data); if d.is_empty(): hud.tell("That did not work"); return false
-	mine[maker.slot] = d; maker.saved = true; keep_levels(); hud.tell("Saved"); sounds.play("half"); return true
+	mine[maker.slot] = d; maker.saved = true; keep_levels(); cups.win("maker"); hud.tell("Saved"); sounds.play("half"); return true
 func leave_maker() -> void: to_menu("mine")
-func share(d: Dictionary) -> void: DisplayServer.clipboard_set(Tiles.to_code(d)); hud.tell("The code is copied. Paste it into a chat")
+func share(d: Dictionary) -> void: cups.win("share"); DisplayServer.clipboard_set(Tiles.to_code(d)); hud.tell("The code is copied. Paste it into a chat")
 func paste() -> void:
 	var d := Tiles.from_code(DisplayServer.clipboard_get()); if d.is_empty(): hud.tell("There is no level code to paste"); sounds.play("no"); return
 	for i in SLOTS: if mine[i].is_empty(): mine[i] = d; keep_levels(); hud.tell("%s is in your levels" % d.name); sounds.play("half"); menu.fill(); return
@@ -169,14 +170,25 @@ func play(dt: float) -> void:
 func feet(dt: float) -> void: foot -= dt; if foot <= 0.0: for a: Variant in stage.pals: if a.ground and absf(a.v.x) > 2.0 and a.brain == null: foot = 1.2 / maxf(3.0, absf(a.v.x)); sounds.play("step"); return
 func end_mini(g: Variant) -> void:
 	if job == "party": var p: Array = g.places(); through(func () -> void: to_board(); party.result(p)); return
-	mode = "over"; since = 0.0; menu.open("over"); hud.slide = 0.0
+	mode = "over"; since = 0.0; menu.open("over"); hud.slide = 0.0; var at: Array = g.places()
+	if range(seats.size()).any(func (i: int) -> bool: return not seats[i].cpu and at[i] == 0) and at.max() > 0: cups.win("mini"); if cups.one_of("minis", last_mini) >= Games.LIST.size(): cups.win("every_mini")
+	cups.keep()
+# What the levels are worth, also what was done before there were trophies.
+func stored() -> void:
+	if best.any(func (t: float) -> bool: return t > 0.0): cups.win("first_level")
+	if gold.any(func (g: Array) -> bool: return g.all(func (v: bool) -> bool: return v)): cups.win("three_gold")
+	if gold_count() >= 15: cups.win("fifteen")
+	if gold_count() >= levels.size() * 3: cups.win("all_gold")
+	if best.all(func (t: float) -> bool: return t > 0.0): cups.win("every_world")
+func party_cups() -> void: cups.win("party"); if not seats[party.rank()[0]].cpu: cups.win("spools")
 func finish() -> void:
 	mode = "over"; since = 0.0; record = ""; hud.slide = 0.0
 	if job == "story":
 		var fresh := false; for i in 3: if stage.got[i] and not gold[level][i]: gold[level][i] = true; fresh = true
 		if best[level] <= 0.0 or took < best[level]: record = "First time through" if best[level] <= 0.0 else "Your fastest"; best[level] = took
 		elif fresh: record = "New gold button"
-		keep_save()
+		keep_save(); stored(); if seats.filter(func (s: Dictionary) -> bool: return not s.cpu).size() > 1: cups.win("together")
+	if job in ["test", "own"]: cups.win("proven")
 	if job == "test": to_maker(); return
 	menu.open("over")
 func roll(dt: float) -> void:

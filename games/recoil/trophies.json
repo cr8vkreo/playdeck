@@ -1,0 +1,16 @@
+[
+  {"id": "course", "name": "Through the Gate", "how": "Finish the course.", "tier": "bronze"},
+  {"id": "bullseye", "name": "Dead Center", "how": "Put a shot in the ten.", "tier": "bronze"},
+  {"id": "rack", "name": "Clear the Rack", "how": "Knock down all six plates.", "tier": "bronze"},
+  {"id": "up_close", "name": "Up Close", "how": "Knock a target down by hand.", "tier": "bronze"},
+  {"id": "whole_wall", "name": "Whole Wall", "how": "Drop a target with all five weapons.", "tier": "bronze"},
+  {"id": "clean", "name": "Nobody Hurt", "how": "Finish with every target down and no civilian hit.", "tier": "silver"},
+  {"id": "no_waste", "name": "No Waste", "how": "Finish the course with nine of ten shots on target.", "tier": "silver"},
+  {"id": "heads", "name": "Head Count", "how": "Ten headshots in one run.", "tier": "silver"},
+  {"id": "fast_rack", "name": "Six in Six", "how": "Clear the rack in under six seconds.", "tier": "silver"},
+  {"id": "long_steel", "name": "Long Steel", "how": "Ring the steel past a hundred meters.", "tier": "silver"},
+  {"id": "regular", "name": "Range Regular", "how": "Knock down 250 targets.", "tier": "silver"},
+  {"id": "elite", "name": "Elite", "how": "Finish the course in under 31 seconds.", "tier": "gold"},
+  {"id": "ghost", "name": "Ghost", "how": "Finish the course in under 25 seconds.", "tier": "gold"},
+  {"id": "everything", "name": "Master of the Range", "how": "Win every other trophy.", "tier": "crown"}
+]

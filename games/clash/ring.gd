@@ -13,6 +13,7 @@ const Select = preload("select.gd")
 const Pads = preload("pads.gd")
 const Sounds = preload("sounds.gd")
 const Portraits = preload("portraits.gd")
+const Cups = preload("cups.gd")
 const INTRO := 230           # frames before the first blow: faces, then a count
 const FACES := 112           # of which the last ones are the count
 const SAVE := "user://clash.cfg"
@@ -28,6 +29,7 @@ var place
 var fx
 var sounds := Sounds.new()
 var pads := Pads.new()
+var cups := Cups.new()
 var menu := Menu.new()
 var hud := Hud.new()
 var choice := Select.new()
@@ -79,6 +81,7 @@ func _ready():
 	layer.add_child(choice)
 	menu.ring = self
 	apply()
+	cups.wake(self)
 	to_title()
 
 func _exit_tree():
@@ -470,6 +473,22 @@ func tick_fight():
 		hud.shout("GAME!")
 		sounds.play("ko", 3.0, 0.6)
 		menu.open("main")
+		if not world.training: honours()
+
+# What this match was worth.
+func honours():
+	var first: int = placing()[0]
+	var people: int = playing.filter(func (q): return q.type == 0).size()
+	if people > 1: cups.win("couch")
+	if by_hand(first):
+		cups.win("first_win")
+		if cups.add("wins") >= 10: cups.win("ten_wins")
+		if world.fighters[first].stocks == 1 and set_.stocks > 1: cups.win("one_left")
+		if tally[first].falls == 0: cups.win("untouched")
+		if playing.size() == 4: cups.win("last_one_up")
+		if playing.any(func (q): return q.type == 1 and int(q.get("level", set_.level)) == 9): cups.win("top_level")
+		if cups.one_of("cast", playing[first].who) >= 8: cups.win("whole_cast")
+	cups.keep()
 
 # Players by hand get the controllers in order, whatever seat they sit in.
 func hand(i: int) -> int:
@@ -490,6 +509,7 @@ func note(e: Dictionary):
 		"tech":
 			hud.say(e.words, e.seat)
 			if e.seat < tally.size(): tally[e.seat].tech += 1
+			if by_hand(e.seat) and not world.training and cups.add("techs") >= 50: cups.win("by_the_book")
 		"hit":
 			if not e.has("on"): return
 			hud.shaken[e.on] = 1.0
@@ -505,6 +525,10 @@ func note(e: Dictionary):
 				c.last = world.frame + int(e.kb * 0.4) + o.hitlag + 2
 				combos[e.on] = c
 				tally[e.seat].best = maxi(tally[e.seat].best, c.n)
+				if by_hand(e.seat) and not world.training:
+					if c.n >= 5: cups.win("strung")
+					if c.n >= 9: cups.win("long_string")
+					if cups.add("damage", int(e.power)) >= 3000: cups.win("heavy")
 				study.merge({damage = e.power, kb = e.kb, angle = int(e.ang if e.ang <= 360 else 40), stun = int(e.kb * 0.4), combo = c.n, total = c.d, edge = null}, true)
 				watch = {a = e.seat, b = e.on, fa = -1, fb = -1}
 			if set_.rumble:

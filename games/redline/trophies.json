@@ -1,0 +1,16 @@
+[
+  {"id": "first_win", "name": "Podium", "how": "Win a race.", "tier": "bronze"},
+  {"id": "roll", "name": "Upside Down", "how": "Land a barrel roll.", "tier": "bronze"},
+  {"id": "takedown", "name": "Move Over", "how": "Wreck a rival.", "tier": "bronze"},
+  {"id": "launch", "name": "Clean Launch", "how": "Hit the gas just right at the start.", "tier": "bronze"},
+  {"id": "cop", "name": "Out of Service", "how": "Wreck a patrol car.", "tier": "bronze"},
+  {"id": "scenery", "name": "Local Knowledge", "how": "Bring something down on somebody.", "tier": "silver"},
+  {"id": "three_down", "name": "Heavy Traffic", "how": "Wreck three rivals in one race.", "tier": "silver"},
+  {"id": "lost_them", "name": "Gone", "how": "Shake off a chase.", "tier": "silver"},
+  {"id": "clean", "name": "Not a Scratch", "how": "Win a race without a wreck.", "tier": "silver"},
+  {"id": "ten_wins", "name": "Household Name", "how": "Win 10 races.", "tier": "silver"},
+  {"id": "long_night", "name": "Long Night", "how": "Last four minutes in Pursuit.", "tier": "gold"},
+  {"id": "every_track", "name": "Every Road", "how": "Win on all three tracks.", "tier": "gold"},
+  {"id": "top_level", "name": "Redline", "how": "Win against the best drivers.", "tier": "gold"},
+  {"id": "everything", "name": "Untouchable", "how": "Win every other trophy.", "tier": "crown"}
+]

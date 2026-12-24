@@ -1,0 +1,16 @@
+[
+  {"id": "first_level", "name": "First Stitch", "how": "Finish a level.", "tier": "bronze"},
+  {"id": "three_gold", "name": "Button Up", "how": "Have all three gold buttons of a level.", "tier": "bronze"},
+  {"id": "mini", "name": "Quick Hands", "how": "Win a small game.", "tier": "bronze"},
+  {"id": "party", "name": "Board Night", "how": "Play a party to the end.", "tier": "bronze"},
+  {"id": "maker", "name": "Cut and Paste", "how": "Save a level of your own.", "tier": "bronze"},
+  {"id": "share", "name": "Hand-Me-Down", "how": "Copy the code of your level.", "tier": "bronze"},
+  {"id": "together", "name": "Better Together", "how": "Finish a level with a friend.", "tier": "silver"},
+  {"id": "proven", "name": "It Can Be Done", "how": "Finish a level you made.", "tier": "silver"},
+  {"id": "spools", "name": "Golden Thread", "how": "Win a party.", "tier": "silver"},
+  {"id": "every_mini", "name": "Good at Everything", "how": "Win all six small games.", "tier": "silver"},
+  {"id": "fifteen", "name": "Half a Jar", "how": "Collect 15 gold buttons.", "tier": "silver"},
+  {"id": "every_world", "name": "Whole Cloth", "how": "Finish every level of the story.", "tier": "gold"},
+  {"id": "all_gold", "name": "Full Jar", "how": "Collect all 30 gold buttons.", "tier": "gold"},
+  {"id": "everything", "name": "Master Tailor", "how": "Win every other trophy.", "tier": "crown"}
+]

@@ -1,0 +1,170 @@
+extends SceneTree
+# Plays the moments that earn trophies, one game at a time (GAME).
+var g
+var bad := 0
+var told: Array = []
+func _initialize(): go.call_deferred()
+func ok(b: bool, what: String):
+	if not b:
+		bad += 1
+		print("WRONG  ", what)
+func has(id: String): ok(g.cups.has(id), id)
+func none(id: String): ok(not g.cups.has(id), "too early: " + id)
+
+func go():
+	var game := OS.get_environment("GAME")
+	DirAccess.remove_absolute("user://%s_trophies.cfg" % game)
+	g = load("res://Ring.tscn").instantiate()
+	g.launcher = {trophies = func (ids): told = ids}
+	root.add_child(g)
+	for i in 3: await process_frame
+	g.set_process(false)
+	g.set_physics_process(false)
+	ok(g.cups.got.is_empty() and told.is_empty(), "nothing to begin with")
+	await call(game)
+	ok(told == g.cups.got and not told.is_empty(), "CR8V Station hears of it")
+	# What is left, to see that the last one follows.
+	for id in g.cups.ids: if id != "everything": g.cups.win(id)
+	has("everything")
+	g.cups.win("made_up")
+	ok(g.cups.got.size() == g.cups.ids.size(), "each of them once")
+	var again = load("res://cups.gd").new()
+	again.wake(g)
+	ok(again.got == g.cups.got and again.sums == g.cups.sums, "they are kept")
+	var f := FileAccess.open("user://%s_trophies.cfg" % game, FileAccess.WRITE)
+	f.store_string("[trophies]\ngot=[4, \"nope\"]\nsums={\"wins\": \"x\", 3: 4}\nsets=7\n")
+	f.close()
+	again = load("res://cups.gd").new()
+	again.wake(g)
+	ok(again.got.is_empty() and again.sums.is_empty(), "a spoiled file does no harm")
+	print("CUPS ", game, " GOOD" if bad == 0 else " BAD")
+	quit(bad)
+
+func clash():
+	g.set_.seats = [{who = "kite", type = 0, coat = 0, level = 4}, {who = "brick", type = 1, coat = 0, level = 9}, {who = "sable", type = 2, coat = 0, level = 4}, {who = "juno", type = 2, coat = 0, level = 4}]
+	g.begin(true)
+	g.note({kind = "tech", words = "X", seat = 0})
+	ok(g.cups.sums.is_empty(), "training counts for nothing")
+	g.begin(false)
+	for i in 5: g.note({kind = "hit", at = Vector2.ZERO, power = 10.0, seat = 0, on = 1, fx = "hit", kb = 60.0, ang = 40, way = 1, sweet = false})
+	has("strung")
+	none("long_string")
+	for i in 50: g.note({kind = "tech", words = "X", seat = 0})
+	has("by_the_book")
+	g.world.fighters[1].stocks = 0
+	g.world.fighters[0].stocks = 1
+	g.honours()
+	for id in ["first_win", "top_level", "one_left", "untouched"]: has(id)
+	for id in ["couch", "last_one_up", "whole_cast", "ten_wins"]: none(id)
+	g.world.fighters[0].stocks = 0
+	g.world.fighters[1].stocks = 2
+	var n: int = g.cups.sums.wins
+	g.honours()
+	ok(g.cups.sums.wins == n, "losing is no win")
+	for id in ["mako", "pip", "wren", "brick", "pepper", "juno", "sable"]: g.cups.one_of("cast", id)
+	g.world.fighters[0].stocks = 3
+	g.world.fighters[1].stocks = 0
+	for i in 8: g.honours()
+	none("ten_wins")
+	g.honours()
+	has("ten_wins")
+	has("whole_cast")
+
+func hoops():
+	g.set_.per = 3
+	g.set_.level = 3
+	g.set_.to = 11
+	g.crews = [g.People.ORDER.slice(0, 3), g.People.ORDER.slice(3, 6)]
+	g.begin(false)
+	await process_frame
+	var me: int = g.mine.values()[0]
+	var my: int = g.world.men[me].team
+	g.earned({kind = "ankles", seat = me, on = 1, big = true})
+	g.earned({kind = "slam", seat = me, over = 1, oop = false})
+	for i in 3: g.earned({kind = "score", seat = me, green = true})
+	for id in ["ankles", "dunk", "poster", "green", "green_machine"]: has(id)
+	none("oop")
+	g.world.score = [11, 2] if my == 0 else [2, 11]
+	g.honours(1 - my)
+	none("first_win")
+	g.honours(my)
+	for id in ["first_win", "full_run", "legend", "lockdown"]: has(id)
+	for m in g.world.H.ALL.keys(): g.earned({kind = "handle", seat = me, move = m})
+	has("whole_bag")
+
+func recoil():
+	g.start_run()
+	g.run.state = "on"
+	g.run.time = 28.0
+	g.run.down = g.foes
+	g.man.shots = 20
+	g.man.hits = 19
+	g.man.heads = 10
+	g.end_run()
+	for id in ["course", "clean", "no_waste", "heads", "elite"]: has(id)
+	none("ghost")
+	var far: Node3D = g.yard.range_.filter(func (t): return t.kind == "gong")[-1]
+	g.struck({kind = "gong", killed = false, live = true, head = false, far = 104.0, points = 0, target = far})
+	has("long_steel")
+	for id in g.Arsenal.ORDER:
+		g.man.slots[0] = id
+		g.man.hand = 0
+		g.struck({kind = "foe", killed = true, live = true, head = false, far = 9.0, points = 0, target = far})
+	has("whole_wall")
+	none("up_close")
+	g.struck({kind = "foe", killed = true, live = true, head = false, bash = true, far = 1.0, points = 0, target = far})
+	has("up_close")
+	g.struck({kind = "paper", killed = false, live = true, head = false, far = 9.0, points = 10, sheet = [10], target = far})
+	has("bullseye")
+
+func scraps():
+	g.play_level(0)
+	g.stage.got = [true, true, true]
+	g.took = 40.0
+	g.finish()
+	for id in ["first_level", "three_gold"]: has(id)
+	for id in ["together", "every_world", "fifteen", "proven"]: none(id)
+	for i in g.levels.size():
+		g.best[i] = 9.0
+		g.gold[i] = [true, true, true]
+	g.stored()
+	for id in ["every_world", "fifteen", "all_gold"]: has(id)
+	g.start_party(5)
+	g.party_cups()
+	has("party")
+	for m in g.party.men: m.spools = 0
+	g.party.men[0].spools = 9
+	g.party_cups()
+	has("spools")
+	g.job = "mini"
+	for q in g.Games.LIST:
+		g.start_mini(q[0])
+		var r = g.stage.rule
+		for i in r.score.size(): r.score[i] = 0.0
+		r.score[0] = 5.0
+		g.end_mini(r)
+	has("mini")
+	has("every_mini")
+
+func redline():
+	g.track = "coast"
+	g.level = 2
+	g.begin("race")
+	var me = g.race.me
+	var other = g.race.racers.filter(func (c): return c != me)[0]
+	other.crash = {why = "Under a container"}
+	g.earned("felled", [other, me])
+	g.earned("stunt", [me, [1, 0]])
+	for id in ["takedown", "scenery", "roll"]: has(id)
+	none("cop")
+	g.earned("felled", [me, other])
+	g.earned("finish", 2)
+	none("first_win")
+	g.earned("finish", 1)
+	for id in ["first_win", "clean", "top_level"]: has(id)
+	none("every_track")
+	for t in ["canyon", "neon"]:
+		g.track = t
+		g.earned("finish", 1)
+	has("every_track")
+	g.clear_race()

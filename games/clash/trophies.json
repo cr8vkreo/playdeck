@@ -1,0 +1,15 @@
+[
+  {"id": "first_win", "name": "On the Board", "how": "Win a match.", "tier": "bronze"},
+  {"id": "couch", "name": "Same Couch", "how": "Play a match against a friend.", "tier": "bronze"},
+  {"id": "strung", "name": "Strung Together", "how": "Land a five-hit combo.", "tier": "bronze"},
+  {"id": "by_the_book", "name": "By the Book", "how": "Pull off 50 techniques.", "tier": "silver"},
+  {"id": "one_left", "name": "One Left", "how": "Win on your last stock.", "tier": "silver"},
+  {"id": "untouched", "name": "Never Left", "how": "Win without losing a stock.", "tier": "silver"},
+  {"id": "last_one_up", "name": "Last One Up", "how": "Win with four fighters on the stage.", "tier": "silver"},
+  {"id": "heavy", "name": "Heavy Weather", "how": "Deal 3,000 percent of damage.", "tier": "silver"},
+  {"id": "ten_wins", "name": "Regular", "how": "Win 10 matches.", "tier": "silver"},
+  {"id": "long_string", "name": "No Way Out", "how": "Land a nine-hit combo.", "tier": "gold"},
+  {"id": "top_level", "name": "Top of the Class", "how": "Beat a level 9 opponent.", "tier": "gold"},
+  {"id": "whole_cast", "name": "Whole Cast", "how": "Win with all eight fighters.", "tier": "gold"},
+  {"id": "everything", "name": "Clash Champion", "how": "Win every other trophy.", "tier": "crown"}
+]
