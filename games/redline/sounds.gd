@@ -38,9 +38,10 @@ func drive(race: Node3D, dt: float, slow: float) -> void:
 		if c.gear > gear: cut = 0.11
 		gear = c.gear
 	cut = maxf(0.0, cut - dt); rpm = lerpf(rpm, c.rpm + (0.10 if c.air else 0.0), 1.0 - exp(-dt * 20.0)); var on: float = 0.50 + 0.50 * c.gas; if cut > 0.0: on *= 0.45
-	if c.tcs_on > 0.0 and fmod(race.show_t, 0.09) < 0.045: on *= 0.6
+	if c.tcs_on > 0.0 and not c.slide and fmod(race.show_t, 0.09) < 0.045: on *= 0.6
 	var alive := 1.0 if c.wrecked <= 0.0 else 0.0; var hollow := 1.18 if road.inside(c.s) else 1.0; keep("low", alive * on * 0.42 * clampf(1.35 - rpm, 0.15, 1.0) * hollow, (0.55 + rpm * 1.25) * slow, dt); keep("high", alive * on * 0.40 * clampf(rpm * 1.5 - 0.35, 0.05, 1.0) * hollow, (0.42 + rpm * 0.88) * slow, dt)
 	var slide: float = clampf(c.sing * 0.62 + c.skid * 0.75, 0.0, 1.15) if not c.air else 0.0; keep("kerb", alive * c.gutter * clampf(c.v / 30.0, 0.0, 1.0) * 0.30, 0.55 + c.v / 110.0, dt)
+	if race.guest and race.guest.wrecked <= 0.0: slide = maxf(slide, clampf(race.guest.skid, 0.0, 1.0) * 1.0 / (1.0 + absf(race.road.gap(c.s, race.guest.s)) * 0.07))          # the other one squeals too
 	keep("squeal", alive * slide * 0.30 * (0.55 if race.world.look.wet > 0.5 else 1.0), (0.80 + 0.16 * clampf(c.v / 70.0, 0.0, 1.0) + c.skid * 0.12) * slow, dt); keep("wind", clampf(c.v / 90.0, 0.0, 1.2) * 0.26, (0.7 + c.v / 150.0) * slow, dt); keep("scrape", 0.45 if c.scrape > 0.3 and c.v > 6.0 and alive > 0.0 else 0.0, (0.8 + c.v / 200.0) * slow, dt); keep("burn", alive * [0.0, 0.34, 0.55][c.burn], ([1.0, 1.0, 1.25][c.burn]) * slow, dt); keep("rain", 0.05 if race.world.look.wet > 0.5 and not road.inside(c.s) else 0.0, 1.0, dt)
 	var all: Array = []; for o: RefCounted in race.racers + race.cops: if o != c and o.wrecked <= 0.0: var q: float = absf(road.gap(c.s, o.s)); if q < 60.0: all.append([q, o])
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); for i in 3:

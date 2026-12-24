@@ -8,6 +8,7 @@ const G := 18.0          # in the air
 const GRAV := 9.81
 const A := 1.24; const B := 1.36; const L := 2.60; const TALL := 0.50; const INERTIA := 1.62; const LONG := 2.18; const WIDE := 0.93
 const PEAK := 0.125      # the slip angle at which a tyre holds best, about seven degrees
+const BACK := 0.84      # set up for sliding: harder tyres at the back
 const KEEN := 0.085      # and how much faster or slower than the road it wants to turn for its best pull
 const GEARS := [0.235, 0.375, 0.525, 0.68, 0.84, 1.03]          # what each gear reaches, as a part of the top speed
 const SPECS := {          # kg, horsepower, top speed m/s, grip, what the air presses down, share of the engine on the front wheels, how willing the tail is
@@ -25,6 +26,7 @@ var was_s := 0.0; var x := 0.0; var drifting := 0; var drift_t := 0.0; var nitro
 var spin := 0.0; var spin_to := 0.0; var roll := 0.0; var roll_to := 0.0; var lap := 0; var total := 0.0; var done := false; var time := 0.0; var laps_t: Array = []; var lap_from := 0.0
 var wrecked := 0.0; var ghost := 0.0; var flat := 0.0; var shoved := 0.0; var shover: RefCounted; var lift: Callable; var crash := {}; var grade := 0.0; var brake := false; var gas := 0.0; var was_hand := false; var frozen := false
 var up := Vector3.UP; var body := Vector3.ZERO; var bodyv := Vector3.ZERO; var bump := 0.0; var news: Array = []; var scrape := 0.0; var gy := 0.0; var vgy := 0.0; var place := 1; var hang := 1.0; var stunts := 0; var tow := 0.0; var tough := 1.0
+var slide := false; var hands := 0.0; var way_ := 0; var rate := 0.0; var push_ := 0.0; var clutch := 0.0; var aim_ := 0.0; var glide := 1.0; var kicked := false          # set up for sliding: how much the hands do by themselves, which way it slides, how fast its path turns, what the back holds
 var shell: RefCounted; var marks: Array = []; var info := {}; var hurt := 0.0; var spent := false          # the wreck it is, what was hit where, its measures, how much of it is broken (1 = finished)
 func put(r_: RefCounted, at: float, side: float, speed := 0.0) -> void:
 	road = r_; s = at; was_s = road.lap(at); d = side; turned = 0.0; u = speed; w = 0.0; r = 0.0; x = 0.0; drifting = 0; air = false; vy = 0.0; spin = 0.0; roll = 0.0; spin_to = 0.0; roll_to = 0.0; y = floor_(); gy = y; vgy = 0.0; up = road.frame(s, d).y; kf = 0.0; kr = 0.0; delta = 0.0; ax = 0.0; ay = 0.0; weigh = 1.0; skid = 0.0; sing = 0.0; shifting = 0.0; back_for = 0.0; lost_for = 0.0
@@ -52,10 +54,12 @@ func step(dt: float, wish: Dictionary) -> void:
 	if manual: gear = clampi(gear + int(wish.get("shift", 0)), 1, 6) if gear > 0 else gear; if int(wish.get("shift", 0)) != 0: shifting = 0.10
 	burn = 0 if nitro <= 0.0 or done or frozen or flat > 0.0 or not fuel else int(wish.boost)
 	if burn > 0: nitro = maxf(0.0, nitro - dt * (0.17 if burn == 1 else 0.36)); if nitro <= 0.0: say("empty")
+	if slide: kick(dt, int(wish.boost) > 0)
 	if air:
 		fly(dt, tapped, wish.x); var way: Vector2 = road.flow(s, d); var along := (u * cos(turned) - w * sin(turned)) / maxf(0.35, way.y); s += along * dt; d += (u * sin(turned) + w * cos(turned)) * dt; turned += (r * 0.2 - way.x * along) * dt; hop(); walls()
 	else:
 		var h := dt / fine
+		if slide: feather(dt)
 		for i in fine: roll_on(h)
 	height(dt); turned = wrapf(turned, -PI, PI); tell_(); s = road.lap(s); total += road.gap(before, s); was_s = s; sideways(dt); pose(dt)
 	lost_for = lost_for + dt if (u * cos(turned) < -2.0 or v < 1.5 and gas > 0.3) and not frozen else 0.0
@@ -64,13 +68,16 @@ func roll_on(dt: float) -> void:
 	var fast := maxf(absf(u), 3.5); var heavy := weigh * GRAV; var press: float = spec.press * u * u * GRAV
 	# the weight goes to the back when it pulls and to the front when it brakes
 	var move := clampf(ax * TALL / L, -4.2, 4.2); var nf := maxf(0.6, heavy * B / L + press * 0.45 - move); var nr := maxf(0.6, heavy * A / L + press * 0.55 + move)
-	var mu: float = spec.grip * help * wet * (1.0 - 0.13 * loose) * (0.60 if flat > 0.0 else 1.0) * (1.0 - 0.10 * gutter); var cf: float = mu * (0.985 + spec.loose * 0.4) * nf * (1.0 - 0.012 * (nf - 5.0)); var cr: float = mu * (1.025 - spec.loose) * nr * (1.0 - 0.012 * (nr - 5.0))
+	var mu: float = spec.grip * help * wet * (1.0 - 0.13 * loose) * (0.60 if flat > 0.0 else 1.0) * (1.0 - 0.10 * gutter) * (glide if slide else 1.0); var cf: float = mu * (0.985 + spec.loose * 0.4 if not slide else 1.05) * nf * (1.0 - 0.012 * (nf - 5.0)); var cr: float = mu * (1.025 - spec.loose if not slide else BACK) * nr * (1.0 - 0.012 * (nr - 5.0))
 	# the front wheels want to roll where the car is going; the driver bends them away from that
 	var going := atan2(w + A * r, fast) if u > -1.0 else 0.0; var full: float = signf(x) * PEAK * 1.08 * unhold(absf(x)) + x * (1.0 - assist) * clampf(L * mu * GRAV / (fast * fast) - 0.10, 0.0, 0.62); if u < -0.5: full = x * 0.45
-	delta = move_toward(delta, clampf(going * assist * clampf((fast - 3.5) / 5.0, 0.0, 1.0) + full, -0.62, 0.62), dt * 9.0)
+	var turn: float = going * assist * clampf((fast - 3.5) / 5.0, 0.0, 1.0) + full; var lock := 0.62
+	if slide: lock = 0.96; turn = lerpf(turn, slide_hand(going, cf), hands * smoothstep(0.10, 0.24, absf(slip)) * smoothstep(5.0, 8.0, v)) if u > 2.0 else turn
+	delta = move_toward(delta, clampf(turn, -lock, lock), dt * (9.0 if not slide else 7.5))
 	# engine
 	var ask := gas; var back := gear < 0; var wheel := absf(u) * (1.0 + maxf(0.0, kr)) if not back else absf(u); var reach: float = GEARS[clampi(gear - 1, 0, 5)] * spec.top if not back else 9.0; var f := wheel / reach; shifting = maxf(0.0, shifting - dt)
 	if tcs > 0 and kr > KEEN * (1.35 if tcs == 1 else 0.95) and ask > 0.0: ask *= clampf(1.0 - (kr - KEEN) * 9.0, 0.12, 1.0); tcs_on = 0.15
+	if slide and hands > 0.0 and ask > 0.0 and absf(slip) < 0.12 and absf(x) < 0.45 and kr > KEEN * 1.1: ask *= lerpf(1.0, clampf(1.0 - (kr - KEEN) * 7.0, 0.2, 1.0), hands)          # pulling away straight: no wild wheels unless you steer for them
 	if calm_ > 0 and absf(slip) > 0.14 and v > 8.0 and not hand: ask *= clampf(1.0 - (absf(slip) - 0.14) * 5.0, 0.0, 1.0)
 	var pw: float = spec.hp * 735.5 * 0.86 / spec.kg * pace; var pull := 0.0; var turnf := clampf(maxf(f, 0.42 if ask > 0.1 else 0.18), 0.0, 1.2)
 	if shifting <= 0.0 and f < 1.03: pull = ask * pw * torque(turnf) / (0.88 * torque(0.88) * reach)
@@ -78,22 +85,43 @@ func roll_on(dt: float) -> void:
 	if burn > 0: pull += [0.0, 4.2, 7.0][burn]
 	rpm = lerpf(rpm, clampf(maxf(f, 0.30 + 0.45 * gas if u < 9.0 and gear == 1 else 0.16), 0.1, 1.06), 1.0 - exp(-dt * 22.0)); change(f, dt)
 	# brakes, front first; the hand brake holds the back wheels only
-	var slow := stop * 15.5; var wantf: float = pull * spec.front; var wantr: float = pull * (1.0 - spec.front)
+	var slow := stop * 15.5; var ahead: float = spec.front if not slide else 0.0; var wantf: float = pull * ahead; var wantr: float = pull * (1.0 - ahead)
 	if back: wantf = 0.0; wantr = -stop * 3.4 if u > -9.0 else 0.0; slow = gas * 12.0
 	var bf := slow * 0.63; var br := slow * 0.37 + (30.0 if hand else 0.0); var way := signf(u) if absf(u) > 0.25 else 0.0
 	kf = turn_(kf, wantf - bf * way, cf, dt, bf > 0.0, false); kr = turn_(kr, wantr - br * way, cr, dt, br > 0.0, hand)
+	if slide and not hand and not back and stop < 0.3 and gas > 0.12 and u > 3.0:          # a short gear and a lot of engine: once it slides, the foot sets how fast the back wheels turn
+		var on := smoothstep(0.13, 0.26, absf(slip)); if on > 0.0: kr = lerpf(kr, move_toward(kr, 0.05 + 0.62 * pow(gas, 1.4), dt * 6.0), on)
 	# what each end does
 	var lf := delta * (1.0 if u > -0.5 else -1.0) - atan2(w + A * r, fast); var lr := -atan2(w - B * r, fast)
-	var F := tyre(kf, lf, cf); var K := tyre(kr, lr, cr); var cd := cos(delta); var sd := sin(delta); var fy := F.y * cd + F.x * sd; var fx := F.x * cd - F.y * sd
+	var F := tyre(kf, lf, cf); var K := tyre(kr, lr, cr); push_ = K.y; if slide and K.x > 0.0: K.x /= maxf(glide, 0.55)          # the engine still pushes with all there is
+	var cd := cos(delta); var sd := sin(delta); var fy := F.y * cd + F.x * sd; var fx := F.x * cd - F.y * sd
 	var air_: float = pw_drag() * u * absf(u) * (1.0 - 0.30 * tow); var bank: float = road.lean(s, d); var g := GRAV * sin(clampf(grade, -0.3, 0.3)) * cos(turned)
 	ax = fx + K.x; ay = fy + K.y; var du := ax - air_ - (0.14 if absf(u) > 0.3 else 0.0) * signf(u) - g + r * w; var dw := ay - r * u + GRAV * sin(bank) * cos(turned); var dr := (A * fy - B * K.y) / INERTIA
 	if calm_ > 0 and not hand and v > 8.0 and absf(slip) > 0.10: dr -= (r - road.bend(s, d) * u) * 1.6 * calm_
 	if absf(u) < 0.7 and (stop > 0.1 and not back or gas < 0.05 and stop < 0.05): u = move_toward(u, 0.0, dt * 9.0); w = move_toward(w, 0.0, dt * 9.0); r = move_toward(r, 0.0, dt * 6.0)
 	else: u += du * dt; w += dw * dt; r += dr * dt
 	if absf(u) < 4.0: w = lerpf(w, r * B * 0.5, 1.0 - exp(-dt * 6.0)); r = lerpf(r, u * tan(delta) / L, 1.0 - exp(-dt * 8.0))
+	if slide and absf(slip) > 0.72 and u > 1.0:          # nearly round: the hands and the right foot save what they can
+		var far := smoothstep(0.72, 1.05, absf(slip)) * hands; r = lerpf(r, rate + signf(slip) * -0.9 * far, 1.0 - exp(-dt * 9.0 * far)); kr = lerpf(kr, minf(kr, 0.15), 1.0 - exp(-dt * 8.0 * far))
 	r = clampf(r, -4.5, 4.5); var q := maxf(F.z, K.z); skid_rear = K.z >= F.z; skid = lerpf(skid, clampf((q - 1.25) * 0.9, 0.0, 1.0) * clampf(maxf(v / 7.0, absf(kr) * 1.5), 0.0, 1.0), 1.0 - exp(-dt * 18.0)); sing = lerpf(sing, clampf((q - 0.72) * 1.5, 0.0, 1.0) * clampf(maxf((v - 4.0) / 10.0, kr), 0.0, 1.0), 1.0 - exp(-dt * 14.0))
 	abs_on = maxf(0.0, abs_on - dt); tcs_on = maxf(0.0, tcs_on - dt); var way_: Vector2 = road.flow(s, d); var along := (u * cos(turned) - w * sin(turned)) / maxf(0.35, way_.y); s += along * dt; d += (u * sin(turned) + w * cos(turned)) * dt; turned += (r - way_.x * along) * dt; hop()
 	loose = road.rough(s, d); var free: Vector2 = road.room(s, d); gutter = maxf(loose * 0.45, clampf((maxf(d - free.y, free.x - d) + 1.1) * 2.0, 0.0, 1.0)); walls()
+# The clutch, stamped on: the engine jumps up and throws the back wheels loose, whatever they were doing.
+func kick(dt: float, now: bool) -> void:
+	if now and not kicked and u > 5.0: clutch = 0.24; say("kick")
+	kicked = now; if clutch <= 0.0: return
+	clutch -= dt; kr = maxf(kr, 0.75); var way := signf(x) if absf(x) > 0.15 else signf(slip); if absf(slip) < 0.45 and absf(x) > 0.15: r += way * 5.2 * dt * smoothstep(5.0, 11.0, u)
+# Sliding: the hands. The front wheels go where the car goes, and a bit more or less, so that the back comes round as far as you ask: the stick asks for
+# the angle, the foot for the speed. They can do no more than the front tyres can.
+func slide_hand(going: float, cf: float) -> float:
+	var b := -slip; if absf(slip) > 0.10: way_ = 1 if slip > 0.0 else -1
+	var to := clampf(way_ * (0.14 + 0.28 * gas) + x * 0.42, -0.82, 0.82); aim_ = to; rate = (ay * cos(b) - ax * sin(b)) / maxf(v, 6.0)
+	var want := rate + clampf((to - slip) * 3.2, -2.6, 2.6); var need := (B * push_ + INERTIA * (want - r) * 9.0) / A; return going + PEAK * unhold(clampf(need / cf, -1.0, 1.0))
+# A slide takes nearly all the grip there is, so on real tyres one speed fits one bend and no other. The hands help here too: they feather the grip so that the
+# way of the car bends like the road does, tighter when you hold the stick in, wider when you let it out. They cannot find more grip than there is.
+func feather(dt: float) -> void:
+	var on := hands * smoothstep(0.14, 0.26, absf(slip)); if on <= 0.01 or u < 4.0 or hand: glide = move_toward(glide, 1.0, dt * 3.0); return
+	var bent: float = road.bend(s + v * 0.16, d) - psi * lerpf(0.022, 0.040, clampf((hands - 0.5) * 2.0, 0.0, 1.0)) + x * 0.0085 - signf(d) * smoothstep(road.half * 0.45, road.half * 0.95, absf(d)) * 0.018 * hands; var there := absf(rate) * v / maxf(glide, 0.3); var to := clampf(bent * way_ * v * v / maxf(there, 4.0), 0.36, 1.07); glide = lerpf(glide, lerpf(1.0, to, on), 1.0 - exp(-dt * 7.0))
 func pw_drag() -> float: return spec.hp * 735.5 * 0.86 / spec.kg * 0.93 / (spec.top * spec.top * spec.top)
 static func torque(f: float) -> float: return maxf(0.0, 1.0 - 1.15 * (f - 0.66) * (f - 0.66) - 5.0 * maxf(0.0, f - 0.94)) if f > 0.1 else 0.4
 func turn_(k: float, want: float, cap: float, dt: float, braking: bool, lock: bool) -> float:          # how much faster or slower than the road a wheel turns
@@ -114,7 +142,7 @@ func change(f: float, dt: float) -> void:
 	elif gear > 1 and absf(u) < GEARS[gear - 2] * spec.top * (0.80 if stop < 0.2 else 0.88): gear -= 1; shifting = 0.07; if who == "me": say("shift", -1)
 # ---- sliding, and what a slide is worth
 func sideways(dt: float) -> void:
-	var on := not air and v > 13.0 and absf(slip) > (0.17 if drifting == 0 else 0.10) and absf(slip) < 1.5
+	var on := not air and v > (13.0 if not slide else 6.5) and absf(slip) > (0.17 if drifting == 0 else 0.10) and absf(slip) < 1.5
 	if on and drifting == 0: drifting = 1 if slip > 0.0 else -1; drift_t = 0.0; say("drift")
 	elif not on and drifting != 0: if drift_t > 0.75 and v > 9.0: say("snap", drift_t)
 	if not on: drifting = 0; return

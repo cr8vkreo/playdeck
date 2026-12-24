@@ -17,5 +17,9 @@
   {"id": "all_gold", "name": "Instructor", "how": "Earn gold in every driving test.", "tier": "gold"},
   {"id": "far", "name": "The Long Way Home", "how": "Drive 15 kilometres in one run.", "tier": "gold"},
   {"id": "needle", "name": "Paint Thin", "how": "25 near misses in one run.", "tier": "silver"},
+  {"id": "linked", "name": "One Long Slide", "how": "Link seven bends in one chain on the mountain.", "tier": "silver"},
+  {"id": "tandem", "name": "Door to Door", "how": "Beat one of the locals in a tandem.", "tier": "silver"},
+  {"id": "nocturne", "name": "Nobody Saw the Face", "how": "Beat Nocturne in a tandem.", "tier": "gold"},
+  {"id": "mountain", "name": "Knows Every Bend", "how": "Score 60 or more in all forty bends.", "tier": "gold"},
   {"id": "everything", "name": "Untouchable", "how": "Win every other trophy.", "tier": "crown"}
 ]

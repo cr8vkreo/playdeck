@@ -1,7 +1,7 @@
 # What grows: one picture of leaves (drawn here, black where there is nothing) and the plants made of flat pieces of it. green.py OUT/
 import sys, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-PX = 1024; AT = dict(frond=(0, 0, 512, 256), pine=(512, 0, 256, 256), broad=(768, 0, 256, 256), grass=(0, 256, 256, 256), dry=(256, 256, 256, 256), cypress=(512, 256, 256, 512), scrub=(768, 256, 256, 256), dead=(0, 512, 512, 256), agave=(768, 512, 256, 256), bloom=(0, 768, 256, 256), hedge=(256, 768, 256, 256), blade=(512, 768, 256, 256))
+PX = 1024; AT = dict(frond=(0, 0, 512, 256), pine=(512, 0, 256, 256), broad=(768, 0, 256, 256), grass=(0, 256, 256, 256), dry=(256, 256, 256, 256), cypress=(512, 256, 256, 512), scrub=(768, 256, 256, 256), dead=(0, 512, 512, 256), agave=(768, 512, 256, 256), bloom=(0, 768, 256, 256), hedge=(256, 768, 256, 256), blade=(512, 768, 256, 256), petal=(768, 768, 256, 256))
 def picture(path):
     r = np.random.default_rng(7); k = 2; full = Image.new("RGB", (PX * k, PX * k)); im = full.copy(); d = ImageDraw.Draw(im)
     def cut(n): x, y, w, h = box(n); full.paste(im.crop((x, y, x + w, y + h)), (x, y)); im.paste((0, 0, 0), (0, 0, PX * k, PX * k))
@@ -38,7 +38,12 @@ def picture(path):
     for i in range(26): a = -math.pi / 2 + (i / 25 - 0.5) * 2.9; leaf((x + w / 2, y + h - 12), a, h * (0.55 + 0.33 * math.cos((i / 25 - 0.5) * 2)), 13, col((112, 136, 98), 0.12))
     cut("agave"); x, y, w, h = box("blade")
     for i in range(150): px = x + 8 + (w - 16) * i / 149 + r.uniform(-4, 4); leaf((px, y + h), -math.pi / 2 + r.uniform(-0.3, 0.3), h * r.uniform(0.35, 0.85), 3.6, col((108, 112, 50), 0.25))
-    cut("blade"); im = full.resize((PX, PX), Image.LANCZOS); im.save(path, quality=93)
+    cut("blade"); x, y, w, h = box("petal")          # a branch full of cherry blossom
+    for i in range(9): a = r.uniform(3.4, 6.0); d.line([(x + w / 2, y + h * 0.75), (x + w / 2 + math.cos(a) * w * 0.40, y + h * 0.7 + math.sin(a) * h * 0.55)], fill=(74, 52, 48), width=6)
+    for i in range(1500):
+        a = r.uniform(0, 6.283); q = r.uniform(0, 1) ** 0.55; b = 0.78 + 0.22 * math.sin(a * 4 + 2); p = (x + w / 2 + math.cos(a) * q * w * 0.44 * b, y + h * 0.5 + math.sin(a) * q * h * 0.44 * b); up = 0.5 - math.sin(a) * q * 0.5; c = np.array((226, 150, 176)) * (0.62 + 0.48 * up) if r.random() < 0.93 else np.array((120, 96, 60))
+        for j in range(3): leaf(p, r.uniform(0, 6.283), 13, 5, col(np.clip(c + (22 if j == 0 else 0), 0, 255), 0.07))
+    cut("petal"); im = full.resize((PX, PX), Image.LANCZOS); im.save(path, quality=93)
 class Leaves:
     def __init__(s): s.V, s.N, s.C, s.F, s.n = [], [], [], [], 0
     def quad(s, n, P, heart, shade=(1, 1, 1, 1), soft=0.75):          # P: along the bottom, then the top: (left bottom, right bottom, right top, left top)
@@ -86,6 +91,14 @@ def agave(): s = Leaves(); [s.card("agave", (0, -0.05, 0), 1.7, 1.15, i * math.p
 def bloom(): s = Leaves(); [s.card("bloom", (x, 0, z), 2.6, 1.9, a, (0, -0.4, 0), (0.55, 0.55, 1, 1), 0.3) for x, z, a in ((0, 0, 0.1), (1.0, 0.3, -0.2), (-1.0, 0.3, 0.3), (0, 0.4, 1.6))]; return s
 @plant
 def hedge(): s = Leaves(); [s.card("hedge", (0, -0.05, z), 6.0, 1.35, 0.0, (0, 0, 0), (0.5, 0.5, 1, 1), l) for z, l in ((-0.45, 0.12), (0.45, -0.12))]; s.quad("hedge", [(-3, 1.15, -0.4), (3, 1.15, -0.4), (3, 1.2, 0.4), (-3, 1.2, 0.4)], (0, 0, 0)); return s
+@plant
+def cedar():          # tall and dark, bare below: a mountain is covered with them
+    s = Leaves(); [s.card("cypress", (0, 3.0, 0), 5.2, 14.5, i * math.pi / 3 + 0.3, (0, 7.0, 0), (0.55, 0.55, 1, 1)) for i in range(3)]; [s.quad("pine", [(-1.9, y, -1.9), (1.9, y, -1.9), (1.9, y + 0.3, 1.9), (-1.9, y + 0.3, 1.9)], (0, y - 3, 0), (0.5,) * 4) for y in (4.6, 7.8)]; return s
+@plant
+def sakura():         # cherry, wide and low, in bloom
+    s = Leaves(); r = np.random.default_rng(11); c = np.array([0, 4.3, 0])
+    for i in range(30): z = 1 - 1.5 * (i + 0.5) / 30; a = i * 2.4; q = math.sqrt(1 - z * z); n = np.array([math.cos(a) * q, z, math.sin(a) * q]); p = c + n * [2.6, 1.35, 2.6]; w = r.uniform(2.1, 2.9); x = np.cross(n, [0, 1, 0.01]); x /= np.linalg.norm(x); y = np.cross(x, n); s.quad("petal", [p - (x + y) * w / 2, p + (x - y) * w / 2, p + (x + y) * w / 2, p + (y - x) * w / 2], c, tuple([0.70 + 0.30 * z] * 4))
+    return s
 def shadows():          # the same leaves, smaller, for whoever works out the shade on the road
     for n, f in L.items():
         V, N, C, F = f().get(); c = V[F].mean(1, keepdims=True); W = (V[F] - c) * 0.72 + c; yield n, W.reshape(-1, 3), np.arange(len(F) * 3).reshape(-1, 3)

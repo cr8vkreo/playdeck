@@ -19,6 +19,8 @@ func go() -> void:
 		"cross": cross()
 		"pages": pages()
 		"keep": keep()
+		"slide": slide()
+		"tandem": tandem(p[1].to_int())
 	if r and is_instance_valid(r): r.free()
 	print("REDLINE ", OS.get_environment("PART"), " ", "ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(bad)
 func fresh() -> void: r = load("res://Ring.tscn").instantiate(); root.add_child(r); r.set_process(false)
@@ -208,4 +210,60 @@ func sprint() -> void:
 		ok(g.sprint_to == 0, "the sprint goes on although he has crashed"); var t := 0.0
 		while g.sprint != null and t < 60.0: t += 1.0 / 60.0; g.me.hurt = 0.0; g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0); if g.sprint != null and t > 5.0: g.rival.s = r.road.lap(g.me.s - 200.0)
 		g.step(1.0 / 60.0, NONE); g.draw(1.0 / 60.0); ok(g.sprint == null and not node.visible and not g.racers.has(g.rival), "he never leaves")
-
+# ---- sliding: somebody with a slow hand drives the pass
+var turn := 0.0; var hist: Array = []
+func slider(road: RefCounted, c: RefCounted) -> Dictionary:
+	var w = {x = 0.0, gas = 1.0, stop = 0.0, brake = false, hand = false, boost = 0}; var v = maxf(c.v, 6.0)
+	# the next bend worth sliding through, and how fast everything up to there can be taken
+	var side := 0.0; var at := 999.0; var q := 0.0; var vt := 99.0
+	while q < v * 2.2 + 12.0:
+		var k: float = road.num(road.k, c.s + q); if at > 900.0 and absf(k) > 1.0 / 95.0: at = q; side = signf(k)
+		vt = minf(vt, sqrt(9.4 / maxf(absf(k), 0.003) + 2.0 * 5.0 * maxf(0.0, q - 4.0))); q += 3.0
+	var sl: float = c.slip; var to: float = road.num(road.best, c.s + 4.0 + v * 0.5) * 0.45; var e: float = to - c.d; var path: float = atan2(e, 6.0 + v * 0.55) - c.psi; var bent: float = road.num(road.k, c.s + v * 0.22)
+	var kd: float = bent + path * 1.6 / v          # how bent my way should be
+	if side != 0.0 and at < v * 0.95: turn = side
+	elif side == 0.0 or at > v * 1.3: turn = 0.0
+	if turn == 0.0:
+		w.x = clampf(kd * v * v / 12.0, -1, 1) if absf(sl) < 0.2 else clampf(-sl * 1.6, -1, 1); w.gas = clampf((vt - c.v) * 0.4, 0, 1); w.stop = clampf((c.v - vt) * 0.25, 0, 0.8)
+	elif sl * turn < 0.22 and (absf(c.d) > 4.6 or c.d * turn > 2.6):
+		w.x = clampf(kd * v * v / 12.0, -1, 1); w.gas = clampf((vt - c.v) * 0.4, 0, 1); w.stop = clampf((c.v - vt) * 0.25, 0, 0.8)
+	elif sl * turn < 0.22:
+		w.x = turn if c.v > 11.0 else clampf(kd * v * v / 12.0, -1, 1); w.gas = 1.0 if c.v < vt + 1.0 else 0.3; w.hand = c.v > 11.0 and sl * turn < 0.10 and at < v * 0.7; w.stop = clampf((c.v - vt - 1.0) * 0.2, 0, 0.5) if not w.hand else 0.0
+	else:
+		var over: float = c.v - vt; var wide: float = (kd - bent) * turn * 40.0; w.x = clampf(turn * ((0.35 if bent * turn > 0.008 else -0.5) + clampf(wide, -0.6, 0.6) + clampf(over, 0.0, 5.0) * 0.08), -1.0, 1.0); w.gas = clampf(0.75 - over * 0.16, 0.1, 1.0); w.stop = clampf((over - 2.0) * 0.16, 0.0, 0.5)
+	w.brake = w.stop > 0.05 or w.hand; return w
+func one(late: int) -> void:          # what they do is what they saw a few frames ago
+	var g: Node3D = r.race; var c: RefCounted = g.me; hist.append(slider(g.road, c)); var w: Dictionary = hist[maxi(0, hist.size() - 1 - late)].duplicate()
+	if g.guest and g.tandem.leads: var gap: float = g.road.gap(c.s, g.guest.s); if gap < 9.0 and gap > 0.0: w.gas = minf(w.gas, clampf((gap - 6.0) * 0.4, 0.0, 1.0)); w.stop = maxf(w.stop, clampf((7.5 - gap) * 0.4 + (c.v - g.guest.v) * 0.2, 0.0, 0.6))
+	g.step(1.0 / 60.0, w); if not sane(c, g) or g.guest and not sane(g.guest, g): lost_ += 1
+var lost_ := 0
+func slide() -> void:
+	fresh(); r.slid = {}
+	for help: int in [1, 0]:
+		r.set_.assist = help; r.begin("drift"); var g: Node3D = r.race; g.go = 1.0; hist.clear(); turn = 0.0; var said := {}; g.told.connect(func(w: String, _m: Variant) -> void: said[w] = said.get(w, 0) + 1); var t := 0.0
+		while t < 75.0: t += 1.0 / 60.0; one(4)
+		var j: RefCounted = g.judge; print("slide, help %d: %.0f m, %d points, best chain %d, a bend is worth %d, walls %d" % [help, g.me.total, j.points, j.top, j.mean(), said.get("wall", 0)])
+		ok(lost_ == 0, "lost from the road %d times" % lost_); ok(j.points > (1500 if help else 300), "hardly any points: %d" % j.points); ok(j.mean() > (60.0 if help else 25.0), "bends judged %.0f" % j.mean()); ok(said.get("wall", 0) < (12 if help else 30), "%d walls" % said.get("wall", 0)); ok(j.top <= j.points, "the best chain is more than all of them together")
+	ok(r.slid.size() > 10, "bends are not kept: %d" % r.slid.size()); var p: float = r.race.judge.points; for i in 200: r.race.step(1.0 / 60.0, NONE)
+	r.race.me.put(r.road, 500.0, 0.0, 0.0); r.race.judge.chain = 0.0; p = r.race.judge.points; for i in 200: r.race.step(1.0 / 60.0, NONE)
+	ok(r.race.judge.points == p, "points for rolling straight on: %d, now %.1f m/s, slip %.2f" % [r.race.judge.points - p, r.race.me.v, r.race.me.slip]); var was: float = r.race.me.s; r.race.once_more(); ok(r.race.me.s != was and absf(r.race.me.d) < 3.0, "back to the bend does nothing"); r.over(); ok(r.mode == "over", "practice has no end")
+func tandem(from: int) -> void:
+	fresh(); var them := []
+	for i in range(from, mini(from + 2, 5)):
+		r.new_duel(i)
+		for run in 2:
+			r.begin("tandem"); var g: Node3D = r.race; hist.clear(); turn = 0.0; g.go = 1.0; var t := 0.0; var out := 0.0; var walls := 0
+			while not g.me.done and t < 110.0: t += 1.0 / 60.0; one(4); out = maxf(out, absf(g.guest.d)); walls += int(g.guest.scrape > 0.3)
+			var sc: Array = g.scores_(); print("tandem %s, you %s: %.1f to %.1f, their bends %.0f, %.0f s" % [g.guest.name, "follow" if run == 0 else "lead", sc[0], sc[1], g.judge2.mean(), t])
+			ok(g.me.done, "the run does not end"); ok(walls < 20, "they touch the wall for %d frames" % walls); ok(out < g.road.half + 0.6, "they leave the road: %.1f" % out); ok(sc[0] >= 0.0 and sc[0] <= 100.0 and sc[1] >= 0.0 and sc[1] <= 100.0, "scores %s" % [sc]); ok(g.judge2.mean() > 60.0, "they do not slide"); them.append(sc[1]); r.duel.run = run + 1
+	ok(lost_ == 0, "lost from the road")
+	# touching: whoever follows and pushes is to blame, and nobody ends up in the hill
+	r.new_duel(from); r.begin("tandem"); var g: Node3D = r.race; g.go = 1.0; for i in 200: one(4)
+	g.me.put(g.road, g.road.lap(g.guest.s - 5.0), g.guest.d, g.guest.v + 6.0); for i in 90: g.step(1.0 / 60.0, {x = 0.0, gas = 1.0, stop = 0.0, brake = false, hand = false, boost = 0})
+	ok(g.tandem.faults.me > 0.0, "no fault for running into the back"); ok(sane(g.guest, g), "a push throws them off the mountain")
+	# the whole evening through the menu: two runs, a result, once more
+	r.back_now(); var m: RefCounted = r.menu; m.open("main"); for k: String in ["slide", "tandem"]: for i in m.rows.size(): if m.rows[i].key == k: m.at = i; m.press(); break
+	ok(m.name() == "locals", "no page of locals"); m.at = from; m.press(); ok(r.mode == "race" and r.kind == "tandem", "the tandem does not start"); var t := 0.0
+	for run in 2: while r.mode == "race" and r.duel.run == run and t < 400.0: t += 1.0 / 30.0; r.race.go = maxf(r.race.go, 0.5); r.race.me.s = r.road.lap(r.race.me.s + (3.0 if r.race.me.s < 1580.0 else 0.2)); r._process(1.0 / 30.0)
+	var n := 0; while r.mode == "race" and n < 400: n += 1; r._process(1.0 / 30.0)
+	ok(r.mode == "over" and r.duel.runs.size() == 2, "no result after two runs (%s %s)" % [r.mode, r.duel.runs]); r.since = 2.0; m.at = 0; m.press(); ok(r.mode == "race" and r.duel.run == 0 and r.duel.runs.is_empty(), "once more does not start again")

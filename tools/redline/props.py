@@ -236,6 +236,29 @@ def beacon():        # a blue lamp on a post with a plate: the police park here
 @prop(45)
 def boom():          # a barrier, hinged at its own origin, reaching towards +z
     f = Form(); slab(f, -0.28, 0.28, -0.9, 0.35, -0.75, -0.2, "e8a21a"); [f.box((0, 0, -0.1 + i * 0.8), (0.09, 0.17, 0.8), "f4efe4" if i % 2 else "d42a1c") for i in range(1, 10)]; [f.box((0, -0.38, -0.1 + i * 0.8), (0.03, 0.62, 0.04), "b9bec4") for i in range(1, 10)]; return f
+# ---- the pass
+@prop(50)
+def cedar(): f = Form(); f.tube([[0, -1.0, 0], [0, 11, 0]], [0.36, 0.14], "5a4234", 5); return f
+@prop(50)
+def sakura(): f = Form(); f.tube([[0, -0.6, 0], [0.1, 1.2, 0.05], [-0.1, 2.4, 0]], [0.30, 0.22, 0.19], "4a3833", 7); [f.tube([[-0.1, 2.2, 0], [math.cos(a) * 1.0, 3.3, math.sin(a) * 1.0], [math.cos(a) * 2.3, 4.3, math.sin(a) * 2.3]], [0.15, 0.10, 0.04], "4a3833", 5) for a in (0.3, 1.7, 2.9, 4.1, 5.4)]; return f
+@prop(45)
+def torii():         # a red gate over a path; one walks through along x
+    f = Form(); [f.tube([[0, -0.4, s * 1.75], [0, 4.4, s * 1.6]], [0.21, 0.17], "c23320", 10) for s in (-1, 1)]; [f.tube([[0, -0.4, s * 1.75], [0, 0.35, s * 1.74]], 0.25, "1b1a1c", 10) for s in (-1, 1)]; slab(f, -0.10, 0.10, 3.45, 3.72, -2.3, 2.3, "c23320"); Z = np.linspace(-2.9, 2.9, 9); f.solid([[[-0.2, 4.35 + 0.035 * z * z, z], [0.2, 4.35 + 0.035 * z * z, z], [0.24, 4.68 + 0.04 * z * z, z], [-0.24, 4.68 + 0.04 * z * z, z]] for z in Z], "c23320"); f.solid([[[-0.30, 4.68 + 0.04 * z * z, z * 1.03], [0.30, 4.68 + 0.04 * z * z, z * 1.03], [0.26, 4.84 + 0.04 * z * z, z * 1.03], [-0.26, 4.84 + 0.04 * z * z, z * 1.03]] for z in Z], "1f1d20"); slab(f, -0.06, 0.06, 3.72, 4.35, -0.22, 0.22, "2a2220"); return f
+@prop(45)
+def toro():          # a stone lantern, lit
+    f = Form(); a = np.linspace(0, 2 * math.pi, 7)[:-1]; R = lambda r, y: np.stack([np.cos(a) * r, np.full(6, y), np.sin(a) * r], 1); f.solid([R(0.36, -0.2), R(0.36, 0.14), R(0.16, 0.24), R(0.13, 0.95), R(0.30, 1.08), R(0.30, 1.16)], "8d8f8a"); f.solid([R(0.19, 1.16), R(0.19, 1.52)], "ffc070", 0.8); f.solid([R(0.46, 1.50), R(0.40, 1.58), R(0.10, 1.80), R(0.09, 1.86), R(0.02, 2.02)], "8d8f8a"); return f
+@prop(45)
+def teahouse():      # the shop at the top: a deep roof, paper windows with light behind; the road lies towards -x
+    f = Form(); slab(f, -3.4, 3.4, -1.2, 0.35, -6.2, 6.2, "6f6a62"); slab(f, -2.6, 3.0, 0.35, 3.1, -5.4, 5.4, "4a3427"); hip(f, -2.6, 3.0, -5.4, 5.4, 3.1, 2.3, "2c3036", 1.25); [slab(f, -2.68, -2.58, 0.75, 2.55, z - 0.72, z + 0.72, "ffdca0", 0.62) for z in (-4.3, -2.6, 2.6, 4.3)]; slab(f, -2.68, -2.58, 0.4, 2.6, -1.4, 1.4, "ffe6b8", 0.75)
+    for z0 in (-4.3, -2.6, 2.6, 4.3, -0.75, 0.75): [slab(f, -2.74, -2.66, 0.4 if abs(z0) < 1 else 0.75, 2.6, z0 + d - 0.03, z0 + d + 0.03, "2c1f18") for d in (-0.72, -0.24, 0.24, 0.72)]; [slab(f, -2.74, -2.66, y - 0.025, y + 0.025, z0 - 0.72, z0 + 0.72, "2c1f18") for y in (0.8, 1.4, 2.0, 2.55)]
+    [slab(f, -3.95, -3.88, 1.9, 2.7, z, z + 0.62, "a8322a", 0.35) for z in (-1.35, -0.67, 0.02, 0.70)]; slab(f, -3.9, -3.84, 2.7, 2.76, -1.5, 1.45, "2c1f18"); [f.tube([[-3.3, 0.3, z], [-3.3, 3.0, z]], 0.09, "3a2a20", 7) for z in (-5.3, -1.7, 1.7, 5.3)]; slab(f, -3.4, -2.6, 0.35, 0.42, -5.6, 5.6, "7a5a40"); return f
+@prop(45)
+def mirror(): f = Form(); f.tube([[0, -0.4, 0], [0, 2.9, 0]], 0.05, "e8671c", 8); a = np.linspace(0, 2 * math.pi, 17)[:-1]; f.solid([np.stack([np.full(16, x), 2.55 + np.cos(a) * r, np.sin(a) * r], 1) for x, r in ((0.02, 0.44), (-0.10, 0.47), (-0.12, 0.42))], "e8671c"); f.solid([np.stack([np.full(16, x), 2.55 + np.cos(a) * r, np.sin(a) * r], 1) for x, r in ((-0.12, 0.40), (-0.17, 0.22), (-0.18, 0.02))], "9db4c4", 0.15); return f
+@prop(45, False)
+def marker():        # where the car should pass closest: a soft post that glows; white takes the colour it is given
+    f = Form(); a = np.linspace(0, 2 * math.pi, 9)[:-1]; R = lambda r, y: np.stack([np.cos(a) * r, np.full(8, y), np.sin(a) * r], 1); f.solid([R(0.20, 0.0), R(0.20, 0.05), R(0.07, 0.10), R(0.06, 0.34)], "26282c"); f.solid([R(0.075, 0.34), R(0.075, 0.95), R(0.03, 1.02)], "ffffff", 0.85); return f
+@prop(45, False, 1)
+def dot(): f = Form(); f.box((0, 0, 0), (1, 1, 1), "ffffff", 1.0); return f
 def all_parts():
     for n, (f, hard, ao, far) in P.items(): yield n, f().get(), hard, ao, far
 if __name__ == "__main__":
