@@ -123,7 +123,10 @@ func trick(b, hoop: Vector2, side: Vector2, d):
 	else: do_flick(hoop)
 	if luck.randf() < 0.05 + 0.05 * level and b.kit.handle >= 80: b.plan.street = 10
 
-func press_shoot(out: Dictionary): out.shoot = true; aim_let = -1
+# Everybody can dunk, but the ones who do it for a living go for it more often.
+func press_shoot(out: Dictionary):
+	out.shoot = true; aim_let = -1
+	if me.dist() < 5.0: out.turbo = luck.randf() < clampf((me.kit.dunk - 45.0) / 45.0, 0.04, 0.85)
 func aim_pass(out: Dictionary, q): out.m = (q.pos - me.pos).normalized()
 func lane(a: Vector2, b: Vector2) -> bool:
 	for d in world.men:

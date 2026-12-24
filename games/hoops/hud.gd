@@ -64,6 +64,7 @@ func court(still := false):
 		draw_colored_polygon(PackedVector2Array([n + Vector2(-11, -12), n + Vector2(11, -12), n]), Color(c, a)); txt(b.kit.nick, n + Vector2(0, -20), 20, Color(PAPER, 0.9 * a), Kit.bold(), 1)
 		if b.wind < 0.9: draw_rect(Rect2(p + Vector2(-34, 14), Vector2(68, 5)), Color(INK, 0.55)); draw_rect(Rect2(p + Vector2(-34, 14), Vector2(68 * b.wind, 5)), PAPER.lerp(Color("ff5a3c"), 1.0 - b.wind))
 	if ring.set_.meter: shot_meter()
+	if not still: dunk_call()
 	board(a)
 	for q in bursts:
 		var p := on(q.at); var t: float = q.age / 0.8; for j in 3: draw_arc(p, 30 + 210 * (1.0 - pow(1.0 - t, 3)) * (1.0 - j * 0.22), 0, TAU, 64, Color(q.tone, (1.0 - t) * 0.8), 7.0 * (1.0 - t) + 1.0, true)
@@ -75,7 +76,7 @@ func court(still := false):
 	if shot.age < 1.5 and shot.has("text"):
 		var al := clampf((1.5 - shot.age) * 3.0, 0, 1) * a; out(shot.text, Vector2(w / 2, 988), 44, Color(shot.tone, al), Kit.big(), 1, 10); out(shot.sub, Vector2(w / 2, 1024), 24, Color(PAPER, 0.85 * al), Kit.bold(), 1, 6)
 	if wo.phase == "live" and wo.ball.mode == "held" and not wo.cleared: var g := 1.0 + 0.5 * nudge; slab(Rect2(w / 2 - 190 * g, 210 - 20 * g, 380 * g, 40 * g), Color(INK, 0.76 * a)); txt("TAKE IT OUT PAST THE ARC", Vector2(w / 2, 210 + 8 * g), int(24 * g), Color(HOT.lerp(PAPER, nudge), a), Kit.bold(), 1)
-	if wo.practice: ticks()
+	if wo.practice: ticks(); lessons()
 	elif ring.legend > 0.0 and wo.lights.team < 0: legend(clampf(ring.legend, 0, 1) * a)
 
 func board(a: float):
@@ -94,6 +95,28 @@ func board(a: float):
 	if wo.lights.team >= 0:
 		var v: float = float(wo.lights.t) / wo.LIGHTS; var c := NEON; out("LIGHTS OUT" + ("  x2" if wo.lights.level == 2 else ""), Vector2(w / 2, 76), 52, Color(c, a), Kit.big(), 1, 12); draw_rect(Rect2(w / 2 - 170, 92, 340, 7), Color(1, 1, 1, 0.16 * a)); draw_rect(Rect2(w / 2 - 170 * v, 92, 340 * v, 7), Color(c, a)); txt(Menu.CREWS[ring.set_.mine if wo.lights.team == 0 else ring.set_.theirs].name, Vector2(w / 2, 126), 22, Color(PAPER, 0.8 * a), Kit.bold(), 1)
 
+# Close enough to dunk: say so over his head, with the buttons to press.
+func dunk_call():
+	for seat in ring.mine:
+		var b = ring.world.men[ring.mine[seat]]; var on_: bool = b.dunk_on(); var soon: bool = b.has() and b.state in ["move", "dribble"] and not b.picked_up and ring.world.phase == "live" and (ring.world.cleared or ring.world.practice) and b.dist() < b.dunk_from() + 1.8
+		if not on_ and not soon: continue
+		var n := on(Vector3(b.pos.x, b.tall + b.air + 0.28, b.pos.y)); if n.x < -500: continue
+		var pad_: bool = ring.pads.device(seat) >= 0; var run: String = "R2" if pad_ else "SHIFT"; var go: String = "X" if pad_ else "J"; var word: String = "%s   DUNK" % go if b.pad.turbo else "%s + %s   DUNK" % [run, go]
+		var sz := 30 if on_ else 24; var wide: float = Kit.big().get_string_size(word, 0, -1, sz).x + 44; var c := HOT if on_ else Color(INK, 0.72); var y := n.y - 78.0 - (5.0 * absf(sin(clock * 9.0)) if on_ else 0.0)
+		slab(Rect2(n.x - wide / 2, y - sz * 0.5 - 12, wide, sz + 20), c, 16); txt(word, Vector2(n.x, y + sz * 0.5 - 4), sz, INK if on_ else Color(PAPER, 0.75), Kit.big(), 1)
+
+const FIRST := [["ball", "Lean the left stick left, then right", "The ball goes with it"], ["dunk", "Hold %s, run at the rim, press %s", "When DUNK lights up"], ["green", "Hold %s, let go at the top of the meter", "In the green it always drops"], ["move", "Flick the right stick", "Every way is another move"]]
+func lessons():
+	if ring.first.size() >= FIRST.size(): return
+	var pad_: bool = ring.pads.device(0) >= 0; var y := 44.0; slab(Rect2(40, y, 640, 78 + 62 * FIRST.size()), Color(INK, 0.80), 12); txt("FIRST THINGS FIRST", Vector2(66, y + 44), 32, HOT, Kit.big()); y += 86
+	for q in FIRST:
+		var ok: bool = ring.first.has(q[0]); var s: String = q[1]
+		if q[0] == "dunk": s = s % (["R2", "X"] if pad_ else ["Shift", "J"])
+		elif q[0] == "green": s = s % ("X" if pad_ else "J")
+		draw_arc(Vector2(80, y), 11, 0, TAU, 24, GREEN if ok else SOFT, 3.0, true)
+		if ok: draw_circle(Vector2(80, y), 6, GREEN)
+		txt(s, Vector2(106, y + 6), 24, GREEN if ok else PAPER, Kit.bold()); txt(q[2], Vector2(106, y + 28), 17, SOFT, Kit.plain()); y += 62
+
 func shot_meter():
 	var wo = ring.world
 	for seat in ring.mine:
@@ -105,8 +128,8 @@ func shot_meter():
 		if kept and shot.green: draw_arc(top, rad, a1, a0, 40, Color(GREEN, 0.7 - shot.age), 24, true)
 
 func legend(a: float):
-	var l := [["R stick", "dribble, hold to shoot"], ["X", "shoot / steal"], ["A", "pass / switch"], ["Y", "lob / jump"], ["R2", "sprint"], ["L2", "tricks / guard"], ["L1", "pick"]]; var x := 60.0
-	slab(Rect2(36, 40, 1010, 46), Color(INK, 0.6 * a)); for q in l: txt(q[0], Vector2(x, 71), 21, Color(HOT, a), Kit.bold()); x += Kit.bold().get_string_size(q[0], 0, -1, 21).x + 8; txt(q[1], Vector2(x, 71), 21, Color(PAPER, 0.9 * a), Kit.plain()); x += Kit.plain().get_string_size(q[1], 0, -1, 21).x + 24
+	var l := [["R stick", "dribble, hold to shoot"], ["X", "shoot / steal"], ["A", "pass / switch"], ["Y", "lob / jump"], ["R2", "sprint, + X at the rim: dunk"], ["L2", "tricks / guard"], ["L1", "pick"]]; var x := 60.0
+	slab(Rect2(36, 40, 1230, 46), Color(INK, 0.6 * a)); for q in l: txt(q[0], Vector2(x, 71), 21, Color(HOT, a), Kit.bold()); x += Kit.bold().get_string_size(q[0], 0, -1, 21).x + 8; txt(q[1], Vector2(x, 71), 21, Color(PAPER, 0.9 * a), Kit.plain()); x += Kit.plain().get_string_size(q[1], 0, -1, 21).x + 24
 
 func ticks():
 	var x := w - 470; fade(Rect2(x - 110, 0, 110, 1080), Color(INK, 0), Color(INK, 0.80)); draw_rect(Rect2(x, 0, 480, 1080), Color(INK, 0.80)); txt("TRY THEM ALL", Vector2(x, 86), 34, PAPER, Kit.big()); var y := 134.0

@@ -43,6 +43,7 @@ var acc := 0.0
 var slow := 0.0
 var wipe := 1.0
 var legend := 0.0
+var first := {}                # the first things to learn, in the shootaround
 var done := {}
 var held := [{}, {}]
 var nav := {}
@@ -128,7 +129,7 @@ func picked():
 	else: crews = [pick.slots.slice(0, pick.per), pick.slots.slice(pick.per)]
 	begin(pick.practice)
 func begin(practice = null):
-	var pr: bool = world.practice if practice == null else practice; fill(crews, [set_.mine, set_.theirs]); world.practice = pr; world.rules.merge({to = set_.to, winners = set_.winners, clear = not pr}, true); mode = "game"; greens = 0; place.sun.rotation = Place.ALL[stage].turn; mine = {0: 0}; done.clear(); over_for = 0.0; legend = 11.0; wipe = 1.0; hud.words.clear(); hud.shot.age = 9.0
+	var pr: bool = world.practice if practice == null else practice; fill(crews, [set_.mine, set_.theirs]); world.practice = pr; world.rules.merge({to = set_.to, winners = set_.winners, clear = not pr}, true); mode = "game"; greens = 0; place.sun.rotation = Place.ALL[stage].turn; mine = {0: 0}; done.clear(); first.clear(); over_for = 0.0; legend = 11.0; wipe = 1.0; hud.words.clear(); hud.shot.age = 9.0
 	if set_.second == 1 and not pr: mine[1] = world.per
 	elif set_.second == 2 and world.per > 1 and not pr: mine[1] = 1
 	pads.people = mine.size(); held = [pads.read(0), pads.read(1)]; dummy_changed(); sounds.tune("street1"); eye.fresh = true; eye.yaw = 0.0
@@ -157,7 +158,7 @@ func give_pads():
 	for i in world.men.size(): world.men[i].pad = minds[i].play() if not i in mine.values() else world.men[i].pad
 	for s in mine:
 		var b = world.men[mine[s]]; var r: Dictionary = pads.read(s); var was: Dictionary = held[s]; var fresh: bool = r.pass_ and not was.get("pass_", false); held[s] = r; var hoop: Vector2 = b.to_hoop(); var ours: bool = world.ball.team == b.team and world.ball.mode != "loose"; var h = world.holder(); var can: bool = set_.lock or set_.second == 2
-		var p := {m = eye.turned(r.l), s = hoop * r.r.y + Vector2(-hoop.y, hoop.x) * r.r.x, turbo = r.turbo, guard = r.guard, shoot = r.shoot, pass_ = r.pass_, steal = r.shoot, jump = r.jump, pick = r.pick, lights = r.lights}
+		var p := {m = eye.turned(r.l), across = eye.turned(Vector2(1, 0)), s = hoop * r.r.y + Vector2(-hoop.y, hoop.x) * r.r.x, turbo = r.turbo, guard = r.guard, shoot = r.shoot, pass_ = r.pass_, steal = r.shoot, jump = r.jump, pick = r.pick, lights = r.lights}
 		if not ours and fresh and world.per > 1 and not can: p.pass_ = false; switch_(s)
 		elif ours and h and h != b and fresh and can: h.pad.pass_ = true; h.pad.m = (b.pos - h.pos).normalized()
 		b.pad = p
@@ -200,11 +201,15 @@ func note(e: Dictionary):
 	elif e.kind == "over": honours(e.team)
 	match e.kind:
 		"style": if set_.words and (by_me or e.points >= 25): hud.tell("%s  +%d" % [e.word, e.points], tone, e.seat, 40 if e.points >= 25 else 28)
-		"handle": if by_me and world.practice: done[e.move] = true; if set_.words: hud.tell(world.H.ALL[e.move].name, hud.PAPER, e.seat, 30)
+		"switch": if by_me: first["ball"] = true
+		"handle":
+			if by_me: first["move"] = true
+			if by_me and world.practice: done[e.move] = true; if set_.words: hud.tell(world.H.ALL[e.move].name, hud.PAPER, e.seat, 30)
 		"ankles":
 			if e.big: hud.shout("ANKLES", "%s put %s on the floor" % [b.kit.nick.capitalize(), world.men[e.on].kit.nick.capitalize()], tone, true); big(0.9)
 			buzz(e.on, 0.5, 0.6, 0.25)
 		"release":
+			if by_me and e.green: first["green"] = true
 			if by_me and e.kind_ != "dunk":
 				var w: String = "GREEN" if e.green else "EARLY" if e.e < -5 else "A TOUCH EARLY" if e.e < -1 else "LATE" if e.e > 5 else "A TOUCH LATE" if e.e > 1 else "GOOD RELEASE"; var c: String = "WIDE OPEN" if e.c < 0.12 else "OPEN" if e.c < 0.32 else "CONTESTED" if e.c < 0.62 else "SMOTHERED"
 				hud.shot = {age = 0.0, seat = e.seat, green = e.green, e = e.e, w = e.w, v = e.v, at = float(e.at), text = w, sub = c, tone = hud.GREEN if e.green else hud.PAPER if absf(e.e) <= 5 else Color("ff6a4a")}
@@ -232,6 +237,7 @@ func earned(e: Dictionary):
 	if e.kind == "handle":
 		if cups.one_of("moves", e.move) >= 15: cups.win("whole_bag")
 		return
+	if e.kind == "slam": first["dunk"] = true
 	if world.practice: return
 	match e.kind:
 		"ankles": if e.big: cups.win("ankles")

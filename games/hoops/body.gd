@@ -101,8 +101,13 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 				if k in ["stepback", "hop"] and t < q.gather + 3: run = clampf((q.gather + 3 - t) / 6.0, 0, 1)
 				Clips.add(sum, base, clip, x, 1.0 - run, clip == "layup" and b.hand < 0)
 				if run > 0.0: stride(sum, base, f, l, sp, run, dt)
+				# he loads his legs over the ball, then goes up through it
+				var load_: float = smoothstep(0.0, float(q.lift) * 0.62, t) * (1.0 - smoothstep(float(q.lift) - 3.0, float(q.lift) + 3.0, t))
+				if q.get("fake", false): load_ = 0.8 * sin(clampf(t / float(q.end), 0, 1) * PI)
+				if clip == "shot": low = 0.150 * load_; bow = 0.20 * load_
+				elif clip == "layup": low = 0.110 * load_; bow = 0.34 * smoothstep(0.0, 8.0, t) * (1.0 - smoothstep(float(q.lift) - 2.0, float(q.lift) + 8.0, t)); side = 0.10 * b.hand * load_
 				if k == "fade": bow = -0.22 * smoothstep(float(q.lift) - 4, float(q.at), t)
-				elif k == "dunk": bow = -0.18 * smoothstep(float(q.lift), float(q.at) - 6, t) + 0.55 * smoothstep(float(q.at) - 5, float(q.at) + 1, t); tw = (0.35 if not q.two else 0.0) * b.hand * smoothstep(float(q.lift), float(q.at) - 6, t) * (1.0 - smoothstep(float(q.at) - 5, float(q.at) + 1, t))
+				elif k == "dunk": bow += -0.24 * smoothstep(float(q.lift), float(q.at) - 6, t) + 0.55 * smoothstep(float(q.at) - 5, float(q.at) + 1, t); tw = (0.35 if not q.two else 0.0) * b.hand * smoothstep(float(q.lift), float(q.at) - 6, t) * (1.0 - smoothstep(float(q.at) - 5, float(q.at) + 1, t))
 		"jump":
 			Clips.add(sum, base, "leap", clampf(10.0 + t * 0.55, 10, 40), 1.0)
 		"fall":
@@ -112,25 +117,36 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 		"win": Clips.add(sum, base, "stand", 0, 1.0); low = 0.03 + 0.03 * sin(clock * 7.0)
 		"sad": Clips.add(sum, base, "stand", 0, 1.0); bow = 0.34; low = 0.05
 		_:
-			stride(sum, base, f, l, sp, 1.0, dt)
+			var act := 0.0
+			if st == "dribble":
+				var k0: Dictionary = H.ALL[b.move]; act = smoothstep(0.0, 5.0, t) * (1.0 - smoothstep(float(k0.len) - 6.0, float(k0.len), t)) * (1.0 - 0.75 * smoothstep(4.2, 6.6, sp)) * (0.0 if k0.has("turn") else 0.85)
+				var both: bool = k0.get("split", false) or k0.get("trick", false); var was_hand: int = b.hand if not b.swapped else -b.hand
+				if act > 0.0: Clips.add(sum, base, "split" if both else "lunge", lerpf(2.0, 28.0 if both else 24.0, t / float(k0.len)), act, was_hand < 0)
+			stride(sum, base, f, l, sp, 1.0 - act, dt)
 			if st == "dribble":
 				var k: Dictionary = H.ALL[b.move]; var r: Array = H.smooth(k.body, t); var m: float = (-b.hand if b.swapped else b.hand)
-				side = -r[1] * m; tw = -r[2] * m; low = r[3] * 0.85 + 0.06; bow = r[4] + 0.06
-			elif own and not b.picked_up: low = lerpf(0.05, 0.11, world.pressure(b)) * (1.0 - clampf(sp / 7.0, 0, 0.7)); bow = 0.08 + 0.05 * sp / 6.0; tw = -0.14 * b.hand
+				side = -r[1] * m; tw = -r[2] * m; low = r[3] * lerpf(0.85, 0.45, act) + 0.05; bow = r[4] * lerpf(1.0, 0.6, act) + 0.04
+			elif own and not b.picked_up:
+				low = lerpf(0.05, 0.11, world.pressure(b)) * (1.0 - clampf(sp / 7.0, 0, 0.7)); bow = 0.08 + 0.05 * sp / 6.0; tw = -0.14 * b.hand; dribbled(t)
+				low += pulse * 0.030; bow += pulse * 0.045; side += pulse * 0.035 * -b.hand; tw += (pulse - 0.5) * -0.10 * b.hand
+				if b.crossing > 0:
+					var c := clampf(b.crossing / 16.0, 0, 1); var over := sin(c * PI); low += 0.07 * over; bow += 0.07 * over; side += lerpf(-0.10, 0.15, smoothstep(0.1, 0.9, c)) * b.hand * -1.0 * over; tw = lerpf(-0.14, 0.14, smoothstep(0.15, 0.85, c)) * b.hand + 0.16 * sin(c * TAU) * b.hand
 			elif own: low = 0.05; bow = 0.05
 			elif st == "reach": low = 0.12 * sin(clampf(t / 26.0, 0, 1) * PI); bow = 0.32 * sin(clampf(t / 20.0, 0, 1) * PI)
-			elif st == "land": low = 0.16 * sin(clampf(t / float(maxi(1, b.stagger)), 0, 1) * PI)
+			if b.planted > 0 and st in ["move", "dribble"]: var u: float = sin(clampf(b.planted / 12.0, 0, 1) * PI); low += 0.10 * u; bow -= 0.06 * u
+			if st == "land": low = 0.16 * sin(clampf(t / float(maxi(1, b.stagger)), 0, 1) * PI)
 	for k in map.size():
 		var q: Quaternion = sum[k]; G[map[k]] = q.normalized() if q.length_squared() > 0.0001 else Quaternion.IDENTITY
 	drop = lerpf(drop, low, damp(20.0, dt)); hip = Vector3(base[0].x * leg, base[0].y * leg + person.joints[ix.toeL].y - ground, base[0].z * leg - 0.06)
 	# leaning into starts, stops and turns
-	var acc := (v - last_v) / maxf(dt, 0.001); last_v = v; var want := Vector2(acc.x * cf - acc.y * sf, acc.x * sf + acc.y * cf) * 0.010; want = want.limit_length(0.22); lean = lean.lerp(want if b.air <= 0.0 else Vector2.ZERO, damp(7.0, dt))
+	var acc := (v - last_v) / maxf(dt, 0.001); last_v = v; var want := Vector2(acc.x * cf - acc.y * sf, acc.x * sf + acc.y * cf) * 0.0165; want = want.limit_length(0.30); lean = lean.lerp(want if b.air <= 0.0 else Vector2.ZERO, damp(8.0, dt))
 	walk_tree()
 	# where the feet are before the trunk is moved about
 	var foot := [P[ix.footL], P[ix.footR]]; var touch := [base[1], base[2]]; var split: float = 1.0 if st == "dribble" and H.ALL[b.move].get("split", false) else 0.0
 	if split > 0.0:
 		var u := smoothstep(2.0, 8.0, t) * (1.0 - smoothstep(16.0, 23.0, t)); foot[0].z += 0.24 * u * (1.0 if b.hand > 0 else -1.0); foot[1].z -= 0.24 * u * (1.0 if b.hand > 0 else -1.0)
 	if st == "dribble" or (own and sp < 1.0 and not b.picked_up and st == "move"): foot[0].x += 0.05; foot[1].x -= 0.05
+	if st == "shot" and shown_air > 0.0 and b.shot.has("at"): in_the_air(foot, touch, t)
 	if st == "fall": var u := clampf(drop / (0.62 * leg), 0, 1); foot[0] += Vector3(0.10, 0.02, 0.62) * u; foot[1] += Vector3(-0.10, 0.10, 0.48) * u; hip.z -= 0.22 * u
 	var tilt := Quaternion(Vector3(0, 0, 1), -side - lean.x) * Quaternion(Vector3(1, 0, 0), lean.y)
 	var body_turn := Quaternion(UP, tw * 0.35) * tilt
@@ -157,8 +173,10 @@ func stride(sum: Array[Quaternion], base: Array, f: float, l: float, sp: float, 
 	if b.stance: ready = 1.0
 	elif own and not b.picked_up: ready = 0.35
 	elif world.phase in ["live", "check"]: ready = 0.45 if foe else 0.20
+	var alive: float = 0.0 if b.stance or not own or b.picked_up or b.state != "move" else lerpf(0.55, 0.95, world.pressure(b))
+	if alive > 0.0: Clips.add(sum, base, "handle", 12.0 - 11.0 * cos(clock * 1.9), w * still * alive, b.hand < 0); still *= 1.0 - alive; 
 	Clips.add(sum, base, "guard" if b.stance else "ready", 2.0 + sin(clock * 2.2) * 1.5, w * still * ready); Clips.add(sum, base, "stand", 1.0 + sin(clock * 1.7) * 0.9, w * still * (1.0 - ready))
-	var go := w * (1.0 - still)
+	var go := w * smoothstep(0.25, 1.1, sp)
 	if go <= 0.001: return
 	var a := atan2(l, f); var fw := maxf(0.0, cos(a)); var bk := maxf(0.0, -cos(a)); var sd := absf(sin(a)); fw *= fw; bk *= bk; sd *= sd
 	if b.stance and sp > 0.6: sd = maxf(sd, 0.35); 
@@ -176,6 +194,32 @@ func stride(sum: Array[Quaternion], base: Array, f: float, l: float, sp: float, 
 	for q in parts: var c: Dictionary = Clips.all[q[0]]; rate += q[1] / maxf(0.2, c.speed * k * c.len); all += q[1]
 	cyc = fposmod(cyc + dt * sp * rate / maxf(all, 0.001) * w, 1.0)
 	for q in parts: Clips.add(sum, base, q[0], cyc, go * q[1] / all, q[2])
+
+# He works with the ball: down with the push, up as it comes back.
+var pulse := 0.0
+func dribbled(_t: float): pulse = lerpf(pulse, sin(clampf((b.bounce - 0.22) / 0.62, 0, 1) * PI) if b.crossing <= 0 else 0.6, 0.25)
+
+# What the legs do off the floor: a knee drives up for a layup, both are
+# gathered for a dunk, and on the way down they reach for the floor again.
+func in_the_air(foot: Array, touch: Array, t: float):
+	var q: Dictionary = b.shot; var k: String = q.kind; var up := smoothstep(float(q.lift) - 2.0, float(q.lift) + 8.0, t); var lead := 0 if b.hand < 0 else 1; var down := 1.0 - smoothstep(0.10, 0.45, shown_air) if b.vy < 0.0 else 0.0; up *= 1.0 - down
+	if k == "dunk" and b.hang <= 0 and t > float(q.at) + 4.0: up *= 1.0 - smoothstep(float(q.at) + 4.0, float(q.at) + 14.0, t) * 0.8
+	touch[0] = 0.0; touch[1] = 0.0
+	if up <= 0.0: return
+	var h := hip - Vector3(0, drop, 0); var goal := [Vector3.ZERO, Vector3.ZERO]
+	for s in 2:
+		var x := 0.10 if s == 0 else -0.10
+		match k:
+			"layup", "euro", "floater": goal[s] = h + (Vector3(x, -0.50 * leg, 0.26) if s == lead else Vector3(x * 0.8, -0.95 * leg, -0.20))
+			"dunk":
+				var hung := 1.0 if b.hang > 0 else 0.0
+				if q.get("two", false): goal[s] = h + Vector3(x * 1.5, -0.60 * leg, -0.20 + 0.34 * hung)
+				elif q.get("flashy", false): goal[s] = h + (Vector3(x * 2.4, -0.62 * leg, 0.34) if s == lead else Vector3(x * 2.2, -0.70 * leg, -0.42))
+				else: goal[s] = h + (Vector3(x * 1.2, -0.48 * leg, 0.30) if s == lead else Vector3(x, -0.74 * leg, -0.38))
+				if hung > 0.0: goal[s] = h + Vector3(x * 1.3, -0.80 * leg, 0.24 + 0.10 * sin(clock * 6.0 + s))
+			"fade": goal[s] = h + (Vector3(x, -0.80 * leg, 0.30) if s == lead else Vector3(x, -0.93 * leg, 0.05))
+			_: goal[s] = h + Vector3(x * 0.95, -0.93 * leg, -0.10 - (0.05 if s == lead else 0.0))
+		foot[s] = foot[s].lerp(goal[s], up)
 
 func look_at_(st: String, dt: float):
 	var to: Vector3 = world.ball.p
@@ -223,13 +267,14 @@ func arms(st: String, t: float, own: bool, dt: float):
 		var floor_h: float = b.tall * 0.36
 		for s in 2:
 			var mine := bp.x * (-1.0 if s == 1 else 1.0) > -0.04
-			if st == "move": mine = s == lead
+			if st == "move" and b.crossing <= 0: mine = s == lead
+			elif st == "move": mine = s == (lead if b.crossing < 7 else off_)
 			if mine:
 				var near: Vector3 = bp; var top: float = maxf(bp.y, floor_h + 0.16 if st == "dribble" else (b.tall * 0.40)); near.y = top; var out := Vector3(0.12 * (-1.0 if s == 1 else 1.0), -0.10, 1.0)
 				var palm := Vector3(-0.22 * (-1.0 if s == 1 else 1.0), -1, 0.12)
 				if bp.z < -0.05: out = Vector3(0.25 * (-1.0 if s == 1 else 1.0), -0.75, -0.55); palm = Vector3(-0.75 * (-1.0 if s == 1 else 1.0), -0.35, 0.35)
 				reach_ball(s, near, out, palm, 1.0, dt, 34.0 if bp.y > top - 0.12 else 15.0); set_[s] = true
-			elif st == "dribble":
+			elif st == "dribble" or b.crossing > 0:
 				var sg := -1.0 if s == 1 else 1.0; hand_goal(s, Vector3(0.40 * sg, b.tall * 0.50, 0.26), Vector3(0.1 * sg, 0.15, 1), Vector3(-0.5 * sg, -0.8, 0), 0.8, dt, 11.0); set_[s] = true
 		if not set_[off_]:
 			var near: float = world.pressure(b); var sg := -sx; hand_goal(off_, Vector3(0.36 * sg, b.tall * lerpf(0.52, 0.60, near), lerpf(0.10, 0.34, near)), Vector3(0.25 * sg, 0.45, 0.8), Vector3(-0.1 * sg, -0.35, 0.9), 0.75 * near * (1.0 - clampf(b.vel.length() / 6.0, 0, 0.8)), dt, 10.0); set_[off_] = true

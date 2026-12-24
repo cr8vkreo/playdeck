@@ -50,6 +50,7 @@ func note(e: Dictionary, w):
 		"strip": play("catch", 0.0, 1.2); play("swish", -12.0, 1.4)
 		"block": play("catch", 3.0, 0.75); play("glass", -5.0, 1.3); voice(w.men[e.seat], "e", -5.0)
 		"pass", "lob": play("catch", -11.0, 1.35)
+		"switch": play("catch", -15.0, 1.25); play("step", -15.0, 1.1)
 		"handle": play("squeak", -17.0, 1.1) if luck.randf() < 0.5 else play("step", -13.0)
 		"leap": play("step", -8.0, 0.9); if b and b.state == "shot" and b.shot.get("kind", "") == "dunk": voice(b, "e", -7.0)
 		"land": play("step", -5.0, 0.8)

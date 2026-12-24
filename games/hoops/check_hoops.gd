@@ -62,11 +62,22 @@ func rules():
 	b.pad.shoot = false; for i in 6: w.step()
 	ok(w.events.any(func (e): return e.kind == "fake") and w.ball.mode == "held", "a tap is a pump fake")
 	# sprint at the rim and shoot
-	for who in ["crowe", "booker", "osei"]:
+	for who in People.ORDER:
 		w = alone(who, Vector2(1.0, 7.0), Vector2(-6, 3)); b = w.men[0]; var slam := false
 		for i in 260:
 			b.pad = blank(); b.pad.m = b.to_hoop(); b.pad.turbo = true; b.pad.shoot = b.dist() < 3.2 and b.state != "land"; w.step(); slam = slam or w.events.any(func (e): return e.kind == "slam"); w.events.clear(); if slam: break
 		ok(slam, who + " dunks")
+	# the ball goes where the left stick leans, from a stand, on a jog and at a sprint
+	for turbo in [false, true]:
+		for ahead in [0.0, 0.6]:
+			w = alone("vale", Vector2(0, 11), Vector2(6, -3)); b = w.men[0]; var slowest := 0
+			for n in 6:
+				var way := 1 if n % 2 == 0 else -1; var took := -1
+				for i in 46:
+					var h: Vector2 = b.to_hoop(); b.pad = blank(); b.pad.turbo = turbo; b.pad.m = (Vector2(-h.y, h.x) * way + h * ahead * (1 if n < 3 else -1)).normalized(); w.step()
+					if took < 0 and b.crossing <= 0 and C.flat(b.ball_at() - Vector3(b.pos.x, 0, b.pos.y)).dot(Vector2(-h.y, h.x)) * way > 0.10: took = i
+				ok(took >= 0, "the ball goes to the %s hand (sprint %s, ahead %s)" % ["right" if way > 0 else "left", turbo, ahead]); slowest = maxi(slowest, took)
+			ok(slowest < 34, "within half a second or so: %d steps" % slowest); print("hand to hand, sprint ", turbo, " ahead ", ahead, ": at most ", slowest, " steps")
 	# away from the hoop is a step back, on the drive a floater
 	for q in [["stepback", 8.0, 1.0], ["floater", 5.6, 1.0]]:
 		w = alone("reyes", Vector2(0, q[1] + q[2] * 1.6), Vector2(6, 3)); b = w.men[0]; var kind := ""
