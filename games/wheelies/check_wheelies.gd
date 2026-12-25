@@ -74,7 +74,7 @@ func cup() -> void:
 func shared() -> void:
 	for n: int in [2, 3, 4]:
 		g.seats.clear()
-		for i in n: g.seats.append({dev = -1 if i == 0 else i, look = {kind = i, tone = i, hat = i}, kart = i})
+		for i in n: g.seats.append({dev = -1 if i == 0 else i, look = {kind = i, tone = i}, kart = i})
 		g.set_.beside = n == 2
 		g.job = "race"
 		g.track = "lantern" if n == 3 else "canyon"
@@ -119,7 +119,7 @@ func trial() -> void:
 	f.store_string("[set]\nsound=\"loud\"\npace=99\n[who]\nseats=[{\"look\":{\"kind\":77,\"tone\":\"x\",\"hat\":-4},\"kart\":[]},5]\n[best]\npark=\"fast\"\nkitchen=nan\n[cups]\nbest=[9,\"a\",1]\n")
 	f.close()
 	await open_()
-	ok(g.set_.sound == 90 and g.set_.pace == 2 and g.seats[0].look.kind == 8 and g.seats[0].look.tone == 0 and g.best.is_empty() and g.cup_best == [3, 0, 1], "a broken save")
+	ok(g.set_.sound == 90 and g.set_.pace == 2 and g.seats[0].look.kind == 0 and g.seats[0].look.tone == 5 and g.best.is_empty() and g.cup_best == [3, 0, 1], "a broken save")
 func rules() -> void:
 	g.job = "race"
 	g.track = "park"
@@ -248,10 +248,10 @@ func pages() -> void:
 	await tap(KEY_SPACE)
 	g.curs[-1] = 3
 	await tap(KEY_SPACE)
-	ok(g.seats[0].look.kind == 3 and g.seats[0].look.tone == 8, "Fold in own colour")
-	g.curs[-1] = 11
+	ok(g.seats[0].look.kind == 3 and g.seats[0].look.tone == g.Doll.tone_of(3), "Drip in his own colour")
+	g.curs[-1] = 10
 	await tap(KEY_SPACE)
-	ok(g.seats[0].kart == 2, "in the tin")
+	ok(g.seats[0].kart == 2, "in the boombox")
 	g.join(0)
 	g.join(1)
 	g.join(2)
@@ -268,6 +268,23 @@ func pages() -> void:
 	g.part(2)
 	g.part(1)
 	ok(g.seats.size() == 1, "alone again")
+	# The crew: everybody has a face, a story and something to say to somebody else.
+	g.menu.back()
+	g.menu.go("crew")
+	ok(g.menu.rows.size() == 8, "eight of them")
+	for i in 8:
+		g.meet(i)
+		await process_frame
+		ok(g.mate != null and g.mate.who == i if "who" in g.mate else g.mate != null, "%d stands there" % i)
+		g.cheer(i)
+		await process_frame
+		var c: Dictionary = g.Crew.of(i)
+		for q: String in ["name", "what", "tale", "want", "rivals", "end"]: ok(str(c[q]).length() > 3, "%s has %s" % [c.name, q])
+		for q: String in ["hit", "ouch", "win", "lose"]: ok(c[q].size() >= 1, "%s says %s" % [c.name, q])
+		ok(c.rival != i and c.rival >= 0 and c.rival < 8, c.name + " has a rival")
+	g.menu.back()
+	g.menu.go("who")
+	await process_frame
 	# Two on one keyboard.
 	key(KEY_SHIFT)
 	await process_frame

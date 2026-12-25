@@ -21,6 +21,24 @@ static func picture(file: String) -> Texture2D:
 			var img := Image.new()
 			if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path)) == OK: img.generate_mipmaps(); pictures[file] = ImageTexture.create_from_image(img)
 	return pictures[file]
-static func bold() -> Font: return font("lilita-one")
-static func plain() -> Font: return font("fredoka-500")
-static func big() -> Font: return font("lilita-one")
+# The letters of the box: a colour picture and one that says where there is something.
+static func logo() -> Texture2D:
+	if not pictures.has("+logo"):
+		pictures["+logo"] = null
+		if DisplayServer.get_name() == "headless": return null
+		var a := Image.new()
+		var b := Image.new()
+		if a.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://art/logo.jpg")) == OK and b.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://art/logo_a.jpg")) == OK:
+			a.convert(Image.FORMAT_RGBA8)
+			b.convert(Image.FORMAT_L8)
+			var p := a.get_data()
+			var q := b.get_data()
+			for i in q.size(): p[i * 4 + 3] = q[i]
+			a = Image.create_from_data(a.get_width(), a.get_height(), false, Image.FORMAT_RGBA8, p)
+			a.generate_mipmaps()
+			pictures["+logo"] = ImageTexture.create_from_image(a)
+	return pictures["+logo"]
+static func bold() -> Font: return font("bangers")
+static func plain() -> Font: return font("barlow-500-normal")
+static func firm() -> Font: return font("barlow-700-normal")
+static func big() -> Font: return font("rammetto-one")

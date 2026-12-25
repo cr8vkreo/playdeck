@@ -1,9 +1,13 @@
 Wheelies
 
-Drivers, karts, tracks, objects and cloth were made for this game: the
-shapes are built in the game itself, the tracks with tools/wheelies/tracks.py.
+The crew, their karts, the tracks, everything on them and the painted walls
+were made for this game: the bodies and karts with tools/mascot, the shapes in
+the game itself, the tracks with tools/wheelies/tracks.py.
 
-Sounds and music were made for this game with tools/wheelies/sounds.py.
+Sounds and beats were made for this game with tools/wheelies/sounds.py and
+tools/wheelies/night.py.
 
-Lettering: Lilita One, see fonts/OFL-lilita-one.txt, and Fredoka, see
-fonts/OFL-fredoka.txt (both SIL Open Font License).
+Lettering: Bangers, see fonts/OFL-bangers.txt, Rammetto One, see
+fonts/OFL-rammetto-one.txt, and Barlow, see fonts/OFL-barlow.txt (all SIL Open
+Font License). On the painted walls also Rubik Wet Paint, Racing Sans One and
+Permanent Marker, as pictures.

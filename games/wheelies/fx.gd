@@ -1,8 +1,8 @@
 extends Node3D
-# Sparks of thread, puffs of fluff, stitches left on the road, and everything that is thrown.
+# Sparks, smoke, rubber left on the road, and everything that is thrown.
 const Make := preload("make.gd")
 const Props := preload("props.gd")
-const TIER := [Color("fff1d6"), Color("4fb4ff"), Color("ff9d2e"), Color("ff5dc4")]
+const TIER := [Color("f6f1e8"), Color("38a8ff"), Color("ff9a14"), Color("b45aff")]
 const MOST := 320
 const SEAMS := 420
 var soft := MultiMesh.new()
@@ -37,7 +37,7 @@ func _ready() -> void:
 	b.add(Make.ball(0.5, 6), Transform3D.IDENTITY, Color.WHITE, 4)
 	batch(glow, b.done(), MOST)
 	b = Make.new()
-	b.add(Make.block(Vector3(0.10, 0.03, 0.42), 0.012, 1), Transform3D.IDENTITY, Color.WHITE, 5)
+	b.add(Make.block(Vector3(0.17, 0.014, 0.92), 0.006, 1), Transform3D.IDENTITY, Color.WHITE, 0)
 	batch(seams, b.done(), SEAMS)
 	for i in SEAMS: sewn.append(-1.0)
 func clear() -> void:
@@ -72,13 +72,16 @@ func trail(c: RefCounted, dt: float) -> void:
 			var w := back + side * o * 0.55
 			if luck.randf() < dt * 60.0: puff(w + Vector3.UP * 0.12, 1 if q == 0 else 2, tone, 0.10 + 0.04 * q, 2.2, 0.26, 2.6 + q * 0.6, 9.0, q > 0, wake * 0.55 - side * c.drift * 2.0)
 		var key: int = c.get_instance_id()
-		if c.p.distance_to(last.get(key, Vector3.INF)) > 0.8:
+		var gone: Vector3 = c.p - last.get(key, Vector3.INF)
+		if gone.length() > 0.8:
 			last[key] = c.p
 			var up: Vector3 = (Vector3.UP - side * c.road.slant(c.s, 1.0)).normalized()
-			var b := Basis(up.cross(f).normalized(), up, f).orthonormalized()
-			for o: int in [-1, 1]: stitch(back + side * o * 0.55 + Vector3.UP * 0.03, b, tone if q > 0 else Color("33263a"))
-	if c.boost > 0.0 and luck.randf() < dt * 90.0: puff(back - f * 0.35 + Vector3.UP * 0.35, 2, Color("ffb02e") if luck.randf() < 0.6 else Color("ff5d5d"), 0.24, 0.9, 0.24, 0.6, 0.0, true, wake * 0.72)
-	if c.off and c.v > 6.0 and luck.randf() < dt * 26.0: puff(back + Vector3.UP * 0.1, 1, Color("7ccf5e") if c.road.id == "park" else Color("d9a970"), 0.26, 1.6, 0.5, 1.9, 5.0, false, wake * 0.3)
+			var on := gone.normalized() if gone.length() < 4.0 else c.ahead() as Vector3      # rubber lies the way the kart went, not the way it looks
+			var b := Basis(up.cross(on).normalized(), up, on).orthonormalized()
+			b.z *= clampf(gone.length() * 1.12, 0.9, 2.4) if gone.length() < 4.0 else 1.0
+			for o: int in [-1, 1]: stitch(back + side * o * 0.55 + Vector3.UP * 0.03, b, tone.lerp(Color("120a18"), 0.45) if q > 0 else Color("120c18"))
+	if c.boost > 0.0 and luck.randf() < dt * 90.0: puff(back - f * 0.35 + Vector3.UP * 0.35, 2, Color("ffc21f") if luck.randf() < 0.55 else Color("ff4a0c"), 0.24, 0.9, 0.24, 0.6, 0.0, true, wake * 0.72)
+	if c.off and c.v > 6.0 and luck.randf() < dt * 26.0: puff(back + Vector3.UP * 0.1, 1, Color({park = "9a8ca0", kitchen = "cfd6e6", canyon = "b0522c"}.get(c.road.id, "d9a970")), 0.26, 1.6, 0.5, 1.9, 5.0, false, wake * 0.3)
 	if c.gold > 0.0 and luck.randf() < dt * 30.0: puff(c.p + Vector3.UP * 0.6, 1, Color("ffd84a"), 0.12, 1.8, 0.5, 1.2, 1.0, true, wake * 0.6)
 	if c.burnt > 0.0 and luck.randf() < dt * 40.0: puff(back + Vector3.UP * 0.4, 1, Color("4a4452"), 0.34, 1.0, 0.7, 1.6, -1.0)
 func step(dt: float, race: Node) -> void:
@@ -105,7 +108,7 @@ func step(dt: float, race: Node) -> void:
 		seen[o.id] = true
 		if not things.has(o.id):
 			var m := MeshInstance3D.new()
-			m.mesh = Props.mesh(o.kind, Color("ff5d8f"))
+			m.mesh = Props.mesh(o.kind, Color("ff5a14"))
 			m.material_override = stuff
 			add_child(m)
 			things[o.id] = m
@@ -120,11 +123,11 @@ func step(dt: float, race: Node) -> void:
 		match o.kind:
 			"yarn": node.basis = b * Basis(Vector3.RIGHT, o.age * 26.0) * Basis.from_scale(Vector3.ONE * 0.62)
 			"plane":
-				node.basis = (b * Basis(Vector3.BACK, sin(o.age * 5.0) * 0.25)).scaled(Vector3.ONE * 1.15)
-				if luck.randf() < dt * 30.0: puff(node.position, 1, Color.WHITE, 0.09, 0.2, 0.4, 0.1, 0.0, true)
+				node.basis = (b * Basis(Vector3.BACK, 0.22 + sin(o.age * 5.0) * 0.18) * Basis(Vector3.UP, o.age * 24.0)).scaled(Vector3.ONE * 1.15)
+				if luck.randf() < dt * 30.0: puff(node.position, 1, Color("ffb21a"), 0.10, 0.2, 0.4, 0.1, 0.0, true)
 			"needle":
 				node.basis = (b * Basis(Vector3.RIGHT, 0.0 if o.h > 1.5 else 0.25)).scaled(Vector3.ONE * 1.3)
-				if luck.randf() < dt * 60.0: puff(node.position - f * 2.0, 1, Color("ff3d5a"), 0.16, 0.4, 0.5, 0.1, 0.0, true)
+				if luck.randf() < dt * 60.0: puff(node.position - f * 2.0, 2, Color("ffc21f") if luck.randf() < 0.5 else Color("ff4a0c"), 0.18, 0.7, 0.5, 0.1, 0.0, true)
 			_: node.basis = b
 	for id: int in things.keys():
 		if not seen.has(id):

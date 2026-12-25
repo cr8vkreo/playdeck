@@ -4,10 +4,10 @@ const Racer := preload("racer.gd")
 const Mind := preload("mind.gd")
 const Items := preload("items.gd")
 const Road := preload("road.gd")
-const NAMES := ["Pom", "Spool", "Tuck", "Fold", "Rivet", "Patch", "Dot", "Hoppo", "Knox"]
+const NAMES := ["Knox", "Slick", "Diesel", "Drip", "Rook", "Nova", "Della", "Fuse"]
 # Drivers: speed, pick-up, steering, weight. Karts add to them.
-const FEEL := [[0.99, 1.10, 1.05, 0.85], [1.00, 1.02, 1.02, 0.95], [1.012, 0.92, 0.95, 1.2], [0.985, 1.16, 1.09, 0.75], [1.02, 0.86, 0.92, 1.3], [1.015, 0.90, 0.96, 1.25], [0.99, 1.08, 1.08, 0.85], [1.00, 1.04, 1.0, 1.0], [1.008, 0.98, 1.0, 1.1]]
-const KARTS := [["Sneaker", "Grips anywhere", [0.0, 0.02, 0.05, 0.0]], ["Matchbox", "Light and quick off the line", [-0.006, 0.12, 0.02, -0.1]], ["Tin", "Heavy, and fast once it rolls", [0.014, -0.10, -0.04, 0.2]], ["Pencil", "Straight as a line, very fast", [0.018, -0.04, -0.07, 0.0]]]
+const FEEL := [[1.008, 0.98, 1.0, 1.1], [1.015, 0.90, 0.96, 1.15], [1.02, 0.86, 0.92, 1.3], [0.99, 1.10, 1.05, 0.85], [1.00, 1.02, 1.02, 0.95], [0.99, 1.08, 1.08, 0.85], [1.012, 0.92, 0.95, 1.25], [0.985, 1.16, 1.09, 0.75]]
+const KARTS := [["Kicks", "Grips anywhere", [0.0, 0.02, 0.05, 0.0]], ["Deck", "Light and quick off the line", [-0.006, 0.12, 0.02, -0.1]], ["Boombox", "Heavy, and fast once it rolls", [0.014, -0.10, -0.04, 0.2]], ["Hot Rod", "Straight as a line, very fast", [0.018, -0.04, -0.07, 0.0]]]
 const PACE := [20.5, 24.0, 27.5]
 const SHARP := [[0.35, 0.90], [0.62, 0.955], [0.95, 0.995]]     # how the computer drives: how awake, how fast
 const POINTS := [15, 12, 10, 8, 6, 4, 2, 1]
@@ -257,7 +257,7 @@ func fly(dt: float) -> void:
 				said.emit(null, "broke", b)
 	things = things.filter(func (o: Dictionary) -> bool: return not o.get("dead", false))
 # How long and how wide each kart is, from its middle: [nose, tail, half the width], wheels and all.
-const SHAPES := [[1.24, 1.24, 0.74], [1.05, 0.94, 0.76], [0.97, 1.25, 0.73], [1.25, 1.28, 0.86]]
+const SHAPES := [[1.11, 1.30, 0.76], [1.21, 1.25, 0.74], [0.92, 1.20, 0.80], [1.15, 1.33, 0.79]]
 # Where a kart is on the ground, as a box that turns with what you see of it: middle, which way it looks, half as long, half as wide.
 func box(c: RefCounted) -> Array:
 	var f: Array = SHAPES[c.kart]

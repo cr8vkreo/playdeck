@@ -1,6 +1,6 @@
 extends Node
 # What it sounds like. Everything in sfx/ was made for this game.
-const SONGS := {park = "sunny", canyon = "sunny", kitchen = "night", lantern = "night", menu = "garage"}
+const SONGS := {park = "sundown", canyon = "boomtown", kitchen = "allnight", lantern = "night", menu = "garage"}
 const DB := {hop = -14.0, land = -14.0, knock = -8.0, wall = -7.0, coin = -9.0, wheel = -14.0, passed = -10.0, puff = -13.0, burst = -3.0, finish = -3.0, win = -3.0, boost = -8.0, tier1 = -10.0, tier2 = -9.0, tier3 = -8.0, trick = -10.0, jump = -12.0, pick = -9.0}
 var clips := {}
 var pool: Array = []
@@ -32,7 +32,7 @@ func clip(file: String) -> AudioStream:
 		var path := "res://sfx/" + file + ".ogg"
 		var s: AudioStream = AudioStreamOggVorbis.load_from_file(path) if FileAccess.file_exists(path) else null
 		if not s and ResourceLoader.exists(path): s = load(path)
-		if s is AudioStreamOggVorbis: s.loop = file in ["sunny", "night", "garage", "skid", "grass", "wind"] or file.begins_with("engine")
+		if s is AudioStreamOggVorbis: s.loop = file in ["sundown", "boomtown", "allnight", "night", "garage", "skid", "grass", "wind"] or file.begins_with("engine")
 		clips[file] = s
 	return clips[file]
 func volume(sound: float, song_: float) -> void:

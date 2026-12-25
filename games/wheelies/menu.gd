@@ -3,10 +3,12 @@ extends RefCounted
 const Doll := preload("doll.gd")
 const Road := preload("road.gd")
 const Race := preload("race.gd")
+const Crew := preload("crew.gd")
+const Items := preload("items.gd")
 # What it does, the button, the key, and more about it.
 const KEYS := [["GAS", "R2 or A", "W or up", "Press it on the second beep and you shoot off the line"], ["STEER", "Left stick", "A D or arrows", "Easy into a bend, then hold it"], ["BRAKE", "L2 or B", "S or down", "Keep holding it to go backwards"], ["LOOK BACK", "Y", "Q", "See who is about to pass you"], ["SLIPSTREAM", "Stay close behind", "Stay close behind", "Then swing out and fly past"],
-	["DRIFT", "R1 and turn", "Space and turn", "Let go for a boost: blue, orange, pink. Longer is better"], ["TRICK", "R1 off a ramp", "Space off a ramp", "A boost when you land"], ["USE AN ITEM", "L1 or X", "J, F or Shift", "Whatever the box gave you"], ["THROW IT BACK", "Stick down and L1", "S and J", "A yarn ball rolls behind you"], ["COINS", "Drive over them", "Drive over them", "Ten of them and you are at your fastest"]]
-const PACES := [["GENTLE", "Slower karts, and the others take it easy", "58c04c"], ["QUICK", "As it was meant to be", "ff9d2e"], ["WILD", "Very fast, and nobody waits for you", "ff3d5a"]]
+	["DRIFT", "R1 and turn", "Space and turn", "Let go for a boost: blue, orange, violet. Longer is better"], ["TRICK", "R1 off a ramp", "Space off a ramp", "A boost when you land"], ["USE AN ITEM", "L1 or X", "J, F or Shift", "Whatever the box gave you"], ["THROW IT BACK", "Stick down and L1", "S and J", "The Eight Ball rolls behind you"], ["CAPS", "Drive over them", "Drive over them", "Ten bottle caps and you are at your fastest"]]
+const PACES := [["GENTLE", "Slower karts, and the others take it easy", "17c3b2"], ["QUICK", "As it was meant to be", "ffb21a"], ["WILD", "Very fast, and nobody waits for you", "ff3a1c"]]
 var ring: Node
 var trail: Array = ["main"]
 var rows: Array = []
@@ -22,6 +24,9 @@ func go(p: String) -> void:
 	fill()
 	if p == "pace": at = ring.set_.pace
 	if p == "tracks": at = maxi(0, Road.ORDER.find(ring.track))
+	if p == "crew":
+		at = ring.seats[0].look.kind
+		ring.meet(at)
 	if p == "who":
 		ring.stand()
 		ring.curs.clear()
@@ -29,7 +34,7 @@ func go(p: String) -> void:
 	ring.hud.slide = 0.0
 func back() -> void:
 	ring.sounds.pick()
-	if name() == "who" and ring.mode == "menu": ring.attract()
+	if name() in ["who", "crew"] and ring.mode == "menu": ring.attract()
 	if trail.size() > 1:
 		trail.pop_back()
 		at = 0
@@ -44,6 +49,7 @@ func title() -> Array:
 		"tracks": return ["PICK A TRACK", "Beat the clock, alone with your own ghost" if ring.job == "trial" else "One race, eight karts"]
 		"pace": return ["HOW FAST?", "Four tracks. Points for every place, most points take the cup" if ring.job == "cup" else ring.road_name(ring.track)]
 		"who": return ["WHO IS DRIVING", "Press A, Space or Enter to join. Everybody picks at the same time"]
+		"crew": return ["THE CREW", "Whoever wins the Cup holds the keys to every road on the Block for a year"]
 		"guide": return ["GUIDE", "Two can share a keyboard: WASD with Space and F, arrows with Enter and Shift"]
 		"options": return ["SETTINGS", ""]
 		"leave": return ["LEAVE THE GAME?", ""]
@@ -57,15 +63,15 @@ func fill() -> void:
 	var s: Dictionary = ring.set_
 	rows = []
 	match name():
-		"main": rows = [r("cup", "CUP", "Four races, one winner"), r("race", "SINGLE RACE", "Pick a track and go"), r("trial", "TIME TRIAL", "Alone against the clock and your own ghost"), r("who", "WHO IS DRIVING", ring.who_text()), r("guide", "GUIDE", "Every button and every trick on one page"), r("options", "SETTINGS", "Sound, help with driving, the split screen"), r("leave", "LEAVE", "Out of the kart")]
+		"main": rows = [r("cup", "CUP", "Four races, one winner"), r("race", "SINGLE RACE", "Pick a track and go"), r("trial", "TIME TRIAL", "Alone against the clock and your own ghost"), r("who", "WHO IS DRIVING", ring.who_text()), r("crew", "THE CREW", "Eight drivers, eight stories. Who they are and what they want"), r("guide", "GUIDE", "Every button and every trick on one page"), r("options", "SETTINGS", "Sound, help with driving, the split screen"), r("leave", "LEAVE", "Out of the kart")]
 		"tracks": for i in Road.ORDER.size(): rows.append({key = "track", id = Road.ORDER[i], name = Road.data()[Road.ORDER[i]].name, hint = Road.data()[Road.ORDER[i]].words})
 		"pace": for i in 3: rows.append({key = "pace_", n = i, name = PACES[i][0], hint = PACES[i][1]})
 		"who":
-			for i in 9: rows.append({key = "kind", name = Doll.KINDS[i][1], n = i, icon = "who%d" % i})
+			for i in 8: rows.append({key = "kind", name = Crew.of(i).name, n = i, icon = "who%d" % i})
 			for i in 4: rows.append({key = "kart", name = Race.KARTS[i][0], hint = Race.KARTS[i][1], n = i, icon = "kart%d" % i})
 			for i in 10: rows.append({key = "tone", n = i})
-			for i in Doll.HATS.size(): rows.append({key = "hat", name = Doll.HATS[i][1], n = i, icon = "hat%d" % i})
 			rows.append(r("done", "DONE"))
+		"crew": for i in 8: rows.append({key = "mate", name = Crew.of(i).name, n = i, icon = "who%d" % i})
 		"guide": for q: Array in KEYS: rows.append({key = "", name = q[0], pad = q[1], keys = q[2], hint = q[3]})
 		"options": rows = [t("sound", "SOUND", [], s.sound / 10), t("music", "MUSIC", [], s.music / 10), yes("rumble", "RUMBLE", s.rumble), yes("help", "STEERING HELP", s.help, "Keeps you on the road. Off for those who trust themselves"), yes("auto", "GAS BY ITSELF", s.auto, "You only steer, drift and throw"), t("beside", "TWO PLAYERS", ["ABOVE", "BESIDE"], int(s.beside), "How two people share the screen: one above the other, or side by side"), yes("low", "LIGHTER GRAPHICS", s.low, "For a computer that gets hot: softer picture, simple shadows")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
@@ -83,15 +89,15 @@ func rects(w: float) -> Array:
 	match name():
 		"main":
 			for i in 3: o.append(Rect2(mid - 790 + i * 370, 400, 350, 480))
-			for i in 4: o.append(Rect2(mid + 350 + (i % 2) * 226, 400 + (i / 2) * 245, 216, 235))
+			for i in 5: o.append(Rect2(mid + 350 + (i % 2) * 226 + (113 if i == 4 else 0), 376 + (i / 2) * 140, 216, 140))
 		"tracks": for i in n: o.append(Rect2(mid - 740 + (i % 2) * 750, 212 + (i / 2) * 412, 730, 394))
 		"pace": for i in n: o.append(Rect2(mid - 720 + i * 490, 330, 460, 420))
 		"who":
-			for i in 9: o.append(Rect2(mid - 700 + ((i + 1) % 9) * 156.5, 520, 148, 150))
+			for i in 8: o.append(Rect2(mid - 700 + i * 176, 520, 166, 150))
 			for i in 4: o.append(Rect2(mid - 700 + i * 352, 684, 342, 110))
 			for i in 10: o.append(Rect2(mid - 700 + i * 140.8, 808, 131, 52))
-			for i in 12: o.append(Rect2(mid - 700 + i * 117.4, 874, 108, 92))
-			o.append(Rect2(mid - 220, 980, 440, 72))
+			o.append(Rect2(mid - 220, 996, 440, 66))
+		"crew": for i in n: o.append(Rect2(mid - 780 + (i % 2) * 186, 206 + (i / 2) * 196, 176, 184))
 		"guide": for i in n: o.append(Rect2(mid - 770 + (i / 5) * 780, 210 + (i % 5) * 166, 760, 152))
 		"options": for i in n: o.append(Rect2(mid - 640, 196 + i * 112, 1280, 96))
 		"pause", "leave": for i in n: o.append(Rect2(mid - 330 + (40 if i % 2 else -40), (262 if n <= 5 else 236) + i * (142 if n <= 5 else 132), 660, 118))
@@ -116,6 +122,7 @@ func near(from: int, d: Vector2i, w: float) -> int:
 			var q: Vector2 = all[i].get_center() - c
 			var along := q.dot(v)
 			var off := absf(q.dot(side))
+			if d.x != 0 and (absf(q.y) < all[i].size.y * 0.5 or absf(q.y) < all[from].size.y * 0.5): off = 0.0          # a big wheel is beside every small one it reaches
 			if wrap == 1: along = 6000.0 + along
 			if along < 20.0: continue
 			if d.x != 0 and off > all[from].size.y * 0.6: continue
@@ -134,6 +141,7 @@ func move(d: Vector2i) -> void:
 	if n != at:
 		at = n
 		ring.sounds.pick()
+		if name() == "crew": ring.meet(at)
 # One of the answers that lie open.
 func pick(n: int) -> void:
 	var k: String = rows[at].key
@@ -174,7 +182,8 @@ func press() -> void:
 			ring.set_.pace = q.n
 			if ring.job == "cup": ring.start_cup()
 			else: ring.start_race()
-		"who", "guide", "options", "leave": go(q.key)
+		"who", "crew", "guide", "options", "leave": go(q.key)
+		"mate": ring.cheer(q.n)
 		"stay": back()
 		"leave_now": ring.leave()
 		"resume": ring.resume()

@@ -1,10 +1,10 @@
 {
   "id": "wheelies",
-  "version": "0.3.0",
-  "build": 6,
+  "version": "0.4.0",
+  "build": 7,
   "title": "Wheelies",
   "genre": "KART RACER",
   "players": "1-4 PLAYERS",
-  "notes": "Meet Knox. Horns of gold, a violet jacket and red kicks: he drives first on the grid and he is always in the race. Hands on the wheel, he leans into the corner, throws his fists up when he wins, and his ears and chain swing after him. He wears every hat. Also: karts no longer dip into each other when they jump side by side.",
-  "controls": "Left stick steers. Right trigger or A is the gas, left trigger or B brakes. Right bumper hops: hold it in a corner to drift, let go for a boost, press it off a ramp for a trick. Left bumper or X uses your item, stick down throws a yarn ball behind you. Y looks back, Start pauses. On keyboard: WASD or arrows, Space hops and drifts, F or J uses an item, Q looks back, Esc pauses. Friends join under Who is driving."
+  "notes": "A whole new crew. Knox, Slick, Diesel, Drip, Rook, Nova, Della and Fuse: eight original drivers with their own story, their own rival and something to say about it on the radio. Meet them on the new page The Crew, and win the Cup to see how each story ends. New places: Sundown Park, Della's All-Nighter and Firecracker Canyon, with bolder colours all the way through. Lantern Loop stays just the way it was. New karts: Kicks, Deck, Boombox and Hot Rod. New items, new music, new sounds and new menus. Karts keep their real outline when they touch, and nothing beside the road reaches into it. Hats are gone, colours and karts are still yours to pick.",
+  "controls": "Left stick steers. Right trigger or A is the gas, left trigger or B brakes. Right bumper hops: hold it in a corner to drift, let go for a boost, press it off a ramp for a trick. Left bumper or X uses your item, stick down throws a eight ball behind you. Y looks back, Start pauses. On keyboard: WASD or arrows, Space hops and drifts, F or J uses an item, Q looks back, Esc pauses. Friends join under Who is driving."
 }

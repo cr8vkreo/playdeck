@@ -1,5 +1,5 @@
 extends Node3D
-# CR8V Wheelies. Knox and eight dolls in four sorts of toy karts: a cup of four races, single races, the clock, and up to four people on one screen.
+# CR8V Wheelies. Knox and seven more in a shoe, a stereo, a skateboard and a hot rod: a cup of four races, single races, the clock, and up to four people on one screen.
 const Road := preload("road.gd")
 const Show := preload("show.gd")
 const Race := preload("race.gd")
@@ -10,6 +10,7 @@ const Pads := preload("pads.gd")
 const Sounds := preload("sounds.gd")
 const Icons := preload("icons.gd")
 const Doll := preload("doll.gd")
+const Crew := preload("crew.gd")
 const Items := preload("items.gd")
 const Cups := preload("cups.gd")
 const SAVE := "user://wheelies.cfg"
@@ -20,8 +21,8 @@ var set_ := {sound = 90, music = 60, rumble = true, low = false, auto = false, h
 var mode := "menu"               # menu, race, over, podium, pause
 var job := "demo"                # demo, stand, cup, race, trial
 var track := "park"
-var seats: Array = [{dev = -1, look = {kind = 8, tone = 9, hat = 0}, kart = 0}]
-var spare: Array = [{look = {kind = 1, tone = 1, hat = 0}, kart = 1}, {look = {kind = 2, tone = 2, hat = 0}, kart = 2}, {look = {kind = 7, tone = 3, hat = 0}, kart = 3}]
+var seats: Array = [{dev = -1, look = {kind = 0, tone = 5}, kart = 0}]
+var spare: Array = [{look = {kind = 1, tone = 8}, kart = 3}, {look = {kind = 5, tone = 7}, kart = 1}, {look = {kind = 7, tone = 4}, kart = 2}]
 var best := {}                   # track -> {time, lap}
 var cup_best := [0, 0, 0]        # 1 bronze, 2 silver, 3 gold for each speed
 var ghosts := {}                 # track -> {data, look, kart}
@@ -35,6 +36,11 @@ var pads := Pads.new()
 var sounds := Sounds.new()
 var icons := Icons.new()
 var stands: Array = []           # the karts on the page where you choose
+var mate: Node3D                 # who stands on the page of the crew
+var mate_joy := 0.0
+var greeted := false             # the rival has had a word
+var chat := 0.0                  # how long the radio stays quiet
+var pointed := 0                 # who somebody points at on the page where you choose
 var stand_cam := Camera3D.new()
 var wipe := 0.0
 var then := Callable()
@@ -83,10 +89,11 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "race" and DisplayServer.get_name() != "headless": pause()
 # ---- what is kept
 static func whole(v: Variant, most: int) -> int: return clampi(int(v), 0, most) if v is int or v is float else 0
+# Who was somebody with a hat drove before the crew came: those drivers are gone, and he starts as Knox.
 static func seat_ok(q: Variant) -> Dictionary:
 	var l: Variant = q.get("look", {}) if q is Dictionary else {}
 	if not l is Dictionary: l = {}
-	return {look = {kind = whole(l.get("kind"), 8), tone = whole(l.get("tone"), 9), hat = whole(l.get("hat"), Doll.HATS.size() - 1)}, kart = whole(q.get("kart"), 3) if q is Dictionary else 0}
+	return {look = {kind = 0 if l.has("hat") else whole(l.get("kind"), 7), tone = 5 if l.has("hat") else whole(l.get("tone"), 9)}, kart = whole(q.get("kart"), 3) if q is Dictionary else 0}
 static func number(v: Variant) -> float: return float(v) if v is float and is_finite(v) and v > 0.0 else 0.0
 func keep_load() -> void:
 	var f := ConfigFile.new()
@@ -156,7 +163,7 @@ static func medal_of(id: String, t: float) -> int:
 static func road_name(id: String) -> String: return Road.data()[id].name
 static func key(c: RefCounted) -> String: return "s%d" % c.seat if c.seat >= 0 else "w%d" % c.who
 func who_text() -> String:
-	return "%s in the %s" % [Doll.KINDS[seats[0].look.kind][1], str(Race.KARTS[seats[0].kart][0]).to_lower()] if seats.size() == 1 else "%d people on one screen" % seats.size()
+	return "%s in the %s" % [Crew.of(seats[0].look.kind).name, str(Race.KARTS[seats[0].kart][0]).to_lower()] if seats.size() == 1 else "%d people on one screen" % seats.size()
 func what() -> String: return "%s, race %d of 4" % [road_name(track), leg + 1] if job == "cup" else road_name(track)
 func seat_of(d: int) -> int:
 	for i in seats.size(): if seats[i].dev == d: return i
@@ -172,14 +179,15 @@ func through(f: Callable) -> void:
 func clear_stand() -> void:
 	for k: Node in stands: k.queue_free()
 	stands.clear()
+	if mate: mate.queue_free()
+	mate = null
 func attract() -> void:
 	clear_stand()
 	job = "demo"
 	var who: Array = []
 	var order := range(8)
 	order.shuffle()
-	order[randi() % 3] = Doll.KNOX
-	for i in 8: who.append({who = order[i], kart = randi() % 4, look = {kind = order[i], tone = Doll.OWN[order[i]], hat = 0}})
+	for i in 8: who.append({who = order[i], kart = Crew.of(order[i]).kart, look = {kind = order[i], tone = Doll.tone_of(order[i])}})
 	show_.open(Road.ORDER[randi() % 4], who, {level = 1, pace = 1, laps = 2}, 0)
 	show_.race.time = -0.5
 	sounds.hush()
@@ -213,10 +221,54 @@ func line_up(list: Array, _where: String) -> void:
 		k.dress(list[i].look, list[i].kart)
 		stands.append(k)
 	var mid: Vector3 = r.at(14.0, 0.0)
-	stand_cam.position = mid + f * 11.0 + Vector3.UP * 2.1
-	stand_cam.look_at(mid + Vector3.UP * -0.20)
+	# The faces have to stay clear of what is written above and below them.
+	var cup := mode == "podium"
+	stand_cam.position = mid + f * (9.5 if cup else 13.0) + Vector3.UP * (1.7 if cup else 2.1)
+	stand_cam.look_at(mid + Vector3.UP * (0.62 if cup else 0.22))
 	stand_cam.make_current()
 	stand_step(0.01, right, f)
+# One of the crew on their feet, their own kart behind them.
+func meet(i: int) -> void:
+	if job != "crew":
+		job = "crew"
+		show_.open("park", [{who = 0, kart = 0, look = seats[0].look}], {laps = 1}, 0)
+		show_.karts[0].visible = false
+	clear_stand()
+	mate_joy = 0.0
+	hud.slide = 0.0
+	var look := {kind = i, tone = Doll.tone_of(i)}
+	mate = Doll.new()
+	add_child(mate)
+	mate.dress(look)
+	var k := Kart.new()
+	k.fine = true
+	add_child(k)
+	k.dress(look, Crew.of(i).kart)
+	k.doll.visible = false
+	k.shell.visible = false
+	stands.append(k)
+	var r: RefCounted = show_.race.road
+	var f: Vector3 = r.vec(r.T, 14.0)
+	var right: Vector3 = r.vec(r.R, 14.0)
+	var mid: Vector3 = r.at(14.0, 0.0)
+	mate.position = mid
+	k.position = r.at(12.1, 0.55)
+	k.rotation.y = atan2(f.x, f.z) - 0.75
+	k.blob.global_transform = Transform3D(k.global_transform.basis, k.position + Vector3.UP * 0.05)
+	stand_cam.position = mid + f * 3.7 + Vector3.UP * 0.86 - right * 0.36
+	stand_cam.look_at(mid + Vector3.UP * 0.66 - right * 0.36)
+	stand_cam.make_current()
+	meet_step(0.01)
+func meet_step(dt: float) -> void:
+	if mate == null: return
+	var f: Vector3 = show_.race.road.vec(show_.race.road.T, 14.0)
+	mate_joy = maxf(0.0, mate_joy - dt)
+	mate.rotation.y = atan2(f.x, f.z) + 0.10 + 0.10 * sin(clock * 0.6)
+	mate.ride(null, dt, 1.0 if mate_joy > 0.0 else 0.0)
+func cheer(i: int) -> void:
+	mate_joy = 1.6
+	sounds.play("got", -4.0)
+	hud.talk(i, Crew.line(i, "win"))
 func stand_step(dt: float, right := Vector3.ZERO, f := Vector3.ZERO) -> void:
 	var r: RefCounted = show_.race.road
 	if f == Vector3.ZERO:
@@ -225,7 +277,7 @@ func stand_step(dt: float, right := Vector3.ZERO, f := Vector3.ZERO) -> void:
 	var n := stands.size()
 	for i in n:
 		var k: Node3D = stands[i]
-		var side: float = -(i - 1.5) * 2.18
+		var side: float = -(i - 1.5) * 2.52
 		var ahead := 0.0
 		var up := 0.0
 		if mode == "podium":
@@ -243,10 +295,9 @@ func gather() -> void:
 	leg = 0
 	var free := range(8).filter(func (i: int) -> bool: return not seats.any(func (s: Dictionary) -> bool: return s.look.kind == i))
 	free.shuffle()
-	if not seats.any(func (s: Dictionary) -> bool: return s.look.kind == Doll.KNOX): free.push_front(Doll.KNOX)      # he is always there
 	for i in 8 - seats.size():
 		var q: int = free[i % free.size()]
-		field.append({who = q, kart = randi() % 4, seat = -1, look = {kind = q, tone = Doll.OWN[q], hat = (randi() % Doll.HATS.size()) if randf() < 0.4 else 0}})
+		field.append({who = q, kart = Crew.of(q).kart if randf() < 0.7 else randi() % 4, seat = -1, look = {kind = q, tone = Doll.tone_of(q)}})
 	for i in seats.size(): field.append({who = seats[i].look.kind, kart = seats[i].kart, seat = i, look = seats[i].look})
 	for q: Dictionary in field: points[mark(q)] = 0
 static func mark(q: Dictionary) -> String: return "s%d" % q.seat if q.seat >= 0 else "w%d" % q.who
@@ -283,6 +334,8 @@ func open_race(who: Array, how: Dictionary, watch: int) -> void:
 	mode = "race"
 	since = 0.0
 	record = false
+	greeted = job == "trial"
+	chat = 5.0
 	sounds.tune(track)
 	sounds.hush()
 func once_more() -> void:
@@ -341,10 +394,11 @@ func _process(dt: float) -> void:
 	match mode:
 		"menu":
 			if job == "stand": stand_step(dt)
+			elif job == "crew": meet_step(dt)
 			else: demo(dt)
 		"podium":
 			stand_step(dt)
-			if randf() < dt * 9.0: show_.fx.puff(stands[0].position + Vector3(randf_range(-4, 4), 3.4, randf_range(-1, 1)), 5, Color(Doll.TONES[randi() % 8]), 0.18, 1.6, 1.8, 0.5, 2.2)
+			if randf() < dt * 9.0: show_.fx.puff(stands[0].position + Vector3(randf_range(-4, 4), 3.4, randf_range(-1, 1)), 5, Color(Doll.TONES[[0, 1, 4, 5, 7][randi() % 5]]), 0.18, 1.6, 1.8, 0.5, 2.2)
 			show_.fx.step(dt, null)
 		"race": play(dt)
 		"over":
@@ -377,8 +431,23 @@ func play(dt: float) -> void:
 	show_.step(dt, wish)
 	show_.draw(dt, looks)
 	for i in show_.seen.size(): sounds.drive(i, show_.seen[i], dt, show_.seen.size())
+	chat = maxf(0.0, chat - dt)
+	if not greeted and show_.race.time > -2.9:
+		greeted = true
+		if seats.size() == 1: greet()
 	if job == "trial": show_.record(show_.seen[0])
 	if show_.race.ended and since > 2.8 and not then.is_valid(): finish()
+# Before the start: whoever cannot stand you says so, or you say it to them.
+func greet() -> void:
+	var me: int = seats[0].look.kind
+	var them: int = Crew.of(me).rival
+	if not field.any(func (q: Dictionary) -> bool: return q.who == them): return
+	hud.talk(them if Crew.of(them).rival == me and randf() < 0.6 else me, "")
+# A word over the radio, now and then.
+func shout(who: int, what_: String) -> void:
+	if chat > 0.0 or seats.size() > 1 or not job in ["cup", "race"] or show_.race.ended: return
+	chat = 7.0
+	hud.talk(who, Crew.line(who, what_))
 func near(c: Variant) -> float:
 	# How loud something is for the people who play.
 	if not c is RefCounted: return -6.0
@@ -387,7 +456,7 @@ func near(c: Variant) -> float:
 	for q: RefCounted in show_.seen: far = minf(far, q.p.distance_to(c.p))
 	return -4.0 - far * 0.55
 func heard(c: Variant, what_: String, more: Variant) -> void:
-	if mode == "menu" or job in ["demo", "stand"]: return
+	if mode == "menu" or job in ["demo", "stand", "crew"]: return
 	var mine: bool = c is RefCounted and c.seat >= 0
 	var db := near(c)
 	match what_:
@@ -416,13 +485,17 @@ func heard(c: Variant, what_: String, more: Variant) -> void:
 				sounds.play("last" if last else "lap", 0.0, 1.0, 0.0)
 				hud.say(c, "LAST LAP!" if last else "LAP %d" % more, Hud.GOLD)
 				if last: sounds.quick = 1.09
+	if what_ == "struck" and not mine and more.who.seat >= 0: shout(c.who, "hit")
 	if not mine: return
 	match what_:
 		"started": hud.say(c, "PERFECT START!" if more >= 1.0 else "GOOD START", Hud.GOLD)
 		"burnt": hud.say(c, "TOO EARLY!", Hud.HOT)
 		"tricked": hud.say(c, "TRICK!", Hud.PLUM.lightened(0.45))
 		"slipped": hud.say(c, "SLIPSTREAM!", Color("8fd3ff"))
-		"struck": hud.say(c, "GOT %s!" % more.who.name.to_upper(), Hud.HOT)
+		"struck":
+			hud.say(c, "GOT %s!" % more.who.name.to_upper(), Hud.HOT)
+			if randf() < 0.5: shout(more.who.who, "ouch")
+			else: shout(c.who, "hit")
 		"got": hud.say(c, str(Items.ALL[more][0]).to_upper(), Hud.PAPER)
 		"finish":
 			sounds.duck = 2.6
@@ -534,6 +607,8 @@ func who_key(e: InputEvent, code: int, btn: int) -> void:
 # Alone, you are whatever you hold when you open the page.
 func seat_me() -> void:
 	if seats.size() == 1: seats[0].dev = last
+	pointed = seats[0].look.kind
+func point(i: int) -> void: if i < menu.rows.size() and menu.rows[i].key == "kind": pointed = menu.rows[i].n
 func done_who() -> void:
 	keep_save()
 	menu.back()
@@ -547,7 +622,7 @@ func join(d: int) -> void:
 	if seats.size() >= 4:
 		sounds.play("no")
 		return
-	var q: Dictionary = spare.pop_front() if not spare.is_empty() else {look = {kind = seats.size(), tone = seats.size(), hat = 0}, kart = 0}
+	var q: Dictionary = spare.pop_front() if not spare.is_empty() else {look = {kind = seats.size(), tone = seats.size()}, kart = 0}
 	while seats.any(func (s: Dictionary) -> bool: return s.look.tone == q.look.tone): q.look.tone = (q.look.tone + 1) % 10
 	seats.append({dev = d, look = q.look, kart = q.kart})
 	curs[d] = q.look.kind
@@ -577,7 +652,7 @@ func chosen(d: int, i: int) -> void:
 	if q.key == "kart": seats[j].kart = q.n
 	else:
 		if q.key == "tone": for s: Dictionary in seats: if s != seats[j] and s.look.tone == q.n: s.look.tone = seats[j].look.tone
-		if q.key == "kind" and seats[j].look.tone == Doll.OWN[seats[j].look.kind] and not seats.any(func (s: Dictionary) -> bool: return s != seats[j] and s.look.tone == Doll.OWN[q.n]): seats[j].look.tone = Doll.OWN[q.n]
+		if q.key == "kind" and seats[j].look.tone == Doll.tone_of(seats[j].look.kind) and not seats.any(func (s: Dictionary) -> bool: return s != seats[j] and s.look.tone == Doll.tone_of(q.n)): seats[j].look.tone = Doll.tone_of(q.n)
 		seats[j].look[q.key] = q.n
 	sounds.play("got", -4.0)
 	crew()
@@ -593,11 +668,13 @@ func mouse(e: InputEvent) -> void:
 		var tap: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
 		if menu.name() == "who":
 			curs[seats[0].dev] = i
+			point(i)
 			if tap: chosen(seats[0].dev, i)
 			return
 		if menu.at != i:
 			menu.at = i
 			sounds.pick()
+			if menu.name() == "crew": meet(i)
 		if tap and (since > 0.7 or not mode in ["over", "podium"]):
 			if menu.rows[i].get("turns", false):
 				var n: int = hud.answer(all[i], menu.rows[i], p)
@@ -626,6 +703,7 @@ func steer() -> void:
 		if menu.name() != "who": menu.move(v)
 		elif seat_of(d) >= 0:
 			curs[d] = menu.near(curs[d], v, hud.w) if curs.has(d) else seats[seat_of(d)].look.kind
+			point(curs[d])
 			sounds.pick()
 # A computer that cannot keep up gets a softer picture, not a slower game.
 func ease_off(dt: float) -> void:

@@ -171,22 +171,22 @@ func cam_of(c: RefCounted) -> Camera3D:
 func hear(c: Variant, what: String, more: Variant) -> void:
 	var cam: Variant = cam_of(c) if c else null
 	match what:
-		"box": fx.puff(race.road.at(more.s, more.d, 1.1), 14, Color("7a5cff"), 0.3, 5.0, 0.6, 4.0, 9.0)
-		"coin": fx.puff(race.road.at(more.s, more.d, 0.8), 6, Color("ffc53d"), 0.14, 2.5, 0.4, 3.0, 4.0, true)
+		"box": fx.puff(race.road.at(more.s, more.d, 1.1), 14, Color("ffb21a"), 0.3, 5.0, 0.6, 4.0, 9.0)
+		"coin": fx.puff(race.road.at(more.s, more.d, 0.8), 6, Color("ffb21a"), 0.14, 2.5, 0.4, 3.0, 4.0, true)
 		"hurt":
-			fx.puff(c.p + Vector3.UP * 0.6, 18, Color("fff1d6"), 0.32, 5.0, 0.7, 4.5, 8.0)
-			for i in more.lost: fx.puff(c.p + Vector3.UP, 2, Color("ffc53d"), 0.22, 4.0, 0.9, 6.0, 14.0, true)
+			fx.puff(c.p + Vector3.UP * 0.6, 18, Color("cfc6d8"), 0.32, 5.0, 0.7, 4.5, 8.0)
+			for i in more.lost: fx.puff(c.p + Vector3.UP, 2, Color("ffb21a"), 0.22, 4.0, 0.9, 6.0, 14.0, true)
 			if cam: cam.shake(1.0)
 		"burst":
 			var at: Vector3 = race.road.at(more.s, more.d, 0.8)
-			fx.puff(at, 60, Color("ff3d5a"), 0.42, 11.0, 0.9, 6.0, 6.0, true)
+			fx.puff(at, 60, Color("ff6a14"), 0.42, 11.0, 0.9, 6.0, 6.0, true)
 			for q: RefCounted in seen: if q.p.distance_to(at) < 30.0: cam_of(q).shake(1.2)
-		"broke": fx.puff(race.road.at(more.s, more.d, 0.6), 16, {yarn = Color("ff5d8f"), plane = Color.WHITE, marbles = Color("3fa7f0")}.get(more.kind, Color.WHITE), 0.24, 5.0, 0.6, 4.0, 9.0)
-		"popped": fx.puff(c.p + Vector3.UP * 0.6, 20, Color("bfeaff"), 0.24, 5.0, 0.4, 2.5, 2.0, true)
+		"broke": fx.puff(race.road.at(more.s, more.d, 0.6), 16, {yarn = Color("2a2438"), plane = Color("ff5a14"), marbles = Color("cfd6e6")}.get(more.kind, Color("ffb21a")), 0.24, 5.0, 0.6, 4.0, 9.0)
+		"popped": fx.puff(c.p + Vector3.UP * 0.6, 20, Color("f4f7ff"), 0.20, 5.0, 0.4, 2.5, 2.0, true)
 		"land":
-			if more > 5.0: fx.puff(c.p, 8, Color("fff1d6"), 0.28, 3.2, 0.4, 0.8, 1.0)
+			if more > 5.0: fx.puff(c.p, 8, Color("a99fb4"), 0.28, 3.2, 0.4, 0.8, 1.0)
 		"wall":
-			fx.puff(c.p + Vector3.UP * 0.4, 7, Color("fff1d6"), 0.2, 3.5, 0.4, 2.0, 5.0)
+			fx.puff(c.p + Vector3.UP * 0.4, 7, Color("ffe08a"), 0.2, 3.5, 0.4, 2.0, 5.0)
 			if cam: cam.shake(clampf(more / 24.0, 0.2, 0.8))
 		"knock": fx.puff(more.at + Vector3.UP * 0.5, 5, Color("ffe07a"), 0.16, 3.5, 0.3, 2.0, 3.0, true)
 		"started", "drift1", "drift2", "drift3", "fizz", "pad", "slipped", "tricked":
@@ -194,5 +194,5 @@ func hear(c: Variant, what: String, more: Variant) -> void:
 			if cam: cam.shake(0.25)
 		"back": fx.puff(c.p + Vector3.UP * 0.3, 12, Color("bfeaff"), 0.3, 3.0, 0.5, 2.0, 1.0)
 		"used":
-			if more == "wash": for r: RefCounted in race.racers: if r.gone > c.gone: fx.puff(r.p + Vector3.UP, 14, Color("dff4ff"), 0.4, 2.6, 0.9, 2.5, -1.0)
+			if more == "wash": for r: RefCounted in race.racers: if r.gone > c.gone: fx.puff(r.p + Vector3.UP, 14, Color("b45aff"), 0.4, 2.6, 0.9, 2.5, -1.0)
 	heard.emit(c, what, more)

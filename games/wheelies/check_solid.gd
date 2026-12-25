@@ -18,12 +18,15 @@ func go() -> void:
 	for i in karts.size():          # wheels and all, the driver not
 		var b := AABB()
 		var first := true
-		for m: MeshInstance3D in karts[i].frame.find_children("*", "MeshInstance3D", true, false) + karts[i].wheels.map(func (w: Array) -> Node: return w[1]):
+		var parts: Array = karts[i].frame.find_children("*", "MeshInstance3D", true, false)
+		for w: Array in karts[i].wheels: parts += w[0].find_children("*", "MeshInstance3D", true, false)
+		for m: MeshInstance3D in parts:
 			if karts[i].doll.is_ancestor_of(m) or karts[i].shell == m or m.mesh == null: continue
 			var x: AABB = karts[i].global_transform.affine_inverse() * m.global_transform * m.get_aabb()
 			b = x if first else b.merge(x)
 			first = false
 		shape.append(b)
+	beside()
 	print("shape ", race.racers[0].kart, " ", shape[0])
 	var pairs := {}
 	var worst := 0.0
@@ -77,3 +80,28 @@ static func overlap(a: Node3D, sa: AABB, b: Node3D, sb: AABB) -> float:
 		if far <= 0.0: return 0.0
 		least = minf(least, far)
 	return least
+# Nothing that stands beside the road may reach into it, up to well over a driver's head.
+func beside() -> void:
+	var w: Node3D = g.show_.world
+	var skip := [w.dome, w.coins, w.boxes]
+	for q: Array in w.movers: skip.append(q[0])
+	var told := 0
+	for n: Node in w.root.find_children("*", "GeometryInstance3D", true, false):
+		if n in skip: continue
+		var m: Mesh = n.multimesh.mesh if n is MultiMeshInstance3D else n.mesh
+		if m == null or m is PlaneMesh or n.material_override == null or n.material_override is ShaderMaterial and n.material_override.shader.resource_path.get_file() == "ground.gdshader": continue
+		if n is MeshInstance3D and n.position == Vector3.ZERO: continue          # the road itself, and its ramps
+		var where: Array = [n.global_transform]
+		if n is MultiMeshInstance3D: where = n.get_meta("where")
+		var points := {}
+		for v: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: points[(v * 2.0).round() * 0.5] = true
+		for t: Transform3D in where:
+			for v: Vector3 in points:
+				var p := t * v
+				var c: Vector2 = w.near(p.x, p.z, true)
+				if c.x < -0.6 and p.y > c.y + 0.35 and p.y < c.y + 4.5 and not on_road(w, t.origin):
+					told += 1
+					if told < 9: print("  in the road: ", m.get_aabb().size.snappedf(0.1), " at ", t.origin.snappedf(0.1), " by ", snappedf(c.x, 0.1))
+					break
+	ok(told == 0, "%d things stand in the road" % told)
+func on_road(w: Node3D, p: Vector3) -> bool: return w.near(p.x, p.z, true).x < 0.3

@@ -1,5 +1,5 @@
 extends Node
-# Small pictures of drivers, karts, hats and items, taken once by a camera in a room of its own.
+# Small pictures of drivers, karts and items, taken once by a camera in a room of its own.
 const Make := preload("make.gd")
 const Props := preload("props.gd")
 const Doll := preload("doll.gd")
@@ -37,10 +37,9 @@ func _ready() -> void:
 	e.environment.ambient_light_color = Color("dfe9ff")
 	e.environment.ambient_light_energy = 0.55
 	box.add_child(e)
-	for i in 9: doll("who%d" % i, {kind = i, tone = Doll.OWN[i], hat = 0}, 0.80)
-	for i in 4: seats.append(doll("seat%d" % i, {kind = i, tone = i, hat = 0}, 0.80))
+	for i in 8: doll("who%d" % i, {kind = i, tone = Doll.tone_of(i)}, 0.80)
+	for i in 4: seats.append(doll("seat%d" % i, {kind = i, tone = i}, 0.80))
 	for i in 4: kart(i)
-	for i in Doll.HATS.size(): doll("hat%d" % i, {kind = 5, tone = 8, hat = i}, 0.74)
 	for id: String in Items.ORDER: item(id)
 	where["coin"] = where.size()
 	var m := mesh(Props.mesh("coin", Color("ffc53d")), where["coin"], 0.0)
@@ -51,6 +50,7 @@ func doll(key: String, look: Dictionary, size: float) -> Node3D:
 	var n := where.size()
 	where[key] = n
 	var d := Doll.new()
+	d.fine = false
 	box.add_child(d)
 	d.dress(look)
 	d.ride(null, 0.5)
@@ -58,12 +58,12 @@ func doll(key: String, look: Dictionary, size: float) -> Node3D:
 	d.scale = Vector3.ONE * size
 	bust(d, n, size)
 	return d
-# Knox is tall: his head and shoulders say who he is.
+# A head and shoulders say who it is. The tall ones fill the picture and so do the small.
 func bust(d: Node3D, n: int, size: float) -> void:
-	var big: bool = d.look.kind == Doll.KNOX
-	d.scale = Vector3.ONE * size * (1.5 if big else 1.0)
-	d.position = spot(n, -0.93) - (Vector3(0, 0.90, 0) if big else Vector3.ZERO)
-	if big: for m: ShaderMaterial in d.knox.mats: m.set_shader_parameter("below", spot(n, -0.985).y)
+	d.scale = Vector3.ONE * size * 1.42 / d.body.tall
+	d.position = spot(n, -0.93) - Vector3(0, 0.86, 0)
+	d.body.skin.set_shader_parameter("below", spot(n, -0.985).y)
+	d.body.skin.set_shader_parameter("corner", Vector2(n % COLS + 0.79, spot(n, -0.84).y))
 func seat(i: int, look: Dictionary) -> void:
 	seats[i].dress(look)
 	bust(seats[i], where["seat%d" % i], 0.80)
@@ -74,7 +74,7 @@ func kart(i: int) -> void:
 	where["kart%d" % i] = n
 	var k := Kart.new()
 	box.add_child(k)
-	k.dress({kind = 0, tone = [0, 1, 7, 4][i], hat = 0}, i)
+	k.dress({kind = 0, tone = [6, 3, 5, 1][i]}, i)
 	k.doll.visible = false
 	k.shell.visible = false
 	k.blob.visible = false

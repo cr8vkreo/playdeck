@@ -1,16 +1,16 @@
 extends RefCounted
 # What comes out of the boxes. The further back, the more it helps.
 const ALL := {
-	fizz = ["Fizz", "Shaken up. A burst of speed, also over felt"],
-	fizz3 = ["Triple Fizz", "Three bursts, one after the other"],
-	yarn = ["Yarn Ball", "Rolls straight on and bounces off the sides. Hold back to throw it behind you"],
-	plane = ["Paper Plane", "Finds the one in front of you"],
-	marbles = ["Marbles", "Left on the road for whoever follows"],
-	wrap = ["Bubble Wrap", "Takes the next hit for you"],
-	gold = ["Gold Thread", "Nothing can touch you, and you are faster"],
-	wash = ["Hot Wash", "Everybody in front of you shrinks"],
-	needle = ["The Needle", "Flies to whoever leads"],
-	buttons = ["Two Buttons", "Each button makes you a little faster, up to ten"],
+	fizz = ["Hot Cola", "Shaken up. A burst of speed, also off the road"],
+	fizz3 = ["Triple Cola", "Three bursts, one after the other"],
+	yarn = ["Eight Ball", "Rolls straight on and bounces off the sides. Hold back to throw it behind you"],
+	plane = ["Flying Record", "Thrown flat and hard. Finds the one in front of you"],
+	marbles = ["Loose Bolts", "Left on the road for whoever follows"],
+	wrap = ["Hubcap", "Takes the next hit for you"],
+	gold = ["Gold Chain", "Nothing can touch you, and you are faster"],
+	wash = ["Bass Drop", "So low that everybody in front of you shrinks"],
+	needle = ["Birthday Rocket", "One of Fuse's. Flies to whoever leads"],
+	buttons = ["Two Caps", "Each cap makes you a little faster, up to ten"],
 }
 const ORDER := ["fizz", "fizz3", "yarn", "plane", "marbles", "wrap", "gold", "wash", "needle", "buttons"]
 # Chances for the first, the middle and the last.

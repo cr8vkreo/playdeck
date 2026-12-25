@@ -1,16 +1,22 @@
 extends Node3D
-# Knox: skeleton, skin, hands on the wheel, ears and chain that swing after him. tools/mascot made him. He looks along +z.
-const SHOW := preload("knox.gdshader")
-const KINDS := {skin = {rough = 0.6}, cloth = {rough = 0.9, weave = 0.08}, gloss = {rough = 0.34}, metal = {rough = 0.25, metal = 1.0}, horn = {rough = 0.3, metal = 0.75}, hair = {rough = 0.7, hairy = 1.0}, quiff = {rough = 0.55, hairy = 0.5}, eyes = {rough = 0.1, eyes = true}}
-const LOOSE := {ear_l = [150.0, 9.0, 0.30, 0.5], ear_r = [150.0, 9.0, 0.30, 0.5], charm = [70.0, 4.0, 0.55, 0.7], quiff = [260.0, 13.0, 0.22, 0.24], tail = [200.0, 9.0, 0.4, 0.5]}    # stiffness, damping, how much it feels, how far it goes
-static var kept := {}                   # one body for all of him
+# One of the crew: skeleton, skin, hands on the wheel, and what swings after them: ears, chain, quiff, tail. tools/mascot made them all on the
+# same bones, so whatever one of them can do, all can. They look along +z. The karts come out of the same kind of file.
+const SHOW := preload("body.gdshader")
+# How rough, how much metal, how hairy, and what sort: 0 as it is, 1 in the colour the driver chose, 2 glowing, 3 eyes, 4 woven.
+const KINDS := {skin = [0.6, 0, 0, 0], scale = [0.42, 0, 0, 0], cloth = [0.9, 0, 0, 4], gloss = [0.34, 0, 0, 0], metal = [0.25, 1, 0, 0], horn = [0.3, 0.75, 0, 0], hair = [0.7, 0, 1, 0], quiff = [0.55, 0, 0.5, 0], rubber = [0.86, 0, 0, 0], tint = [0.42, 0, 0, 1], paint = [0.24, 0, 0, 1], glow = [0.8, 0, 0, 2], eyes = [0.1, 0, 0, 3]}
+const LOOSE := {ear_l = [150.0, 9.0, 0.30, 0.5], ear_r = [150.0, 9.0, 0.30, 0.5], charm = [70.0, 4.0, 0.55, 0.7], quiff = [260.0, 13.0, 0.22, 0.24], tail = [200.0, 9.0, 0.4, 0.5], tail2 = [120.0, 7.0, 0.35, 0.45], tail3 = [80.0, 5.0, 0.35, 0.5]}    # stiffness, damping, how much it feels, how far it goes
+const ARM := {ear_l = Vector3.RIGHT, ear_r = Vector3.LEFT, charm = Vector3.DOWN, quiff = Vector3.UP, tail = Vector3.UP, tail2 = Vector3.BACK, tail3 = Vector3.BACK}
+static var kept := {}                   # one body for all who look the same
+const UP_ := Vector3(0, 0.80, 0.60)      # up along the steering wheel
 var skel := Skeleton3D.new()
 var index := {}
 var rest: PackedVector3Array = []
 var up: PackedInt32Array = []
-var mats: Array[ShaderMaterial] = []
-var eyes: ShaderMaterial
-var top := BoneAttachment3D.new()       # where a hat goes
+var skin: ShaderMaterial
+var who := ""
+var tall := 1.0                         # this one next to Knox
+var rail := Vector3(0, 0.36, 0.41)      # the middle of the steering wheel, seen from the seat, and how wide it is
+var wide := 0.185
 var seated := false
 var clock := randf() * 9.0
 var blink := 2.0
@@ -29,44 +35,64 @@ static func read(path: String) -> Dictionary:
 	var head: Dictionary = JSON.parse_string(f.get_line())
 	var size := int(f.get_line())
 	var b := Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE)
-	var out := {bones = head.bones, joints = [], meshes = []}
+	var out := {bones = head.bones, joints = [], info = head.info}
 	for j: Array in head.joints: out.joints.append(Vector3(j[0], j[1], j[2]))
+	var all := 0
+	for d: Dictionary in head.parts: all += int(d.n)
+	var bony: bool = head.bones.size() > 1
+	var p := PackedVector3Array(); p.resize(all)
+	var nn := PackedVector3Array(); nn.resize(all)
+	var c := PackedColorArray(); c.resize(all)
+	var u := PackedVector2Array(); u.resize(all)
+	var u2 := PackedVector2Array(); u2.resize(all)
+	var bo := PackedInt32Array(); bo.resize(all * 4 if bony else 0)
+	var w := PackedFloat32Array(); w.resize(all * 4 if bony else 0)
+	var idx := PackedInt32Array()
+	var k := 0
 	for d: Dictionary in head.parts:
-		var n := int(d.n)
 		var lo := Vector3(d.lo[0], d.lo[1], d.lo[2])
-		var span := Vector3(d.hi[0], d.hi[1], d.hi[2]) - lo
-		var p := PackedVector3Array(); p.resize(n)
-		var nn := PackedVector3Array(); nn.resize(n)
-		var c := PackedColorArray(); c.resize(n)
-		var bo := PackedInt32Array(); bo.resize(n * 4)
-		var w := PackedFloat32Array(); w.resize(n * 4)
+		var span := (Vector3(d.hi[0], d.hi[1], d.hi[2]) - lo) / 65535.0
 		var at := [int(d.p[0]), int(d.nn[0]), int(d.c[0]), int(d.b[0]), int(d.w[0]), int(d.f[0])]
-		for i in n:
-			p[i] = lo + span * Vector3(b.decode_u16(at[0] + i * 6), b.decode_u16(at[0] + i * 6 + 2), b.decode_u16(at[0] + i * 6 + 4)) / 65535.0
-			nn[i] = Vector3(b.decode_s8(at[1] + i * 3), b.decode_s8(at[1] + i * 3 + 1), b.decode_s8(at[1] + i * 3 + 2)).normalized()
-			c[i] = Color8(b[at[2] + i * 4], b[at[2] + i * 4 + 1], b[at[2] + i * 4 + 2], b[at[2] + i * 4 + 3])
-			for j in 4:
-				bo[i * 4 + j] = b[at[3] + i * 4 + j]
-				w[i * 4 + j] = b.decode_u16(at[4] + (i * 4 + j) * 2) / 65535.0
-		var idx := PackedInt32Array(); idx.resize(int(d.f[1]))
-		for i in idx.size(): idx[i] = b.decode_u16(at[5] + i * 2)
-		var arr := []
-		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = p
-		arr[Mesh.ARRAY_NORMAL] = nn
-		arr[Mesh.ARRAY_COLOR] = c
+		var q: Array = KINDS[d.kind]
+		var q1 := Vector2(q[0], q[1])
+		var q2 := Vector2(q[2], q[3])
+		for i in int(d.f[1]): idx.append(k + b.decode_u16(at[5] + i * 2))
+		for i in int(d.n):
+			p[k] = lo + span * Vector3(b.decode_u16(at[0] + i * 6), b.decode_u16(at[0] + i * 6 + 2), b.decode_u16(at[0] + i * 6 + 4))
+			nn[k] = Vector3(b.decode_s8(at[1] + i * 3), b.decode_s8(at[1] + i * 3 + 1), b.decode_s8(at[1] + i * 3 + 2)).normalized()
+			c[k] = Color8(b[at[2] + i * 4], b[at[2] + i * 4 + 1], b[at[2] + i * 4 + 2], b[at[2] + i * 4 + 3])
+			u[k] = q1
+			u2[k] = q2
+			if bony:
+				for j in 4:
+					bo[k * 4 + j] = b[at[3] + i * 4 + j]
+					w[k * 4 + j] = b.decode_u16(at[4] + (i * 4 + j) * 2) / 65535.0
+			k += 1
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = p
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = u
+	arr[Mesh.ARRAY_TEX_UV2] = u2
+	if bony:
 		arr[Mesh.ARRAY_BONES] = bo
 		arr[Mesh.ARRAY_WEIGHTS] = w
-		arr[Mesh.ARRAY_INDEX] = idx
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		out.meshes.append([d.kind, m])
+	arr[Mesh.ARRAY_INDEX] = idx
+	out.mesh = ArrayMesh.new()
+	out.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	kept[path] = out
 	return out
-func build(fine: bool, hat: bool) -> void:
+static func coat(tone: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SHOW
+	m.set_shader_parameter("tone", tone)
+	return m
+static func pack(what: String, fine: bool) -> Dictionary: return read("%s/%s_%s.txt" % [(SHOW.resource_path as String).get_base_dir(), what, "near" if fine else "far"])
+func build(name_: String, fine: bool, tone: Color) -> void:
+	who = name_
 	add_child(skel)
-	var from: String = (get_script() as Script).resource_path.get_base_dir()
-	var d := read(from + ("/knox_near.txt" if fine else "/knox_far.txt"))
+	var d := pack("crew/" + who, fine)
 	var bind := Skin.new()
 	for k: int in d.bones.size():
 		rest.append(d.joints[k])
@@ -78,23 +104,19 @@ func build(fine: bool, hat: bool) -> void:
 		skel.set_bone_rest(k, t)
 		skel.set_bone_pose_position(k, t.origin)
 		bind.add_bind(k, Transform3D(Basis(), -rest[k]))
-	for q: Array in d.meshes:
-		if hat and q[0] == "quiff": continue
-		var m := ShaderMaterial.new()
-		m.shader = SHOW
-		for s: String in KINDS[q[0]]: m.set_shader_parameter(s, KINDS[q[0]][s])
-		var o := MeshInstance3D.new()
-		o.mesh = q[1]
-		o.material_override = m
-		o.skin = bind
-		o.extra_cull_margin = 0.5
-		skel.add_child(o)
-		o.skeleton = NodePath("..")
-		mats.append(m)
-		if q[0] == "eyes": eyes = m
-	skel.add_child(top)
-	top.bone_name = "Head"
-	for n: String in LOOSE: swing[n] = [Vector3.ZERO, Vector3.ZERO, Vector3.INF, Vector3.ZERO]
+	tall = d.info.size
+	skin = coat(tone)
+	var iris := [Color(d.info.iris[0]), Color(d.info.iris[1])]
+	var cover := tone.darkened(0.12) if d.info.lid == "tone" else Color(d.info.lid)
+	for q: Array in [["iris_a", iris[0]], ["iris_b", iris[1]], ["cover", cover], ["lash", Color(d.info.lash)]]: skin.set_shader_parameter(q[0], q[1])
+	var o := MeshInstance3D.new()
+	o.mesh = d.mesh
+	o.material_override = skin
+	o.skin = bind
+	o.extra_cull_margin = 0.5
+	skel.add_child(o)
+	o.skeleton = NodePath("..")
+	for n: String in LOOSE: if index.has(n) and not (seated and n.begins_with("tail")): swing[n] = [Vector3.ZERO, Vector3.ZERO, Vector3.INF, Vector3.ZERO]
 func pose(n: String, x: float, y := 0.0, z := 0.0) -> void: skel.set_bone_pose_rotation(index[n], Quaternion(Vector3.BACK, z) * Quaternion(Vector3.UP, y) * Quaternion(Vector3.RIGHT, x))
 func fist(s: String, a: float, thumb: float) -> void:
 	var g := 1.0 if s == "l" else -1.0
@@ -152,11 +174,12 @@ func ride(c: Variant, dt: float, joy: float) -> void:
 	if seated: _sit(c)
 	else: _stand()
 	_face(dt, c)
-	for n: String in LOOSE: _hang(n, dt)
+	for n: String in swing: _hang(n, dt)
 func _sit(c: Variant) -> void:
 	var hop := absf(sin(clock * 7.0)) * glad
 	skel.set_bone_pose_position(0, Vector3(0, 0.13 + hop * 0.10, -0.07))
 	pose("pelvis", -0.06, 0.0, lean * 0.05)
+	if index.has("tail"): skel.set_bone_pose_scale(index.tail, Vector3.ONE * 0.01)      # he sits on it: nothing sticks out through the kart
 	pose("spine_01", 0.05 + 0.02 * sin(clock * 2.3) - push * 0.10, -lean * 0.06, lean * 0.08)
 	pose("spine_02", 0.06 - push * 0.10 + sad * 0.12, -lean * 0.08, lean * 0.09)
 	pose("spine_03", 0.04 - push * 0.08 + sad * 0.10, -lean * 0.08, lean * 0.08)
@@ -168,7 +191,7 @@ func _sit(c: Variant) -> void:
 		pose("thigh_" + s, -1.50, g * 0.12, 0.0)
 		pose("calf_" + s, 0.55)
 		pose("foot_" + s, 0.55)
-		var wheel := Vector3(g * 0.185 * cos(turn * 0.9), 0.36 + g * turn * 0.13, 0.41)
+		var wheel := rail + (Vector3.LEFT * (-g * cos(turn * 1.1)) + UP_ * (g * sin(turn * 1.1))) * wide
 		var high := Vector3(g * 0.40, 1.00 + 0.10 * sin(clock * 11.0 + g), 0.12)
 		var loose := Vector3(g * 0.44, 0.78 + 0.10 * sin(clock * 30.0 + g * 1.6), 0.16)
 		var up_ := maxf(glad, wild)
@@ -204,8 +227,8 @@ func _face(dt: float, c: Variant) -> void:
 	var shut := 1.0 if blink < 0.0 else 0.0
 	lids = lids.lerp(Vector2(0.10, 0.22).lerp(Vector2(0.02, 0.04), maxf(push, wild)).lerp(Vector2(0.36, 0.36), sad), 1.0 - exp(-12.0 * dt))
 	gaze = gaze.lerp(Vector2(-turn * 0.20, 0.0) if c else Vector2(0.10 * sin(clock * 0.55), 0.03 * sin(clock * 0.9)), 1.0 - exp(-10.0 * dt))
-	eyes.set_shader_parameter("lid", lids.lerp(Vector2.ONE, shut))
-	eyes.set_shader_parameter("look", gaze)
+	skin.set_shader_parameter("lid", lids.lerp(Vector2.ONE, shut))
+	skin.set_shader_parameter("look", gaze)
 	for s: String in ["l", "r"]:
 		var g := 1.0 if s == "l" else -1.0
 		skel.set_bone_pose_position(index["brow_" + s], rest[index["brow_" + s]] - rest[index["Head"]] + Vector3(0, 0.022 * wild + 0.010 * glad - 0.012 * sad - 0.012 * push, 0))
@@ -225,7 +248,7 @@ func _hang(n: String, dt: float) -> void:
 	var a := ((v - (w[3] as Vector3)) / dt).limit_length(45.0)
 	w[2] = here
 	w[3] = v
-	var arm := {ear_l = Vector3.RIGHT, ear_r = Vector3.LEFT, charm = Vector3.DOWN, quiff = Vector3.UP, tail = Vector3.UP}[n] as Vector3
+	var arm: Vector3 = ARM[n]
 	var f := t.basis.orthonormalized().inverse() * (a * -1.0 - v.limit_length(12.0) * (0.5 if n.begins_with("ear") else 0.2))
 	var step := minf(dt, 0.034)
 	w[1] = ((w[1] as Vector3) + (arm.cross(f) * float(l[2]) * 3.0 - (w[0] as Vector3) * float(l[0])) * step) * exp(-float(l[1]) * step)

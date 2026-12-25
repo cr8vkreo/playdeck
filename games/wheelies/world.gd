@@ -2,11 +2,13 @@ extends Node3D
 # Builds a track to look at: the road, what lies around it, what stands beside it, sky and light.
 const Make := preload("make.gd")
 const Props := preload("props.gd")
+const Body := preload("body.gd")
+const Kit := preload("kit.gd")
 const LOOKS := {
-	park = {road = 0, ground = 0, base = "6f7f9c", beside = "57a544", kerb = ["ff5d6e", "fff1d6"], seam = "fff1d6", a = "6cc04a", b = "8fd05c", high = "3d9be8", low = "d4f1ff", hill = ["6fae7a", "4c9a5a"], stars = 0.0, disc = "fff3c4", sun = "fff2dc", power = 0.88, sky = "b9d8ff", fill = 0.52, fog = "c5e8fb", from = Vector3(-48, 35, 0), fence = "peg", fences = ["ffc53d", "3fa7f0", "ff5d8f"]},
-	kitchen = {road = 1, ground = 1, base = "b9b4ac", beside = "8a5230", kerb = ["e5484d", "fff6e6"], seam = "fff1d6", a = "2c3350", b = "3d4668", high = "0b1130", low = "33407c", hill = ["1b2246", "141a38"], stars = 0.0, disc = "e8efff", sun = "ffc98a", power = 0.82, sky = "7284d6", fill = 0.55, fog = "232c58", from = Vector3(-62, -40, 0), fence = "wafer", fences = ["d9a05a"]},
-	canyon = {road = 2, ground = 2, base = "9c6f45", beside = "c4935c", kerb = ["d9483b", "fff1d6"], seam = "fff1d6", a = "cf8f55", b = "b0683c", high = "4f7fc4", low = "ffd9a0", hill = ["b5654c", "93453c"], stars = 0.0, disc = "fff0c0", sun = "ffe0b4", power = 0.85, sky = "c9a8d8", fill = 0.50, fog = "f3c79a", from = Vector3(-30, 60, 0), fence = "flap", fences = ["b9824f", "d3a06a"]},
-	lantern = {road = 3, ground = -1, base = "3b2f78", beside = "3b2f78", kerb = ["ffffff", "ffffff"], seam = "ffe3a3", a = "2a2458", b = "342c6c", high = "0b0a26", low = "4a2f7c", hill = ["2b2260", "211a4c"], stars = 1.0, disc = "fff0c4", sun = "cfc4ff", power = 0.75, sky = "9a8cff", fill = 0.72, fog = "3a2b6c", from = Vector3(-55, 20, 0), fence = "", fences = []},
+	park = {road = 4, ground = 0, base = "4a4658", beside = "77697f", kerb = ["ff5a14", "f6f1e8"], seam = "ffb21a", a = "7a6c84", b = "3f7a3c", high = "33196e", mid = "f0508a", low = "ffb04a", band = 0.30, far = 1, hill = ["6a2f7c", "2a1650"], stars = 0.0, disc = "ffe28a", sun = "ffc48a", power = 1.05, sky = "a48cf0", fill = 0.62, fog = "e0706e", from = Vector3(-34, 236, 0), fence = "jersey", fences = ["ff5a14", "17a89a", "7b3dff"], ramp = ["ff5a14", "1c1430"]},
+	kitchen = {road = 5, ground = 1, base = "17141f", beside = "7c86a6", kerb = ["ff2430", "f6f1e8"], seam = "14e0cc", a = "1a1626", b = "a01c2c", high = "120824", mid = "3a1050", low = "8a1c4c", band = 0.30, far = 3, hill = ["1b2246", "141a38"], stars = 0.0, disc = "2a1450", sun = "ffd0a0", power = 0.80, sky = "a08cf0", fill = 0.62, fog = "4a1440", from = Vector3(-62, -40, 0), fence = "rail", fences = ["ff2f3c", "14e0cc"], ramp = ["ff2430", "f6f1e8"]},
+	canyon = {road = 6, ground = 2, base = "55403f", beside = "8f4028", kerb = ["ffb21a", "17121f"], seam = "fff1d6", a = "93432a", b = "6e2a20", high = "150c34", mid = "6a1c4c", low = "ff6a1c", band = 0.26, far = 2, hill = ["5a2030", "2c1020"], stars = 0.35, disc = "ffb040", sun = "ffb080", power = 1.05, sky = "b48ad0", fill = 0.58, fog = "a03c2c", from = Vector3(-34, 60, 0), fence = "guard", fences = ["ffb21a"], ramp = ["ffb21a", "17121f"]},
+	lantern = {road = 3, ground = -1, base = "3b2f78", beside = "3b2f78", kerb = ["ffffff", "ffffff"], seam = "ffe3a3", a = "2a2458", b = "342c6c", high = "0b0a26", low = "4a2f7c", hill = ["2b2260", "211a4c"], stars = 1.0, disc = "fff0c4", mid = "4a2f7c", band = 0.0, far = 0, ramp = ["ff5d6e", "fff1d6"], sun = "cfc4ff", power = 0.75, sky = "9a8cff", fill = 0.72, fog = "3a2b6c", from = Vector3(-55, 20, 0), fence = "", fences = []},
 }
 var road: RefCounted
 var look := {}
@@ -22,6 +24,9 @@ var spinning: ShaderMaterial
 var boxes: MultiMeshInstance3D
 var coins: MultiMeshInstance3D
 var clock := 0.0
+const LAVA := -3.4
+static var paint := {}
+var taken: Array = []           # x, z and how wide, of all that stands somewhere
 var grid := {}                  # road points by place, to find the nearest quickly
 func _ready() -> void:
 	add_child(sun)
@@ -33,6 +38,7 @@ func build(r: RefCounted) -> void:
 	add_child(root)
 	movers.clear()
 	grid.clear()
+	taken.clear()
 	road = r
 	look = LOOKS[road.id]
 	luck.seed = hash(road.id)
@@ -99,6 +105,7 @@ func many(m: Mesh, where: Array, shadow := true, mat: Material = null) -> MultiM
 				mm.set_instance_color(i, Color.WHITE)
 		last = MultiMeshInstance3D.new()
 		last.multimesh = mm
+		last.set_meta("where", parts[c])
 		last.material_override = mat if mat else stuff
 		last.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(last)
@@ -113,12 +120,15 @@ func sky() -> void:
 	dome.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = preload("sky.gdshader")
-	for k: Array in [["high", look.high], ["low", look.low], ["hill_a", look.hill[0]], ["hill_b", look.hill[1]], ["disc", look.disc]]: m.set_shader_parameter(k[0], Color(k[1]))
+	for k: Array in [["high", look.high], ["low", look.low], ["hill_a", look.hill[0]], ["hill_b", look.hill[1]], ["disc", look.disc], ["mid", look.mid]]: m.set_shader_parameter(k[0], Color(k[1]))
 	m.set_shader_parameter("stars", look.stars)
 	m.set_shader_parameter("hills", 1.0 if road.id != "kitchen" else 0.0)
+	m.set_shader_parameter("band", look.band)
+	m.set_shader_parameter("far", look.far)
+	m.set_shader_parameter("bangs", 1.0 if road.id == "canyon" else 0.0)
 	m.set_shader_parameter("noise", Make.noise())
-	m.set_shader_parameter("disc_size", {park = 0.09, canyon = 0.16, lantern = 0.13, kitchen = 0.001}[road.id])
-	m.set_shader_parameter("where", {park = Vector3(0.4, 0.5, 0.7), canyon = Vector3(-0.9, 0.16, 0.25), lantern = Vector3(0.55, 0.42, -0.6), kitchen = Vector3(0, -1, 0)}[road.id])
+	m.set_shader_parameter("disc_size", {park = 0.20, canyon = 0.12, lantern = 0.13, kitchen = 0.001}[road.id])
+	m.set_shader_parameter("where", {park = Vector3(0.8, 0.17, 0.56), canyon = Vector3(-0.9, 0.16, 0.25), lantern = Vector3(0.55, 0.42, -0.6), kitchen = Vector3(0.5, 0.25, 0.8)}[road.id])
 	dome.material_override = m
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dome.custom_aabb = AABB(Vector3.ONE * -2000.0, Vector3.ONE * 4000.0)
@@ -278,6 +288,12 @@ func ground() -> void:
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(n)
+	if look.ground == 2:
+		var hot := m.duplicate() as ShaderMaterial
+		hot.set_shader_parameter("kind", 3)
+		var q := PlaneMesh.new()
+		q.size = Vector2(900, 900)
+		put(q, Vector3(0, LAVA, 0)).material_override = hot
 func fences() -> void:
 	if look.fence == "":
 		# String lights along both edges, a warm bulb every few metres.
@@ -289,7 +305,7 @@ func fences() -> void:
 				where[i % 3].append(Transform3D(Basis(), road.at(s, o * (road.num(road.half, s) + 0.55), -1.0)))
 		for q in 3: many(Props.mesh("pole", Color(["ffd27a", "ff8fb8", "8fe3ff"][q])), where[q], false)
 		return
-	var gap := 1.5 if look.fence == "peg" else 3.05
+	var gap := 3.05
 	var where := []
 	for q: String in look.fences: where.append([])
 	var s := 0.0
@@ -298,40 +314,49 @@ func fences() -> void:
 		if not road.open(s) and road.reach[int(s / road.ds) % road.n] > 1.5:
 			for o: int in [-1, 1]:
 				var t: Vector3 = road.vec(road.T, s)
-				where[(i / (4 if look.fence == "peg" else 1)) % where.size()].append(Transform3D(Basis(Vector3.UP, atan2(t.x, t.z)), road.at(s, o * (road.side(s) + 0.1), -0.05)))
+				where[i / 2 % where.size()].append(Transform3D(Basis(Vector3.UP, atan2(t.x, t.z)), road.at(s, o * (road.side(s) + 0.1), -0.05)))
 		s += gap
 		i += 1
 	for q in where.size(): many(Props.mesh(look.fence, Color(look.fences[q])), where[q])
 # Beside the road, further out, and over it.
 func stand() -> void:
-	var arch := put(Props.mesh("arch"), road.at(0, 0, -0.1), 0.0)
+	var arch := put(Props.mesh("arch") if road.id == "lantern" else Props.mesh("gate", Color({park = "ff5a14", kitchen = "14e0cc", canyon = "ffb21a"}[road.id])), road.at(0, 0, -0.1), 0.0)
 	var t: Vector3 = road.vec(road.T, 0)
 	arch.rotation.y = atan2(t.x, t.z)
 	match road.id:
 		"park":
-			scatter([["tree", "ff7a2b"], ["tree", "ff5d8f"], ["tree", "58c04c"], ["pine", "2f9e6a"], ["cushion", "7a5cff"], ["cushion", "ffc53d"], ["reel", "e5484d"], ["reel", "3fa7f0"]], [16, 12, 22, 34, 7, 7, 5, 5], 5.0, 1.0)
-			scatter([["flower", "ff5d8f"], ["flower", "fff1d6"], ["flower", "7a5cff"]], [36, 36, 30], 2.0, 0.8)
+			for q: Array in [[24.0, 0], [150.0, 1], [282.0, 2], [420.0, 3], [560.0, 4], [735.0, 5]]: wall(q[0], q[1], q[1] == 4)
+			for q: Array in [["kicks", 88.0, 6.0, "ff5a14"], ["boom", 226.0, 6.0, "7b3dff"], ["deck", 345.0, 6.5, "17c3b2"], ["kicks", 480.0, 6.0, "f6f1e8"], ["boom", 640.0, 6.0, "ff2f7e"]]: giant(q[0], q[1], q[2], q[3])
+			scatter([["quarter", "ff5a14"], ["quarter", "7b3dff"], ["quarter", "17c3b2"]], [3, 3, 3], 8.0, 1.1)
+			scatter([["palm", "2f8a4c"], ["palm", "3f9c3e"], ["spray", "ff5a14"], ["spray", "17c3b2"], ["spray", "7b3dff"], ["stack", "ffb21a"], ["street", "ffd28a"]], [24, 22, 4, 4, 4, 9, 16], 5.0, 1.1)
+			scatter([["cone", "ff5a14"], ["tuft", "3f8a3c"], ["tuft", "57a03c"]], [26, 50, 50], 2.0, 0.9)
 			over([200.0, 455.0, 690.0])
 		"kitchen":
-			scatter([["mug", "e5484d"], ["mug", "35c2a5"], ["tin", "ffc53d"], ["tin", "3fa7f0"], ["jar", "b8506a"], ["jar", "e8a33d"], ["shaker", "f3ede0"], ["fork", "ffffff"]], [6, 5, 9, 9, 8, 8, 6, 16], 5.0, 1.5)
-			# What the worktop stands on.
-			var i := 0
+			scatter([["mug", "e8252f"], ["mug", "17a89a"], ["soda", "e8252f"], ["soda", "2f6bff"], ["soda", "ff8a1c"], ["sauce", "d01c1c"], ["sauce", "ff6a14"], ["stool", "c8182a"], ["stool", "128a80"], ["shaker", "f6f1e8"], ["fork", "ffffff"]], [9, 8, 10, 10, 8, 10, 8, 13, 13, 8, 12], 4.0, 1.35)
+			# What the counter stands on.
 			var s := 12.0
-			var where := [[], []]
+			var where := []
 			while s < road.len:
 				var p: Vector3 = road.at(s, 0.0)
-				where[i % 2].append(Transform3D(Basis.from_scale(Vector3(1.5, (p.y + 14.5) / 10.0, 1.5)), Vector3(p.x, -16.0, p.z)))
+				where.append(Transform3D(Basis.from_scale(Vector3(1.0, (p.y + 14.5) / 10.0, 1.0)), Vector3(p.x, -16.0, p.z)))
 				s += 30.0
-				i += 1
-			many(Props.mesh("tin", Color("e5484d")), where[0])
-			many(Props.mesh("tin", Color("4c9f8f")), where[1])
-			for q: Array in [[60.0, "ffc53d"], [300.0, "e5484d"], [470.0, "35c2a5"], [640.0, "ffc53d"], [790.0, "ff8a3d"]]:
+			many(Props.mesh("leg"), where)
+			for q: Array in [[60.0, "ff2f3c"], [300.0, "14e0cc"], [470.0, "ffb21a"], [640.0, "ff2f3c"], [790.0, "14e0cc"]]:
 				var p: Vector3 = road.at(q[0], 0.0, 9.5)
-				put(Props.mesh("lamp", Color(q[1])), p).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			window()
+				put(Props.mesh("ring", Color(q[1])), p).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for q: Array in [[150.0, 5], [420.0, 0], [590.0, 5], [700.0, 4]]: wall(q[0], q[1], true)
+			for q: Array in [[34.0, "DELLA'S", "ff2436", 3.6], [190.0, "EAT", "ffa010", 5.0], [330.0, "OPEN 24H", "14e0cc", 3.0], [500.0, "HOT", "ff4a10", 5.0], [680.0, "DINER", "14e0cc", 3.6], [800.0, "DELLA'S", "ff2436", 3.6]]: neon(q[0], q[1], Color(q[2]), q[3])
+			for q: Array in [[108.0, 2.0], [375.0, 1.7], [620.0, 2.0]]:
+				var w := spot(q[0], 7.0)
+				if w.is_empty(): continue
+				var back: Vector3 = road.at(q[0] - 24.0, 0.0) - w[0]
+				put(Props.mesh("jukebox"), w[0], atan2(back.x, back.z), q[1])
 		"canyon":
-			scatter([["box", "c99a66"], ["box", "b98450"], ["tubes", "d3a06a"], ["cactus", "4f9f5a"], ["cactus", "6fb04a"]], [16, 14, 12, 30, 30], 5.0, 1.2)
-			var i := 0
+			for q: Array in [[36.0, 6], [190.0, 2], [420.0, 3], [610.0, 6], [820.0, 0]]: wall(q[0], q[1], true)
+			giant("rod", 250.0, 6.0, "2b2a36")
+			giant("kicks", 660.0, 6.0, "ffb21a")
+			scatter([["spire", "9a4228"], ["spire", "7a3226"], ["tnt", "ffffff"], ["bigone", "e8252f"], ["bigone", "7b3dff"], ["battery", "e8252f"]], [14, 12, 9, 8, 7, 9], 6.0, 1.1)
+			scatter([["cactus", "2f7a44"], ["cactus", "3f8a3a"], ["rock", "8a3f28"], ["rock", "6a2f26"]], [18, 16, 34, 26], 3.0, 1.0)
 			var s := 0.0
 			var where := []
 			while s < road.len:
@@ -342,8 +367,7 @@ func stand() -> void:
 						var y := floor_at(p.x, p.z) - 1.0
 						where.append(Transform3D(Basis.from_scale(Vector3(0.75, (p.y - 0.6 - y) / 7.0, 0.75)), Vector3(p.x, y, p.z)))
 				s += 15.0
-				i += 1
-			many(Props.mesh("pillar", Color("b98450")), where)
+			many(Props.mesh("column", Color("8a3f28")), where)
 		"lantern":
 			var where := [[], [], []]
 			for i in 60: where[i % 3].append(Transform3D(Basis(Vector3.UP, luck.randf() * TAU).scaled(Vector3.ONE * luck.randf_range(0.9, 2.4)), Vector3(luck.randf_range(-190, 190), luck.randf_range(-6, 60), luck.randf_range(-190, 150))))
@@ -354,17 +378,103 @@ func stand() -> void:
 			for i in 34: puffs.append(Transform3D(Basis(Vector3.UP, luck.randf() * TAU).scaled(Vector3(4, 1.8, 4) * luck.randf_range(0.8, 2.0)), Vector3(luck.randf_range(-230, 230), luck.randf_range(-26, -10), luck.randf_range(-230, 190))))
 			many(Props.mesh("cloud", Color("8f7fe0")), puffs, false)
 			over([330.0, 700.0, 990.0])
-	if road.id in ["park", "canyon"]:
-		var puffs := []
-		for i in 22: puffs.append(Transform3D(Basis(Vector3.UP, luck.randf() * TAU).scaled(Vector3.ONE * luck.randf_range(3.0, 6.0)), Vector3(luck.randf_range(-300, 300), luck.randf_range(55, 95), luck.randf_range(-300, 260))))
-		many(Props.mesh("cloud", Color("ffffff") if road.id == "park" else Color("ffd9b8")), puffs, false)
 func over(where: Array) -> void:
 	for s: float in where:
 		var t: Vector3 = road.vec(road.T, s)
-		put(Props.mesh("bunting"), road.at(s, 0, 7.4), atan2(t.x, t.z), 1.35)
-		for o: int in [-1, 1]: put(Props.mesh("peg", Color("ffc53d")), road.at(s, o * 10.4, -0.4), atan2(t.x, t.z), 5.2) if road.id == "park" else null
-func scatter(kinds: Array, many_: Array, room: float, big: float) -> void:
+		var turn := atan2(t.x, t.z)
+		if road.id != "park":
+			put(Props.mesh("bunting"), road.at(s, 0, 7.4), turn, 1.35)
+			continue
+		# A wire between two lamps, and the shoes that somebody threw over it.
+		var side := road.side(s) + 1.4 as float
+		put(Props.mesh("wire"), road.at(s, 0, 7.9), turn, side / 9.2)
+		for o: int in [-1, 1]: put(Props.mesh("street", Color("ffd28a")), road.at(s, o * side, -0.6), turn + (PI / 2 if o < 0 else -PI / 2), 1.08)
+		for i in 5:
+			var n := MeshInstance3D.new()
+			n.mesh = Body.pack("karts/kicks", false).mesh
+			n.material_override = Body.coat(Color(["ff5a14", "f6f1e8", "17c3b2", "7b3dff", "ffb21a"][i]))
+			var d := (i - 2) * side * 0.31
+			n.transform = Transform3D(Basis(Vector3.UP, turn + (i % 2) * 2.0 + 0.6) * Basis(Vector3.RIGHT, 0.9) * Basis.from_scale(Vector3.ONE * 0.62), road.at(s, d, 7.9 - 1.1 * (1.0 - pow(i / 2.0 - 1.0, 2.0)) - 1.35))
+			root.add_child(n)
+func full(p: Vector3, r: float) -> bool: return taken.any(func (t: Vector3) -> bool: return Vector2(t.x - p.x, t.y - p.z).length() < t.z + r)
+# A place beside the road with so much room round it, on the outside of the bend if that can be. Which way the road lies comes with it.
+func spot(s: float, room: float) -> Array:
+	var bend: float = road.vec(road.T, s + 14.0).dot(road.vec(road.R, s))
+	var first := -1.0 if bend > 0.0 else 1.0
+	for more in 7:
+		for o: float in [first, -first]:
+			var p: Vector3 = road.at(s, o * (road.num(road.half, s) + road.num(road.reach, s) + room + 1.0 + more * 4.0))
+			if near(p.x, p.z, true).x < room or full(p, room): continue
+			var y := floor_at(p.x, p.z)
+			if y < LAVA + 1.0 and road.id == "canyon": continue
+			p.y = y
+			taken.append(Vector3(p.x, p.z, room))
+			return [p, o]
+	return []
+static func sheet(i: int) -> StandardMaterial3D:
+	if not paint.has(i):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = Kit.picture("walls")
+		m.uv1_scale = Vector3(0.496, 0.246, 1)
+		m.uv1_offset = Vector3((i % 2) * 0.5 + 0.002, (i / 2) * 0.25 + 0.002, 0)
+		m.roughness = 0.85
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission_energy_multiplier = 0.28
+		paint[i] = m
+	return paint[i]
+# Something painted, turned to whoever comes along: on a wall, or up on legs for whoever pays.
+func wall(s: float, i: int, high: bool) -> void:
+	var q := spot(s, 7.0)
+	if q.is_empty(): return
+	var p: Vector3 = q[0]
+	if road.id == "kitchen": p.y = -16.0
+	var back: Vector3 = road.at(s - 34.0, 0.0) - p
+	var n := put(Props.mesh("board" if high else "slab"), p, atan2(back.x, back.z), 1.0)
+	if road.id == "kitchen": n.position.y = road.at(s, 0.0).y - 4.6
+	var face := QuadMesh.new()
+	face.size = Vector2(12, 6)
+	var f := MeshInstance3D.new()
+	f.mesh = face
+	f.material_override = sheet(i)
+	f.position = Vector3(0, 8.6, 0.2) if high else Vector3(0, 3.05, 0.42)
+	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(f)
+# One of the karts, as big as the thing it was made of.
+func giant(what: String, s: float, size: float, tone: String) -> void:
+	var q := spot(s, size * 1.25)
+	if q.is_empty(): return
+	var n := MeshInstance3D.new()
+	n.mesh = Body.pack("karts/" + what, false).mesh
+	n.material_override = Body.coat(Color(tone))
+	var back: Vector3 = road.at(s - 20.0, 0.0) - q[0]
+	n.transform = Transform3D(Basis(Vector3.UP, atan2(back.x, back.z) + 0.9 * q[1]) * Basis(Vector3.RIGHT, -0.10) * Basis.from_scale(Vector3.ONE * size), q[0] + Vector3.UP * -0.1)
+	root.add_child(n)
+func neon(s: float, text: String, c: Color, high: float) -> void:
+	var b := Make.new()
+	Props.word(b, text, high, Make.at(Vector3(0, 0, 0.25)), c, 7)
+	var wide := 0.0
+	for v in b.v: wide = maxf(wide, absf(v.x))
+	var q := spot(s, wide * 0.8 + 2.0)
+	if q.is_empty(): return
+	var other := Color("14e0cc") if c.g < 0.6 else Color("ff2f3c")
+	for y: float in [-0.78, 0.78]: b.add(Make.rod(0.13, 0.13, wide * 2.12, 8), Make.at(Vector3(0, y * high, 0.3), Vector3.ONE, Vector3(0, 0, PI / 2)), other, 7)
+	for o: int in [-1, 1]: b.add(Make.rod(0.13, 0.13, high * 1.56, 8), Make.at(Vector3(o * wide * 1.06, 0, 0.3)), other, 7)
+	b.add(Make.block(Vector3(wide * 2.3, high * 1.8, 0.4), 0.1, 1), Make.at(Vector3(0, 0, -0.2)), Color("1a1030"), 1)
+	for o: int in [-1, 1]: b.add(Make.rod(0.3, 0.3, 40, 8), Make.at(Vector3(o * wide * 0.9, -20.0 - high * 0.8, -0.5)), Color("cfd6e6"), 2)
+	var p: Vector3 = q[0]
+	p.y = road.at(s, 0.0).y + 3.5 + high
+	var back: Vector3 = road.at(s - 40.0, 0.0) - p
+	put(b.done(), p, atan2(back.x, back.z))
+# How far it reaches from its middle, as low down as karts and drivers are.
+static func reach(m: Mesh) -> float:
+	var r := 0.0
+	for v: Vector3 in m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]: if v.y < 5.0: r = maxf(r, Vector2(v.x, v.z).length())
+	return r
+func scatter(kinds: Array, many_: Array, least: float, big: float) -> void:
 	for q in kinds.size():
+		var thing := Props.mesh(kinds[q][0], Color(kinds[q][1]))
+		var r := reach(thing) * big
 		var where := []
 		var tries := 0
 		while where.size() < many_[q] and tries < many_[q] * 14:
@@ -372,23 +482,17 @@ func scatter(kinds: Array, many_: Array, room: float, big: float) -> void:
 			# Near the road more than far from it.
 			var i: int = luck.randi() % road.n
 			var o := -1.0 if luck.randf() < 0.5 else 1.0
+			var size := luck.randf_range(0.8, 1.35)
+			var room := maxf(least, r * size + 0.8)
 			var out: float = room + road.half[i] + road.reach[i] + 26.0 * pow(luck.randf(), 1.8) * (2.0 if luck.randf() < 0.3 else 1.0)
 			var p: Vector3 = road.P[i] + road.R[i] * o * out
-			if near(p.x, p.z, true).x < room - 0.5: continue
-			if where.any(func (t: Transform3D) -> bool: return Vector2(t.origin.x - p.x, t.origin.z - p.z).length() < room * 1.5): continue
+			if near(p.x, p.z, true).x < room - 0.4: continue
+			if full(p, r * size): continue
 			p.y = floor_at(p.x, p.z) - 0.1
-			where.append(Transform3D(Basis(Vector3.UP, luck.randf() * TAU).scaled(Vector3.ONE * big * luck.randf_range(0.8, 1.35)), p))
-		many(Props.mesh(kinds[q][0], Color(kinds[q][1])), where)
-# The kitchen window with the moon in it, and walls far off.
-func window() -> void:
-	var b := Make.new()
-	for i in 5: b.add(Make.block(Vector3(4, 90, 3), 0.5, 1), Make.at(Vector3(-60 + i * 30, 45, 0)), Color("cfd6ee"), 1)
-	for i in 3: b.add(Make.block(Vector3(124, 4, 3), 0.5, 1), Make.at(Vector3(0, i * 45, 0)), Color("cfd6ee"), 1)
-	b.add(Make.ball(13.0, 30), Make.at(Vector3(18, 62, -40)), Color("fff6d8"), 4)
-	for i in 40: b.add(Make.ball(0.6, 6), Make.at(Vector3(fmod(i * 37.3, 116.0) - 58, fmod(i * 23.7, 84.0) + 4, -46)), Color("dfe6ff"), 4)
-	var n := put(b.done(), Vector3(0, -4, -230))
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	put(b.done(), Vector3(230, -4, -20), -PI / 2).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if road.id == "canyon" and p.y < LAVA + 0.6: continue
+			where.append(Transform3D(Basis(Vector3.UP, luck.randf() * TAU).scaled(Vector3.ONE * big * size), p))
+			taken.append(Vector3(p.x, p.z, r * size))
+		many(thing, where)
 # Ramps, pads, what rolls about.
 func laid() -> void:
 	for r: Array in road.laid.ramps:
@@ -401,13 +505,13 @@ func laid() -> void:
 			for j in 2:
 				var s0: float = r[0] + r[1] * i / steps
 				var s1: float = r[0] + r[1] * (i + 1) / steps
-				var c := Color("ff5d6e") if (i + j) % 2 == 0 else Color("fff1d6")
+				var c := Color(look.ramp[(i + j) % 2])
 				var d0: float = lerpf(r[3], r[4], j * 0.5)
 				var d1: float = lerpf(r[3], r[4], j * 0.5 + 0.5)
 				var q := [road.at(s0, d0, r[2] * pow(float(i) / steps, 1.5) + 0.02), road.at(s0, d1, r[2] * pow(float(i) / steps, 1.5) + 0.02), road.at(s1, d0, r[2] * pow((i + 1.0) / steps, 1.5) + 0.02), road.at(s1, d1, r[2] * pow((i + 1.0) / steps, 1.5) + 0.02)]
 				for z: int in [0, 2, 1, 1, 2, 3]:
 					st.set_color(c)
-					st.set_uv2(Vector2(0, 0))
+					st.set_uv2(Vector2(0 if road.id == "lantern" else 1, 0))
 					st.add_vertex(q[z])
 		for e: float in [r[3], r[4]]:
 			for i in steps:
@@ -431,7 +535,7 @@ func laid() -> void:
 		for i in 3: b.add(Make.cut(PackedVector2Array([Vector2(-1.2, -0.5), Vector2(0, 0.35), Vector2(1.2, -0.5), Vector2(1.2, 0.1), Vector2(0, 0.95), Vector2(-1.2, 0.1)]), 0.03), Make.at(Vector3(0, 0.05, -1.3 + i * 1.2), Vector3.ONE, Vector3(-PI / 2, PI, 0)), [Color("ffb02e"), Color("ffd23d"), Color("fff08a")][i], 4)
 		var n := put(b.done(), road.at(q[0], q[1], 0.03))
 		n.basis = road_basis(q[0])
-	for m: Array in road.laid.movers: movers.append([put(Props.mesh(m[0], Color({yarn = "ff5d8f", mouse = "9aa4b4", biscuit = "d9a05a", tube = "c99a66", star = "ffd98a"}[m[0]])), Vector3.ZERO, 0.0, m[4]), m])
+	for m: Array in road.laid.movers: movers.append([put(Props.mesh(m[0], Color({tyre = "ff5a14", skate = "e8252f", donut = "ff3f8e", barrel = "c8221a", star = "ffd98a"}[m[0]])), Vector3.ZERO, 0.0, m[4]), m])
 	var where := []
 	for i in 40: where.append(Transform3D.IDENTITY)
 	coins = many(Props.mesh("coin", Color("ffc53d")), where, false, spinning)
@@ -461,8 +565,8 @@ func show_race(race: Node, dt: float) -> void:
 		var p: Vector2 = road.mover(m, race.clock)
 		var way := signf(road.mover(m, race.clock + 0.05).y - p.y)
 		var n: MeshInstance3D = q[0]
-		n.position = road.at(p.x, p.y, m[4] * (0.98 if m[0] != "mouse" else 0.75))
+		n.position = road.at(p.x, p.y, m[4] * (0.98 if m[0] != "skate" else 0.88))
 		var f: Vector3 = road.vec(road.R, p.x) * way
-		if m[0] == "mouse": n.basis = Basis(Vector3.UP, atan2(f.x, f.z)).scaled(Vector3.ONE * m[4])
+		if m[0] == "skate": n.basis = Basis(Vector3.UP, atan2(f.x, f.z)).scaled(Vector3.ONE * m[4])
 		elif m[0] == "star": n.basis = Basis(Vector3.UP, clock * 1.5).scaled(Vector3.ONE * m[4] * 0.8)
-		else: n.basis = Basis(road.vec(road.T, p.x), -p.y / m[4]) * Basis(Vector3.UP, atan2(road.vec(road.T, p.x).x, road.vec(road.T, p.x).z) + (PI / 2 if m[0] == "tube" else 0.0)) * Basis.from_scale(Vector3.ONE * m[4])
+		else: n.basis = Basis(road.vec(road.T, p.x), -p.y / m[4]) * Basis(Vector3.UP, atan2(road.vec(road.T, p.x).x, road.vec(road.T, p.x).z) + (PI / 2 if m[0] == "barrel" else 0.0)) * Basis.from_scale(Vector3.ONE * m[4])
