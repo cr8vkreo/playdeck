@@ -37,7 +37,7 @@ func go() -> void:
 		var all := boxes(g)
 		for h: Dictionary in g.hazards: if h.get("mover", false) and not h.get("soft", false) and absf(r.road.gap(g.me.s, h.s)) < 500.0:
 			for a: Array in all:
-				if not a[3] is RefCounted and not a[3].has("kind"): continue
+				if not a[3] is RefCounted and (not a[3].has("kind") or a[3].has("ride")): continue          # those on the deck of the carrier are meant to be there
 				var t: Array = g.contact.thing(0 if a[3] is RefCounted else 2, a[3]); var o: Array = g.contact.between(t, g.contact.thing(5, h)); if o.is_empty() or o[1] < FREE: continue
 				var k: String = a[0] + " in " + h.why; said[k] = said.get(k, 0) + 1; if o[1] > worst.get(k, [0.0])[0]: worst[k] = [snappedf(o[1], 0.01), snappedf(frames / 60.0, 0.1), "s %.0f" % h.s]
 		for i in all.size(): for j in range(i + 1, all.size()):

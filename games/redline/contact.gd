@@ -39,7 +39,7 @@ func speed(a: Array) -> Vector2:
 	if a[0] <= WRECK: return race.speed_of(a[1])
 	if a[0] == VAN: return Vector2(a[1].v * a[1].dir, 0.0)
 	if a[0] == PARKED: return Vector2(a[1].v, 0.0).rotated(a[4])
-	if a[0] == FIXED: return Vector2(0.0, a[1].v)
+	if a[0] == FIXED: return Vector2(a[1].get("u", 0.0), a[1].v)
 	var q: RefCounted = a[1].shell; return Vector2(q.v.dot(road.vec(road.T, a[1].s)), q.v.dot(road.vec(road.R, a[1].s)))
 # Moves it on the road, and what you see of it too. Gives back how much a wall did not allow.
 func move(a: Array, by: Vector2) -> float:
@@ -55,7 +55,7 @@ func light(a: Array) -> float: return 0.0 if a[0] >= PARKED else 1.0 / a[7]
 func near_me() -> Array:
 	var all: Array = []
 	for c: RefCounted in race.racers + race.cops: all.append(thing(DRIVES, c))
-	if race.busy: for t: Dictionary in race.others.all: all.append(thing(VAN, t))
+	if race.busy: for t: Dictionary in race.others.all: if not t.has("ride"): all.append(thing(VAN, t))
 	if race.law_: for o: Dictionary in race.law_.posts: for u: Dictionary in o.units: if u.state in ["rolling", "there"]: all.append(thing(PARKED, u))
 	for h: Dictionary in race.hazards: if h.get("mover", false) and not h.get("soft", false): all.append(thing(FIXED, h))
 	all = all.filter(func(a: Array) -> bool: return absf(a[2]) < 700.0); all.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2]); return all

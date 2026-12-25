@@ -36,7 +36,7 @@ func step(dt: float) -> void:
 		match o.state:
 			"quiet":
 				if g < -40.0 or g > 700.0: o.asked = false
-				elif not o.asked and me.d < 500.0 and not me.done and race.go > 0.0 and eta < NEED[o.kind] + 2.8 and eta > NEED[o.kind] + 1.0: o.asked = true; if randf() < odds and clock - last > 5.0: last = clock; begin(o)
+				elif not o.asked and me.d < 500.0 and not me.done and race.go > 0.0 and eta < NEED[o.kind] + 2.8 and eta > NEED[o.kind] + 1.0: o.asked = true; if randf() < odds and not (race.drama and race.drama.holds(o.s)) and clock - last > 5.0: last = clock; begin(o)
 			"warn": o.t += dt; if eta < NEED[o.kind] or g < 0.0 or o.t > 7.0: o.state = "go"; o.t = 0.0; start(o)
 			"go": o.t += dt; run(o, dt)
 			"over":

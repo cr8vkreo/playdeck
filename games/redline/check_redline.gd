@@ -21,6 +21,7 @@ func go() -> void:
 		"keep": keep()
 		"garage": garage()
 		"hunt": hunt(p[1])
+		"drama": await drama(p[1])
 		"street": street()
 		"slide": slide()
 		"mountain": mountain()
@@ -154,6 +155,36 @@ func hunt(track: String) -> void:
 	r.begin("hunt"); g = r.race; h = g.hunt; t = 0.0; while t < 150.0 and not h.over: t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE.merged({gas = 0.0}, true))
 	ok(h.over and h.gone == 3 and h.got.size() <= 1, "standing still: %d away, %d arrests" % [h.gone, h.got.size()]); print("hunt standing still: shift over after %.0f s" % t)
 	r.begin("run"); ok(r.race.hunt == null, "the shift goes on in the next drive")
+# The big scenes of an endless run, each one three times: it finds a place, there is always a way past it, a driver gets through, and nothing of it stays behind.
+func gap_at(g: Node3D, s: float, wrecks := true) -> float:
+	var rd: RefCounted = g.road; var H: float = rd.half; var on: Array = []
+	for h: Dictionary in g.drama.o.get("hz", []): if absf(rd.gap(s, h.s)) < h.long * 0.5 + 2.4: on.append([h.d0, h.d1])
+	if wrecks: for t: Dictionary in g.others.all: if t.gone > 0.0 and not t.has("ride") and t.shell and absf(rd.gap(s, t.s)) < 4.6: on.append([t.d - 1.5, t.d + 1.5])
+	on.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); var at := -H; var best := 0.0
+	for q: Array in on: best = maxf(best, q[0] - at); at = maxf(at, q[1])
+	return maxf(best, H - at)
+func drama(track: String) -> void:
+	fresh(); r.track = track; r.begin("run"); var kinds: Array = load("res://drama.gd").WHERE[r.road.info.theme]
+	for k: String in kinds:
+		var got := 0; var past := 0; var tight := 99.0; var own := 99.0; var longest := 0.0; var ev := {}; var wait := 0.0; var hit := 0
+		for go: int in 3:
+			fresh(); r.track = track; r.begin("run"); r.set_process(false); var g: Node3D = r.race; var d: Node3D = g.drama; d.luck.seed = go + 1; g.go = 1.0; g.brain(g.me, 0.93); g.auto = true; g.me.put(r.road, r.road.len * (0.1 + 0.3 * go), 0.0, 45.0); g.me.total = 1200.0; g.way.front = 1400.0; g.events.odds = 0.0; d.due = 1e9; g.law_.calm = 1e9; var t := 0.0; var on := false; var n: int = g.hazards.size()
+			g.told.connect(func(w: String, _m: Variant) -> void: ev[w] = ev.get(w, 0) + 1)
+			while t < 75.0 and not on: t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); g.me.frozen = false; g.me.hurt = 0.0; on = int(t * 60) % 20 == 0 and g.me.wrecked <= 0.0 and g.me.d < 500.0 and d.begin(k)
+			if not on: continue
+			got += 1; wait = maxf(wait, t); t = 0.0; var gone := false; var before: int = ev.get("wreck", 0); var play := 0.0
+			while t < 75.0 and not d.o.is_empty():
+				t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); g.me.frozen = false; g.me.hurt = 0.0; ok(sane(g.me, g), "you are nowhere"); if d.o.is_empty(): break
+				if d.o.state != "go": continue
+				play += 1.0 / 60.0; if d.ahead_() < -6.0: gone = true
+				if int(t * 60) % 30 == 0:
+					for h: Dictionary in d.o.hz: if h.u < 3.0 and absf(h.v) < 0.6 and absf(h.d0) < 20.0: tight = minf(tight, gap_at(g, h.s)); own = minf(own, gap_at(g, h.s, false))
+					for c: Dictionary in d.o.get("cars", []): if c.gone > 0.0 and not c.has("ride") and c.shell and c.shell.v.length() < 1.5: tight = minf(tight, gap_at(g, c.s))
+			ok(d.o.is_empty(), k + " never ends"); past += int(gone); longest = maxf(longest, play); hit += ev.get("wreck", 0) - before
+			for i: int in 5: g.step(1.0 / 60.0, NONE)
+			ok(g.hazards.size() <= n + 4 and not g.others.all.any(func(c: Dictionary) -> bool: return c.has("ride")), k + " leaves something behind")
+		print("drama %s %s: found %d of 3 (after %.0f s at most), past it %d, narrowest way %.1f m (%.1f m with wrecks), %.0f s at most, %d wrecks, %s" % [track, k, got, wait, past, own, tight, longest, hit, ev.keys().filter(func(w: String) -> bool: return w in ["drama", "log", "fell", "boomed", "creak", "blown", "skid"])])
+		ok(got >= 2, k + " hardly ever finds a place"); ok(past >= got - 1, "nobody gets past " + k); ok(own > 4.4, k + " closes the road"); ok(tight > 2.8, "the wrecks round %s close the road" % k)
 # What moves beside the road: it always comes with a warning, and somebody who watches gets past it.
 func movers(track: String) -> void:
 	fresh(); r.track = track; var got := {}

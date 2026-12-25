@@ -33,7 +33,7 @@ func place(t: Dictionary, ahead: float) -> void:
 	for turn in 6:          # not inside another one
 		if all.all(func(o: Dictionary) -> bool: return o == t or absf(o.d - t.d) > 2.3 or absf(road.gap(o.s, t.s)) > 16.0): break
 		t.s = road.lap(t.s + 19.0)
-	t.erase("stalled"); t.home = t.d; t.to = t.d; t.wait = 0.0; t.v = randf_range(20.0, 28.0) * brisk; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0); t.node.transform = Transform3D(frame(t), road.at(t.s, t.d))
+	t.erase("stalled"); t.erase("ride"); t.home = t.d; t.to = t.d; t.wait = 0.0; t.v = randf_range(20.0, 28.0) * brisk; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0); t.node.transform = Transform3D(frame(t), road.at(t.s, t.d))
 func dent(t: Dictionary, at: Vector3, way: Vector3, hard: float) -> void:
 	if hard < 1.5 or t.dents.size() >= 6: return
 	t.dents.append([at, way.normalized(), clampf(0.35 + hard * 0.03, 0.4, 1.1), clampf(hard * 0.022, 0.03, 0.5)]); var a: Array = []; var b: Array = []; for o: Array in t.dents: a.append(Vector4(o[0].x, o[0].y, o[0].z, o[2])); b.append(Vector4(o[1].x, o[1].y, o[1].z, o[3]))
@@ -47,6 +47,7 @@ func loosen(t: Dictionary, vel: Vector3, spin: Vector3) -> void:
 func step(dt: float) -> void:
 	var me: RefCounted = race.me
 	for t: Dictionary in all:
+		if t.has("ride"): continue          # it stands on the car carrier
 		if t.gone > 0.0:
 			var q: RefCounted = t.shell; q.step(dt); t.s = road.lap(q.s); t.d = q.d; t.node.transform = q.where()
 			for n: Array in q.news:
@@ -63,7 +64,7 @@ func step(dt: float) -> void:
 		var slow: float = t.want; var on := INF          # brakes for what stands in its lane
 		for o: Dictionary in all: if o != t and absf(o.d - t.d) < 2.0: var q: float = road.gap(t.s, o.s) * t.dir; if q > 0.0 and q < (16.0 if o.gone <= 0.0 else 55.0): slow = minf(slow, minf(o.v + 1.0 if o.dir == t.dir else 0.0, maxf(0.0, (q - SIZE[o.kind][0] - SIZE[t.kind][0] - 2.5) * 0.9)) if o.gone <= 0.0 else maxf(0.0, (q - 12.0) * 0.6)); on = o.d if o.gone > 0.0 else on
 		for c: RefCounted in race.racers + race.cops: if absf(c.d - t.d) < 2.2 and c.v < 14.0: var q: float = road.gap(t.s, c.s) * t.dir; if q > 0.0 and q < 50.0: slow = minf(slow, maxf(0.0, (q - 10.0) * 0.6)); on = c.d
-		for h: Dictionary in race.hazards: if t.d > h.d0 - 1.2 and t.d < h.d1 + 1.2: var q: float = road.gap(t.s, h.s) * t.dir; if q > 0.0 and q < 55.0: slow = minf(slow, maxf(0.0, (q - 9.0 - h.long * 0.5) * 0.6))
+		for h: Dictionary in race.hazards: if t.d > h.d0 - 1.2 and t.d < h.d1 + 1.2: var q: float = road.gap(t.s, h.s) * t.dir; if q > 0.0 and q < 55.0: slow = minf(slow, maxf(0.0, (q - 9.0 - h.long * 0.5) * 0.6) + maxf(0.0, h.get("u", 0.0) * t.dir * 0.8))
 		for q: Array in ahead(t): slow = minf(slow, maxf(0.0, (q[0] - 14.0) * 0.6)); on = q[1]; if absf(t.to - on) < 3.3: change(t, on)
 		slow = round_it(t, on, slow, dt); t.v = move_toward(t.v, slow, dt * (11.0 if slow < t.v else 4.0)); meetings(t, g, dt)
 # Roadworks and broken-down vans are seen from far off: it changes over before it gets there, if the other lane is free.

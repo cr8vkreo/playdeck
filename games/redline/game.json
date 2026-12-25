@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.9.0",
-  "build": 14,
+  "version": "0.10.0",
+  "build": 15,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "A real garage: neon on brick, your car on a polished floor. Races, runs and shifts pay prize money, and you spend it on seven upgrades with three steps each: engine, gearbox, tyres, brakes, weight, nitro and roll cage. Four rivals are waiting, one after another. Beat them one against one and their car is yours: Comet, Baron, Rogue and Onyx. And you can wear the badge now: in POLICE you wait beside the road until somebody comes past far too fast, then you go after them. Hit them, turn them round, box them in or call a roadblock (D-pad up or E). Three may get away, then the shift is over.",
+  "notes": "The road of an endless run is alive now. A lorry loses its logs and they roll across your lane. A car carrier sheds its cars at full speed. Drivers lose control and pile up. Power poles pull each other down one after another. A tanker folds up, falls over and burns. And in the hills an aeroplane with a burning engine lands on the road right in front of you. Everything has a cause you can see coming, and there is always a way past. The further you get, the more often it happens.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, D-pad up calls a roadblock when you are the police, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, E roadblock, Esc pauses."
 }

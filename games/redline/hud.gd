@@ -28,6 +28,7 @@ func heard(what: String, more: Variant) -> void:
 		"caught": flash_ = 1.0; near_("SPEED CAMERA  %d km/h  " % int(more[0] * 3.6), more[1])
 		"oil": say("OIL", RED)
 		"knocked": say("INTO A BARREL", RED)
+		"drama": shout(more[2], more[3], GOLD)
 		"load": shout("LOOSE LOAD", "That lorry is losing its barrels", GOLD)
 		"chain_lost": say("CHAIN LOST", DIM)
 		"cut": if cut_t < clock - 8.0: cut_t = clock; say("SHORT CUT", GREEN)

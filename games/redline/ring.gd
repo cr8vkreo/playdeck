@@ -190,6 +190,12 @@ func heard(what: String, more: Variant) -> void:
 		"barrel": loud_at("metal", more, -2.0)
 		"knocked": sounds.play("metal"); cam.kick(0.6); rumble(0.7, 0.6, 0.2)
 		"load": loud_at("creak", more, 6.0)
+		"drama": rumble(0.2, 0.3, 0.3); if more[0] == "plane": loud_at("gust", more[1], 8.0); loud_at("prop", more[1], 8.0)
+		"log": loud_at("knock", more, 6.0); loud_at("rock", more, 2.0)
+		"fell": loud_at("crunch", more, 7.0); loud_at("crush", more, 4.0)
+		"blown": loud_at("pop", more, 14.0); loud_at("skid", more, 5.0)
+		"skid": loud_at("skid", more, 5.0)
+		"boomed": loud_at("boom", more, 10.0); rumble(0.7, 0.6, 0.5)
 		"empty": sounds.play("pop")
 		"wreck": sounds.play("crush"); sounds.play("smash", -5.0); sounds.play("glass", -4.0); sounds.duck = 2.6; cam.kick(1.3); rumble(1.0, 1.0, 0.6); watch = null; told_first = true; watched = 0.0; fast_ = me.crash.from
 		"scrap": if Time.get_ticks_msec() > scrap_said: scrap_said = Time.get_ticks_msec() + 130; sounds.play("metal", -20.0 + minf(10.0, float(more) * 0.16), randf_range(1.2, 1.7)); rumble(0.15, 0.0, 0.08)
