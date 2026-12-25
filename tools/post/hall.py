@@ -215,7 +215,7 @@ def write_props(s, out):
         tree = BVHTree.FromPolygons([Vector(p) for p in np.concatenate(allv)], [tuple(map(int, q)) for q in np.concatenate(allf)]); kinds = {}
         for (h, m), L in s.parts.items():
             if h == g:
-                mean = {"gold": (.95, .62, .20), "steel": (.62, .64, .68), "iron": (.62, .62, .62), "black": (.05, .05, .06)}.get(m, (1, 1, 1)); [kinds.setdefault(KINDS[m], []).append((v, f, np.clip(t[:, :3] * mean, 0, 1))) for v, f, u, t in L]
+                mean = {"gold": (1.0, .75, .06), "steel": (.62, .64, .68), "iron": (.62, .62, .62), "black": (.05, .05, .06)}.get(m, (1, 1, 1)); [kinds.setdefault(KINDS[m], []).append((v, f, np.clip(t[:, :3] * mean, 0, 1))) for v, f, u, t in L]
         for k, L in kinds.items():
             V = np.concatenate([v for v, _, _ in L]); C = np.concatenate([c for _, _, c in L]); F = []; a = 0
             for v, f, _ in L: F.append(f + a); a += len(v)

@@ -1,65 +1,74 @@
 extends "res://check_base.gd"
-# A player who presses everything: never inside a thing, never out of the hall, never stuck. SEED, MINUTES
+# A player who presses everything: never inside a thing, never out of the room, never stuck, never somewhere else at once. SEED, MINUTES
 var most_in := 0.0
+var in_t := 0.0
 var worst := ""
 var seen := {}
 var quick := 0.0
+var quick_at := ""
 var before := Vector3.ZERO
-var clear_ := 0
-var feet_off := 0.0
-var trace: Array = []
+var clear_ := 60
+var last: Array = []
+var good: Vector3
 func watch() -> void:
+	seen[h.state] = int(seen.get(h.state, 0)) + 1
+	if not h.feet.is_finite():
+		yes(false, "his place is not a number")
+		quit(1)
+	if absf(h.feet.x) > 20.2 or absf(h.feet.z) > 16.2 or h.feet.y < -0.05 or h.feet.y > 27.0:
+		if OS.has_environment("TRACE"): print("\n".join(last))
+		yes(false, "out of the room %s" % h.feet)
+	var d: float = h.feet.distance_to(before)
+	if clear_ <= 0 and d > quick and h.t > 0.0:
+		quick = d
+		quick_at = "%s %s -> %s" % [h.state, before, h.feet]
 	if OS.has_environment("TRACE"):
-		trace.append("%s feet %s v %s curl %.2f pan %.3f %.3f under %s" % [h.state, h.feet, h.v, h.curl, room.pans[0].lo.y, room.pans[1].lo.y, h.under.get("tag", "-")])
-		if trace.size() > 8: trace.pop_front()
-		if (h.feet - before).length() > 0.55 and clear_ <= 0: print("\n".join(trace), "\n")
-	seen[h.state] = seen.get(h.state, 0) + 1
-	if not h.feet.is_finite(): yes(false, "his place is not a number"); quit(1)
-	var step_: float = (h.feet - before).length()
-	if step_ > quick and clear_ <= 0: quick = step_; far_at = "%s %s -> %s" % [h.state, before, h.feet]
+		last.append("%s t %.2f %s v %s under %s" % [h.state, h.t, h.feet, h.v, h.under.tag if h.under else "-"])
+		if last.size() > 60: last.pop_front()
+		if clear_ <= 0 and d > 0.8: print("\n".join(last), "\n")
 	clear_ -= 1
 	before = h.feet
-	if h.state in ["climb", "flat", "ladder"]: return
-	for b: Dictionary in room.solid(h.load_):
-		if h.feet.y + 0.04 >= b.hi.y or h.feet.y + h.high() - 0.06 <= b.lo.y: continue
-		var d := minf(minf(h.feet.x + h.R - b.lo.x, b.hi.x - h.feet.x + h.R), minf(h.feet.z + h.R - b.lo.z, b.hi.z - h.feet.z + h.R))
-		var c := Vector2(h.feet.x - clampf(h.feet.x, b.lo.x, b.hi.x), h.feet.z - clampf(h.feet.z, b.lo.z, b.hi.z))
-		if c.length() > 0.001: d = h.R - c.length()
-		if h.feet.y + h.STEP >= b.hi.y: continue
-		if d > most_in: most_in = d; worst = "%s at %s in %s (%s .. %s)" % [h.state, h.feet, b.get("tag", "?"), b.lo, b.hi]
-var far_at := ""
+	if h.state in ["climb", "hang", "cloth", "pole", "grind"] or clear_ > 0: return
+
+	# longer than a moment inside something
+	if r.free_at(h.feet + Vector3(0, h.STEP + 0.02, 0), h.R - 0.10, h.high() - h.STEP - 0.12, r.near(h.feet)): in_t = 0.0
+	else:
+		in_t += 1.0 / 60.0
+		if in_t > most_in:
+			most_in = in_t
+			worst = "%s at %s" % [h.state, h.feet]
+			if OS.has_environment("TRACE") and in_t > 0.35 and in_t < 0.37: print("INSIDE\n", "\n".join(last))
 func go() -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1
+	await begin()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1
 	var most := int((float(OS.get_environment("MINUTES")) if OS.has_environment("MINUTES") else 6.0) * 3600)
-	const SPOTS := [[-7, 0, 3], [-9, 2.3, -6], [-4, 2.3, -7.2], [2.9, 3, -6.9], [6.3, 3, -6.9], [9, 4.4, 5], [0, 0, 6.8], [-1.6, 1.1, -4.4], [3, 0, 0], [8.5, 0, 0], [-9.6, 2, 0.7], [1, 4, 6.6], [6.6, 0, 3.5]]
-	var n := 0
+	const SPOTS := [[8, 0, 3], [-9, 7.3, -4], [-3, 0, 2], [13.8, 9.5, -2], [17, 10.5, 5], [3, 9, -13], [0, 12.7, 15], [-12, 0, 3], [18.4, 12.7, -8], [18.4, 17, -12], [0, 0, -10], [9, 23.9, -15], [6, 0, 12], [16, 4, -1], [-14, 0, -12], [5, 0, -10]]
 	var stuck := 0
-	var way := Vector3.ZERO
-	var up := 0.0
-	var held := {}
 	var spot := Vector3.ZERO
-	while n < most:
+	var far := 0.0
+	for n in most:
 		if n % 1200 == 0:
-			g.stay()
-			var s: Array = SPOTS[r.randi() % SPOTS.size()]
-			clear_ = 6
-			h.put_(Vector3(s[0], s[1], s[2]), r.randf() * TAU)
-			room.running = r.randf() < 0.7
+			var s: Array = SPOTS[dice.randi() % SPOTS.size()]
+			clear_ = 40
+			await at(s[0], s[1], s[2], dice.randf() * TAU)
+		if n % 1200 == 600:
 			spot = h.feet
-		if r.randf() < 0.05: way = Vector3.ZERO if r.randf() < 0.15 else Vector3(r.randf_range(-1, 1), 0, r.randf_range(-1, 1)).normalized(); up = r.randf_range(-1, 1)
-		held = {jump = r.randf() < 0.6, hand = held.get("hand", false) if r.randf() < 0.95 else r.randf() < 0.5}
-		run(1, {way = way, up = up, jump = r.randf() < 0.05, hand = r.randf() < 0.03, roll = r.randf() < 0.015, held = held})
-		n += 1
-		# stuck: whatever is pressed for four seconds, he stays within a hand's width
-		if n % 1200 == 600: spot = h.feet
-		if n % 1200 == 1199 and h.feet.distance_to(spot) < 0.15:
+			far = 0.0
+		far = maxf(far, h.feet.distance_to(spot))
+		if n % 1200 == 1199 and far < 0.3 and not h.state in ["got", "out"]:
 			stuck += 1
 			print("  stuck? ", h.state, " ", h.feet)
-		var p: Dictionary = room.parcel()
-		if p.p.y < -0.05 or absf(p.p.x) > 11.2 or absf(p.p.z) > 8.2: yes(false, "the parcel left the hall %s" % p.p)
-	yes(most_in < 0.06, "never inside anything: at most %.3f m, %s" % [most_in, worst])
-	yes(absf(h.feet.x) < 11 and absf(h.feet.z) < 8.05 and h.feet.y > -0.01, "still in the hall")
+		if h.state == "out" or p.out_t >= 0.0 or p.show_t > 0.0 or p.end_t >= 0.0: clear_ = 10
+		if p.end_t >= 0.0: p.stay()
+		if h.hearts < 3 and dice.randf() < 0.01: h.hearts = 4
+		if dice.randf() < 0.05: want = Vector3.ZERO if dice.randf() < 0.15 else Vector3(dice.randf_range(-1, 1), 0, dice.randf_range(-1, 1)).normalized()
+		if dice.randf() < 0.05: look = Vector2(dice.randf_range(-1, 1), dice.randf_range(-1, 1)) if dice.randf() < 0.3 else Vector2.ZERO
+		held = {jump = held.get("jump", false) if dice.randf() < 0.94 else dice.randf() < 0.6}
+		for k: Array in [["jump", 0.05], ["hand", 0.025], ["roll", 0.02]]: if dice.randf() < float(k[1]): once[k[0]] = true
+		await frame()
+	yes(most_in < 0.35, "never longer than a moment inside anything: at most %.2f s, %s" % [most_in, worst])
 	yes(stuck == 0, "never stuck")
-	yes(quick < 0.62, "never jumps from place to place: %.2f m, %s" % [quick, far_at])
-	print("  states ", seen)
+	yes(quick < 0.75, "never jumps from place to place: %.2f m, %s" % [quick, quick_at])
+	yes(seen.size() > 9, "and did a bit of everything")
+	print("  notes ", p.count, "  records ", p.found, "  states ", seen)

@@ -1,10 +1,10 @@
 {
   "id": "post",
-  "version": "0.1.2",
-  "build": 3,
-  "title": "Night Post",
+  "version": "0.2.0",
+  "build": 4,
+  "title": "Off the Block",
   "genre": "PLATFORMER",
   "players": "1 PLAYER",
-  "notes": "The first room of a new platformer. It is a quarter to twelve in the sorting hall, and Tuck the postman has one last parcel to get into the brass chute under the clock. Carry it, throw it, and climb after it: big cabinet, belt, two stamping presses, a scale that lifts whatever is lighter, hooks that ride along under the roof. There is more than one way up. This is one finished room to get a feel for how he moves. Tell us what feels right and what does not: Leave feedback is in the menu.",
-  "controls": "Left stick runs, right stick looks. A jumps, higher the longer you hold it; press again as you land for a bigger one, against a wall to kick off it, at an edge to pull yourself up. X picks up, pulls levers, rings, takes hold of the trolley or the ladder; with something in your arms hold X and let go to throw. B rolls, in the air it slams down, with something in your arms it puts it down. LT looks where he looks. Start pauses. On keyboard: WASD and mouse, Space jumps, E or left button is the hand, Shift or right button rolls, Q looks where he looks, Esc pauses."
+  "notes": "All new: Night Post is now Knox's own adventure, and it is called Off the Block. No more parcels. Lights out in a giant bedroom: the cardboard Block on the rug wakes up, but its song is gone. Eight gold records are hidden in the room, find them in any order you like, and each one brings an instrument back into the music. Climb the drawers, the curtain and the quilt, get thrown to the ceiling by the big speaker, ride the toy train, slide along the string of lights, bowl with your horns. Everything about how he moves is new and made for his own body: hands and feet hold on to exactly what they touch, three jumps in a row, rolling and long jumps, wall kicks, a horn ram and a ground slam. What you find is saved. Tell us what feels right and what does not: Leave feedback is in the menu.",
+  "controls": "Left stick runs, right stick looks. A jumps, higher the longer you hold it; three in a row go higher each time, against a wall it kicks off, at an edge it pulls you up. B rolls, faster downhill, and A out of a roll is a long jump. B in the air slams down. X rams, horns first, on the ground and in the air. Edges, cloth and posts: just go up to them. LT looks where he looks. Start pauses and shows the track list. On keyboard: WASD and mouse, Space jumps, E or left button rams, Shift or right button rolls and slams, Q looks where he looks, Esc pauses."
 }

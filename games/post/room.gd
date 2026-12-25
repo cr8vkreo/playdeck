@@ -1,67 +1,187 @@
 extends Node3D
-# The sorting hall: what you see (built and lit in tools/post/hall.py), what you bump into, and everything in it that moves.
-# Everything solid is a box: {lo, hi, tag, move (how far it went in this step), slip (what its top does to your feet), node}.
+# The bedroom: what you see (built and lit in tools/post/bedroom.py), what you bump into, and everything in it that moves.
 signal told(what: String, more: Variant)
 const Kit := preload("res://kit.gd")
 const SHOW := preload("res://shaders/room.gdshader")
 const TOON := preload("res://shaders/toon.gdshader")
-const LOOKS := {wood = {rough = 0.7}, metal = {rough = 0.35, metal = 0.55}, cloth = {rough = 0.95, weave = 0.12}, paper = {rough = 0.9}, paint = {rough = 0.45}, glow = {rough = 0.6}}
+const NOTE := preload("res://shaders/note.gdshader")
+const LOOKS := {wood = {rough = 0.7}, metal = {rough = 0.3, metal = 0.25}, cloth = {rough = 0.95, weave = 0.12}, paper = {rough = 0.9}, paint = {rough = 0.35}, glow = {rough = 0.6, lamp = 1.6}}
 const BRIGHT := 0.36
-const LINE_SPEED := 1.55
-const BELT := 1.7
-const FALL := 20.0
-const SIZE := {parcel = [0.24, 0.42, 1.0], crate = [0.31, 0.58, 1.5], sack = [0.29, 0.56, 2.0]}       # half a side, height, weight
+const FALL := 22.0
+const TRAIN := 2.7                  # how fast it goes
+const PLATTER := 1.5                # and how fast the record turns
+const BALL := 0.85
+# Something solid: a block turned about its middle, its top and its underside sloping along its length if they must; a drum, a dome, a ball.
+class Shape extends RefCounted:
+	enum {BOX, DRUM, DOME, ORB}
+	var kind := BOX
+	var x := 0.0
+	var z := 0.0
+	var hx := 0.5
+	var hz := 0.5
+	var ca := 1.0
+	var sa := 0.0
+	var lo0 := 0.0
+	var lo1 := 0.0
+	var hi0 := 1.0
+	var hi1 := 1.0
+	var lo := 0.0
+	var hi := 1.0
+	var pow_ := 0.5
+	var far := 1.0                    # no part of it is further from its middle
+	var tag := ""
+	var move := Vector3.ZERO          # how far it went in this step
+	var spin := 0.0                   # and how far round
+	var off := false
+	var thin := false                 # the eye looks past it
+	func set_(q: Array) -> Shape:
+		kind = "bcds".find(q[0])
+		x = q[1]
+		z = q[2]
+		hx = q[3]
+		hz = q[4] if kind == BOX or kind == DOME else q[3]
+		ca = cos(float(q[5]))
+		sa = sin(float(q[5]))
+		lo0 = q[6]
+		lo1 = q[7] if kind == BOX else q[6]
+		hi0 = q[8]
+		hi1 = q[9] if kind == BOX else q[8]
+		if kind == DOME: pow_ = q[7]
+		tag = q[10]
+		return fit()
+	func fit() -> Shape:
+		lo = minf(lo0, lo1)
+		hi = maxf(hi0, hi1)
+		far = sqrt(hx * hx + hz * hz) if kind == BOX else maxf(hx, hz)
+		thin = minf(hx, hz) < 0.42 or tag in ["slide", "pole", "curtain"]
+		return self
+	func put(p: Vector3, turn: float) -> void:            # its middle on the ground, and its angle
+		move = Vector3(p.x - x, p.y - lo0, p.z - z)
+		spin = 0.0
+		x = p.x
+		z = p.z
+		var up := p.y - lo0
+		lo0 += up
+		lo1 += up
+		hi0 += up
+		hi1 += up
+		lo += up
+		hi += up
+		ca = cos(turn)
+		sa = sin(turn)
+	func loc(px: float, pz: float) -> Vector2:
+		var a := px - x
+		var b := pz - z
+		return Vector2(a * ca - b * sa, a * sa + b * ca)
+	func world(d: Vector2) -> Vector3: return Vector3(d.x * ca + d.y * sa, 0.0, -d.x * sa + d.y * ca)
+	func round_at(from: float, to: float) -> float:        # how much of its width it has between two heights: 1 all of it
+		if kind == DOME:
+			if from <= lo0: return 1.0
+			return sqrt(maxf(0.0, 1.0 - pow(clampf((from - lo0) / (hi0 - lo0), 0.0, 1.0), 1.0 / pow_)))
+		if kind == ORB:
+			var r := (hi0 - lo0) * 0.5
+			var c := lo0 + r
+			var d := from - c if from > c else c - to if to < c else 0.0
+			return sqrt(maxf(0.0, 1.0 - d * d / (r * r)))
+		return 1.0
+	# How far a point is from its side (below nought: inside), and which way out: (distance, x, z).
+	func side(px: float, pz: float, from: float, to: float) -> Vector3:
+		var q := loc(px, pz)
+		if kind == BOX:
+			var d := Vector2(q.x - clampf(q.x, -hx, hx), q.y - clampf(q.y, -hz, hz))
+			var l := d.length()
+			if l > 0.0001:
+				var n := world(d / l)
+				return Vector3(l, n.x, n.z)
+			var a := hx - absf(q.x)
+			var b := hz - absf(q.y)
+			var m := world(Vector2(signf(q.x) if q.x != 0.0 else 1.0, 0.0) if a < b else Vector2(0.0, signf(q.y) if q.y != 0.0 else 1.0))
+			return Vector3(-minf(a, b), m.x, m.z)
+		var k := round_at(from, to)
+		if k <= 0.01: return Vector3(99.0, 1.0, 0.0)
+		var l := q.length()
+		if l < 0.0001: return Vector3(-minf(hx, hz) * k, 1.0, 0.0)
+		if hx == hz:
+			var n := world(q / l)
+			return Vector3(l - hx * k, n.x, n.z)
+		var e := Vector2(q.x / (hx * k), q.y / (hz * k))
+		var n := world(Vector2(e.x / hx, e.y / hz).normalized())
+		return Vector3(l * (1.0 - 1.0 / maxf(0.001, e.length())), n.x, n.z)
+	func top_at(px: float, pz: float) -> float:
+		if kind == DRUM or kind == BOX and hi0 == hi1: return hi0
+		var q := loc(px, pz)
+		if kind == BOX: return lerpf(hi0, hi1, clampf(q.x / hx * 0.5 + 0.5, 0.0, 1.0))
+		var e := minf(0.999, Vector2(q.x / hx, q.y / hz).length_squared())
+		if kind == DOME: return lo0 + (hi0 - lo0) * pow(1.0 - e, pow_)
+		return (lo0 + hi0) * 0.5 + (hi0 - lo0) * 0.5 * sqrt(1.0 - e)
+	func low_at(px: float, pz: float) -> float:
+		if kind == BOX and lo0 != lo1: return lerpf(lo0, lo1, clampf(loc(px, pz).x / hx * 0.5 + 0.5, 0.0, 1.0))
+		if kind == ORB: return lo0 + hi0 - top_at(px, pz)
+		return lo0
+	func normal(px: float, pz: float) -> Vector3:            # which way its top looks there
+		if kind == DRUM or kind == BOX and hi0 == hi1: return Vector3.UP
+		var e := 0.03
+		return Vector3(top_at(px - e, pz) - top_at(px + e, pz), 2.0 * e, top_at(px, pz - e) - top_at(px, pz + e)).normalized()
 var game: Node
 var info := {}
 var spots := {}
 var net := PackedByteArray()
-var boxes: Array = []              # what never moves
+var shapes: Array = []             # what never moves
 var movers: Array = []             # what does
-var things: Array = []             # what you can carry: {kind, node, p, v, r, h, weight, held, hook, box, spin, axis, calm, ghost}
+var cells := {}                    # what never moves, by where it is
 var made := {}                     # name -> [[mesh, kind]]
 var mats: Array[ShaderMaterial] = []
-var dolls: Array = []              # [node, its materials, when it was lit last]
+var dolls: Array = []              # [node, its materials]
 var env := Environment.new()
 var world := WorldEnvironment.new()
 var sun := DirectionalLight3D.new()
 var few := false
 var clock := 0.0
-var running := false
-var speed := 0.0                   # of belt, presses: comes up slowly
-var slid := 0.0
-var lever: Node3D
-var lever_a := -0.6
-var trolley := {}
-var pans: Array = []               # two boxes
-var pan_v := 0.0
-var beam: Node3D
-var chains: MeshInstance3D
-var presses: Array = []            # boxes with {t, at, state}
-var hooks: Array = []              # {s, node, load, a (swing), v, was}
+var beat := 0.0                    # of the song: the speaker and much else moves with it
+var disc: Node3D
+var disc_a := 0.0
+var platter: Shape
+var cone: Node3D
+var cone_v := 0.0
+var cone_y := 0.0
+var train: Array = []              # {back (how far behind), node, shapes: [[shape, forward]]}
+var train_s := 0.0
+var wait_at := -1.0                # the engine stops here
 var path := PackedVector2Array()
 var path_l := PackedFloat32Array()
 var path_all := 0.0
-var letters: Array = []
-var hands_: Array = []             # of the clock
-var done := false
-var ding := 0.0
+var toot := 0.0
+var ball := {}
+var pins: Array = []
+var left_ := 0.0
+var bowl_t := 0.0                  # since the ball was sent off; the pins stand up again after a while
+var throws := 0
+var bugs: Array = []
+var records: Array = []            # {id, p, node, got, there (it can be seen and taken), t}
+var beats: Array = []              # {p, got}
+var beat_show: MultiMeshInstance3D
+var left := 0                      # notes still there
+var climbs: Array = []             # {a, b (its two ends, flat), y0, y1, n}
+var poles: Array = []              # {x, z, r, y0, y1}
+var cable := PackedVector3Array()
+var cable_l := PackedFloat32Array()
 var luck := RandomNumberGenerator.new()
 func _ready() -> void:
 	world.environment = env
 	add_child(world)
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0b0a0d")
+	env.background_color = Color("0b0916")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.12
+	env.tonemap_exposure = 1.16
 	env.tonemap_white = 5.0
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-88, 20, 0)
-	sun.light_color = Color("ffe2b0")
+	sun.light_color = Color("e8d8ff")
 	sun.light_energy = 0.10
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
-	sun.directional_shadow_max_distance = 20.0
+	sun.directional_shadow_max_distance = 26.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_read()
 	_furnish()
@@ -72,12 +192,13 @@ func _data(f: FileAccess) -> PackedByteArray:
 	return Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE)
 func _read() -> void:
 	var draws := DisplayServer.get_name() != "headless"
-	var f := FileAccess.open("res://room/hall.txt", FileAccess.READ)
+	var f := FileAccess.open("res://room/bed.txt", FileAccess.READ)
 	info = JSON.parse_string(f.get_line())
 	spots = info.spots
 	var data := _data(f)
 	net = data.slice(int(info.net.at[0]), int(info.net.at[0]) + int(info.net.at[1]) * 2)
-	for b: Array in info.boxes: boxes.append({lo = Vector3(b[0], b[1], b[2]), hi = Vector3(b[3], b[4], b[5]), tag = b[6], move = Vector3.ZERO, slip = Vector3.ZERO})
+	for q: Array in info.shapes: shapes.append(Shape.new().set_(q))
+	_cells()
 	if draws: _show(data)
 	f = FileAccess.open("res://room/things.txt", FileAccess.READ)
 	var head: Dictionary = JSON.parse_string(f.get_line())
@@ -111,7 +232,7 @@ func _read() -> void:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			made[n].append([m, d.kind])
 func _show(data: PackedByteArray) -> void:
-	var lit: Texture2D = Kit.picture("res://room/hall_light.jpg")
+	var lit: Texture2D = Kit.picture("res://room/bed_light.jpg")
 	var hold := {}
 	for m: String in info.mats:
 		var d: Dictionary = info.mats[m]
@@ -119,14 +240,14 @@ func _show(data: PackedByteArray) -> void:
 		q.shader = SHOW
 		q.set_shader_parameter("lit", lit)
 		q.set_shader_parameter("scale", float(info.scale) * BRIGHT)
-		q.set_shader_parameter("belt", m == "belt")
-		q.set_shader_parameter("glow", d.get("glow", false))
+		q.set_shader_parameter("glow", m == "glow")
+		if d.has("wet"): q.set_shader_parameter("wet", float(d.wet))
 		for k: String in ["rough", "metal", "dull"]: if d.has(k): q.set_shader_parameter(k, float(d[k]))
 		if d.has("tint"): q.set_shader_parameter("tint", Vector3(d.tint[0], d.tint[1], d.tint[2]))
 		if d.has("tex"):
 			q.set_shader_parameter("has_tex", true)
-			q.set_shader_parameter("even", 0.85 if d.tex in ["iron", "steel"] else 0.35)
-			if d.tex == "SIGNS": q.set_shader_parameter("tex", Kit.picture("res://room/hall_signs.jpg"))
+			q.set_shader_parameter("even", 0.85 if d.tex == "steel" else 0.35)
+			if d.tex == "SIGNS": q.set_shader_parameter("tex", Kit.picture("res://room/bed_signs.jpg"))
 			else:
 				q.set_shader_parameter("tex", Kit.picture("res://stuff/%s.jpg" % d.tex))
 				q.set_shader_parameter("bump", Kit.picture("res://stuff/%s_n.jpg" % d.tex))
@@ -208,491 +329,459 @@ func doll(n: String, parent: Node3D = self) -> Node3D:
 	dolls.append([o, own, dolls.size() % 7])
 	return o
 # ---- everything that is not nailed down
-func _mover(tag: String, size: Vector3, n: String) -> Dictionary:
-	var b := {lo = Vector3.ZERO, hi = size, tag = tag, move = Vector3.ZERO, slip = Vector3.ZERO, node = doll(n), size = size}
-	movers.append(b)
-	return b
-static func put(b: Dictionary, lo: Vector3) -> void:
-	b.move = lo - b.lo
-	b.lo = lo
-	b.hi = lo + b.size
+func _cells() -> void:
+	for s: Shape in shapes:
+		for i in range(int(floorf((s.x - s.far - 1.8) / 4.0)), int(floorf((s.x + s.far + 1.8) / 4.0)) + 1):
+			for j in range(int(floorf((s.z - s.far - 1.8) / 4.0)), int(floorf((s.z + s.far + 1.8) / 4.0)) + 1):
+				var c := Vector3(i * 4.0 + 2.0, 0, j * 4.0 + 2.0)
+				if s.kind == Shape.BOX:                              # a long board only where it really lies
+					var q := s.loc(c.x, c.z)
+					if absf(q.x) > s.hx + 4.7 or absf(q.y) > s.hz + 4.7: continue
+				var k := Vector2i(i, j)
+				if not cells.has(k): cells[k] = []
+				cells[k].append(s)
+func near(p: Vector3) -> Array:
+	var out: Array = cells.get(Vector2i(int(floorf(p.x / 4.0)), int(floorf(p.z / 4.0))), []).duplicate()
+	for s: Shape in movers: if not s.off and absf(s.x - p.x) < s.far + 1.8 and absf(s.z - p.z) < s.far + 1.8: out.append(s)
+	return out
+func _mover(q: Array) -> Shape:
+	var s := Shape.new().set_(q)
+	movers.append(s)
+	return s
 func _furnish() -> void:
-	trolley = _mover("trolley", Vector3(1.24, 1.05, 1.0), "trolley")
-	trolley.v = 0.0
-	for p: Array in spots.presses:
-		var b := _mover("press", Vector3(1.32, 0.95, 1.32), "press")
-		b.x = p[0]
-		b.z = p[1]
-		b.late = p[2]
-		presses.append(b)
-		b.rod = {lo = Vector3.ZERO, hi = Vector3.ONE, tag = "metal", move = Vector3.ZERO, slip = Vector3.ZERO, size = Vector3(0.4, 3.4, 0.4)}
-		movers.append(b.rod)
-	for i in 2:
-		var b := _mover("pan", Vector3(2.04, 0.16, 2.04), "pan")
-		b.c = Vector2(spots.pans[i][0], spots.pans[i][1])
-		pans.append(b)
-	beam = doll("beam")
-	beam.position = Vector3(4.62, 8.0, -6.9)
-	chains = MeshInstance3D.new()
-	chains.mesh = ImmediateMesh.new()
-	chains.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var cm := StandardMaterial3D.new()
-	cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cm.albedo_color = Color("6b4a1e")
-	chains.material_override = cm
-	add_child(chains)
-	for p: Array in spots.path: path.append(Vector2(p[0], p[1]))
+	var p: Array = spots.platter
+	platter = _mover(["c", p[0], p[2], p[3], 0, 0, 10.3, 10.3, p[1], p[1], "disc"])
+	disc = doll("disc")
+	disc.position = Vector3(p[0], p[1], p[2])
+	var a := doll("arm")
+	a.position = Vector3(spots.arm[0], float(spots.arm[1]) + 0.1, spots.arm[2])
+	a.rotation.y = 0.80
+	shapes.append(Shape.new().set_(["b", float(spots.arm[0]) - 1.10, float(spots.arm[2]) - 1.05, 0.13, 1.35, 0.80, 10.85, 10.85, 11.16, 11.16, "metal"]))
+	cells.clear()
+	_cells()
+	cone = doll("cone")
+	cone.position = Vector3(spots.bass[0], spots.bass[1], spots.bass[2])
+	for q: Array in spots.track: path.append(Vector2(q[0], q[1]))
 	path.append(path[0])
 	path_l.append(0.0)
 	for i in range(1, path.size()): path_l.append(path_l[-1] + path[i].distance_to(path[i - 1]))
 	path_all = path_l[-1]
-	for i in 6: hooks.append({s = path_all * i / 6.0, node = doll("hook"), load = null, a = Vector2.ZERO, v = Vector2.ZERO, was = Vector3.ZERO, go = Vector3.ZERO, rest = 0.0})
-	var l := Vector3(spots.lever[0], spots.lever[1], spots.lever[2])
-	doll("leverbox").position = l
-	lever = doll("lever")
-	lever.position = l + Vector3(0, 0.30, 0)
-	boxes.append({lo = l + Vector3(-0.2, 0, -0.16), hi = l + Vector3(0.2, 0.34, 0.16), tag = "metal", move = Vector3.ZERO, slip = Vector3.ZERO})
-	for i in 2:
-		var h := doll("hand")
-		h.position = Vector3(spots.clock[0] - 0.02 * i, spots.clock[1], spots.clock[2])
-		h.scale = Vector3(1, 1.0 if i == 0 else 0.68, 1.0 if i == 0 else 1.3)
-		hands_.append(h)
-	for p: Array in spots.letters:
-		var n := doll("letter")
-		letters.append({node = n, p = Vector3(p[0], p[1] + 0.125, p[2]), got = false})
-	_thing("parcel", spots.parcel)
-	for p: Array in spots.crates: _thing("crate", p)
-	for p: Array in spots.sacks: _thing("sack", p)
-func _thing(kind: String, at: Array) -> void:
-	var s: Array = SIZE[kind]
-	things.append({kind = kind, node = doll(kind), home = Vector3(at[0], at[1], at[2]), p = Vector3.ZERO, v = Vector3.ZERO, r = s[0], h = s[1], weight = s[2], held = false, hook = {}, spin = 0.0, axis = Vector3.RIGHT, yaw = 0.0, calm = false, ghost = 0.0, gone = -1.0,
-		box = {lo = Vector3.ZERO, hi = Vector3.ONE, tag = kind, move = Vector3.ZERO, slip = Vector3.ZERO}})
-	things[-1].box.thing = things[-1]
-func parcel() -> Dictionary: return things[0]
+	for i in 4:
+		var c := {back = [0.0, 2.95, 5.45, 7.95][i], node = doll(["engine", "wagon1", "wagon2", "wagon3"][i]), shapes = []}
+		if i == 0: c.shapes = [[_mover(["b", 0, 0, 0.52, 0.92, 0, 0.1, 0.1, 1.48, 1.48, "train"]), 0.46], [_mover(["b", 0, 0, 0.72, 0.56, 0, 0.1, 0.1, 2.05, 2.05, "train"]), -0.88]]
+		else: c.shapes = [[_mover(["b", 0, 0, 0.61, 1.05, 0, 0.1, 0.1, 0.95, 0.95, "train"]), 0.0]]
+		train.append(c)
+	ball = {node = doll("bowl"), shape = _mover(["s", spots.ball[0], spots.ball[1], BALL, BALL, 0, 0, 0, BALL * 2.0, BALL * 2.0, "bowl"]), p = Vector3.ZERO, v = Vector3.ZERO, roll = Basis(), home = Vector3(spots.ball[0], BALL, spots.ball[1])}
+	for q: Array in spots.pins: pins.append({node = doll("pin"), shape = _mover(["c", q[0], q[1], 0.30, 0, 0, 0, 0, 1.94, 1.94, "pin"]), home = Vector3(q[0], 0, q[1]), p = Vector3.ZERO, v = Vector3.ZERO, b = Basis(), w = Vector3.ZERO, up = true, t = 0.0})
+	for i in spots.bugs.size():
+		var n := doll("bug")
+		var key := doll("key", n)
+		key.position = Vector3(0, 0.68, -0.12)
+		bugs.append({node = n, key = key, home = Vector3(spots.bugs[i][0], 0, spots.bugs[i][1]), p = Vector3.ZERO, v = Vector3.ZERO, yaw = 0.0, state = "walk", t = 0.0, goal = Vector3.ZERO, dark = i < 5, turn = 0.0})
+	for q: Array in spots.records: records.append({id = q[0], home = Vector3(q[1], q[2], q[3]), p = Vector3(q[1], q[2], q[3]), node = doll("record"), got = false, there = true, t = 0.0})
+	for q: Array in spots.beats: beats.append({p = Vector3(q[0], q[1], q[2]), got = false})
+	for q: Array in spots.climbs: climbs.append({a = Vector2(q[0], q[1]), b = Vector2(q[2], q[3]), y0 = float(q[4]), y1 = float(q[5]), n = Vector3(q[6], 0, q[7])})
+	for q: Array in spots.poles: poles.append({x = float(q[0]), z = float(q[1]), r = float(q[2]), y0 = float(q[3]), y1 = float(q[4])})
+	for q: Array in spots.cable: cable.append(Vector3(q[0], q[1], q[2]))
+	cable_l.append(0.0)
+	for i in range(1, cable.size()): cable_l.append(cable_l[-1] + cable[i].distance_to(cable[i - 1]))
+	if DisplayServer.get_name() == "headless": return
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.mesh = made.note[0][0]
+	m.instance_count = beats.size()
+	beat_show = MultiMeshInstance3D.new()
+	beat_show.multimesh = m
+	beat_show.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beat_show.custom_aabb = AABB(Vector3(-22, 0, -18), Vector3(44, 28, 36))
+	var q := ShaderMaterial.new()
+	q.shader = NOTE
+	beat_show.material_override = q
+	add_child(beat_show)
+func record(id: String) -> Dictionary:
+	for r: Dictionary in records: if r.id == id: return r
+	return {}
 func reset() -> void:
-	done = false
-	running = false
-	speed = 0.0
 	clock = 0.0
-	put(trolley, Vector3(float(spots.trolley[0]) - 0.62, 0, float(spots.trolley[2]) - 0.5))
-	trolley.v = 0.0
-	var y1 := top_of_belt()
-	for b: Dictionary in presses:
-		put(b, Vector3(b.x - 0.66, y1, b.z - 0.66))
-		b.t = 0.0
-		b.state = "shut"
-	var mid := (float(spots.pans[2]) + float(spots.pans[3])) * 0.5
-	for b: Dictionary in pans: put(b, Vector3(b.c.x - 1.02, mid - 0.16, b.c.y - 1.02))
-	pan_v = 0.0
-	for i in hooks.size():
-		hooks[i].s = path_all * i / hooks.size()
-		hooks[i].load = null
-		hooks[i].a = Vector2.ZERO
-		hooks[i].v = Vector2.ZERO
-	for t: Dictionary in things: home(t)
-	for l: Dictionary in letters: l.got = false
-	for b: Dictionary in movers: b.move = Vector3.ZERO
-	_place(0.0)
-func home(t: Dictionary) -> void:
-	if not t.hook.is_empty(): t.hook.load = null
-	t.hook = {}
-	t.p = t.home
-	t.v = Vector3.ZERO
-	t.held = false
-	t.spin = 0.0
-	t.gone = -1.0
-	t.calm = false
-	t.yaw = 0.0
-	t.node.visible = true
-	t.node.scale = Vector3.ONE
-	_fit(t)
-func top_of_belt() -> float: return float(spots.lever[1])
-static func _fit(t: Dictionary) -> void:
-	var lo: Vector3 = t.p - Vector3(t.r, 0, t.r)
-	t.box.move = lo - t.box.lo
-	t.box.lo = lo
-	t.box.hi = t.p + Vector3(t.r, t.h, t.r)
-# ---- bumping into it. Somebody is a pillar: feet at p, r wide, h high.
-func solid(skip := {}) -> Array:
-	var out := boxes + movers
-	for t: Dictionary in things: if not t.held and t.gone < 0.0 and t.hook.is_empty() and t != skip and t.ghost <= 0.0: out.append(t.box)
-	return out
-static func over(b: Dictionary, p: Vector3, r: float) -> bool:
-	var x := clampf(p.x, b.lo.x, b.hi.x) - p.x
-	var z := clampf(p.z, b.lo.z, b.hi.z) - p.z
-	return x * x + z * z < r * r
-# Out of the walls. `step`: what is no higher than this over the feet is no wall. Fills hits with [normal, box].
+	disc_a = 0.0
+	train_s = path_all * 0.62
+	throws = 0
+	bowl_home()
+	for p: Dictionary in pins: stand(p)
+	for b: Dictionary in bugs: wake(b)
+	for r: Dictionary in records:
+		r.got = false
+		r.there = not r.id in ["strike", "dark", "beats"]
+		r.t = 9.0
+	for b: Dictionary in beats: b.got = false
+	_train(0.0)
+	for s: Shape in movers: s.move = Vector3.ZERO
+	place(0.0)
+# ---- bumping into it. Somebody is a pillar: feet at p, r wide, h high. `step`: what is no higher than this over the feet is no wall.
+# Fills hits with [normal, shape or null].
 func out_of(p: Vector3, r: float, h: float, step: float, all: Array, hits: Array) -> Vector3:
 	var e: Array = info.bound
 	for w: Array in [[p.x - r - float(e[0]), Vector3.RIGHT], [float(e[2]) - r - p.x, Vector3.LEFT], [p.z - r - float(e[3]), Vector3.BACK], [float(e[1]) - r - p.z, Vector3.FORWARD]]:
 		if float(w[0]) < 0.0:
 			p -= (w[1] as Vector3) * float(w[0])
-			hits.append([w[1], {}])
-	for turn in 2:
-		for b: Dictionary in all:
-			if p.y + step >= b.hi.y or p.y + h - 0.05 <= b.lo.y: continue
-			var x := clampf(p.x, b.lo.x, b.hi.x)
-			var z := clampf(p.z, b.lo.z, b.hi.z)
-			var dx := p.x - x
-			var dz := p.z - z
-			var l := sqrt(dx * dx + dz * dz)
-			if l >= r: continue
-			var n := Vector3.ZERO
-			if l > 0.0001:
-				n = Vector3(dx / l, 0, dz / l)
-				p.x = x + n.x * r
-				p.z = z + n.z * r
-			else:
-				var w := [p.x - b.lo.x, b.hi.x - p.x, p.z - b.lo.z, b.hi.z - p.z]
-				var i := w.find(w.min())
-				n = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][i]
-				if i == 0: p.x = b.lo.x - r
-				elif i == 1: p.x = b.hi.x + r
-				elif i == 2: p.z = b.lo.z - r
-				else: p.z = b.hi.z + r
-			hits.append([n, b])
+			hits.append([w[1], null])
+	for turn in 3:
+		var clear := true
+		for s: Shape in all:
+			if p.y + step >= s.hi or p.y + h - 0.05 <= s.lo or absf(p.x - s.x) > s.far + r or absf(p.z - s.z) > s.far + r: continue
+			var q := s.side(p.x, p.z, p.y + step, p.y + h)
+			if q.x >= r: continue
+			if s.kind == Shape.BOX and (p.y + step >= s.top_at(p.x, p.z) or p.y + h - 0.05 <= s.low_at(p.x, p.z)): continue
+			var n := Vector3(q.y, 0, q.z)
+			var much := r - q.x
+			if s.kind == Shape.BOX and absf(s.lo1 - s.lo0) > 0.6 and q.x < 0.0:                 # under a slope: back to where it is high enough
+				var u := s.loc(p.x, p.z).x
+				var to := ((p.y + h - 0.05 - s.lo0) / (s.lo1 - s.lo0) * 2.0 - 1.0) * s.hx
+				if absf(to - u) < much and absf(to) < s.hx:
+					n = s.world(Vector2(signf(to - u), 0.0))
+					much = absf(to - u) + 0.001
+			p += n * much
+			clear = false
+			hits.append([n, s])
+		if clear: break
 	return p
-# The highest top under the feet that is not above `most`.
+# The highest top under the feet that is not above `most`: [height, shape or null].
 func floor_at(p: Vector3, r: float, most: float, all: Array) -> Array:
 	var y := 0.0
-	var on := {}
-	for b: Dictionary in all:
-		if b.hi.y > y and b.hi.y <= most and over(b, p, r):
-			y = b.hi.y
-			on = b
+	var on: Shape = null
+	for s: Shape in all:
+		if s.lo > most or s.hi <= y or absf(p.x - s.x) > s.far + r or absf(p.z - s.z) > s.far + r: continue
+		if s.side(p.x, p.z, s.lo, s.hi).x >= (r if s.kind < Shape.DOME else -0.06): continue
+		var t := s.top_at(p.x, p.z)
+		if t > y and t <= most:
+			y = t
+			on = s
 	return [y, on]
 func roof_at(p: Vector3, r: float, from: float, all: Array) -> float:
-	var y := 9.2
-	for b: Dictionary in all: if b.lo.y < y and b.lo.y >= from and over(b, p, r): y = b.lo.y
+	var y: float = info.high
+	for s: Shape in all:
+		if s.hi < from or s.lo >= y or absf(p.x - s.x) > s.far + r or absf(p.z - s.z) > s.far + r: continue
+		if s.side(p.x, p.z, s.lo, s.hi).x >= r: continue
+		var l := s.low_at(p.x, p.z)
+		if l < y and l >= from: y = l
 	return y
 func free_at(p: Vector3, r: float, h: float, all: Array) -> bool:
 	var e: Array = info.bound
-	if p.x - r < e[0] or p.x + r > e[2] or p.z - r < e[3] or p.z + r > e[1]: return false
-	for b: Dictionary in all: if p.y + 0.02 < b.hi.y and p.y + h > b.lo.y and over(b, p, r): return false
+	if p.x - r < e[0] or p.x + r > e[2] or p.z - r < e[3] or p.z + r > e[1] or p.y + h > float(info.high): return false
+	for s: Shape in all:
+		if p.y + 0.02 >= s.hi or p.y + h <= s.lo or absf(p.x - s.x) > s.far + r or absf(p.z - s.z) > s.far + r: continue
+		if s.side(p.x, p.z, p.y + 0.02, p.y + h).x < r and p.y + 0.02 < s.top_at(p.x, p.z) and p.y + h > s.low_at(p.x, p.z): return false
 	return true
 # How far a line gets, 0 to 1. For the camera: thin things do not count.
 func ray(a: Vector3, b: Vector3, r: float, thin := false, out_ := 0.0) -> float:
 	var best := 1.0
 	var d := b - a
 	var e: Array = info.bound
-	for w: Array in [[0, e[0] + r - out_, -1], [0, e[2] - r + out_, 1], [2, e[3] + r - out_, -1], [2, e[1] - r + out_, 1], [1, r, -1], [1, 9.0 - r, 1]]:
+	for w: Array in [[0, e[0] + r - out_, -1], [0, e[2] - r + out_, 1], [2, e[3] + r - out_, -1], [2, e[1] - r + out_, 1], [1, r, -1], [1, float(info.high) - r, 1]]:
 		var v := d[w[0]]
 		if signf(v) == float(w[2]) and absf(v) > 0.0001: best = minf(best, maxf(0.0, (float(w[1]) - a[w[0]]) / v))
-	for q: Dictionary in boxes + movers:
-		if not thin and (minf(q.hi.x - q.lo.x, q.hi.z - q.lo.z) < 0.5 or q.tag in ["press", "pan"]): continue
-		var lo := 0.0
-		var hi := 1.0
-		for ax in 3:
-			var from: float = q.lo[ax] - r
-			var to: float = q.hi[ax] + r
-			if absf(d[ax]) < 0.00001:
-				if a[ax] < from or a[ax] > to: hi = -1.0
-				continue
-			var t0 := (from - a[ax]) / d[ax]
-			var t1 := (to - a[ax]) / d[ax]
-			lo = maxf(lo, minf(t0, t1))
-			hi = minf(hi, maxf(t0, t1))
-		if lo <= hi and lo > 0.0: best = minf(best, lo)
+	var lx := minf(a.x, b.x) - r
+	var hx := maxf(a.x, b.x) + r
+	var lz := minf(a.z, b.z) - r
+	var hz := maxf(a.z, b.z) + r
+	var ly := minf(a.y, b.y) - r
+	var hy := maxf(a.y, b.y) + r
+	for s: Shape in shapes:
+		if s.x - s.far > hx or s.x + s.far < lx or s.z - s.far > hz or s.z + s.far < lz or s.lo > hy or s.hi < ly: continue
+		if not thin and s.thin: continue
+		var from := 0.0
+		var to := 1.0
+		var t0 := 0.0
+		var t1 := 0.0
+		if s.kind == Shape.BOX:
+			var p := s.loc(a.x, a.z)
+			var v := s.loc(a.x + d.x, a.z + d.z) - p
+			for q: Array in [[p.x, v.x, s.hx + r], [p.y, v.y, s.hz + r]]:
+				if absf(q[1]) < 0.00001:
+					if absf(q[0]) > float(q[2]): to = -1.0
+					continue
+				t0 = (-float(q[2]) - float(q[0])) / float(q[1])
+				t1 = (float(q[2]) - float(q[0])) / float(q[1])
+				from = maxf(from, minf(t0, t1))
+				to = minf(to, maxf(t0, t1))
+		else:
+			var p := Vector2(a.x - s.x, a.z - s.z)
+			var v := Vector2(d.x, d.z)
+			var w := (minf(s.hx, s.hz) * (1.0 if s.kind == Shape.DRUM else 0.8)) + r
+			var aa := v.length_squared()
+			var bb := p.dot(v)
+			var cc := p.length_squared() - w * w
+			var dd := bb * bb - aa * cc
+			if dd < 0.0 or aa < 0.000001:
+				if cc > 0.0: continue
+			else:
+				from = maxf(from, (-bb - sqrt(dd)) / aa)
+				to = minf(to, (-bb + sqrt(dd)) / aa)
+		if absf(d.y) < 0.00001:
+			if a.y < s.lo - r or a.y > s.hi + r: continue
+		else:
+			t0 = (s.lo - r - a.y) / d.y
+			t1 = (s.hi + r - a.y) / d.y
+			from = maxf(from, minf(t0, t1))
+			to = minf(to, maxf(t0, t1))
+		if from <= to and from > 0.0: best = minf(best, from)
 	return best
-# ---- one step of the machinery
+# ---- one step of everything
 func step(dt: float) -> void:
 	clock += dt
-	speed = move_toward(speed, 1.0 if running else 0.0, dt * 0.9)
-	slid = fmod(slid + speed * BELT * dt, 1000.0)
-	for b: Dictionary in boxes: if b.tag == "belt": b.slip = Vector3(speed * BELT, 0, 0)
-	_trolley(dt)
-	for b: Dictionary in presses: _press(b, dt)
-	_pans(dt)
-	_hooks(dt)
-	for t: Dictionary in things: _move(t, dt)
-	_place(dt)
-func _trolley(dt: float) -> void:
-	var x: float = trolley.lo.x
-	var to := clampf(x + float(trolley.v) * dt, float(spots.trolley[3]) - 0.62, float(spots.trolley[4]) - 0.62 + 0.0)
-	var mid := Vector3(to + 0.62, 0, trolley.lo.z + 0.5)
-	for t: Dictionary in things:                     # something on the rails stops it
-		if t.held or t.gone >= 0.0 or not t.hook.is_empty(): continue
-		if t.p.y < 1.0 and absf(t.p.x - mid.x) < 0.62 + t.r and absf(t.p.z - mid.z) < 0.5 + t.r and (t.p.x - mid.x) * trolley.v > 0.0: to = x
-	if to == x: trolley.v = 0.0
-	put(trolley, Vector3(to, 0, trolley.lo.z))
-	trolley.v = move_toward(trolley.v, 0.0, dt * 5.0)
-func _press(b: Dictionary, dt: float) -> void:
-	var low := top_of_belt()
-	var up := low + 1.70
-	var y: float = b.lo.y
-	b.t += dt
-	match b.state:
-		"shut":
-			if running and b.t > 0.4 + float(b.late):
-				b.state = "rise"
-				b.t = 0.0
-		"rise":
-			y = move_toward(y, up, dt * 2.6)
-			if y >= up:
-				b.state = "wait"
-				b.t = 0.0
-		"wait":
-			if b.t > 1.15 and running:
-				b.state = "shake"
-				b.t = 0.0
-				told.emit("press_warn", Vector3(b.x, up, b.z))
-			elif not running and b.t > 1.5:
-				b.state = "slow"
-		"slow":                                    # the machine was turned off: comes down gently
-			y = move_toward(y, _under(b, low), dt * 0.8)
-			if running or y <= low: b.state = "shut"
-			b.t = 0.0
-		"shake":
-			if b.t > 0.38:
-				b.state = "fall"
-				b.t = 0.0
-		"fall":
-			var stop := _under(b, low)
-			y = maxf(stop, y - (3.0 + b.t * 90.0) * dt)
-			if y <= stop:
-				b.state = "stay"
-				b.t = 0.0
-				told.emit("press", Vector3(b.x, y, b.z))
-				for t: Dictionary in things: if absf(t.p.x - b.x) < 0.7 and absf(t.p.z - b.z) < 0.7 and absf(t.p.y + t.h - y) < 0.05: told.emit("stamped", t)
-		"stay":
-			if b.t > 0.32:
-				b.state = "rise"
-				b.t = 0.0
-	put(b, Vector3(b.lo.x, y, b.lo.z))
-	put(b.rod, Vector3(b.x - 0.2, y + 0.95, b.z - 0.2))
-func _under(b: Dictionary, low: float) -> float:
-	var y := low
-	for t: Dictionary in things: if not t.held and t.gone < 0.0 and t.p.y < b.lo.y + 0.1 and t.p.y > low - 0.5 and over(b, t.p, t.r): y = maxf(y, t.p.y + t.h)
-	if game and game.hero and game.hero.feet.y < b.lo.y + 0.1 and game.hero.feet.y > low - 0.5 and over(b, game.hero.feet, game.hero.R): y = maxf(y, game.hero.feet.y + game.hero.FLAT)
-	return y
-func load_on(b: Dictionary) -> float:
-	var w := 0.0
-	for t: Dictionary in things: if not t.held and t.hook.is_empty() and t.gone < 0.0 and _rests(t, b, 0): w += t.weight
-	if game and game.hero and (game.hero.under.get("node", null) == b.node or game.hero.under.has("thing") and _rests(game.hero.under.thing, b, 0)): w += 2.0 + (float(game.hero.load_.weight) if not game.hero.load_.is_empty() else 0.0)
-	return w
-func _rests(t: Dictionary, b: Dictionary, deep: int) -> bool:
-	if absf(t.p.y - b.hi.y) < 0.06 and over(b, t.p, t.r * 0.8): return true
-	if deep > 2: return false
-	for o: Dictionary in things: if o != t and not o.held and absf(t.p.y - o.p.y - o.h) < 0.06 and over(o.box, t.p, t.r * 0.8): return _rests(o, b, deep + 1)
-	return false
-func _pans(dt: float) -> void:
-	var a: Dictionary = pans[0]
-	var b: Dictionary = pans[1]
-	var low := float(spots.pans[2])
-	var high := float(spots.pans[3])
-	var mid := (low + high) * 0.5
-	var d := load_on(b) - load_on(a)
-	var goal := mid if absf(d) < 0.1 else high if d > 0.0 else low
-	var y: float = a.hi.y
-	var far := goal - y
-	pan_v = move_toward(pan_v, clampf(far * 2.4, -1.0, 1.0) * clampf(0.7 + absf(d) * 0.35, 0.8, 1.9), dt * 2.6)
-	var go := pan_v * dt
-	if absf(go) > absf(far) and signf(go) == signf(far): go = far
-	if go < 0.0 and _blocked(a, go) or go > 0.0 and _blocked(b, -go):
-		go = 0.0
-		pan_v = 0.0
-	put(a, Vector3(a.lo.x, a.lo.y + go, a.lo.z))
-	put(b, Vector3(b.lo.x, high + low - a.hi.y - 0.16, b.lo.z))
-func _blocked(b: Dictionary, go: float) -> bool:           # somebody or something under a pan that comes down
-	var y: float = b.lo.y + go - 0.03
-	for t: Dictionary in things: if not t.held and t.gone < 0.0 and t.p.y + t.h > y and t.p.y < b.lo.y - 0.05 and over(b, t.p, t.r): return true
-	if game and game.hero:
-		var h: Node3D = game.hero
-		if h.feet.y + h.high() > y and h.feet.y < b.lo.y - 0.05 and over(b, h.feet, h.R): return true
-	return false
-func on_path(s: float) -> Vector3:
+	for s: Shape in movers:
+		s.move = Vector3.ZERO
+		s.spin = 0.0
+	platter.spin = -PLATTER * dt
+	disc_a += platter.spin
+	cone_v += (-420.0 * cone_y - 16.0 * cone_v) * dt
+	cone_y += cone_v * dt
+	_train(dt)
+	_bowl(dt)
+	for b: Dictionary in bugs: _bug(b, dt)
+	for r: Dictionary in records: r.t += dt
+	place(dt)
+func kick(much := 1.0) -> void: cone_v += 2.2 * much             # the bass drum: the speaker jumps
+func on_path(s: float) -> Vector2:
 	s = fposmod(s, path_all)
-	var i := 1
-	while i < path_l.size() - 1 and path_l[i] < s: i += 1
-	var p := path[i - 1].lerp(path[i], clampf(inverse_lerp(path_l[i - 1], path_l[i], s), 0.0, 1.0))
-	return Vector3(p.x, float(spots.line_y), p.y)
-const LONG := 1.32                 # from the line down to the bar
-func bar(h: Dictionary) -> Vector3: return (h.top as Vector3) + Vector3(sin(h.a.x), -cos(h.a.x) * cos(h.a.y), sin(h.a.y)) * LONG
-func _hooks(dt: float) -> void:
-	for h: Dictionary in hooks:
-		h.s = fposmod(h.s + LINE_SPEED * dt, path_all)
-		var p := on_path(h.s)
-		var v := (p - (h.get("top", p) as Vector3)) / maxf(dt, 0.0001) if h.has("top") else Vector3.ZERO
-		var acc := (v - (h.go as Vector3)) / maxf(dt, 0.0001)
-		h.go = v
-		h.top = p
-		h.rest = maxf(0.0, h.rest - dt)
-		h.v += (Vector2(-acc.x, -acc.z) * 0.35 - h.a * 9.0) * dt
-		h.v *= exp(-0.9 * dt)
-		h.a = (h.a + h.v * dt).limit_length(0.75)
-		if h.load is Dictionary and not done:                    # over the balcony the parcel is let go
-			var t: Dictionary = h.load
-			var d: Array = spots.drop
-			if Vector2(p.x - float(d[0]), p.z - float(d[1])).length() < 0.22: unhook(h, Vector3(0, 0, 0.6))
-func unhook(h: Dictionary, v: Vector3) -> void:
-	var t: Variant = h.load
-	h.load = null
-	h.rest = 0.6
-	if t is Dictionary:
-		t.hook = {}
-		t.v = v
-		t.calm = false
-		told.emit("unhooked", t)
-# ---- things that fall, roll out and lie
-func throw_(t: Dictionary, from: Vector3, v: Vector3) -> void:
-	t.held = false
-	t.p = from
-	t.v = v
-	t.calm = false
-	t.ghost = 0.16
-	var f := Vector3(v.x, 0, v.z)
-	t.axis = Vector3.UP.cross(f.normalized()) if f.length() > 0.5 else Vector3.RIGHT
-	t.spin = 0.0
-	_fit(t)
-func _move(t: Dictionary, dt: float) -> void:
-	t.ghost = maxf(0.0, t.ghost - dt)
-	if t.gone >= 0.0:
-		t.gone += dt
-		return
-	if t.held: return
-	if not t.hook.is_empty():
-		var h: Dictionary = t.hook
-		t.p = bar(h) - Vector3(0, t.h + 0.06, 0)
-		t.v = h.go
-		t.spin = lerp_angle(t.spin, 0.0, minf(1.0, dt * 8.0))
-		_fit(t)
-		return
-	var all := solid(t)
-	if game and game.hero: all.append(game.hero.box())
-	if t.calm:                                    # lies: goes with what it lies on
-		var f := floor_at(t.p, t.r * 0.8, t.p.y + 0.12, all)
-		if absf(t.p.y - f[0]) < 0.10:
-			var on: Dictionary = f[1]
-			t.p.y = f[0]
-			if not on.is_empty():
-				var go: Vector3 = on.move * Vector3(1, 0, 1) + on.slip * dt
-				if on.tag == "belt" and on.slip.x > 0.1: t.ran = on.slip
-				elif t.get("ran", Vector3.ZERO) != Vector3.ZERO:              # off the end of the belt it slides on a little
-					t.v = t.ran * 1.15
-					t.ran = Vector3.ZERO
-					t.calm = false
-				if on.tag == "hero": t.calm = false
-				if go != Vector3.ZERO: t.p = out_of(t.p + go, t.r, t.h - 0.02, 0.06, all, [])
-			_right(t, dt)
-			_fit(t)
-			return
-		t.calm = false
-	var fast: float = t.v.length() * dt
-	var many := clampi(ceili(fast / 0.15), 1, 8)
-	for i in many: _fly(t, dt / many, all)
-	_right(t, dt)
-	_fit(t)
-func _right(t: Dictionary, dt: float) -> void:
-	if not t.calm and absf(t.v.y) > 1.5: t.spin += dt * minf(7.0, 1.5 + Vector2(t.v.x, t.v.z).length())
-	else: t.spin = lerpf(wrapf(t.spin, -PI, PI), 0.0, minf(1.0, dt * 13.0))
-func _fly(t: Dictionary, dt: float, all: Array) -> void:
-	t.v.y -= FALL * dt
+	var i := maxi(0, path_l.bsearch(s, false) - 1)
+	i = mini(i, path.size() - 2)
+	return path[i].lerp(path[i + 1], (s - path_l[i]) / maxf(0.0001, path_l[i + 1] - path_l[i]))
+func _train(dt: float) -> void:
+	var on := TRAIN * dt
+	if wait_at >= 0.0: on *= clampf(fposmod(wait_at - train_s, path_all) / 1.5, 0.0, 1.0)
+	train_s = fposmod(train_s + on, path_all)
+	toot = maxf(0.0, toot - dt)
+	for c: Dictionary in train:
+		var m: float = train_s - float(c.back)
+		var a := on_path(m + 0.75)
+		var b := on_path(m - 0.75)
+		var way := (a - b).normalized()
+		var mid := (a + b) * 0.5
+		var yaw := atan2(way.x, way.y)
+		var was: float = c.get("yaw", yaw)
+		c.yaw = yaw
+		c.at = Vector3(mid.x, 0.16, mid.y)
+		c.way = Vector3(way.x, 0, way.y)
+		for q: Array in c.shapes:
+			q[0].put(Vector3(mid.x + way.x * float(q[1]), 0.1, mid.y + way.y * float(q[1])), yaw)
+			q[0].spin = wrapf(yaw - was, -PI, PI) if dt > 0.0 else 0.0
+	var r := record("train")
+	if not r.is_empty(): r.p = train[0].at + Vector3(0, 2.95, 0) - (train[0].way as Vector3) * 0.88
+func train_on() -> Dictionary: return train[0]
+# ---- ten pins and a ball
+func bowl_home() -> void:
+	ball.p = ball.home
+	ball.v = Vector3.ZERO
+	ball.shape.put(ball.p - Vector3(0, BALL, 0), 0.0)
+	bowl_t = 0.0
+func stand(p: Dictionary) -> void:
+	p.up = true
+	p.p = p.home
+	p.v = Vector3.ZERO
+	p.w = Vector3.ZERO
+	p.b = Basis(Vector3.UP, luck.randf() * TAU)
+	p.t = 0.0
+	p.shape.off = false
+	p.shape.put(p.home, 0.0)
+func down() -> int: return pins.filter(func (p: Dictionary) -> bool: return not p.up).size()
+# Sent off by his horns. A little help: it finds the first pin when he nearly aims at it.
+func bowl(way: Vector3, fast: float) -> void:
+	var to: Vector3 = (pins[0].home - ball.p) * Vector3(1, 0, 1)
+	if to.length() > 1.5 and way.angle_to(to) < 0.38: way = way.slerp(to.normalized(), 0.75).normalized()
+	ball.v = way * fast
+	bowl_t = 0.001
+	told.emit("bowl", ball.p)
+func _bowl(dt: float) -> void:
+	var v: Vector3 = ball.v
+	if v.length() > 0.02:
+		var hits: Array = []
+		var n := clampi(ceili(v.length() * dt / 0.2), 1, 4)
+		for i in n:
+			var all := near(ball.p).filter(func (s: Shape) -> bool: return s != ball.shape and s.tag != "pin")
+			var p := out_of(ball.p + ball.v * dt / n - Vector3(0, BALL, 0), BALL, BALL * 1.8, 0.10, all, hits) + Vector3(0, BALL, 0)
+			for h: Array in hits:
+				var into: float = ball.v.dot(h[0])
+				if into < 0.0:
+					if into < -2.0: told.emit("knock", [ball.p, -into])
+					ball.v -= (h[0] as Vector3) * into * 1.5
+			var go: Vector3 = p - ball.p
+			ball.p = p
+			if go.length() > 0.0001: ball.roll = Basis(Vector3.UP.cross(go).normalized(), go.length() / BALL) * ball.roll
+			for q: Dictionary in pins:
+				if q.up and Vector2(q.p.x - p.x, q.p.z - p.z).length() < BALL + 0.24: _fell(q, ((q.p - p) * Vector3(1, 0, 1)).normalized() * 0.6 + (ball.v as Vector3).normalized() * 0.6, (ball.v as Vector3).length())
+		ball.v *= exp(-0.28 * dt)
+		if (ball.v as Vector3).length() < 0.25: ball.v = Vector3.ZERO
+		ball.roll = (ball.roll as Basis).orthonormalized()
+	ball.shape.put(ball.p - Vector3(0, BALL, 0), 0.0)
+	for q: Dictionary in pins: if not q.up: _pin(q, dt)
+	left_ = left_ + dt if bowl_t <= 0.0 and ball.v == Vector3.ZERO and absf(ball.p.z - ball.home.z) + maxf(0.0, absf(ball.p.x - ball.home.x) - 1.5) > 0.5 else 0.0
+	if left_ > 6.0:                                                   # shoved out of its lane and left there: it comes back by itself
+		bowl_home()
+		told.emit("home", ball.p)
+	if bowl_t <= 0.0:                                                 # knocked over without the ball: they get up again
+		for q: Dictionary in pins: if not q.up and q.t > 4.0: stand(q)
+	if bowl_t > 0.0:
+		bowl_t += dt
+		var n := down()
+		if n == 10 and bowl_t < 90.0:
+			bowl_t = 100.0
+			told.emit("strike", ball.p)
+		elif bowl_t > 4.5 and bowl_t < 90.0 or bowl_t > 106.0:
+			throws = throws + 1 if bowl_t < 90.0 else 0
+			told.emit("again", [ball.home, n])
+			bowl_home()
+			if throws == 0 or throws >= 2:
+				throws = 0
+				for q: Dictionary in pins: stand(q)
+func ram_pin(s: Shape, way: Vector3) -> void:
+	for q: Dictionary in pins: if q.shape == s and q.up: _fell(q, way, 6.0)
+func _fell(q: Dictionary, way: Vector3, fast: float) -> void:
+	q.up = false
+	q.shape.off = true
+	q.t = 0.0
+	q.v = way * minf(9.0, fast * 0.75) * luck.randf_range(0.7, 1.05) + Vector3(0, luck.randf_range(1.0, 3.4), 0)
+	q.w = Vector3.UP.cross(way).normalized() * luck.randf_range(4.0, 9.0) + Vector3(0, luck.randf_range(-4, 4), 0)
+	told.emit("pin", q.p)
+func _pin(q: Dictionary, dt: float) -> void:
+	q.t += dt
+	if q.t > 5.0: return
+	var b: Basis = q.b
+	var lies := absf(b.y.y) < 0.25
+	q.v.y -= FALL * dt
+	var p: Vector3 = q.p + q.v * dt                                  # its foot; its middle is 0.9 further along
+	var mid := p + b.y * 0.8
 	var hits: Array = []
-	var p := out_of(t.p + Vector3(t.v.x, 0, t.v.z) * dt, t.r, t.h - 0.02, 0.06, all, hits)
-	for h: Array in hits:
-		var n: Vector3 = h[0]
-		var into: float = t.v.dot(n)
-		if into < 0.0:
-			if into < -1.5: told.emit("bump", [t, -into])
-			t.v -= n * into * 1.25
-	var was: float = t.p.y
-	p.y = was + t.v.y * dt
-	if t.v.y <= 0.0:
-		var f := floor_at(p, t.r * 0.9, was + 0.05, all)
-		if p.y <= f[0]:
-			p.y = f[0]
-			var hard: float = -t.v.y
-			var on: Dictionary = f[1]
-			if hard > 1.2: told.emit("land", [t, hard, on.get("tag", "floor")])
-			t.v.y = hard * (0.55 if on.get("tag", "") == "sacks" else 0.24) if hard > 2.2 else 0.0
-			if on.get("tag", "") == "hero":                  # not on his head
-				t.v.y = 3.2
-				var side: Vector3 = (p - game.hero.feet) * Vector3(1, 0, 1)
-				t.v += (side.normalized() if side.length() > 0.05 else game.hero.ahead()) * 2.0
-				told.emit("head", t)
-			var drag := exp(-9.0 * dt) if hard < 1.0 else 0.62
-			t.v.x *= drag
-			t.v.z *= drag
-			if t.v.y == 0.0 and Vector2(t.v.x, t.v.z).length() < 0.35:
-				t.v = Vector3.ZERO
-				t.calm = true
-	else:
-		var r := roof_at(p, t.r * 0.9, was + t.h - 0.05, all)
-		if p.y + t.h > r:
-			p.y = r - t.h
-			t.v.y = 0.0
-	t.p = p
-	for h: Dictionary in hooks:                      # a hook that is free catches it
-		if h.load == null and h.rest <= 0.0 and t.kind == "parcel" and t.ghost <= 0.0 and bar(h).distance_to(t.p + Vector3(0, t.h + 0.05, 0)) < 0.80:
-			h.load = t
-			t.hook = h
-			h.v += Vector2(t.v.x, t.v.z) * 0.25
-			told.emit("hooked", t)
+	var m := out_of(mid - Vector3(0, 0.3, 0), 0.32, 0.6, 0.05, near(mid).filter(func (s: Shape) -> bool: return s.tag != "pin" and s != ball.shape), hits) + Vector3(0, 0.3, 0)
+	for h: Array in hits: if (q.v as Vector3).dot(h[0]) < 0.0: q.v -= (h[0] as Vector3) * (q.v as Vector3).dot(h[0]) * 1.4
+	var low := minf(m.y - absf(b.y.y) * 0.8 - 0.28 * sqrt(maxf(0.0, 1.0 - b.y.y * b.y.y)), 99.0)
+	if low < 0.0:
+		m.y -= low
+		if q.v.y < -1.5: told.emit("clack", [m, -q.v.y])
+		q.v.y = -q.v.y * 0.32 if q.v.y < -1.0 else 0.0
+		q.v.x *= exp(-5.0 * dt)
+		q.v.z *= exp(-5.0 * dt)
+		q.w *= exp((-3.0 if not lies else -7.0) * dt)
+		if not lies:                                                  # tips over the way it leans
+			var side := Vector3(b.y.x, 0, b.y.z)
+			if side.length() < 0.05: side = Vector3(1, 0, 0) * 0.05
+			q.w += Vector3.UP.cross(side.normalized()) * 22.0 * dt
+		else: q.w = q.w.lerp(b.y * (q.w as Vector3).dot(b.y), 1.0 - exp(-14.0 * dt))
+	var w: Vector3 = q.w
+	if w.length() > 0.01: q.b = (Basis(w.normalized(), w.length() * dt) * b).orthonormalized()
+	q.p = m - (q.b as Basis).y * 0.8
+	if (q.v as Vector3).length() > 2.0:
+		for o: Dictionary in pins: if o.up and Vector2(o.p.x - m.x, o.p.z - m.z).length() < 0.62 and m.y < 1.6: _fell(o, ((o.p - m) * Vector3(1, 0, 1)).normalized(), (q.v as Vector3).length() * 0.9)
+# ---- tin beetles, wound up and in a bad mood
+func wake(b: Dictionary) -> void:
+	b.p = b.home
+	b.v = Vector3.ZERO
+	b.state = "walk"
+	b.t = luck.randf() * 2.0
+	b.yaw = luck.randf() * TAU
+	b.goal = b.home
+	b.node.visible = true
+	b.node.scale = Vector3.ONE
+func _bug(b: Dictionary, dt: float) -> void:
+	b.t += dt
+	var him: Vector3 = game.hero.feet if game and game.hero else Vector3(99, 0, 99)
+	var to: Vector3 = (him - b.p) * Vector3(1, 0, 1)
+	match b.state:
+		"gone":
+			if b.t > 45.0 and to.length() > 11.0 and not (b.dark and not record("dark").there): wake(b)
 			return
-	if t.kind == "parcel": chute(t)
-func mouth() -> Vector3: return Vector3(spots.chute[0], spots.chute[1], spots.chute[2])
-func chute(t: Dictionary) -> bool:
-	if done or t.gone >= 0.0: return false
-	var m: Vector3 = t.p + Vector3(0, t.h * 0.5, 0) - mouth()
-	if m.length() > 1.05 or m.x > 0.4: return false
-	done = true
-	t.held = false
-	t.gone = 0.0
-	t.from = t.p
-	told.emit("posted", t)
-	return true
+		"hit":                                                          # flies off, spinning, and pops
+			b.v.y -= FALL * dt
+			b.p += b.v * dt
+			b.turn += dt * 16.0
+			if b.t > 0.45 and (b.p.y < 0.1 or b.t > 1.1):
+				b.state = "gone"
+				b.t = 0.0
+				b.node.visible = false
+				told.emit("pop", b)
+			return
+	var fast := 0.0
+	var way := Vector3(sin(b.yaw), 0, cos(b.yaw))
+	var sees: bool = to.length() < 5.0 and absf(him.y - b.p.y) < 1.2 and game and game.hero.can_be_hurt() and (b.home as Vector3).distance_to(him) < 6.5
+	match b.state:
+		"walk":
+			var g: Vector3 = (b.goal - b.p) * Vector3(1, 0, 1)
+			if g.length() < 0.3 or b.t > 5.0:
+				b.t = 0.0
+				var a := luck.randf() * TAU
+				b.goal = b.home + Vector3(cos(a), 0, sin(a)) * luck.randf_range(0.6, 2.2)
+				g = b.goal - b.p
+			b.yaw = lerp_angle(b.yaw, atan2(g.x, g.z), minf(1.0, dt * 3.0))
+			fast = 0.85
+			if sees:
+				b.state = "mad"
+				b.t = 0.0
+				told.emit("mad", b.p)
+		"mad":                                                          # stops, shakes, then comes at him in a straight line
+			b.yaw = lerp_angle(b.yaw, atan2(to.x, to.z), minf(1.0, dt * (9.0 if b.t < 0.55 else 1.6)))
+			fast = 0.0 if b.t < 0.55 else 4.1
+			if b.t > 1.9:
+				b.state = "tired"
+				b.t = 0.0
+		"tired":
+			if b.t > 0.9:
+				b.state = "walk"
+				b.t = 0.0
+	b.key.rotation.y += dt * (2.0 + fast * 5.0 + (22.0 if b.state == "mad" and b.t < 0.55 else 0.0))
+	if fast > 0.0:
+		var hits: Array = []
+		b.p = out_of(b.p + way * fast * dt, 0.52, 0.6, 0.05, near(b.p), hits)
+		if not hits.is_empty() and b.state == "mad" and b.t > 0.55:
+			b.state = "tired"
+			b.t = 0.0
+			told.emit("knock", [b.p, 3.0])
+		if not hits.is_empty() and b.state == "walk": b.t = 9.0
+	b.fast = fast
+	if game and game.hero: game.hero.met(b)
+func swat(b: Dictionary, way: Vector3) -> void:
+	b.state = "hit"
+	b.t = 0.0
+	b.turn = 0.0
+	b.v = way * 6.0 + Vector3(0, 6.5, 0)
+	told.emit("swat", b)
+	if b.dark and not record("dark").there and bugs.filter(func (q: Dictionary) -> bool: return q.dark and q.state != "gone" and q.state != "hit").is_empty(): told.emit("dark", b.p)
 # ---- where it all stands
-func _place(dt: float) -> void:
-	for b: Dictionary in movers:
-		if not b.has("node"): continue
-		var c: Vector3 = (b.lo + b.hi) * 0.5
-		match b.tag:
-			"pan": b.node.position = Vector3(c.x, b.hi.y, c.z)
-			"press": b.node.position = Vector3(c.x, b.lo.y, c.z) + (Vector3(sin(clock * 90.0), 0, cos(clock * 77.0)) * 0.012 if b.state == "shake" else Vector3.ZERO)
-			_: b.node.position = Vector3(c.x, b.lo.y, c.z)
-	var tip: float = (pans[1].hi.y - pans[0].hi.y) / 4.28
-	beam.rotation.z = tip * 0.42
-	lever_a = lerpf(lever_a, 0.6 if running else -0.6, minf(1.0, dt * 14.0)) if dt > 0.0 else (0.6 if running else -0.6)
-	lever.rotation.z = -lever_a
-	for h: Dictionary in hooks:
-		if not h.has("top"): h.top = on_path(h.s)
-		h.node.position = bar(h)
-		var way: Vector3 = h.go
-		h.yaw = lerp_angle(h.get("yaw", 0.0), atan2(way.x, way.z), minf(1.0, dt * 5.0)) if way.length() > 0.1 else h.get("yaw", 0.0)
-		h.node.basis = Basis(Quaternion(Vector3.UP, ((h.top as Vector3) - bar(h)).normalized())) * Basis(Vector3.UP, h.yaw)
-	for t: Dictionary in things:
-		if t.held: continue
-		var n: Node3D = t.node
-		if t.gone >= 0.0:
-			var g := clampf(t.gone / 0.55, 0.0, 1.0)
-			var m := mouth()
-			n.position = (t.from as Vector3).lerp(m + Vector3(0, -0.2, 0), smoothstep(0.0, 0.6, g)).lerp(m + Vector3(0.75, -0.1, 0), smoothstep(0.55, 1.0, g))
-			n.scale = Vector3(1.0 + g * 0.5, 1.0 - g * 0.55, 1.0 - g * 0.55)
-			n.rotation = Vector3(g * 9.0, 0, 0)
-			n.visible = g < 1.0
-			continue
-		var mid := Vector3(0, t.h * 0.5, 0)
-		var b := Basis(t.axis, t.spin) * Basis(Vector3.UP, t.yaw)
-		n.transform = Transform3D(b, t.p + mid - b * mid)
-	for i in letters.size():
-		var l: Dictionary = letters[i]
-		l.node.visible = not l.got
-		l.node.position = l.p
-		l.node.rotation = Vector3(-0.22, [PI * 0.5, PI, -PI * 0.5][i], 0.05)
-	var late: float = game.late() if game and game.has_method("late") else 0.0
-	hands_[0].rotation.x = late * TAU
-	hands_[1].rotation.x = -PI / 6.0 + late * TAU / 12.0
-	_chains()
+func place(dt: float) -> void:
 	if DisplayServer.get_name() == "headless": return
-	for m in mats:
-		m.set_shader_parameter("clock", fmod(clock, 600.0))
-		m.set_shader_parameter("slide", slid)
+	disc.rotation.y = disc_a
+	cone.position.y = float(spots.bass[1]) + cone_y
+	for c: Dictionary in train:
+		c.node.position = c.at + Vector3(0, 0.05 + 0.012 * sin(clock * 21.0 + float(c.back)), 0)
+		c.node.rotation = Vector3(0, c.yaw, 0.012 * sin(clock * 9.0 + float(c.back)))
+	ball.node.transform = Transform3D(ball.roll, ball.p)
+	for q: Dictionary in pins: q.node.transform = Transform3D(q.b, q.p)
+	for b: Dictionary in bugs:
+		if b.state == "gone": continue
+		var f: float = b.get("fast", 0.0)
+		var shake: float = 0.10 * sin(clock * 70.0) if b.state == "mad" and b.t < 0.55 else 0.0
+		b.node.position = b.p + Vector3(0, absf(sin(clock * 13.0)) * 0.05 * minf(1.0, f), 0)
+		b.node.rotation = Vector3(b.turn if b.state == "hit" else 0.0, b.yaw + shake, sin(clock * 13.0) * 0.07 * minf(1.5, f))
+	for r: Dictionary in records:
+		r.node.visible = r.there and not r.got
+		if not r.node.visible: continue
+		var grow := minf(1.0, r.t * 2.2)
+		grow = 1.0 + 1.6 * pow(grow - 1.0, 3.0) + 0.6 * pow(grow - 1.0, 2.0)
+		r.node.position = r.p + Vector3(0, 0.08 * sin(clock * 2.1 + r.home.x), 0)
+		r.node.basis = Basis(Vector3.UP, clock * 2.0 + r.home.z).scaled(Vector3.ONE * maxf(0.01, grow) * 1.15)
+	var m := beat_show.multimesh
+	var bob := absf(sin(beat * PI))
+	for i in beats.size():
+		var b: Dictionary = beats[i]
+		if b.got: m.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), b.p))
+		else: m.set_instance_transform(i, Transform3D(Basis(Vector3.UP, clock * 2.6 + (b.p.x + b.p.z) * 0.5).scaled(Vector3.ONE * (1.25 + 0.10 * bob)), b.p + Vector3(0, 0.07 * sin(clock * 3.0 + b.p.x + b.p.z), 0)))
+	for q in mats: q.set_shader_parameter("clock", fmod(clock, 600.0))
 	_give_way()
 	var turn := Engine.get_process_frames() % 7
-	for d: Array in dolls:
-		if d[2] != turn and dt > 0.0: continue
-		var c := around(d[0].global_position + Vector3(0, 0.3, 0))
-		for m: ShaderMaterial in d[1]: m.set_shader_parameter("cube", c)
+	for i in dolls.size():
+		var d: Array = dolls[i]
+		if i % 7 != turn and dt > 0.0 or not (d[0] as Node3D).is_visible_in_tree(): continue
+		var c := around(d[0].global_position + Vector3(0, 0.4, 0))
+		for q: ShaderMaterial in d[1]: q.set_shader_parameter("cube", c)
 # The walls are thin from outside, so the eye may stand behind them; what is between it and him opens up.
 func _give_way() -> void:
 	var eye: Camera3D = game.cam if game and game.get("cam") else null
@@ -721,27 +810,6 @@ func _give_way() -> void:
 		m.set_shader_parameter("away", away)
 		m.set_shader_parameter("him", him)
 		m.set_shader_parameter("foot", foot)
-func _chains() -> void:
-	if DisplayServer.get_name() == "headless": return
-	var m: ImmediateMesh = chains.mesh
-	m.clear_surfaces()
-	m.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 2:
-		var b: Dictionary = pans[i]
-		var top := beam.transform * Vector3(-1.7 if i == 0 else 1.7, 0, 0)
-		var knot := Vector3(b.c.x, minf(b.hi.y + 1.9, top.y - 0.15), b.c.y)
-		_rod(m, top, knot, 0.022)
-		for x: float in [-0.98, 0.98]: for z: float in [-0.98, 0.98]: _rod(m, knot, Vector3(b.c.x + x, b.hi.y + 0.08, b.c.y + z), 0.014)
-	m.surface_end()
-static func _rod(m: ImmediateMesh, a: Vector3, b: Vector3, r: float) -> void:
-	var d := (b - a).normalized()
-	var x := d.cross(Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.UP).normalized() * r
-	var y := d.cross(x)
-	var c := [x, y, -x, -y]
-	for i in 4:
-		var p: Vector3 = c[i]
-		var q: Vector3 = c[(i + 1) % 4]
-		for v: Vector3 in [a + p, b + q, a + q, a + p, b + p, b + q]: m.surface_add_vertex(v)
 # The light where something stands, from six sides: +x -x +y -y +z -z.
 func around(p: Vector3) -> PackedVector3Array:
 	var out := PackedVector3Array()
@@ -776,7 +844,7 @@ func around(p: Vector3) -> PackedVector3Array:
 func lighter(on: bool) -> void:
 	few = on
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 12.0 if on else 20.0
+	sun.directional_shadow_max_distance = 14.0 if on else 26.0
 	for m in mats:
 		if m.has_meta("bumpy"): m.set_shader_parameter("has_bump", not on)
 		m.set_shader_parameter("many", 0 if on else 10)

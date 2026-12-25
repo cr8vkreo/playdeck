@@ -5,6 +5,7 @@ uniform vec3 cube[6];
 uniform float rough = 0.8;
 uniform float metal = 0.0;
 uniform float weave = 0.0;
+uniform float lamp = 0.0;
 uniform float hairy = 0.0;
 uniform bool eyes = false;
 uniform vec2 look = vec2(0.0);
@@ -44,5 +45,6 @@ void fragment() {
 	float e = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); vec3 rd = reflect(-vw, nw);
 	vec3 amb = around(nw) * mix(0.30, 1.0, ao);
 	ALBEDO = c * (1.0 - metal * 0.6); AO = mix(0.4, 1.0, ao); AO_LIGHT_AFFECT = 0.4; ROUGHNESS = r; SPECULAR = mix(0.25, 0.7, shine); METALLIC = metal * 0.7;
-	EMISSION = c * amb * (1.0 - metal * 0.4) + around(rd) * mix(vec3(1.0), c * 2.4, metal) * (e * 0.28 + shine * shine * 0.16 + metal * 0.75) * ao + c * amb * e * 0.55;
+	EMISSION = c * amb * (1.0 - metal * 0.4) + around(rd) * mix(vec3(1.0), c * 2.2, min(1.0, metal * 4.0)) * (e * 0.28 + shine * shine * 0.16 + metal * 0.75) * ao + c * amb * e * 0.55;
+	EMISSION += c * lamp;
 }
