@@ -1,15 +1,15 @@
 extends RefCounted
 # The pages: what stands on them, where, and what a press does. hud.gd draws them.
 const Car := preload("car.gd"); const Racer := preload("racer.gd"); const School := preload("school.gd"); const Tandem := preload("tandem.gd")
-const TRACKS := [["coast", "CAPE SOLANO", "Sunset on the island road. One long tunnel, open bends"], ["canyon", "RED MESA RUN", "Midday heat. Arches, three ramps, falling rock"], ["neon", "NEON QUAY", "Night rain in the harbour. Tight corners, wet road"]]
+const TRACKS := [["coast", "CAPE SOLANO", "Sunset on the island road. One long tunnel, open bends"], ["canyon", "RED MESA RUN", "Midday heat. Arches, long bends, falling rock"], ["neon", "NEON QUAY", "Night rain in the harbour. Tight corners, wet road"]]
 const LEVELS := [["ROOKIE", "They wait for you when you fall back"], ["STREET", "A fair fight to the line"], ["OUTLAW", "Quick, rude, and they lean on you"]]
 const NAMES := {vesper = "VESPER", mako = "MAKO", bruiser = "BRUISER", wasp = "WASP", halo = "HALO"}
-const KEYS := [["Left stick", "A D or arrows", "Steer"], ["R2", "W or up", "Gas. Press it on ONE for a fast start"], ["L2", "S or down", "Brake. Standing still, it backs up"], ["B or X", "Space", "Hand brake: the back lets go"], ["A or R1", "Shift", "Nitro. On the pass: kick the clutch"], ["R1 and L1", "X and Z", "Gear up and down, when you shift yourself"], ["Brake in the air", "Space or S", "Flat spin. With the stick to a side: barrel roll"], ["Right stick down, L1", "Q", "Look behind you"], ["Back, held", "R, held", "Back on the road, or before the last bend"], ["Y", "C", "Change the view"], ["Start", "Esc", "Pause"]]
+const KEYS := [["Left stick", "A D or arrows", "Steer"], ["R2", "W or up", "Gas. Press it on ONE for a fast start"], ["L2", "S or down", "Brake. Standing still, it backs up"], ["B or X", "Space", "Hand brake: the back lets go"], ["A or R1", "Shift", "Nitro. On the pass: kick the clutch"], ["R1 and L1", "X and Z", "Gear up and down, when you shift yourself"], ["Right stick down, L1", "Q", "Look behind you"], ["Back, held", "R, held", "Back on the road, or before the last bend"], ["Y", "C", "Change the view"], ["Start", "Esc", "Pause"]]
 const TIPS := [
 	["THE RUN", "No finish line. Each kilometre repairs a little, then it gets harder. It ends when the car does, or when they hold you."],
-	["WATCH THE ROADSIDE", "Pairs of blinking red lamps: something is about to move. Rocks, a wave, a crane, a train. There is always a way past."],
+	["WATCH THE ROADSIDE", "Blinking red lamps: something will move. Cones or a red triangle: that lane is closed. There is always a way past."],
 	["THE POLICE", "They wait at their stations and beside blue lamps. Out of their sight they lose you, and they turn back where a road ends."],
-	["NITRO", "Slides, near misses, jumps and driving close behind others fill it. Oncoming cars count double."],
+	["NITRO AND POINTS", "Near misses fill the nitro and build a chain that multiplies your points. Tight gaps, cones and speed cameras pay too."],
 	["SLIDING", "Turn in, tap the hand brake, then gas. The stick asks for the angle, the gas pushes you wide. Gone too slow? Kick the clutch."]]
 var ring: Node; var trail: Array = ["main"]; var rows: Array = []; var at := 0; var kind := "clean"
 func name() -> String: return trail[-1]

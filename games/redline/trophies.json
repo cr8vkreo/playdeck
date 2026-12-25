@@ -1,6 +1,6 @@
 [
   {"id": "first_win", "name": "Podium", "how": "Win a race.", "tier": "bronze"},
-  {"id": "roll", "name": "Upside Down", "how": "Land a barrel roll.", "tier": "bronze"},
+  {"id": "roll", "name": "Upside Down", "how": "Roll the car over, land on the wheels and drive on.", "tier": "bronze"},
   {"id": "takedown", "name": "Move Over", "how": "Wreck a rival.", "tier": "bronze"},
   {"id": "launch", "name": "Clean Launch", "how": "Hit the gas just right at the start.", "tier": "bronze"},
   {"id": "cop", "name": "Out of Service", "how": "Wreck a patrol car.", "tier": "bronze"},
@@ -17,6 +17,8 @@
   {"id": "all_gold", "name": "Instructor", "how": "Earn gold in every driving test.", "tier": "gold"},
   {"id": "far", "name": "The Long Way Home", "how": "Drive 15 kilometres in one run.", "tier": "gold"},
   {"id": "needle", "name": "Paint Thin", "how": "25 near misses in one run.", "tier": "silver"},
+  {"id": "cones", "name": "Road Closed", "how": "Take every cone of a line.", "tier": "bronze"},
+  {"id": "flashed", "name": "Smile", "how": "Pass a speed camera at 250 km/h.", "tier": "silver"},
   {"id": "linked", "name": "One Long Slide", "how": "Link seven bends in one chain on the mountain.", "tier": "silver"},
   {"id": "tandem", "name": "Door to Door", "how": "Beat one of the locals in a tandem.", "tier": "silver"},
   {"id": "nocturne", "name": "Nobody Saw the Face", "how": "Beat Nocturne in a tandem.", "tier": "gold"},

@@ -4,12 +4,11 @@ extends Node3D
 const Shade := preload("shade.gd")
 const WHY := {rocks = "Into a rock", swing = "Under a crane", train = "Hit by a train", tram = "Hit by a tram"}
 const NEED := {rocks = 3.4, wave = 1.6, swing = 4.2, train = 3.9, tram = 3.7, burst = 2.4, twister = 5.0}          # how long before you are there it has to begin
-var race: Node3D; var road: RefCounted; var ramps: Array = []; var spots: Array = []; var mat: ShaderMaterial; var odds := 0.55; var clock := 0.0; var last := -20.0
+var race: Node3D; var road: RefCounted; var spots: Array = []; var mat: ShaderMaterial; var odds := 0.55; var clock := 0.0; var last := -20.0
 func piece(what: String, t: Transform3D, m: ShaderMaterial = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = race.world.props[what]; i.material_override = mat if m == null else m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.transform = t; add_child(i); return i
 func tinted(what: String, c: Color) -> MeshInstance3D: return piece(what, Transform3D(), race.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3, tint = Vector4(c.r, c.g, c.b, c.a)}))
 func build(r: Node3D) -> void:
 	race = r; road = r.road; mat = r.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3}); var H: float = road.half
-	for q: Array in road.info.ramps: var n := piece("ramp", Transform3D(road.frame(q[0]), road.at(q[0], q[1], 0.02))); ramps.append({s = float(q[0]), d = float(q[1]), up = 1.0, node = n})
 	for e: Dictionary in road.info.events:
 		var o := {kind = String(e.kind), s = float(e.s), side = float(e.side), state = "quiet", t = 0.0, asked = false, parts = [], hz = [], lamp = r.world.shade.mat(Shade.PROP, "", {bright = 0.0}), foot = Vector3.ZERO, extra = [], sum = 0.0}; var f: Basis = road.frame(o.s)
 		for at: float in [-62.0, -7.0]: for q: float in [-1.0, 1.0]:
@@ -24,11 +23,7 @@ func build(r: Node3D) -> void:
 			"rocks": for i in 3: var n := tinted("rock" if i < 2 else "rock2", {coast = Color("9a8468"), canyon = Color("b0643c")}.get(road.id, Color.GRAY)); n.visible = false; o.parts.append(n)
 		spots.append(o)
 func rope() -> MeshInstance3D: var i := MeshInstance3D.new(); var c := BoxMesh.new(); c.size = Vector3(0.07, 1.0, 0.07); i.mesh = c; i.material_override = race.world.shade.mat(Shade.SHADOW + "", ", cull_disabled", {}); var m := StandardMaterial3D.new(); m.albedo_color = Color("16181c"); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; i.material_override = m; add_child(i); return i
-func lift(s: float, d: float) -> float:
-	var h := 0.0
-	for r: Dictionary in ramps: if r.up > 0.0 and absf(d - r.d) < 3.9: var u: float = road.gap(r.s, s); if u >= 0.0 and u <= 14.0: h = maxf(h, 2.7 * pow(u / 14.0, 1.5) * r.up)
-	return h
-func busy_at(s: float) -> bool: return spots.any(func(o: Dictionary) -> bool: return absf(road.gap(o.s, s)) < 60.0) or ramps.any(func(r: Dictionary) -> bool: return absf(road.gap(r.s, s)) < 110.0)
+func busy_at(s: float) -> bool: return spots.any(func(o: Dictionary) -> bool: return absf(road.gap(o.s, s)) < 60.0)
 func begin(o: Dictionary) -> void: o.state = "warn"; o.t = 0.0; o.sum = 0.0; race.told.emit("signal", road.at(o.s, 0.0, 1.0))
 func hazard(o: Dictionary, long: float, d0: float, d1: float, v := 0.0, high := 4.0) -> Dictionary: var h := {s = o.s, long = long, d0 = d0, d1 = d1, high = high, v = v, why = WHY[o.kind], mover = true}; race.hazards.append(h); o.hz.append(h); return h
 func clear(o: Dictionary) -> void:

@@ -13,7 +13,7 @@ func place(t: Dictionary, ahead: float) -> void:
 	for turn in 6:          # not inside another one
 		if all.all(func(o: Dictionary) -> bool: return o == t or absf(o.d - t.d) > 2.3 or absf(road.gap(o.s, t.s)) > 16.0): break
 		t.s = road.lap(t.s + 19.0)
-	t.home = t.d; t.to = t.d; t.wait = 0.0; t.v = randf_range(20.0, 28.0) * brisk; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0); t.node.transform = Transform3D(frame(t), road.at(t.s, t.d))
+	t.erase("stalled"); t.home = t.d; t.to = t.d; t.wait = 0.0; t.v = randf_range(20.0, 28.0) * brisk; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0); t.node.transform = Transform3D(frame(t), road.at(t.s, t.d))
 func dent(t: Dictionary, at: Vector3, way: Vector3, hard: float) -> void:
 	if hard < 1.5 or t.dents.size() >= 6: return
 	t.dents.append([at, way.normalized(), clampf(0.35 + hard * 0.03, 0.4, 1.1), clampf(hard * 0.022, 0.03, 0.5)]); var a: Array = []; var b: Array = []; for o: Array in t.dents: a.append(Vector4(o[0].x, o[0].y, o[0].z, o[2])); b.append(Vector4(o[1].x, o[1].y, o[1].z, o[3]))
@@ -37,11 +37,21 @@ func step(dt: float) -> void:
 			continue
 		t.s = road.lap(t.s + t.dir * t.v * dt / maxf(0.4, 1.0 - road.num(road.k, t.s) * t.d)); var g: float = road.gap(me.s, t.s); if g < -160.0: place(t, randf_range(520.0, 900.0)); continue
 		t.wild = move_toward(t.wild, 0.0, dt * 0.8); var f := frame(t); var was: float = t.d; t.d = move_toward(t.d, t.to, dt * clampf(0.3 + t.v * 0.5, 0.0, 3.0)); t.lean = lerpf(t.get("lean", 0.0), clampf(atan2((t.d - was) / dt * t.dir, maxf(t.v, 2.0)), -0.45, 0.45), 1.0 - exp(-dt * 6.0)); t.turn = t.lean - sin(race.show_t * 9.0) * t.wild * 0.10; t.node.transform = Transform3D(f * Basis(Vector3.UP, -t.turn), road.at(t.s, t.d))
+		if t.has("stalled"): t.v = move_toward(t.v, 0.0, dt * 6.0); meetings(t, g, dt); continue
 		var slow: float = t.want; var on := INF          # brakes for what stands in its lane
 		for o: Dictionary in all: if o != t and absf(o.d - t.d) < 2.0: var q: float = road.gap(t.s, o.s) * t.dir; if q > 0.0 and q < (16.0 if o.gone <= 0.0 else 55.0): slow = minf(slow, minf(o.v + 1.0 if o.dir == t.dir else 0.0, maxf(0.0, (q - SIZE[o.kind][0] - SIZE[t.kind][0] - 2.5) * 0.9)) if o.gone <= 0.0 else maxf(0.0, (q - 12.0) * 0.6)); on = o.d if o.gone > 0.0 else on
 		for c: RefCounted in race.racers + race.cops: if absf(c.d - t.d) < 2.2 and c.v < 14.0: var q: float = road.gap(t.s, c.s) * t.dir; if q > 0.0 and q < 50.0: slow = minf(slow, maxf(0.0, (q - 10.0) * 0.6)); on = c.d
 		for h: Dictionary in race.hazards: if t.d > h.d0 - 1.2 and t.d < h.d1 + 1.2: var q: float = road.gap(t.s, h.s) * t.dir; if q > 0.0 and q < 55.0: slow = minf(slow, maxf(0.0, (q - 9.0 - h.long * 0.5) * 0.6))
+		for q: Array in ahead(t): slow = minf(slow, maxf(0.0, (q[0] - 14.0) * 0.6)); on = q[1]; if absf(t.to - on) < 3.3: change(t, on)
 		slow = round_it(t, on, slow, dt); t.v = move_toward(t.v, slow, dt * (11.0 if slow < t.v else 4.0)); meetings(t, g, dt)
+# Roadworks and broken-down vans are seen from far off: it changes over before it gets there, if the other lane is free.
+func ahead(t: Dictionary) -> Array:
+	var out: Array = []
+	for o: Dictionary in all: if o.has("stalled") and o != t and absf(o.d - t.d) < 2.7: var q: float = road.gap(t.s, o.s) * t.dir; if q > 0.0 and q < 75.0: out.append([q, o.d])
+	for h: Dictionary in race.hazards: if h.has("works") and t.d > h.d0 - 1.3 and t.d < h.d1 + 1.3: var q: float = road.gap(t.s, h.s) * t.dir; if q > 0.0 and q < 75.0: out.append([q, (h.d0 + h.d1) * 0.5])
+	return out
+func change(t: Dictionary, on: float) -> void:
+	for side: float in ([1.0, -1.0] if on < 0.0 else [-1.0, 1.0]): var d := on + side * 3.6; if absf(d) < road.half - 1.2 and clear(t, d, 45.0): t.to = d; return
 # Something stands in its lane: waits a moment, then drives round it if there is room beside it, and goes back to its own lane behind it.
 func round_it(t: Dictionary, on: float, slow: float, dt: float) -> float:
 	if on < INF and t.v < 3.0: t.wait += dt

@@ -82,7 +82,7 @@ func start(k: String) -> void: through(begin.bind(k))
 # At the end of a road the next one begins: another place, the same car as it is, the same run. The police turn back there.
 func cross_over() -> void:
 	var o: Node3D = race; var me: RefCounted = o.me; var node: Node3D = o.looks[me].car; var next := ""; for i in 3: if Menu.TRACKS[i][0] == road.id: next = Menu.TRACKS[(i + 1) % 3][0]
-	var c := {total = me.total, v = clampf(me.v, 24.0, 62.0), nitro = me.nitro, hurt = me.hurt, stage = o.stage, score = o.score, heat = maxf(0.4, o.heat - 0.6), clock = o.clock, near_miss = o.near_miss, felled = o.felled, cop_felled = o.cop_felled, best_drift = o.best_drift, car = [node.dents.duplicate(true), node.lost, node.glass, node.bent.duplicate(), node.wheels_off & 0, node.damage]}
+	var c := {total = me.total, v = clampf(me.v, 24.0, 62.0), nitro = me.nitro, hurt = me.hurt, stage = o.stage, score = o.score, heat = maxf(0.4, o.heat - 0.6), clock = o.clock, near_miss = o.near_miss, felled = o.felled, cop_felled = o.cop_felled, best_drift = o.best_drift, chain = o.way.chain, car = [node.dents.duplicate(true), node.lost, node.glass, node.bent.duplicate(), node.wheels_off & 0, node.damage]}
 	begin("run", c, next); moved = true
 func begin(k: String, carry := {}, place := "") -> void:
 	street = k in ["race", "run"]; if carry.is_empty(): hunted = 0.0; record_ = best.get("run", 0.0); moved = false
@@ -105,7 +105,7 @@ func earned(what: String, more: Variant) -> void:
 		"d_link": if more >= 6: cups.win("linked")
 		"d_bend": if range(1, race.bends.size() + 1).all(func(i: int) -> bool: return slid.get(i, 0) >= 60): cups.win("mountain")
 		"launch": cups.win("launch")
-		"stunt": if more[1][0] > 0: cups.win("roll")
+		"rolled": cups.win("roll")
 		"wreck": wrecks += 1
 		"felled":
 			if more[1] != me or more[0] == me: return
@@ -114,6 +114,8 @@ func earned(what: String, more: Variant) -> void:
 		"clear": cups.win("lost_them")
 		"cut": var l: Dictionary = road.lane_near(me.s); if cups.one_of("cuts", "%s_%d" % [road.id, road.lanes.find(l)]) >= 6: cups.win("scenery"); cups.keep()
 		"close": if kind == "run" and race.near_miss >= 25: cups.win("needle")
+		"all_cones": cups.win("cones")
+		"caught": if more[0] * 3.6 >= 250.0: cups.win("flashed")
 		"gate": if more >= 16: cups.win("far")
 		"finish": if more == 1 and kind == "race":
 			if not street: cups.win("circuit")
@@ -133,7 +135,7 @@ func heard(what: String, more: Variant) -> void:
 		"snap": pass
 		"air": sounds.play("whoosh", 0.0, 0.8)
 		"land": cam.kick(clampf(more[1] * 0.07, 0.1, 0.8)); sounds.play("thump", clampf(more[1] * 0.6 - 12.0, -10.0, 0.0), 0.8); rumble(0.4, 0.6, 0.18)
-		"stunt": sounds.play("gain")
+		"rolled": sounds.play("gain")
 		"wall":
 			if more[1] > 2.5: me.set_meta("bumped", true)
 			sounds.play("knock" if more[1] < 6.0 else "crunch", clampf(more[1] - 10.0, -8.0, 0.0)); cam.kick(clampf(more[1] * 0.06, 0.1, 0.8)); rumble(0.5, 0.5, 0.15)
@@ -144,6 +146,13 @@ func heard(what: String, more: Variant) -> void:
 			elif far_of(more[0]) < 60.0: sounds.play("knock", -8.0 - far_of(more[0]) * 0.2)
 		"traffic": var q := far_of(more[0]); if q < 90.0: sounds.play("crush", -q * 0.22); sounds.play("glass", -6.0 - q * 0.22); if more[0] == me: cam.kick(0.6); rumble(0.6, 0.8, 0.25)
 		"close": sounds.play("whoosh", 2.0, 1.2)
+		"squeeze": sounds.play("whoosh", 2.0, 1.2)
+		"cone": sounds.play("knock", -7.0, 1.7, 0.15); rumble(0.25, 0.0, 0.06)
+		"caught": sounds.play("shift", 4.0, 1.6)
+		"oil": sounds.play("splash", -9.0, 1.4)
+		"barrel": loud_at("metal", more, -2.0)
+		"knocked": sounds.play("metal"); cam.kick(0.6); rumble(0.7, 0.6, 0.2)
+		"load": loud_at("creak", more, 6.0)
 		"empty": sounds.play("pop")
 		"wreck": sounds.play("crush"); sounds.play("smash", -5.0); sounds.play("glass", -4.0); sounds.duck = 2.6; cam.kick(1.3); rumble(1.0, 1.0, 0.6); watch = null; told_first = true; watched = 0.0; fast_ = me.crash.from
 		"glass": var q := far_of(more); if q < 60.0: sounds.play("glass", -6.0 - q * 0.25, 1.1)

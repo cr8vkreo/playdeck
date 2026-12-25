@@ -25,7 +25,7 @@ func dodge(c: RefCounted, to: float, _vt: float) -> float:      # the free place
 	for h: Dictionary in race.hazards: var g: float = road.gap(c.s, h.s); if g > -h.long and g < see and not (c.who == "cop" and (h.get("law", false) or h.get("soft", false))):
 		var due: float = clampf(g / maxf(c.v, 5.0), 0.0, 3.0); if h.has("free") and race.clock + due < h.free: hold = minf(hold, sqrt(2.0 * 9.0 * maxf(0.0, g - 14.0))); continue
 		var go: float = h.get("v", 0.0) * due; shut.append([minf(h.d0, h.d0 + go) - 1.35, maxf(h.d1, h.d1 + go) + 1.35, 40.0])
-	for t: Dictionary in race.others.all: var g: float = road.gap(c.s, t.s); if g > -8.0 and g < see * (1.1 if t.dir > 0.0 else 2.0) + (40.0 if t.kind == 2 else 0.0): shut.append([t.d - 2.9, t.d + 2.9, 30.0 if t.kind == 2 or t.dir < 0.0 or t.gone > 0.0 else 16.0])
+	for t: Dictionary in race.others.all: var g: float = road.gap(c.s, t.s); if g > -8.0 and g < see * (1.1 if t.dir > 0.0 else 2.0) + (40.0 if t.kind == 2 else 0.0): shut.append([t.d - 2.9, t.d + 2.9, 30.0 if t.kind == 2 or t.dir < 0.0 or t.gone > 0.0 or t.has("stalled") else 16.0])
 	for o: RefCounted in race.racers + race.cops: if o != c and (o.wrecked > 0.0 or o.v < 9.0): var g: float = road.gap(c.s, o.s); if g > -5.0 and g < see: shut.append([o.d - 2.6, o.d + 2.6, 24.0])          # nobody drives into a wreck on purpose
 	if shut.is_empty(): c.remove_meta("dodge"); return to
 	var best := to; var cost := 1e9; var d: float = -road.half

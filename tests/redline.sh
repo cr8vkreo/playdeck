@@ -10,7 +10,7 @@ one() {
 	elif [[ $1 = solid:* ]]; then PART=${1#solid:} LONG=100 XDG_DATA_HOME="$work/home_$1" timeout 110 godot --headless --path "$work" -s check_solid.gd > "$work/$1.log" 2>&1
 	else PART=$1 XDG_DATA_HOME="$work/home_$1" timeout 110 godot --headless --path "$work" -s check_redline.gd > "$work/$1.log" 2>&1; fi
 }
-parts=${PARTS:-"hands pages keep hits close sprint school race:coast race:canyon race:neon hand:coast hand:neon run:coast run:canyon run:neon law:coast law:canyon movers:coast movers:canyon movers:neon cuts:coast cuts:canyon cuts:neon cross mountain slide solid:race:coast solid:race:canyon solid:race:neon solid:run:coast solid:run:canyon solid:run:neon"}
+parts=${PARTS:-"hands pages keep hits close street sprint school race:coast race:canyon race:neon hand:coast hand:neon run:coast run:canyon run:neon law:coast law:canyon movers:coast movers:canyon movers:neon cuts:coast cuts:canyon cuts:neon cross mountain slide solid:race:coast solid:race:canyon solid:race:neon solid:run:coast solid:run:canyon solid:run:neon"}
 for p in $parts; do while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done; one "$p" & done; wait
 bad=0; for p in $parts; do grep -E "WRONG|^race |^hand |^run |^law |^movers |^cuts |^cross |^slide|^mountain|^tandem|^solid|ERROR|REDLINE" -A2 "$work/$p.log" | grep -v "^--\|still in use\|leaked\|cleanup\|clear (core\|Pages in use\|PagedAlloc" | cut -c1-260 | sort | uniq -c | sort -rn | head -${LINES_:-14}; grep -q "REDLINE $p ALL GOOD" "$work/$p.log" && ! grep -q "SCRIPT ERROR\|SHADER ERROR" "$work/$p.log" || { bad=1; echo "NOT GOOD: $p"; }; done
 exit $bad

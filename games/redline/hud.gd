@@ -2,11 +2,11 @@ extends Control
 # Everything flat on the screen: instruments. Dark dials, lit numbers, a red needle. Drawn for a height of 1080 and scaled.
 const Kit := preload("kit.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Slide := preload("slide_hud.gd")
 const RED := Color("ff2f3a"); const ICE := Color("eef3f8"); const DIM := Color("9aa6b5"); const DARK := Color(0.025, 0.032, 0.048, 0.72); const BLUE := Color("2fb6ff"); const GOLD := Color("ffc02e"); const GREEN := Color("3df08a");
-var ring: Node; var k := 1.0; var w := 1920.0; var clock := 0.0; var calls: Array = []; var big_ := {text = "", sub = "", age = 9.0, c = RED}; var path := PackedVector2Array(); var path_of := ""; var box := Rect2(); var show_nitro := 0.0; var needle := 0.0; var count := 0; var count_age := 9.0; var red_ := 0.0; var feed: Array = []; var place_seen := 0; var place_age := 9.0; var split := {text = "", age = 9.0, good = true}; var swing_ := 0.0; var plate_ := StyleBoxFlat.new(); var gone_ := 0.0; var slide := Slide.new()
+var ring: Node; var k := 1.0; var w := 1920.0; var clock := 0.0; var calls: Array = []; var big_ := {text = "", sub = "", age = 9.0, c = RED}; var path := PackedVector2Array(); var path_of := ""; var box := Rect2(); var show_nitro := 0.0; var flash_ := 0.0; var needle := 0.0; var count := 0; var count_age := 9.0; var red_ := 0.0; var feed: Array = []; var place_seen := 0; var place_age := 9.0; var split := {text = "", age = 9.0, good = true}; var swing_ := 0.0; var plate_ := StyleBoxFlat.new(); var gone_ := 0.0; var slide := Slide.new()
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE
 func start() -> void: slide.start(); gone_ = 0.0; cut_t = -9.0; calls.clear(); feed.clear(); big_.age = 9.0; count_age = 9.0; split.age = 9.0; place_seen = 0
 func tick(dt: float) -> void:
-	size = get_viewport_rect().size; position = Vector2.ZERO; k = maxf(0.01, minf(size.y / 1080.0, size.x / 1660.0)); w = size.x / k; clock += dt; big_.age += dt; count_age += dt; slide.tick(dt); place_age += dt; split.age += dt; red_ = maxf(0.0, red_ - dt * 1.6)
+	size = get_viewport_rect().size; position = Vector2.ZERO; k = maxf(0.01, minf(size.y / 1080.0, size.x / 1660.0)); w = size.x / k; clock += dt; big_.age += dt; count_age += dt; slide.tick(dt); place_age += dt; split.age += dt; red_ = maxf(0.0, red_ - dt * 1.6); flash_ = maxf(0.0, flash_ - dt * 6.0)
 	for c: Dictionary in calls + feed: c.age += dt
 	while not calls.is_empty() and calls[0].age > 1.7: calls.pop_front()
 	while not feed.is_empty() and feed[0].age > 4.5: feed.pop_front()
@@ -20,9 +20,15 @@ func heard(what: String, more: Variant) -> void:
 		"go": count = 0; count_age = 0.0
 		"launch": say("PERFECT START", GOLD)
 		"snap": if more[1] > 1.1 and ring.street: say("DRIFT  %.1f s" % more[1], BLUE)
-		"stunt": say(("BARREL ROLL" if more[1][0] > 0 else "FLAT SPIN") + ("  x%d" % (more[1][0] + more[1][1]) if more[1][0] + more[1][1] > 1 else ""), GOLD)
-		"jump": say("AIR  %.1f s" % more[1], BLUE)
-		"close": say("NEAR MISS  x2" if more else "NEAR MISS", GOLD if more else ICE)
+		"rolled": say("OVER AND ON", GOLD)
+		"close": near_("ONCOMING  " if more[0] else "NEAR MISS  ", more[1])
+		"squeeze": near_("SQUEEZED PAST  ", more)
+		"all_cones": say("EVERY CONE  +%d" % more, GOLD)
+		"caught": flash_ = 1.0; near_("SPEED CAMERA  %d km/h  " % int(more[0] * 3.6), more[1])
+		"oil": say("OIL", RED)
+		"knocked": say("INTO A BARREL", RED)
+		"load": shout("LOOSE LOAD", "That lorry is losing its barrels", GOLD)
+		"chain_lost": say("CHAIN LOST", DIM)
 		"cut": if cut_t < clock - 8.0: cut_t = clock; say("SHORT CUT", GREEN)
 		"saved": say("STILL DRIVING", GREEN)
 		"gate": shout("KILOMETRE %d" % (more - 1), "Repaired a little. It gets harder", GOLD)
@@ -46,6 +52,10 @@ func heard(what: String, more: Variant) -> void:
 			var b: float = ring.best.get("%s_%s" % [ring.key_(), ring.track], 0.0); split = {text = "LAP  " + ring.clocked(more[1]), age = 0.0, good = b <= 0.0 or more[1] < b}
 			if ring.kind == "race" and more[0] == ring.race.laps - 1: shout("LAST LAP", "", ICE)
 		"finish": shout(["WINNER", "SECOND", "THIRD"][more - 1] if more < 4 else "FINISHED", "" if ring.kind != "race" else "Place %d of %d" % [more, ring.race.racers.size()], GOLD if more == 1 else ICE)
+func chained(q: Node3D) -> void:          # the chain, and how long it still holds
+	if q == null or q.mult() < 2: return
+	slab(Rect2(496, 36, 132, 76), DARK); edge("x%d" % q.mult(), Vector2(562, 86), 46, GOLD, 1, 0); draw_rect(Rect2(512, 98, 100.0 * clampf(q.chain_t / q.LAST, 0.0, 1.0), 5), GOLD)
+func near_(t: String, p: float) -> void: var x: int = ring.race.way.mult() if ring.race.way else 1; say(t + "+%d" % p + ("  x%d" % x if x > 1 else ""), GOLD if x > 1 else ICE)
 # ---- letters and glass
 func txt(s: String, p: Vector2, sz: int, c: Color, align := 0, f: Font = null) -> void:
 	f = Kit.bold() if f == null else f; if align > 0: p.x -= f.get_string_size(s, 0, -1, sz).x * (0.5 if align == 1 else 1.0)
@@ -80,6 +90,7 @@ func _draw() -> void:
 func field() -> void:
 	var race: Node3D = ring.race; var me: RefCounted = race.me; if me == null: return
 	var hot: float = race.tinted; if race.chase and hot > 0.02: var b := fmod(clock * 2.4, 1.0) < 0.5; fade_(Rect2(0, 0, 260, 1600), Color(RED if b else BLUE, 0.30 * hot), Color(0, 0, 0, 0)); fade_(Rect2(w - 260, 0, 260, 1600), Color(0, 0, 0, 0), Color(BLUE if b else RED, 0.30 * hot))
+	if flash_ > 0.0: draw_rect(Rect2(0, 0, w, 1600), Color(1, 1, 1, flash_ * 0.30))
 	if red_ > 0.0: draw_rect(Rect2(0, 0, w, 1600), Color(0.6, 0.0, 0.02, red_ * 0.30))
 	streaks(me)
 	if ring.watch: draw_rect(Rect2(0, 0, w, 92), Color(0, 0, 0, 0.92)); draw_rect(Rect2(0, 988, w, 640), Color(0, 0, 0, 0.92)); banner(); return
@@ -104,7 +115,7 @@ func intro() -> void:
 	var u := clampf((ring.race.go + 3.6) * 2.2, 0.0, 1.0); var x := lerpf(-900.0, 90.0, 1.0 - pow(1.0 - u, 3.0)); draw_rect(Rect2(0, 0, w, 76), Color(0, 0, 0, 0.9)); draw_rect(Rect2(0, 1004, w, 640), Color(0, 0, 0, 0.9)); slab(Rect2(x, 700, 860, 190), DARK); draw_rect(Rect2(x + 40, 726, 8, 140), RED); edge(ring.where_text().to_upper(), Vector2(x + 76, 806), 92, ICE, 0, 0); txt({race = "STREET RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], clean = "CIRCUIT RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], run = "THE RUN  ·  AS FAR AS IT GOES", time = "TIME TRIAL", drift = "PRACTICE  ·  40 BENDS, NO CLOCK", tandem = ("YOU FOLLOW " if ring.duel.run == 0 else "YOU LEAD, BEHIND YOU ") + Slide.Tandem.LOCALS[ring.duel.local].name}[ring.key_()], Vector2(x + 80, 858), 34, DIM)
 func corner(race: Node3D, me: RefCounted) -> void:
 	if ring.kind == "run":          # how far, how far to the next gate, what is left of the car
-		slab(Rect2(40, 36, 440, 188), DARK); rim(Rect2(40, 36, 440, 188), Color(1, 1, 1, 0.10)); var km: float = maxf(0.0, me.total) * 0.001; var whole := "%.2f" % km; edge(whole, Vector2(64, 122), 84, GOLD if ring.record_ > 0.0 and me.total > ring.record_ else ICE, 0, 0); txt("KM", Vector2(76 + long(whole, 84, Kit.big()), 122), 32, DIM); txt("%d" % int(race.score), Vector2(456, 84), 30, ICE, 2); txt("POINTS", Vector2(456, 112), 18, DIM, 2)
+		slab(Rect2(40, 36, 440, 188), DARK); rim(Rect2(40, 36, 440, 188), Color(1, 1, 1, 0.10)); var km: float = maxf(0.0, me.total) * 0.001; var whole := "%.2f" % km; edge(whole, Vector2(64, 122), 84, GOLD if ring.record_ > 0.0 and me.total > ring.record_ else ICE, 0, 0); txt("KM", Vector2(76 + long(whole, 84, Kit.big()), 122), 32, DIM); txt("%d" % int(race.score), Vector2(456, 84), 30, ICE, 2); txt("POINTS", Vector2(456, 112), 18, DIM, 2); chained(race.way)
 		var u := fmod(maxf(0.0, me.total), 1000.0) / 1000.0; draw_rect(Rect2(64, 142, 392, 6), Color(1, 1, 1, 0.15)); draw_rect(Rect2(64, 142, 392 * u, 6), GOLD); for i in 11: draw_rect(Rect2(63 + i * 39.2, 150, 2, 6 if i % 5 else 11), Color(1, 1, 1, 0.35))
 		var good: float = 1.0 - me.hurt; var c := GREEN if good > 0.55 else GOLD if good > 0.28 else RED; if good < 0.28 and fmod(clock * 3.0, 1.0) < 0.4: c = Color(c, 0.35)
 		txt("CAR", Vector2(64, 204), 24, DIM); for i in 14: slab(Rect2(122 + i * 24, 184, 20, 20), c if good > (i + 0.05) / 14.0 else Color(1, 1, 1, 0.12))
@@ -171,7 +182,7 @@ func star(p: Vector2, r: float, c: Color) -> void:
 func prompt(race: Node3D, me: RefCounted) -> void:
 	if race.chase or big_.age < 2.3 or race.go < 1.0 or me.wrecked > 0.0: return
 	var i := int(race.clock / 5.5); var a: Array = []
-	if ring.kind == "run" and ring.record_ <= 0.0: a = ["Red lamps that blink beside the road: something is about to move", "Slides, near misses and jumps fill the nitro", "Every kilometre repairs the car a little. Keep it in one piece"]
+	if ring.kind == "run" and ring.record_ <= 0.0: a = ["Red lamps that blink beside the road: something is about to move", "Near misses, cones and speed cameras pay. One after the other multiplies it", "Every kilometre repairs the car a little. Keep it in one piece"]
 	elif ring.kind == "race" and ring.wins == 0: a = ["Sliding, near misses and driving close behind others fill the nitro"] if ring.street else ["Brake in a straight line, then turn. Full brakes and full lock together push the nose wide"]
 	if i < a.size(): txt(a[i], Vector2(w * 0.5, 262), 30, ICE, 1)
 func banner() -> void:

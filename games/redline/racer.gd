@@ -24,7 +24,7 @@ var gear := 1; var rpm := 0.2; var shifting := 0.0; var manual := false; var kf 
 var loose := 0.0; var skid := 0.0; var skid_rear := true; var sing := 0.0; var abs_ := true; var abs_on := 0.0; var tcs := 1; var tcs_on := 0.0; var calm_ := 0; var follow := 0.0; var brakes := false; var wet := 1.0; var gutter := 0.0; var want_v := 999.0; var fine := 2; var solid_only := false; var lost_for := 0.0
 var was_s := 0.0; var x := 0.0; var drifting := 0; var drift_t := 0.0; var nitro := 0.35; var burn := 0; var assist := 0.75; var pace := 1.0; var help := 1.0; var fuel := true
 var spin := 0.0; var spin_to := 0.0; var roll := 0.0; var roll_to := 0.0; var lap := 0; var total := 0.0; var done := false; var time := 0.0; var laps_t: Array = []; var lap_from := 0.0
-var wrecked := 0.0; var ghost := 0.0; var flat := 0.0; var shoved := 0.0; var shover: RefCounted; var lift: Callable; var crash := {}; var grade := 0.0; var brake := false; var gas := 0.0; var was_hand := false; var frozen := false
+var wrecked := 0.0; var ghost := 0.0; var flat := 0.0; var shoved := 0.0; var shover: RefCounted; var crash := {}; var grade := 0.0; var brake := false; var gas := 0.0; var was_hand := false; var frozen := false
 var up := Vector3.UP; var body := Vector3.ZERO; var bodyv := Vector3.ZERO; var bump := 0.0; var news: Array = []; var scrape := 0.0; var gy := 0.0; var vgy := 0.0; var place := 1; var hang := 1.0; var stunts := 0; var tow := 0.0; var tough := 1.0
 var slide := false; var hands := 0.0; var way_ := 0; var rate := 0.0; var push_ := 0.0; var clutch := 0.0; var aim_ := 0.0; var glide := 1.0; var kicked := false          # set up for sliding: how much the hands do by themselves, which way it slides, how fast its path turns, what the back holds
 var shell: RefCounted; var marks: Array = []; var info := {}; var hurt := 0.0; var spent := false          # the wreck it is, what was hit where, its measures, how much of it is broken (1 = finished)
@@ -33,7 +33,7 @@ func put(r_: RefCounted, at: float, side: float, speed := 0.0) -> void:
 	gear = 1; while gear < 6 and speed > GEARS[gear - 1] * spec.top * 0.92: gear += 1
 	tell_()
 func say(what: String, much: Variant = 0.0) -> void: news.append([what, much])
-func floor_() -> float: return road.at(s, d).y + (lift.call(s, d) if lift.is_valid() else 0.0)
+func floor_() -> float: return road.at(s, d).y
 # The three numbers everybody else reads. If somebody changes them from outside, the car takes that over.
 func tell_() -> void: v = sqrt(u * u + w * w); var b := atan2(w, maxf(u, 0.0) if u > -1.0 else u) if v > 3.0 else 0.0; psi = turned + b; slip = -b; said_v = v; said_p = psi; said_s = slip
 func hear_() -> void:
@@ -159,23 +159,15 @@ func height(dt: float) -> void:
 	if y <= g: land(vy - vg, g)
 func lift_off() -> void:
 	air = true; airtime = 0.0; vy = minf(vy, 13.5); spin = 0.0; roll = 0.0; spin_to = 0.0; roll_to = 0.0; stunts = 0; hang = clampf(2.0 * vy / G + 0.12, 0.35, 2.4); say("air")
-	if who == "me" and (drifting != 0 or hand) and hang > 0.62 and not solid_only: var way := drifting if drifting != 0 else (1 if x >= 0.0 else -1); spin_to = -way * TAU
 	drifting = 0
 func fly(dt: float, tapped: bool, x_: float) -> void:
 	r = lerpf(r, 0.0, 1.0 - exp(-dt * 1.5)); kr = lerpf(kr, gas * 0.4, 1.0 - exp(-dt * 6.0)); skid = 0.0; sing = 0.0; delta = lerpf(delta, x * 0.3, 1.0 - exp(-dt * 8.0))
-	if who != "me" or solid_only: pass
-	elif tapped and airtime > 0.05 and absf(roll - roll_to) < 0.2 and spin_to == 0.0:
-		if absf(x_) > 0.3: roll_to += signf(x_) * TAU
-		else: spin_to = TAU
-	elif tapped and absf(x_) > 0.3 and spin_to == 0.0 and absf(roll_to - roll) < 1.6: roll_to += signf(x_) * TAU
-	spin = move_toward(spin, spin_to, dt * TAU / minf(0.95, hang * 0.80)); roll = move_toward(roll, roll_to, dt * TAU / minf(0.62, hang * 0.62))
 	if airtime > 0.35: nitro = minf(1.0, nitro + dt * 0.10 * spec.nitro)
 func land(hard: float, g: float) -> void:
 	air = false; y = g; vy = maxf((g - gy) / 0.016, -4.0); bodyv.y += clampf(hard * 0.32, -5.0, 0.0); var off := maxf(absf(spin_to - spin), absf(roll_to - roll))
 	if off > 1.9 and who != "cop": landed_badly(); return
 	if absf(hard) > 9.0: marks.append([Vector3(0.0, 0.2, 2.0), Vector3(0, 0.6, -0.8), absf(hard) * 0.4])
-	var turns := int(roundf(absf(roll_to) / TAU)); var flips := int(roundf(absf(spin_to) / TAU)); say("land", absf(hard)); if turns + flips > 0: nitro = minf(1.0, nitro + 0.22 * (turns + flips)); say("stunt", [turns, flips])
-	elif airtime > 0.9: say("jump", airtime)
+	say("land", absf(hard)); if airtime > 0.9: say("jump", airtime)
 	spin = 0.0; roll = 0.0; spin_to = 0.0; roll_to = 0.0
 func landed_badly() -> void: var q := roll; var z := spin; var t := where(); roll = 0.0; spin = 0.0; wreck(Vector3(0, 1.5, 0), "Landed on its side", null, Vector3(0, 0, signf(q + 0.01) * 4.0)); shell.place(road, s, d, Transform3D(t.basis, t.origin + Vector3.UP * 0.3)); shell.v.y = 1.0; spin = 0.0 * z
 # ---- the sides: four corners that cannot go through a wall, and get thrown round by it
@@ -203,12 +195,15 @@ func wreck(kick: Vector3, why: String, by: RefCounted, twist := Vector3.ZERO) ->
 	tell_(); var t := where(); var f: Basis = road.frame(s, d) * Basis(Vector3.UP, -psi); shell = Body.new().car(info, spec.kg); shell.place(road, s, d, t); shell.v = f.z * v + kick + Vector3.UP * (vy if air else 0.0); shell.w = f.y * -r + t.basis * twist; shell.trip = randf_range(1.0, 2.0)
 	wrecked = 1.0; crash = {why = why, by = by, t = 0.0, from = v, worst = 0.0, said = -1.0}; drifting = 0; air = false; burn = 0; skid = 0.0; sing = 0.0; spin = 0.0; roll = 0.0; spin_to = 0.0; roll_to = 0.0; say("wreck", why)
 func tumble(dt: float) -> void:
+	if shell.upright < -0.4: crash.over = true
 	shell.step(dt); crash.t += dt; for n: Array in shell.news:
 		marks.append([n[0], n[1], n[2]]); crash.worst = maxf(crash.worst, n[2]); if n[2] > 2.6 and crash.t - crash.said > 0.09: crash.said = crash.t; say("crunch", n[2])
 	shell.news.clear(); var gone: float = road.gap(was_s, road.lap(shell.s)); if absf(gone) < 60.0: total += gone
 	s = road.lap(shell.s); was_s = s; d = shell.d; v = shell.v.length(); u = shell.v.dot(shell.b.z); w = -shell.v.dot(shell.b.x); y = shell.p.y - 0.5; said_v = v
 	if who == "cop": return          # stays where it ends up
-	if who == "me" and crash.t > 0.5 and shell.rolling >= 3 and shell.upright > 0.93 and absf(shell.w.dot(shell.b.y)) < 2.6 and hurt < 1.0 and not spent: drive_on(); return
+	if who == "me" and crash.t > 0.5 and shell.rolling >= 3 and shell.upright > 0.93 and absf(shell.w.dot(shell.b.y)) < 2.6 and hurt < 1.0 and not spent:
+		if crash.get("over", false): say("rolled")
+		drive_on(); return
 	if spent: return
 	if shell.still > 0.45 or crash.t > (4.6 if who == "me" else 4.0): back()
 func drive_on() -> void:          # it landed on its wheels: yours again
@@ -222,6 +217,6 @@ func back() -> void: var keep := total; wrecked = 0.0; shell = null; put(road, s
 func pose(dt: float) -> void: var rough := gutter * clampf(v / 20.0, 0.0, 1.0) * 0.5; var want := Vector3(clampf(-ax * 0.0042, -0.045, 0.058), 0.0, clampf(ay * 0.0050, -0.085, 0.085)) if not air else Vector3.ZERO; bodyv += ((want - body) * 105.0 - bodyv * 10.0 + Vector3(randf_range(-9, 9), randf_range(-14, 14), randf_range(-9, 9)) * rough) * dt; bodyv.y += (vgy * 0.0) * dt; body += bodyv * dt; body = body.clamp(Vector3(-0.16, -0.22, -0.2), Vector3(0.16, 0.25, 0.2)); up = up.lerp(road.frame(s, d).y if not air else Vector3.UP, 1.0 - exp(-dt * (16.0 if not air else 2.0))).normalized()
 func where() -> Transform3D:
 	if wrecked > 0.0: return shell.where()
-	var f: Basis = road.frame(s, d); var z := (f.z - up * f.z.dot(up)).normalized(); var b := Basis(up.cross(z).normalized(), up, z); var p: Vector3 = road.at(s, d); p.y = y; var nose := atan(grade) if not air else atan2(vy, maxf(v, 20.0)) * 0.55; var road_nose := asin(clampf(z.y, -1.0, 1.0)); b = b * Basis(Vector3.UP, -psi - slip + spin); b = b * Basis(Vector3.RIGHT, -(nose - road_nose) if air or lift.is_valid() and nose > road_nose + 0.02 else 0.0)
+	var f: Basis = road.frame(s, d); var z := (f.z - up * f.z.dot(up)).normalized(); var b := Basis(up.cross(z).normalized(), up, z); var p: Vector3 = road.at(s, d); p.y = y; var nose := atan(grade) if not air else atan2(vy, maxf(v, 20.0)) * 0.55; var road_nose := asin(clampf(z.y, -1.0, 1.0)); b = b * Basis(Vector3.UP, -psi - slip + spin); b = b * Basis(Vector3.RIGHT, -(nose - road_nose) if air else 0.0)
 	if roll != 0.0: p += Vector3.UP * 0.55 * (1.0 - cos(roll)); b = b * Basis(Vector3(0, 0, 1), roll)
 	return Transform3D(b, p)
