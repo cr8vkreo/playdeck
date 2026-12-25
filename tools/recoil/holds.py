@@ -1,3 +1,4 @@
+# The pistol's two hands come from sidearm.py and two_hands.py: run two_hands.py after this one, or it is overwritten.
 # The holds, in the weapon's own millimetres: where the palm lies, where it faces, where the knuckles point.
 TH = (0.55, 0.15, 0.05, 0.05)
 def pistol_grip(g, tree, at, tilt=0.24, trig=(3, -51, -4), rest=(15.5, -24, -46), back=62):

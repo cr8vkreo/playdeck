@@ -54,6 +54,7 @@ func set_lens(deg: float) -> void:
 # at: where the wrist is and how the hand is turned; fingers: five of [spread, three bends]; all in front of the eye.
 # The gun says where the hand is; a person would then put the elbow where the wrist stays straight, and so does this. The shoulder, which nobody sees, may give a little.
 const EASY := {flex = 0.38, back = 0.36, thumb = 0.17, little = 0.40, over = 1.05, under = 1.15}          # what a wrist does without being asked twice (radians)
+var wish := {}          # where an elbow would rather be: s -> [place, how much]
 var lies := {}; var near_ := {}; var quick := 1.0
 func hold(s: String, at: Transform3D, fingers: Array) -> void:
 	var h: Dictionary = info[s]; var W := at.origin; var a: float = h.upper; var b: float = h.lower; var fwd: Vector3 = at.basis * h.fwd
@@ -90,6 +91,7 @@ func strain(s: String, at: Transform3D, l: Vector3) -> float:
 	var h: Dictionary = info[s]; var E := at.origin - l * float(h.lower); var S := shoulder(s, E, h.upper); var u := (E - S).normalized(); var q := bent(s, at.basis, u, l); var c := 0.0
 	c += _over(q.x, EASY.flex, EASY.back) + _over(q.y, EASY.thumb, EASY.little) + _over(q.z, EASY.over, EASY.under) * 1.3
 	var off: float = S.distance_to(near_[s]) / 0.10; c += off * off * 0.8
+	if wish.has(s): c += E.distance_squared_to(wish[s][0]) * float(wish[s][1])
 	var out: float = E.x * (1.0 if s == "R" else -1.0); c += maxf(0.0, 0.04 - out) * 9.0 + maxf(0.0, E.y - minf(-0.22, lerpf(S.y, at.origin.y, 0.5) - 0.05)) * 50.0 + maxf(0.0, out - 0.40) * 6.0          # beside the ribs, not in them, and never up in the picture
 	return c + maxf(0.0, -u.dot(l) - 0.55) * 12.0          # an elbow does not fold flat
 static func _over(x: float, plus: float, minus: float) -> float: var q := x / plus if x > 0.0 else -x / minus; return q * q * 0.35 + maxf(0.0, q - 1.0) * maxf(0.0, q - 1.0) * 5.0

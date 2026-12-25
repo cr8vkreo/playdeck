@@ -33,6 +33,7 @@ func puff(p: Vector3, v: Vector3, life: float, a: float, b: float, kind: float, 
 func r3(s: float) -> Vector3: return Vector3(luck.randf_range(-s, s), luck.randf_range(-s, s), luck.randf_range(-s, s))
 func fired(size: float, scoped: bool) -> void:
 	if scoped: return
+	for m: ShaderMaterial in [fire, fire2]: m.set_shader_parameter("lens", view.fov)      # the eye moves closer to a pistol's sights
 	flash.position = view.muzzle_at; flash.rotation.z = luck.randf() * TAU; flash.scale = Vector3.ONE * size * luck.randf_range(0.8, 1.25); fire.set_shader_parameter("seed", luck.randf() * 9.0); fire2.set_shader_parameter("seed", luck.randf() * 9.0); lit = 0.0; flash.visible = true; lamp.position = view.muzzle_at * Vector3(1, 1, 1.0) + Vector3(0, 0.05, -0.1); lamp.visible = not low
 	smoke = minf(1.0, smoke + 0.12 * size); var p := out(view.muzzle_at); var f := -cam.global_basis.z
 	if luck.randf() < 0.75: puff(p + f * 0.15, f * luck.randf_range(1.2, 2.6) + r3(0.3), 0.45, 0.03, 0.16 * size, 0.0, Color(0.72, 0.70, 0.66, 0.16), -0.4, 4.0)

@@ -1,10 +1,10 @@
 {
   "id": "recoil",
-  "version": "0.5.1",
-  "build": 9,
+  "version": "0.5.2",
+  "build": 10,
   "title": "Recoil",
   "genre": "FIRST-PERSON SHOOTER",
   "players": "1 PLAYER",
-  "notes": "Soldiers take up room now. Nobody runs through anybody, and nobody pokes a rifle through a wall: with something right in front of them they pull the barrel up to the chest, the way it is really done, and they cannot shoot from there. On stairs every foot finds its own step. The weapons other people carry are whole again (the rifle was missing its barrel and half its magazine), and somebody far away in your scope holds the gun properly instead of with stiff arms.",
+  "notes": "The pistol is held properly now. Aiming down its sights used to bring both arms in from the left, with the gun tiny and far away. Now the right arm comes from your right, the left from your left, both thumbs point forward, the left hand wraps over the right, and the sights sit bigger in the middle of the picture. Reloading, drawing, running and hitting with it use the same grip. Soldiers also keep a little more room between each other.",
   "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes the weapon you look at, Y switches, A jumps or climbs, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 hits, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V hits, T looks it over, Tab shows who is ahead. Esc pauses."
 }

@@ -81,7 +81,7 @@ func part(dt: float) -> void:
 		for j in range(i + 1, bots.size() + (1 if me.live else 0)):
 			var you: bool = j == bots.size(); if not you and not bots[j].live: continue
 			var to: Vector3 = me.feet() if you else bots[j].position; var d := a.position - to; if absf(d.y) > 1.2: continue
-			d.y = 0.0; var gap := 0.62 - d.length(); if gap <= 0.0: continue
+			d.y = 0.0; var gap := 0.69 - d.length(); if gap <= 0.0: continue
 			var out := d.normalized() if d.length() > 0.01 else Vector3(cos(i * 2.4), 0, sin(i * 2.4)); var most := 5.0 * dt; push(a, out, minf(gap * (1.0 if you else 0.5) + 0.004, most)); if not you: push(bots[j], -out, minf(gap * 0.5 + 0.004, most))
 func push(b: Node3D, out: Vector3, far: float) -> void:
 	for turn: float in [0.0, 0.9, -0.9]:          # against a wall it goes along the wall

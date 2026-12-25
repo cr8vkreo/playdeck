@@ -50,7 +50,7 @@ func ready_gun(which: String, look: Dictionary = {}) -> Node3D:
 func take(which: String) -> void:
 	ready_gun(which)
 	for k: String in guns: guns[k].visible = k == which
-	gun = guns[which]; id = which; arms.lies.clear(); it = Arsenal.ALL[which]; follows = Arsenal.FOLLOWS[which]; shell.material_override = gun.paint; shell.visible = false; _bolt = 0.0; _open = 0.0; clip = ""; _mix = 0.0; _lastg.fill(0.0)
+	gun = guns[which]; id = which; arms.lies.clear(); gun.paint.set_shader_parameter("lens", fov); gun.lens.set_shader_parameter("lens", fov); it = Arsenal.ALL[which]; follows = Arsenal.FOLLOWS[which]; shell.material_override = gun.paint; shell.visible = false; _bolt = 0.0; _open = 0.0; clip = ""; _mix = 0.0; _lastg.fill(0.0)
 	for p: String in gun.parts: gun.parts[p].visible = true
 
 func play(what: String, speed := 1.0) -> void:
@@ -184,6 +184,10 @@ func step(dt: float) -> void:
 	# ---- the hands: aiming, the head comes over to the gun, so the shoulders are further to the left of it
 	arms.shoulders.R.x = lerpf(0.20, 0.13 if id != "pistol" else 0.17, aim); arms.shoulders.L.x = lerpf(-0.20, -0.25 if id != "pistol" else -0.17, aim)
 	var L := _track(left, "L", G, at)
+	# a pistol in both hands: the arms are a triangle, one from below on each side, elbows down and out
+	var near := lerpf(47.0, 34.0, aim) if small else 47.0          # the eye settles on the small sights
+	if near != fov: fov = near; arms.set_lens(fov); gun.paint.set_shader_parameter("lens", fov); gun.lens.set_shader_parameter("lens", fov)
+	arms.wish = {R = [Vector3(0.27, -0.27, -0.16), 260.0 * aim], L = [Vector3(-0.23, -0.31, -0.10), 90.0 * aim]} if small and clip == "" else {}
 	if clip == "" and d > 0.0 and not small: L = _blend(L, _hold("L", "swing", G), d, 0.3)
 	if _mix > 0.0 and _from.size() == 2: L = _blend(L, _from, smoothstep(0.0, 1.0, _mix))
 	_lastl = L; arms.hold("L", L[0], L[1])
