@@ -6,6 +6,11 @@ var p: Node
 var bad := 0
 var hold := {}
 var cool := 0.0
+var out: Node3D = null
+var out_t := 0.0
+var flicks := 0
+var went := {}
+var seen_blow := false
 var worst := 9.0
 var worst_who := ""
 var last := Vector3.ZERO
@@ -51,8 +56,16 @@ func hands(dt: float) -> Dictionary:
 				w.focus = true
 				cool = 0.7
 			else:
-				w["light" if randf() < 0.65 else "heavy"] = true
-				cool = 0.22
+				if OS.has_environment("STICK"):              # flicks at anybody near, not only the nearest
+					var near: Array = p.foes.filter(func (e: Node3D) -> bool: return e.alive() and e.here and y.to(e).length() < 3.4 and not e.state in ["down", "pair"])
+					if not near.is_empty():
+						out = near[randi() % near.size()]
+						out_t = 0.1 if randf() < 0.65 else 0.4
+						flicks += 1
+					cool = out_t + 0.14
+				else:
+					w["light" if randf() < 0.65 else "heavy"] = true
+					cool = 0.22
 		if far > 1.6: to = d.normalized()
 	# somebody who walks against a table goes round it
 	if to.length() > 0.5 and y.state == "stand":
@@ -63,6 +76,12 @@ func hands(dt: float) -> Dictionary:
 			idle = 0.0
 	last = y.position
 	aside -= dt
+	out_t -= dt
+	if out and is_instance_valid(out) and out_t > 0.0:
+		var s: Vector3 = Basis(Vector3.UP, p.cam.yaw).inverse() * y.to(out).normalized()
+		w.look = Vector2(s.x, -s.z)
+	if y.state == "blow" and not seen_blow: went[y.blow_name] = went.get(y.blow_name, 0) + 1
+	seen_blow = y.state == "blow" and y.clock > 0.02
 	if aside > 0.0: to = to.rotated(Vector3.UP, way * 1.4)
 	var l: Vector3 = Basis(Vector3.UP, p.cam.yaw).inverse() * to
 	w.move = Vector2(l.x, -l.z)
@@ -121,6 +140,7 @@ func go() -> void:
 	ok(worst > -0.16, "nobody stands in anybody: %.2f m (%s)" % [worst, worst_who])
 	if bad: for f: Node3D in p.foes: if f.alive(): print("   still up: %s %s at %s here %s" % [f.kind, f.state, f.position, f.here])
 	print("  heard ", said)
+	print("  %d flicks, %d hits, blows %s" % [flicks, p.score.hits, went])
 	print("won ", g.cups.got)
 	print("NIGHT ALL GOOD" if bad == 0 else "NIGHT NOT GOOD")
 	quit()

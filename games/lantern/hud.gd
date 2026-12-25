@@ -369,7 +369,7 @@ func table(m: RefCounted, a: float) -> void:
 	for i in m.rows.size():
 		var r: Dictionary = m.rows[i]
 		var g := lit(i)
-		var y: float = 262.0 + i * 64.0
+		var y: float = 262.0 + i * minf(64.0, 612.0 / maxf(1.0, m.rows.size() - 1.0))
 		if g > 0.0: stroke(Rect2(x + 36, y - 72, w - 56, 118), Color(RED, a), 1 + i % 3, g)
 		var c := Color(INK.lerp(Color(1.0, 0.95, 0.86), g), a)
 		txt(Vector2(x + 96, y), r.name, 38, c, Kit.bold(), 0, false)
@@ -491,8 +491,8 @@ func across(m: RefCounted, a: float) -> void:
 		if g > 0.0: stroke(Rect2(x - gap * 0.5 + 6, y - 96, gap - 6, 156), Color(RED, a), 1 + i % 3, g)
 		txt(Vector2(x, y), m.rows[i].name, fit(m.rows[i].name, 56, Kit.brush(), gap - 70), Color(INK.lerp(Color(1.0, 0.95, 0.86), g), a), Kit.brush(), 1, false)
 		hits.append([Rect2(x - gap * 0.5, y - 70, gap, 110), i])
-const HANDS := [["Walk", "MOVE"], ["Look", "LOOK"], ["Quick hit", "LIGHT"], ["Hard hit", "HEAVY"], ["Cover, turn aside", "GUARD"], ["Step away", "DODGE"], ["Throw, or push off", "TAKE"], ["Open palm", "FOCUS"], ["Eyes on one of them", "LOCK"], ["Pick up, throw away", "USE"]]
-const WISE := [["Turn it aside", "Press cover just as a blow lands. They stumble, and you lose nothing."], ["Balance", "The gold line. When theirs is full they stand open: throw them. When yours is full your cover breaks."], ["Red", "A red blow goes through any cover. Step out of its way."], ["Strings", "Mix quick and hard hits. Each mix has a name and an end of its own: they are on the next sheet."], ["Flames", "Five a chapter. Fall, and one burns out while you stand up on fire, hitting harder for a while."]]
+const HANDS := [["Walk", "MOVE"], ["Look", "LOOK"], ["Strike that way", "STRIKE"], ["Quick hit", "LIGHT"], ["Hard hit", "HEAVY"], ["Cover, turn aside", "GUARD"], ["Step away", "DODGE"], ["Throw, or push off", "TAKE"], ["Open palm", "FOCUS"], ["Eyes on one of them", "LOCK"], ["Pick up, throw away", "USE"]]
+const WISE := [["Which way", "Flick the right stick at somebody to hit them. Keep it there for a hard one. Roll it round to hit them all."], ["Turn it aside", "Press cover just as a blow lands. They stumble, and you lose nothing."], ["Balance", "The gold line. When theirs is full they stand open: throw them. When yours is full your cover breaks."], ["Red", "A red blow goes through any cover. Step out of its way."], ["Flames", "Five a chapter. Fall, and one burns out while you stand up on fire, hitting harder for a while."]]
 func guide(m: RefCounted, a: float) -> void:
 	var w := 1560.0
 	var x := W * 0.5 - w * 0.5
@@ -500,7 +500,7 @@ func guide(m: RefCounted, a: float) -> void:
 	txt(Vector2(W * 0.5, 150), "Guide" if leaf == 0 else "Strings", 100, Color(INK, a), Kit.brush(), 1, false)
 	if leaf == 0:
 		for i in HANDS.size():
-			var q := 246.0 + i * 62.0
+			var q := 240.0 + i * 57.0
 			txt(Vector2(x + 90, q), HANDS[i][0], 34, Color(INK, a), Kit.bold(), 0, false)
 			txt(Vector2(x + 660, q), ring.pads.key(HANDS[i][1]), 34, Color(RED, a), Kit.bold(), 2, false)
 		draw_line(Vector2(x + 720, 200), Vector2(x + 720, 830), Color(INK, 0.35 * a), 2.0)

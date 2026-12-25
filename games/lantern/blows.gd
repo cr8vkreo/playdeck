@@ -17,7 +17,7 @@ const ALL := {
 	front = {clip = "brawl_front", from = 2.0, rate = 1.15, hurt = 12.0, tip = 15.0, does = "stagger", push = 1.3, big = true, kick = true},
 	round = {clip = "brawl_mid", from = 2.0, rate = 1.2, hurt = 14.0, tip = 14.0, does = "spin", push = 0.6, big = true, kick = true},
 	side = {clip = "brawl_side", from = 3.0, rate = 1.15, hurt = 15.0, tip = 20.0, does = "down", push = 2.2, big = true, kick = true},
-	lunge = {clip = "brawl_hook_whole", from = 1.0, rate = 1.05, hurt = 14.0, tip = 18.0, does = "stagger", push = 1.0, big = true},
+	lunge = {clip = "karate_lunge", from = 3.0, rate = 1.1, hurt = 14.0, tip = 18.0, does = "stagger", push = 1.0, big = true},
 	high = {clip = "brawl_high", from = 2.0, rate = 1.15, hurt = 16.0, tip = 16.0, does = "down", push = 0.8, big = true, kick = true},
 	mid = {clip = "kick_mid_left", from = 8.0, rate = 1.25, hurt = 12.0, tip = 13.0, does = "stagger", push = 0.6, kick = true},
 	mid_l = {clip = "kick_front_left", from = 7.0, rate = 1.25, hurt = 12.0, tip = 13.0, does = "stagger", push = 0.7, kick = true},
@@ -28,6 +28,13 @@ const ALL := {
 	knee = {clip = "brawl_knee", from = 2.0, rate = 1.15, hurt = 13.0, tip = 20.0, does = "stagger", push = 0.6, big = true, kick = true},
 	fly = {clip = "kick_jump_2", from = 8.0, rate = 1.3, hurt = 18.0, tip = 22.0, does = "down", push = 2.4, big = true, kick = true},
 	fly_run = {clip = "kick_jump_run", from = 17.0, rate = 1.3, hurt = 18.0, tip = 22.0, does = "down", push = 2.4, big = true, kick = true},
+	# the first one at somebody at your side, behind you or further off, when the stick picks them
+	swat = {clip = "brawl_hook_left", from = 2.0, rate = 1.3, hurt = 6.0, tip = 7.0, does = "flinch", push = 0.3},
+	snap = {clip = "kick_mid_left", from = 9.0, rate = 1.35, hurt = 7.0, tip = 8.0, does = "flinch", push = 0.6, kick = true},
+	whirl = {clip = "brawl_elbow", from = 2.0, rate = 1.25, hurt = 7.0, tip = 9.0, does = "stagger", push = 0.5},
+	heel = {clip = "brawl_side", from = 4.0, rate = 1.25, hurt = 8.0, tip = 10.0, does = "stagger", push = 1.2, kick = true},
+	reach = {clip = "karate_lunge", from = 5.0, rate = 1.25, hurt = 7.0, tip = 8.0, does = "flinch", push = 0.4, big = true},
+	leap = {clip = "kick_jump_run", from = 17.0, rate = 1.35, hurt = 9.0, tip = 11.0, does = "stagger", push = 1.2, big = true, kick = true},
 	palm = {clip = "karate_lunge", from = 4.0, rate = 1.0, hurt = 34.0, tip = 45.0, does = "down", push = 4.5, big = true, fire = true},
 	# with something in the hand
 	swing = {clip = "sword_a_whole", from = 0.0, rate = 1.05, hurt = 13.0, tip = 13.0, does = "stagger", push = 0.5, hold = true},

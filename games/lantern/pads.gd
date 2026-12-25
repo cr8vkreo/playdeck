@@ -1,8 +1,8 @@
 extends RefCounted
 # Controller, keyboard and mouse as one set of wishes. Nothing sits on the stick clicks: they get pressed by accident.
 const DEAD := 0.15
-const PAD := {MOVE = "Left stick", LOOK = "Right stick", LIGHT = "X", HEAVY = "Y", GUARD = "LB", DODGE = "A", TAKE = "B", FOCUS = "RB", LOCK = "LT", USE = "RT"}
-const KEYS := {MOVE = "W A S D", LOOK = "Mouse", LIGHT = "Left mouse", HEAVY = "F", GUARD = "Right mouse", DODGE = "Space", TAKE = "C", FOCUS = "R", LOCK = "Q", USE = "E"}
+const PAD := {MOVE = "Left stick", LOOK = "Right stick", STRIKE = "Right stick", LIGHT = "X", HEAVY = "Y", GUARD = "LB", DODGE = "A", TAKE = "B", FOCUS = "RB", LOCK = "LT", USE = "RT"}
+const KEYS := {MOVE = "W A S D", LOOK = "Mouse", STRIKE = "Arrow keys", LIGHT = "Left mouse", HEAVY = "F", GUARD = "Right mouse", DODGE = "Space", TAKE = "C", FOCUS = "R", LOCK = "Q", USE = "E"}
 # Every controller there is, also one that only shows itself by a pressed button.
 static var met := {}
 static func all() -> Array:

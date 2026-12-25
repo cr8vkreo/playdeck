@@ -4,6 +4,8 @@ const EARLY := 0.28                # a press this much too early still counts
 var wish := {}
 var want := ""                     # what was pressed and has not happened yet
 var want_t := 0.0
+var aim := Vector3.ZERO            # where the right stick said to strike; zero: a button did it
+var other := false
 var chain := ""
 var chain_t := 9.0
 var guard_t := 9.0                 # since the guard went up
@@ -46,13 +48,45 @@ func pick(way: Vector3) -> Node3D:
 			least = bad
 			best = f
 	return best
+# Whom the right stick means: only somebody who really is that way.
+func pick_way(way: Vector3) -> Node3D:
+	var best: Node3D = null
+	var least := INF
+	for f: Node3D in game.foes:
+		if not f.alive() or f.state in ["down", "pair"] or not f.here: continue
+		var d := to(f)
+		var far := d.length()
+		if far > 4.4: continue
+		var s := d.normalized().dot(way)
+		if s < (0.25 if far < 1.6 else 0.6): continue
+		var bad := far + (1.0 - s) * 4.0
+		if bad < least:
+			least = bad
+			best = f
+	return best
+# The first blow at somebody new: made for where they stand, so nobody has to be faced first.
+func first(foe: Node3D, way: Vector3) -> String:
+	var far: float = to(foe).length() if foe else 1.2
+	if foe and far > 2.7: return "leap"
+	if foe and far > 1.9: return "reach"
+	var a := absf(wrapf(turned(to(foe) if foe else way) - yaw, -PI, PI))
+	if a > 2.1: return "whirl" if far < 1.15 else "heel"
+	if a > 0.95:
+		other = not other
+		return "swat" if other or far < 0.95 else "snap"
+	return ""
 func think(dt: float) -> void:
 	guard_t += dt
 	chain_t += dt
 	burning = maxf(0.0, burning - dt)
 	want_t -= dt
 	if want_t <= 0.0: want = ""
-	for k: String in ["light", "heavy", "dodge", "take", "focus", "use"]: if wish.get(k, false): press(k)
+	for k: String in ["light", "heavy", "dodge", "take", "focus", "use"]: if wish.get(k, false):
+		press(k)
+		aim = Vector3.ZERO
+	if wish.has("hit"):
+		press("heavy" if wish.hard else "light")
+		aim = wish.hit
 	var way: Vector3 = wish.get("way", Vector3.ZERO)
 	var hold_guard: bool = wish.get("guard", false)
 	if hold_guard and not guard_up: if state in ["stand", "guard", "dodge", "hurt"] or can_act(): guard_t = 0.0
@@ -66,7 +100,7 @@ func think(dt: float) -> void:
 	if state in ["stand", "guard"]: walk(way, dt)
 	elif state == "blow":
 		vel = vel.move_toward(Vector3.ZERO, dt * 14.0)
-		if face and is_instance_valid(face) and not landed: turn_to(face.position, 13.0, dt)
+		if face and is_instance_valid(face) and not landed: turn_to(face.position, 26.0 if aim != Vector3.ZERO else 13.0, dt)
 		if actor.may_leave() and want == "" and way.length() > 0.4 and not hold_guard: stand()
 	else: vel = vel.move_toward(Vector3.ZERO, dt * 12.0)
 	if state == "dodge" and face and is_instance_valid(face): turn_to(face.position, 9.0, dt)
@@ -90,12 +124,19 @@ func act(way: Vector3) -> void:
 	want = ""
 	match k:
 		"light", "heavy":
-			var foe := pick(way)
+			var by_stick := aim != Vector3.ZERO
+			if by_stick: way = aim
+			var foe := pick_way(aim) if by_stick else pick(way)
 			var c := "l" if k == "light" else "h"
 			var n := ""
 			if held != "" and held_left <= 0: drop_broken()
 			var table: Dictionary = Blows.CHAIN if held == "" else Blows.ARMED[way_held()]
 			if chain_t > 0.75: chain = ""
+			if by_stick:
+				game.aim.show_(foe, aim)
+				if held == "" and k == "light":
+					n = first(foe, aim)
+					if n != "": chain = ""
 			if held == "" and chain == "" and k == "heavy":
 				var t := to(foe) if foe else ahead()
 				var s := way.dot(t.normalized())
@@ -111,6 +152,7 @@ func act(way: Vector3) -> void:
 			if foe: turn_to(foe.position, 60.0, 0.03)
 			elif way.length() > 0.3: yaw = turned(way)
 			strike(n, 1.0, foe)
+			chosen = by_stick
 			if foe == null: face = null
 			game.swung(self)
 		"dodge":

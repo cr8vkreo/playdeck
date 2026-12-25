@@ -2,6 +2,7 @@ extends Node3D
 # A street, the people in it, and what happens when they meet. No picture is
 # needed to run it: every rule lives here, and the checks run it blind.
 signal told(what: String, more: Variant)
+const Aim := preload("aim.gd")
 const You := preload("res://you.gd")
 const Foe := preload("res://foe.gd")
 const Things := preload("res://things.gd")
@@ -20,6 +21,7 @@ var cups: RefCounted
 var things: RefCounted
 var cam := Cam.new()
 var fx := Fx.new()
+var aim := Aim.new()
 var stage := Stage.new()
 var you: Node3D
 var foes: Array = []
@@ -57,6 +59,8 @@ func build() -> void:
 	things = Things.new("res://kit")
 	fx.game = self
 	add_child(fx)
+	aim.game = self
+	add_child(aim)
 	cam.game = self
 	add_child(cam)
 	stage.game = self
@@ -845,6 +849,7 @@ func tick(dt: float, turn: Vector2) -> void:
 	elif scene.is_empty(): story(d)
 	stage.step(d)
 	fx.step(d)
+	aim.step(dt)
 	cam.tick(dt, turn)
 # You fall: a flame goes out, and you stand up burning. When the last is out, the chapter is lost.
 func fallen(dt: float) -> void:

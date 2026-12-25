@@ -102,6 +102,7 @@ func strike(n: String, wind := 1.0, foe: Node3D = null) -> void:
 	loose()
 	blow = Blows.ALL[n]
 	blow_name = n
+	chosen = false
 	landed = false
 	enter("blow")
 	var slow := wind < 0.999
@@ -136,9 +137,13 @@ func close_in(dt: float) -> void:
 	var rest := reach_of(blow_name) - (then_.y if not blow.has("hold") else 0.0) * actor.leg       # and how long the arm is at the end of it
 	var need: float = far - (rest + face.wide * 0.42) - comes
 	var most := (5.2 if blow.has("big") else 4.2) * (1.0 if self == game.you else 0.55)
+	if chosen:                                        # picked with the stick: somebody who backs off is followed
+		most = 6.0
+		need += maxf(0.0, (face.vel as Vector3).dot(d / far)) * t + 0.06
 	if need > most * t and far < 2.4: actor.rate = maxf(float(blow.rate) * 0.42, actor.rate * most * t / need)      # a little further: the blow waits for the step
 	slide = d / far * clampf(need / maxf(t, dt), -2.0, most)
 var slide := Vector3.ZERO
+var chosen := false
 # ---- being hit
 # `h` is what hits.gd found: part, place, way
 func bump(way: Vector3, much: float, high: bool) -> void:

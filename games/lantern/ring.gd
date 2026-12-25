@@ -10,7 +10,7 @@ const Story := preload("story.gd")
 const SAVE := "user://lantern.cfg"
 const PAR := [170.0, 150.0, 200.0]
 var launcher := {}                   # filled by CR8V Station: {home = Callable, ...}
-var set_ := {sound = 90, music = 70, rumble = true, shake = true, low = false, invert = false, stick = 5, mouse = 5, ease = 1, hints = true}
+var set_ := {sound = 90, music = 70, rumble = true, shake = true, low = false, invert = false, strikes = true, stick = 5, mouse = 5, ease = 1, hints = true}
 var run := {}                        # the story as you left it: {at, from, gifts}
 var best := {}                       # chapter -> {marks, time}, night -> wave
 var reach := 0                       # the furthest chapter you may pick
@@ -287,7 +287,8 @@ func take_gift(g: String) -> void:
 	keep_save()
 	enter(run.at)
 # ---- a word of help at the moment it is of use, until you have done it once or twice
-const LESSONS := {move = "[MOVE] walk   [LOOK] look around", light = "[LIGHT] quick hit   [HEAVY] hard hit. Mix them", guard = "Hold [GUARD] to cover. Press it just before a blow lands to turn it aside", red = "Red goes through a guard. Step away with [DODGE]", take = "Out of balance: [TAKE] throws them", focus = "The ring is full: [FOCUS] for the open palm", use = "[USE] picks it up. Once more throws it"}
+const LESSONS := {strike = "[STRIKE]: flick it at somebody to hit them. Keep it there for a hard one", move = "[MOVE] walk   [LOOK] look around", light = "[LIGHT] quick hit   [HEAVY] hard hit. Mix them", guard = "Hold [GUARD] to cover. Press it just before a blow lands to turn it aside", red = "Red goes through a guard. Step away with [DODGE]", take = "Out of balance: [TAKE] throws them", focus = "The ring is full: [FOCUS] for the open palm", use = "[USE] picks it up. Once more throws it"}
+func strikes_now() -> bool: return set_.strikes and play.fight_ >= 0 and play.nearest(play.you, 7.0) != null
 func teach(dt: float) -> void:
 	if not set_.hints or mode != "game" or play.fall_t >= 0.0:
 		lesson = {}
@@ -298,7 +299,7 @@ func teach(dt: float) -> void:
 		if lesson.has("done"): lesson.done += dt
 		var w: Dictionary = y.wish
 		var id: String = lesson.id
-		var did: bool = {move = y.vel.length() > 2.0, light = play.score.hits > 5, guard = w.get("guard", false), red = y.state == "dodge", take = not play.busy.is_empty(), focus = y.blow_name == "palm" and y.state == "blow", use = y.held != ""}[id]
+		var did: bool = {move = y.vel.length() > 2.0, strike = w.has("hit"), light = play.score.hits > 5, guard = w.get("guard", false), red = y.state == "dodge", take = not play.busy.is_empty(), focus = y.blow_name == "palm" and y.state == "blow", use = y.held != ""}[id]
 		if did and not lesson.has("done"):
 			lesson.done = 0.0
 			taught[id] = true
@@ -308,7 +309,8 @@ func teach(dt: float) -> void:
 	if not taught.has("move") and play.fight_ < 0: next = "move"
 	elif play.open_foe and not taught.has("take"): next = "take"
 	elif play.fight_ >= 0:
-		if not taught.has("light"): next = "light"
+		if set_.strikes and not taught.has("strike") and play.score.hits > 0 and strikes_now(): next = "strike"
+		elif not taught.has("light"): next = "light"
 		elif not taught.has("red") and play.foes.any(func (f: Node3D) -> bool: return f.red and f.state == "blow"): next = "red"
 		elif not taught.has("guard") and play.score.taken > 0.0: next = "guard"
 		elif not taught.has("focus") and y.focus >= 1.0: next = "focus"
@@ -335,12 +337,19 @@ func _process(dt: float) -> void:
 				if w.lock: play.lock_on()
 				var k: float = 0.55 + set_.stick * 0.42
 				var l: Vector2 = w.look
+				var b := Basis(Vector3.UP, play.cam.yaw)
+				if strikes_now() and not w.guard:            # they are here: the stick strikes, the view follows by itself
+					var s: Dictionary = play.aim.read(l, dt)
+					if not s.is_empty():
+						w.hit = b * Vector3(s.way.x, 0, -s.way.y)
+						w.hard = s.hard
+					l = Vector2.ZERO
+				else: play.aim.rest()
 				l = l * (0.35 + 0.65 * l.length())
 				turn = Vector2(l.x * k * dt, l.y * k * 0.62 * dt) + Vector2(w.mouse.x, -w.mouse.y) * 0.00055 * set_.mouse
 				if set_.invert: turn.y = -turn.y
-				var b := Basis(Vector3.UP, play.cam.yaw)
 				w.way = b * Vector3(w.move.x, 0, -w.move.y)
-				if w.dodge or w.take or w.light or w.heavy: hud.tap()
+				if w.dodge or w.take or w.light or w.heavy or w.has("hit"): hud.tap()
 			play.you.wish = w
 			play.tick(dt, turn)
 		"menu": title(dt)

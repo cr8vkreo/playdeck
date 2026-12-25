@@ -93,5 +93,30 @@ func go() -> void:
 	ok(m.at == 1, "down in the pause")
 	await button(JOY_BUTTON_B)
 	ok(g.mode == "game", "B goes on")
+	g.play.you.position = Vector3(0, 0, -8)
+	for i in 400:
+		await wait(1)
+		if g.play.foes.any(func (f: Node3D) -> bool: return f.here and f.alive() and g.play.you.to(f).length() < 4.0): break
+	await wait(10)
+	var turned: float = g.play.cam.yaw
+	axis(JOY_AXIS_RIGHT_X, -1.0)
+	await wait(8)
+	axis(JOY_AXIS_RIGHT_X, 0.0)
+	ok(g.play.you.state == "blow" and absf(wrapf(turned - g.play.cam.yaw, -PI, PI)) < 0.2, "a flick of the right stick strikes and does not swing the view: " + g.play.you.blow_name)
+	await wait(90)
+	axis(JOY_AXIS_RIGHT_Y, -1.0)
+	var hard := false
+	for i in 70:
+		await wait(1)
+		hard = hard or g.play.you.chain.ends_with("h")
+	axis(JOY_AXIS_RIGHT_Y, 0.0)
+	ok(hard, "held out, a hard one follows")
+	g.set_.strikes = false
+	turned = g.play.cam.yaw
+	axis(JOY_AXIS_RIGHT_X, 1.0)
+	await wait(20)
+	axis(JOY_AXIS_RIGHT_X, 0.0)
+	ok(absf(wrapf(turned - g.play.cam.yaw, -PI, PI)) > 0.3, "set to look round, the stick turns the view")
+	g.set_.strikes = true
 	print("FAILURES ", bad)
 	quit()
