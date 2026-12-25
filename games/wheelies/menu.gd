@@ -61,7 +61,7 @@ func fill() -> void:
 		"tracks": for i in Road.ORDER.size(): rows.append({key = "track", id = Road.ORDER[i], name = Road.data()[Road.ORDER[i]].name, hint = Road.data()[Road.ORDER[i]].words})
 		"pace": for i in 3: rows.append({key = "pace_", n = i, name = PACES[i][0], hint = PACES[i][1]})
 		"who":
-			for i in 8: rows.append({key = "kind", name = Doll.KINDS[i][1], n = i, icon = "who%d" % i})
+			for i in 9: rows.append({key = "kind", name = Doll.KINDS[i][1], n = i, icon = "who%d" % i})
 			for i in 4: rows.append({key = "kart", name = Race.KARTS[i][0], hint = Race.KARTS[i][1], n = i, icon = "kart%d" % i})
 			for i in 10: rows.append({key = "tone", n = i})
 			for i in Doll.HATS.size(): rows.append({key = "hat", name = Doll.HATS[i][1], n = i, icon = "hat%d" % i})
@@ -87,7 +87,7 @@ func rects(w: float) -> Array:
 		"tracks": for i in n: o.append(Rect2(mid - 740 + (i % 2) * 750, 212 + (i / 2) * 412, 730, 394))
 		"pace": for i in n: o.append(Rect2(mid - 720 + i * 490, 330, 460, 420))
 		"who":
-			for i in 8: o.append(Rect2(mid - 700 + i * 176, 520, 166, 150))
+			for i in 9: o.append(Rect2(mid - 700 + ((i + 1) % 9) * 156.5, 520, 148, 150))
 			for i in 4: o.append(Rect2(mid - 700 + i * 352, 684, 342, 110))
 			for i in 10: o.append(Rect2(mid - 700 + i * 140.8, 808, 131, 52))
 			for i in 12: o.append(Rect2(mid - 700 + i * 117.4, 874, 108, 92))

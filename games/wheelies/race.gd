@@ -4,9 +4,9 @@ const Racer := preload("racer.gd")
 const Mind := preload("mind.gd")
 const Items := preload("items.gd")
 const Road := preload("road.gd")
-const NAMES := ["Pom", "Spool", "Tuck", "Fold", "Rivet", "Patch", "Dot", "Hoppo"]
+const NAMES := ["Pom", "Spool", "Tuck", "Fold", "Rivet", "Patch", "Dot", "Hoppo", "Knox"]
 # Drivers: speed, pick-up, steering, weight. Karts add to them.
-const FEEL := [[0.99, 1.10, 1.05, 0.85], [1.00, 1.02, 1.02, 0.95], [1.012, 0.92, 0.95, 1.2], [0.985, 1.16, 1.09, 0.75], [1.02, 0.86, 0.92, 1.3], [1.015, 0.90, 0.96, 1.25], [0.99, 1.08, 1.08, 0.85], [1.00, 1.04, 1.0, 1.0]]
+const FEEL := [[0.99, 1.10, 1.05, 0.85], [1.00, 1.02, 1.02, 0.95], [1.012, 0.92, 0.95, 1.2], [0.985, 1.16, 1.09, 0.75], [1.02, 0.86, 0.92, 1.3], [1.015, 0.90, 0.96, 1.25], [0.99, 1.08, 1.08, 0.85], [1.00, 1.04, 1.0, 1.0], [1.008, 0.98, 1.0, 1.1]]
 const KARTS := [["Sneaker", "Grips anywhere", [0.0, 0.02, 0.05, 0.0]], ["Matchbox", "Light and quick off the line", [-0.006, 0.12, 0.02, -0.1]], ["Tin", "Heavy, and fast once it rolls", [0.014, -0.10, -0.04, 0.2]], ["Pencil", "Straight as a line, very fast", [0.018, -0.04, -0.07, 0.0]]]
 const PACE := [20.5, 24.0, 27.5]
 const SHARP := [[0.35, 0.90], [0.62, 0.955], [0.95, 0.995]]     # how the computer drives: how awake, how fast
@@ -266,7 +266,8 @@ func box(c: RefCounted) -> Array:
 	if c.spin > 0.0: way += (1.0 - c.spin / c.spin_all) * TAU * 2.0
 	if c.trick: way += clampf(c.air_t * 2.4, 0.0, 1.0) * TAU
 	var on := Vector2(cos(way), sin(way))
-	return [Vector2(c.p.x, c.p.z) + on * (f[0] - f[1]) * 0.5 * k, way, (f[0] + f[1]) * 0.5 * k, f[2] * k]
+	var room := 0.12 if c.air else 0.0                      # in the air they tip and roll, and need more of it
+	return [Vector2(c.p.x, c.p.z) + on * (f[0] - f[1]) * 0.5 * k, way, (f[0] + f[1]) * 0.5 * k + room, f[2] * k + room]
 # Two boxes: the shortest way out of each other, seen from the first, and how deep. Empty when there is air between them.
 static func meet(a: Array, b: Array) -> Array:
 	var ax := Vector2(cos(a[1]), sin(a[1]))

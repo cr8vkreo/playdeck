@@ -37,7 +37,7 @@ func _ready() -> void:
 	e.environment.ambient_light_color = Color("dfe9ff")
 	e.environment.ambient_light_energy = 0.55
 	box.add_child(e)
-	for i in 8: doll("who%d" % i, {kind = i, tone = Doll.OWN[i], hat = 0}, 0.80)
+	for i in 9: doll("who%d" % i, {kind = i, tone = Doll.OWN[i], hat = 0}, 0.80)
 	for i in 4: seats.append(doll("seat%d" % i, {kind = i, tone = i, hat = 0}, 0.80))
 	for i in 4: kart(i)
 	for i in Doll.HATS.size(): doll("hat%d" % i, {kind = 5, tone = 8, hat = i}, 0.74)
@@ -56,10 +56,17 @@ func doll(key: String, look: Dictionary, size: float) -> Node3D:
 	d.ride(null, 0.5)
 	d.rotation.y = 0.30
 	d.scale = Vector3.ONE * size
-	d.position = spot(n, -0.93)
+	bust(d, n, size)
 	return d
+# Knox is tall: his head and shoulders say who he is.
+func bust(d: Node3D, n: int, size: float) -> void:
+	var big: bool = d.look.kind == Doll.KNOX
+	d.scale = Vector3.ONE * size * (1.5 if big else 1.0)
+	d.position = spot(n, -0.93) - (Vector3(0, 0.90, 0) if big else Vector3.ZERO)
+	if big: for m: ShaderMaterial in d.knox.mats: m.set_shader_parameter("below", spot(n, -0.985).y)
 func seat(i: int, look: Dictionary) -> void:
 	seats[i].dress(look)
+	bust(seats[i], where["seat%d" % i], 0.80)
 	seats[i].ride(null, 0.5)
 	box.render_target_update_mode = SubViewport.UPDATE_ONCE
 func kart(i: int) -> void:

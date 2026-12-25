@@ -1,10 +1,10 @@
 {
   "id": "wheelies",
-  "version": "0.2.1",
-  "build": 5,
+  "version": "0.3.0",
+  "build": 6,
   "title": "Wheelies",
   "genre": "KART RACER",
   "players": "1-4 PLAYERS",
-  "notes": "Karts are solid. Each one now touches with its real shape, long and narrow, turned the way it is turned, and with its real size when it is shrunk or giant. They bump, lean on each other and slide off instead of driving through one another, in packs too.",
+  "notes": "Meet Knox. Horns of gold, a violet jacket and red kicks: he drives first on the grid and he is always in the race. Hands on the wheel, he leans into the corner, throws his fists up when he wins, and his ears and chain swing after him. He wears every hat. Also: karts no longer dip into each other when they jump side by side.",
   "controls": "Left stick steers. Right trigger or A is the gas, left trigger or B brakes. Right bumper hops: hold it in a corner to drift, let go for a boost, press it off a ramp for a trick. Left bumper or X uses your item, stick down throws a yarn ball behind you. Y looks back, Start pauses. On keyboard: WASD or arrows, Space hops and drifts, F or J uses an item, Q looks back, Esc pauses. Friends join under Who is driving."
 }

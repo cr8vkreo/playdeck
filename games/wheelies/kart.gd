@@ -12,6 +12,7 @@ var bank := 0.0
 var nose := 0.0
 var kind := 0
 var size := 1.0
+var fine := false                # one of a few, close to the eye
 var extra: Array = []
 var blob: MeshInstance3D         # the soft shadow right under it
 static var dark: StandardMaterial3D
@@ -85,6 +86,8 @@ func dress(look: Dictionary, kart: int) -> void:
 		add_child(hub)
 		wheels.append([hub, part(wheel(kart, 0.26 if front else 0.31, c), hub), sx, front, hub.position.y])
 	frame.add_child(doll)
+	doll.seated = true
+	doll.fine = fine
 	doll.dress(look)
 	doll.yaw = float(look.kind)
 	doll.position = seat

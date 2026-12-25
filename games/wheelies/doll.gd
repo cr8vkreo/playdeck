@@ -1,12 +1,16 @@
 extends Node3D
-# The drivers. Eight kinds, any colour, something on the head. They sit in a kart; ride() moves them.
+# The drivers. Eight kinds and Knox, any colour, something on the head. They sit in a kart; ride() moves them.
 const Make := preload("make.gd")
-const KINDS := [["pom", "Pom", "A ball of wool that never sits still"], ["spool", "Spool", "Always at the end of a thread"], ["tuck", "Tuck", "A cushion with a plan"], ["fold", "Fold", "Paper, but tough"], ["rivet", "Rivet", "Tin all the way through. Wind before use"], ["patch", "Patch", "Mended so often that nothing is scary"], ["dot", "Dot", "Counts every spot before a race"], ["hoppo", "Hoppo", "Full of beans. Really"]]
+const KINDS := [["pom", "Pom", "A ball of wool that never sits still"], ["spool", "Spool", "Always at the end of a thread"], ["tuck", "Tuck", "A cushion with a plan"], ["fold", "Fold", "Paper, but tough"], ["rivet", "Rivet", "Tin all the way through. Wind before use"], ["patch", "Patch", "Mended so often that nothing is scary"], ["dot", "Dot", "Counts every spot before a race"], ["hoppo", "Hoppo", "Full of beans. Really"], ["knox", "Knox", "Horns of gold. Never brakes first"]]
+const KNOX := 8
+const Knox := preload("knox.gd")
 # What each of them likes to wear.
-const OWN := [0, 1, 2, 8, 7, 4, 6, 3]
-const TONES := ["ff7a2b", "3fa7f0", "ff5d8f", "58c04c", "ffc53d", "7a5cff", "e5484d", "35c2a5", "f3ede0", "3a3d4d"]
+const OWN := [0, 1, 2, 8, 7, 4, 6, 3, 9]
+const TONES := ["ff7a2b", "3fa7f0", "ff5d8f", "58c04c", "ffc53d", "7a5cff", "e5484d", "35c2a5", "f3ede0", "2c2936"]
 const HATS := [["none", "Nothing"], ["party", "Party hat"], ["crown", "Crown"], ["cap", "Cap"], ["beanie", "Beanie"], ["flower", "Flower"], ["thimble", "Thimble"], ["phones", "Headphones"], ["bow", "Bow"], ["top", "Top hat"], ["leaf", "Sprout"], ["horns", "Horns"]]
 var look := {kind = 0, tone = 0, hat = 0}
+var knox: Node3D
+var seated := false; var fine := true      # in a kart; close to the eye
 var hips: Node3D; var body: Node3D; var head: Node3D; var feet: Array = []; var mitts: Array = []; var eyes: Array = []; var skin: Array = []; var arms: Array = []
 var phase := 0.0; var yaw := 0.8; var clock := 0.0; var blink := 2.0; var tilt := 0.0; var stretch := 1.0; var speed := 0.0; var roll := 0.0; var drag := Vector3.ZERO; var fur: Array = []; var glance := 0.0
 func piece(mesh: Mesh, on: Node3D) -> MeshInstance3D: var m := MeshInstance3D.new(); m.mesh = mesh; var s := Make.stuff(); m.material_override = s; skin.append(s); on.add_child(m); return m
@@ -14,6 +18,16 @@ static func at(x: float, y: float, z: float, s := Vector3.ONE, turn := Vector3.Z
 func dress(l: Dictionary) -> void:
 	look = l.duplicate(); for c in get_children(): c.queue_free()
 	skin.clear(); feet.clear(); mitts.clear(); eyes.clear(); fur.clear(); hips = Node3D.new(); body = Node3D.new(); head = Node3D.new(); add_child(hips); hips.add_child(body); body.add_child(head)
+	knox = null
+	if look.kind == KNOX:
+		knox = Knox.new(); knox.seated = seated; knox.build(fine, not HATS[look.hat][0] in ["none", "phones", "bow", "flower"]); hips.add_child(knox); knox.scale = Vector3.ONE * (0.86 if seated else 0.80); for m: ShaderMaterial in knox.mats: skin.append(m)
+		head.get_parent().remove_child(head); knox.top.add_child(head); var what: String = HATS[look.hat][0]
+		head.position = {bow = Vector3(0.0, 0.53, 0.17), flower = Vector3(-0.31, 0.50, 0.04)}.get(what, Vector3(0, 0.50, -0.02)); head.scale = Vector3.ONE * {crown = 1.15, party = 1.0, thimble = 1.1}.get(what, 1.12)
+		if what != "phones": hat(Make.new(), look.hat); return
+		var b := Make.new(); head.position = Vector3(0, 0.17, 0.0); head.scale = Vector3.ONE               # over the horns, a cup on each ear
+		for i in 14: var a := (i + 0.5) / 14.0 * PI; b.add(Make.rod(0.022, 0.022, 0.12, 8), at(cos(a) * 0.36, sin(a) * 0.52, -0.02, Vector3.ONE, Vector3(0, 0, atan2(0.52 * cos(a), -0.36 * sin(a)) - PI * 0.5)), Color("20202b"), 1)
+		for s: int in [-1, 1]: b.add(Make.rod(0.115, 0.115, 0.10, 18), at(s * 0.36, -0.02, 0.04, Vector3.ONE, Vector3(0, 0, PI / 2)), Color("35c2a5"), 1); b.add(Make.ball(0.10, 14), at(s * 0.32, -0.02, 0.04, Vector3(0.6, 1, 1)), Color("20202b"), 0)
+		piece(b.done(), head); return
 	var c := Color(TONES[look.tone]); var dark := c.darkened(0.35); var b := Make.new(); var front := 0.33; var top := 0.36; var eyes_y := 0.08; var eyes_x := 0.115; var big := 1.0; var bead := Color("17171f")
 	match look.kind:
 		0:
@@ -82,6 +96,7 @@ func flash(a: float) -> void: for m: ShaderMaterial in skin + fur: m.set_shader_
 # ---- in the seat
 # c: a racer, or nothing for standing about. joy: 0 calm, 1 cheering, -1 sorry.
 func ride(c: Variant, dt: float, joy := 0.0) -> void:
+	if knox: knox.ride(c, dt, joy); return
 	clock += dt
 	var turn: float = c.steer if c else 0.0
 	var slide: float = c.drift if c else 0

@@ -119,7 +119,7 @@ func trial() -> void:
 	f.store_string("[set]\nsound=\"loud\"\npace=99\n[who]\nseats=[{\"look\":{\"kind\":77,\"tone\":\"x\",\"hat\":-4},\"kart\":[]},5]\n[best]\npark=\"fast\"\nkitchen=nan\n[cups]\nbest=[9,\"a\",1]\n")
 	f.close()
 	await open_()
-	ok(g.set_.sound == 90 and g.set_.pace == 2 and g.seats[0].look.kind == 7 and g.seats[0].look.tone == 0 and g.best.is_empty() and g.cup_best == [3, 0, 1], "a broken save")
+	ok(g.set_.sound == 90 and g.set_.pace == 2 and g.seats[0].look.kind == 8 and g.seats[0].look.tone == 0 and g.best.is_empty() and g.cup_best == [3, 0, 1], "a broken save")
 func rules() -> void:
 	g.job = "race"
 	g.track = "park"
@@ -199,6 +199,7 @@ func rules() -> void:
 	while g.show_.race.time < 2.0: g.play(1.0 / 60)
 	me = g.show_.seen[0]
 	ok(me.v > 14.0, "W is the gas: %.1f" % me.v)
+	for c: RefCounted in g.show_.race.racers: if c != me: c.put(120.0 + 4.0 * c.who, 0.0)      # nobody to bump into
 	me.put(20.0, -4.0)
 	me.v = 22.0
 	me.spin = 0.0
@@ -209,7 +210,7 @@ func rules() -> void:
 	key(KEY_F)
 	await process_frame
 	for i in 72: g.play(1.0 / 60)
-	ok(me.drift == 1 and me.item != "marbles", "space drifts, F throws")
+	ok(me.drift == 1 and me.item != "marbles", "space drifts, F throws (drift %d, item %s, spin %.1f, air %s, v %.1f, s %.1f d %.1f, off %s)" % [me.drift, me.item, me.spin, me.air, me.v, me.s, me.d, me.off])
 	for k: int in [KEY_W, KEY_D, KEY_SPACE, KEY_F]: key(k, false)
 	await process_frame
 	g.play(1.0 / 60)
@@ -248,7 +249,7 @@ func pages() -> void:
 	g.curs[-1] = 3
 	await tap(KEY_SPACE)
 	ok(g.seats[0].look.kind == 3 and g.seats[0].look.tone == 8, "Fold in own colour")
-	g.curs[-1] = 10
+	g.curs[-1] = 11
 	await tap(KEY_SPACE)
 	ok(g.seats[0].kart == 2, "in the tin")
 	g.join(0)

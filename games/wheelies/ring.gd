@@ -1,5 +1,5 @@
 extends Node3D
-# CR8V Wheelies. Eight dolls in four sorts of toy karts: a cup of four races, single races, the clock, and up to four people on one screen.
+# CR8V Wheelies. Knox and eight dolls in four sorts of toy karts: a cup of four races, single races, the clock, and up to four people on one screen.
 const Road := preload("road.gd")
 const Show := preload("show.gd")
 const Race := preload("race.gd")
@@ -20,7 +20,7 @@ var set_ := {sound = 90, music = 60, rumble = true, low = false, auto = false, h
 var mode := "menu"               # menu, race, over, podium, pause
 var job := "demo"                # demo, stand, cup, race, trial
 var track := "park"
-var seats: Array = [{dev = -1, look = {kind = 0, tone = 0, hat = 0}, kart = 0}]
+var seats: Array = [{dev = -1, look = {kind = 8, tone = 9, hat = 0}, kart = 0}]
 var spare: Array = [{look = {kind = 1, tone = 1, hat = 0}, kart = 1}, {look = {kind = 2, tone = 2, hat = 0}, kart = 2}, {look = {kind = 7, tone = 3, hat = 0}, kart = 3}]
 var best := {}                   # track -> {time, lap}
 var cup_best := [0, 0, 0]        # 1 bronze, 2 silver, 3 gold for each speed
@@ -86,7 +86,7 @@ static func whole(v: Variant, most: int) -> int: return clampi(int(v), 0, most) 
 static func seat_ok(q: Variant) -> Dictionary:
 	var l: Variant = q.get("look", {}) if q is Dictionary else {}
 	if not l is Dictionary: l = {}
-	return {look = {kind = whole(l.get("kind"), 7), tone = whole(l.get("tone"), 9), hat = whole(l.get("hat"), Doll.HATS.size() - 1)}, kart = whole(q.get("kart"), 3) if q is Dictionary else 0}
+	return {look = {kind = whole(l.get("kind"), 8), tone = whole(l.get("tone"), 9), hat = whole(l.get("hat"), Doll.HATS.size() - 1)}, kart = whole(q.get("kart"), 3) if q is Dictionary else 0}
 static func number(v: Variant) -> float: return float(v) if v is float and is_finite(v) and v > 0.0 else 0.0
 func keep_load() -> void:
 	var f := ConfigFile.new()
@@ -178,6 +178,7 @@ func attract() -> void:
 	var who: Array = []
 	var order := range(8)
 	order.shuffle()
+	order[randi() % 3] = Doll.KNOX
 	for i in 8: who.append({who = order[i], kart = randi() % 4, look = {kind = order[i], tone = Doll.OWN[order[i]], hat = 0}})
 	show_.open(Road.ORDER[randi() % 4], who, {level = 1, pace = 1, laps = 2}, 0)
 	show_.race.time = -0.5
@@ -207,12 +208,13 @@ func line_up(list: Array, _where: String) -> void:
 	var right: Vector3 = r.vec(r.R, 14.0)
 	for i in list.size():
 		var k := Kart.new()
+		k.fine = true
 		add_child(k)
 		k.dress(list[i].look, list[i].kart)
 		stands.append(k)
 	var mid: Vector3 = r.at(14.0, 0.0)
-	stand_cam.position = mid + f * 9.6 + Vector3.UP * 2.0
-	stand_cam.look_at(mid + Vector3.UP * -0.30)
+	stand_cam.position = mid + f * 11.0 + Vector3.UP * 2.1
+	stand_cam.look_at(mid + Vector3.UP * -0.20)
 	stand_cam.make_current()
 	stand_step(0.01, right, f)
 func stand_step(dt: float, right := Vector3.ZERO, f := Vector3.ZERO) -> void:
@@ -223,7 +225,7 @@ func stand_step(dt: float, right := Vector3.ZERO, f := Vector3.ZERO) -> void:
 	var n := stands.size()
 	for i in n:
 		var k: Node3D = stands[i]
-		var side: float = -(i - 1.5) * 1.92
+		var side: float = -(i - 1.5) * 2.18
 		var ahead := 0.0
 		var up := 0.0
 		if mode == "podium":
@@ -241,6 +243,7 @@ func gather() -> void:
 	leg = 0
 	var free := range(8).filter(func (i: int) -> bool: return not seats.any(func (s: Dictionary) -> bool: return s.look.kind == i))
 	free.shuffle()
+	if not seats.any(func (s: Dictionary) -> bool: return s.look.kind == Doll.KNOX): free.push_front(Doll.KNOX)      # he is always there
 	for i in 8 - seats.size():
 		var q: int = free[i % free.size()]
 		field.append({who = q, kart = randi() % 4, seat = -1, look = {kind = q, tone = Doll.OWN[q], hat = (randi() % Doll.HATS.size()) if randf() < 0.4 else 0}})
