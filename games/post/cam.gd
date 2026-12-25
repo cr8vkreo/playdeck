@@ -57,11 +57,17 @@ func tick(dt: float, turn: Vector2) -> void:
 	var k := minf(1.0, dt * 16.0)
 	at = Vector3(lerpf(at.x, want.x, k), y, lerpf(at.z, want.z, k)) if dt > 0.0 and at.distance_to(want) < 5.0 else Vector3(h.feet.x, up, h.feet.z)
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-	var free_: float = game.room.ray(at, at + b.z * (far_ + 0.2), 0.22)
+	var free_: float = game.room.ray(at, at + b.z * (far_ + 0.2), 0.22, false, 2.2)
 	var room := maxf(0.7, (far_ + 0.2) * free_ - 0.12)
 	now = room if room < now else lerpf(now, minf(room, far_), minf(1.0, dt * 3.5))
 	now = minf(now, far_)
 	var p := at + b.z * now
+	# out through a wall only when it looks straight at it from behind; along a wall it slides on the inside
+	var e: Array = game.room.info.bound
+	var ox := 2.2 * smoothstep(0.55, 0.92, absf(b.z.x)) - 0.25
+	var oz := 2.2 * smoothstep(0.55, 0.92, absf(b.z.z)) - 0.25
+	p.x = clampf(p.x, e[0] - ox, e[2] + ox)
+	p.z = clampf(p.z, e[3] - oz, e[1] + oz)
 	if shake > 0.0: p += Vector3(sin(clock * 71.0), sin(clock * 83.0 + 1.0), sin(clock * 67.0 + 2.0)) * shake * shake * 0.10
 	var see := at + b.y * 0.12 * smoothstep(1.0, 4.0, now)
 	look_at_from_position(p, see)

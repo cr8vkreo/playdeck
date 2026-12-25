@@ -11,6 +11,8 @@ uniform vec2 look = vec2(0.0);
 uniform float lid = 0.0;            // 0 open, 1 shut
 uniform float wide_ = 1.0;
 uniform float fade = 0.0;
+uniform float away = 0.0;
+uniform vec2 him = vec2(0.0);
 uniform vec3 iris : source_color = vec3(0.13, 0.42, 0.38);
 uniform vec3 skin : source_color = vec3(0.93, 0.66, 0.50);
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
@@ -19,6 +21,12 @@ varying vec3 rest;
 void vertex() { rest = VERTEX; }
 vec3 around(vec3 n) { vec3 q = n * n; return q.x * cube[n.x > 0.0 ? 0 : 1] + q.y * cube[n.y > 0.0 ? 2 : 3] + q.z * cube[n.z > 0.0 ? 4 : 5]; }
 void fragment() {
+	if (away > 0.0) {                    // what stands between the eye and him gives way
+		float far_ = -VERTEX.z; float off = length(VERTEX.xy - him * far_ / away);
+		float k = smoothstep(away - 0.5, away - 1.1, far_) * smoothstep(1.05, 0.65, off * mix(1.0, away / max(far_, 0.05), 0.55));
+		if (far_ < 0.9) k = max(k, smoothstep(0.9, 0.5, far_));
+		if (k > fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.0671, 0.00584)))) + 0.02) discard;
+	}
 	if (fade > fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.0671, 0.00584))))) discard;
 	vec3 c = pow(COLOR.rgb, vec3(2.2)); float ao = COLOR.a; float r = rough; float shine = 1.0 - rough;
 	if (eyes) {

@@ -50,7 +50,7 @@ func _ready() -> void:
 	world.environment = env
 	add_child(world)
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0c1226")
+	env.background_color = Color("0b0a0d")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.12
@@ -371,15 +371,15 @@ func free_at(p: Vector3, r: float, h: float, all: Array) -> bool:
 	for b: Dictionary in all: if p.y + 0.02 < b.hi.y and p.y + h > b.lo.y and over(b, p, r): return false
 	return true
 # How far a line gets, 0 to 1. For the camera: thin things do not count.
-func ray(a: Vector3, b: Vector3, r: float, thin := false) -> float:
+func ray(a: Vector3, b: Vector3, r: float, thin := false, out_ := 0.0) -> float:
 	var best := 1.0
 	var d := b - a
 	var e: Array = info.bound
-	for w: Array in [[0, e[0] + r, -1], [0, e[2] - r, 1], [2, e[3] + r, -1], [2, e[1] - r, 1], [1, r, -1], [1, 9.0 - r, 1]]:
+	for w: Array in [[0, e[0] + r - out_, -1], [0, e[2] - r + out_, 1], [2, e[3] + r - out_, -1], [2, e[1] - r + out_, 1], [1, r, -1], [1, 9.0 - r, 1]]:
 		var v := d[w[0]]
 		if signf(v) == float(w[2]) and absf(v) > 0.0001: best = minf(best, maxf(0.0, (float(w[1]) - a[w[0]]) / v))
 	for q: Dictionary in boxes + movers:
-		if not thin and (minf(q.hi.x - q.lo.x, q.hi.z - q.lo.z) < 0.5 or q.tag == "press"): continue
+		if not thin and (minf(q.hi.x - q.lo.x, q.hi.z - q.lo.z) < 0.5 or q.tag in ["press", "pan"]): continue
 		var lo := 0.0
 		var hi := 1.0
 		for ax in 3:
@@ -687,11 +687,37 @@ func _place(dt: float) -> void:
 	for m in mats:
 		m.set_shader_parameter("clock", fmod(clock, 600.0))
 		m.set_shader_parameter("slide", slid)
+	_give_way()
 	var turn := Engine.get_process_frames() % 7
 	for d: Array in dolls:
 		if d[2] != turn and dt > 0.0: continue
 		var c := around(d[0].global_position + Vector3(0, 0.3, 0))
 		for m: ShaderMaterial in d[1]: m.set_shader_parameter("cube", c)
+# The walls are thin from outside, so the eye may stand behind them; what is between it and him opens up.
+func _give_way() -> void:
+	var eye: Camera3D = game.cam if game and game.get("cam") else null
+	var away := 0.0
+	var him := Vector2.ZERO
+	if eye and eye.is_current() and eye.show_.is_empty() and game.hero:
+		var q: Vector3 = eye.global_transform.affine_inverse() * (game.hero.feet + Vector3(0, 0.75, 0))
+		if q.z < -1.6:
+			away = -q.z
+			him = Vector2(q.x, q.y)
+	var inner := Vector4(-1e6, 1e6, -1e6, 1e6)
+	if eye and eye.is_current():
+		var p := eye.global_position
+		var e: Array = info.bound
+		if p.x < e[0] + 0.1: inner.x = e[0] + 0.34
+		if p.x > e[2] - 0.1: inner.y = e[2] - 0.34
+		if p.z < e[3] + 0.1: inner.z = e[3] + 0.34
+		if p.z > e[1] - 0.1: inner.w = e[1] - 0.34
+	for m in mats:
+		m.set_shader_parameter("inner", inner)
+		m.set_shader_parameter("away", away)
+		m.set_shader_parameter("him", him)
+	for d: Array in dolls: for m: ShaderMaterial in d[1]:
+		m.set_shader_parameter("away", away)
+		m.set_shader_parameter("him", him)
 func _chains() -> void:
 	if DisplayServer.get_name() == "headless": return
 	var m: ImmediateMesh = chains.mesh
