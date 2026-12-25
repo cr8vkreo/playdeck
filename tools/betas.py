@@ -53,11 +53,16 @@ def people(text):
     if len({p['hash'] for p in out}) != len(out): raise SystemExit('::error::DEVELOPERS: two people have the same code.')
     return out
 
-def past(folder, tree):
+def history(tmp):
+    """Where to look up what main had before. A shallow copy lacks it: then only the list of changes is fetched, never the files, which are far too big by now."""
+    if git('rev-parse', '--is-shallow-repository') != 'true': return ROOT
+    here = tmp / 'history'; git('clone', '-q', '--bare', '--filter=blob:none', '--no-tags', '--single-branch', '--branch', 'main', git('remote', 'get-url', 'origin'), str(here)); return here
+
+def past(folder, tree, where):
     """Whether main had this very version of the folder before."""
-    for c in git('log', '--format=%H', '--', folder).split():
+    for c in git('log', '--format=%H', 'main' if where != ROOT else 'HEAD', '--', folder, cwd=where).split():
         try:
-            if git('rev-parse', f'{c}:{folder}') == tree: return True
+            if git('rev-parse', f'{c}:{folder}', cwd=where) == tree: return True
         except subprocess.CalledProcessError: pass
     return False
 
@@ -65,7 +70,7 @@ def found(tmp):
     """(game folder, short name, label, minute of the last change) of every beta."""
     out = []
     heads = git('ls-remote', '--heads', 'origin', 'refs/heads/beta/*').splitlines()
-    if heads and git('rev-parse', '--is-shallow-repository') == 'true': git('fetch', '-q', '--unshallow', 'origin')
+    where = history(tmp) if heads else ROOT
     for line in heads:
         branch = line.split('refs/heads/')[1]; slug = SLUG.sub('', branch[5:].lower())[:14]
         if not slug: continue
@@ -76,7 +81,7 @@ def found(tmp):
                 folder = spec.parent.relative_to(here).as_posix()
                 try: same = git('rev-parse', f'HEAD:{folder}') == git('rev-parse', f'{commit}:{folder}')
                 except subprocess.CalledProcessError: same = False      # a new game
-                if not same and past(folder, git('rev-parse', f'{commit}:{folder}')): continue      # main has moved on, the branch never touched it
+                if not same and past(folder, git('rev-parse', f'{commit}:{folder}'), where): continue      # main has moved on, the branch never touched it
                 if not same: out.append((spec.parent, slug, 'BETA' if slug in ('beta', 'next') else branch[5:].upper(), at, None))
         except Exception as e: print(f'::warning::Skipped branch {branch}: {type(e).__name__}')
     listed = ROOT / 'developers.json'
