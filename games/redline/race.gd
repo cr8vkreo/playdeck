@@ -176,7 +176,7 @@ func tell(c: RefCounted) -> void:
 		if n[0] == "wreck": fallen(c)
 		if n[0] == "wall" and n[1] > 1.5 or n[0] == "crunch": var p: Vector3 = node.global_position; var hard: float = n[1]; fx.sparks(p + Vector3(0, 0.4, 0), (c.shell.v if c.shell else T * c.v) * 0.7, int(clampf(hard * 1.6, 5.0, 24.0)), 6.0); if hard > 6.0: fx.debris(p, Vector3(0, 2, 0) + T * c.v * 0.5, int(clampf(hard * 0.3, 2.0, 7.0)), node.look.paint)
 		if judge and n[0] == "wall" and n[1] > 1.2: (judge if c == me else judge2).hit(n[1], c)
-		if n[0] == "back": var free_: Vector2 = contact.free_place(c); c.s = road.lap(c.s + free_.x); c.was_s = c.s; c.total += free_.x; c.d = free_.y; c.gy = c.floor_(); c.y = c.gy; node.heal(); c.info = node.info; if kind == "run" and c == me: node.damage = c.hurt
+		if n[0] == "back": var free_: Vector2 = contact.free_place(c); c.s = road.lap(c.s + free_.x); c.was_s = c.s; c.total += free_.x; c.d = free_.y; c.gy = c.floor_(); c.y = c.gy; node.heal(0.55 if kind == "run" and c == me else 1.0); c.info = node.info
 		if n[0] == "saved" and c == me: score += 500.0
 		if n[0] == "snap" and c == me: best_drift = maxf(best_drift, n[1])
 		if c == me or n[0] in ["wreck", "wall", "crunch"]: told.emit(n[0] if c == me else "other_" + n[0], [c, n[1]])
@@ -185,11 +185,13 @@ func tell(c: RefCounted) -> void:
 func harm(c: RefCounted, node: Node3D, m: Array) -> void:
 	if m[2] > 5.0: node.fine_body()
 	var off: Array = node.dent(m[0], m[1], m[2]); var t: Transform3D = c.where(); var v: Vector3 = c.shell.v if c.shell else road.along(c.s, c.d) * c.v; fx.q_s = c.s; fx.q_d = c.d
+	if m[2] > 2.6: fx.scrap.burst(t * (m[0] as Vector3), v * 0.8 - t.basis * (m[1] as Vector3) * 1.5, clampi(int((m[2] - 1.0) * 0.75), 1, 12), Color(Car.PAINTS[node.look.paint]), 1.0 if m[0].z > 1.4 else -1.0 if m[0].z < -1.4 else 0.0, c.s, c.d)
 	for q: Array in off:
 		if q[0] == "glass": fx.shards(t * (q[1] as Vector3) + Vector3(0, 0.25, 0), v * 0.8, 16); told.emit("glass", c)
+		elif q[0] == "loose": told.emit("works_loose", [c, q[2]])
 		else: fx.throw(node, q[0], t, v * randf_range(0.72, 0.95) + Vector3(randf_range(-2.0, 2.0), randf_range(2.0, 5.0), randf_range(-2.0, 2.0)) - t.basis * (m[1] as Vector3) * 2.0, Vector3(randf_range(-7, 7), randf_range(-7, 7), randf_range(-7, 7)))
 	if c.shell and node.wheels_off: c.shell.lost = node.wheels_off
-	if kind == "run" and c == me and c.ghost <= 0.0 and m[2] > 2.0: c.hurt = minf(1.0, c.hurt + (m[2] * m[2] * 0.00030 + m[2] * 0.0022) * (1.0 if c.wrecked <= 0.0 else 0.55))
+	if kind == "run" and c == me and c.ghost <= 0.0 and m[2] > 2.0: c.hurt = minf(1.0, c.hurt + (m[2] * m[2] * 0.00021 + m[2] * 0.0014) * (1.0 if c.wrecked <= 0.0 else 0.55))
 func fallen(c: RefCounted) -> void:
 	var node: Node3D = looks[c].car; node.fine_body(); var p: Vector3 = node.global_position; fx.debris(p, road.along(c.s, c.d) * c.v * 0.6 + Vector3(0, 3, 0), 8, node.look.paint); var by: RefCounted = c.crash.by
 	if c.who == "cop": c.set_meta("dead", true); if by == me or me.wrecked <= 0.0 and absf(road.gap(c.s, me.s)) < 40.0: by = me; cop_felled += 1; heat = minf(3.0, heat + 0.25); score += 1500.0
@@ -243,7 +245,7 @@ func on_run(dt: float) -> void:
 func take_up(o: Dictionary) -> void:
 	if o.is_empty(): harder(); return
 	me.put(road, 30.0, 0.0, o.v); me.total = o.total; run_from = o.total - 30.0; me.nitro = o.nitro; me.hurt = o.hurt; me.ghost = 0.0; for k: String in ["stage", "score", "heat", "clock", "near_miss", "felled", "cop_felled", "best_drift"]: set(k, o[k])
-	go = 1.0; law_.calm = 7.0; var n: Node3D = looks[me].car; n.dents = o.car[0]; n.lost = o.car[1]; n.glass = o.car[2]; n.bent = o.car[3]; n.wheels_off = o.car[4]; n.damage = o.car[5]; n.show_hurt(); harder()
+	go = 1.0; law_.calm = 7.0; var n: Node3D = looks[me].car; n.take_state(o.car); harder()
 # Now and then somebody else is out here too: first to the next gate. They come up from behind.
 # The car is built before the start and waits out of sight: building one takes long enough to be felt.
 func invite() -> void:
@@ -267,7 +269,9 @@ func draw(dt: float) -> void:
 	for c: RefCounted in looks.keys():
 		if c == rival and c != sprint: continue
 		var l: Dictionary = looks[c]; var n: Node3D = l.car; var t: Transform3D = c.where(); n.global_transform = t; var far: float = absf(road.gap(me.s, c.s)); if far > 600.0: n.visible = false; l.shadow.visible = false; continue
-		n.visible = c.ghost <= 0.0 or fmod(show_t, 0.16) < 0.10; n.pitch = c.body.x if c.wrecked <= 0.0 else 0.0; n.roll = c.body.z if c.wrecked <= 0.0 else 0.0; n.heave = clampf(c.body.y, -0.07, 0.12) if c.wrecked <= 0.0 else 0.0; n.spin = fposmod(n.spin + c.u * (1.0 + (c.kr if c.kr > 0.0 else c.kf)) * dt / 0.34, TAU); n.steer = -c.delta if c.wrecked <= 0.0 else 0.25; n.pose()
+		n.visible = c.ghost <= 0.0 or fmod(show_t, 0.16) < 0.10; n.pitch = c.body.x if c.wrecked <= 0.0 else 0.0; n.roll = c.body.z if c.wrecked <= 0.0 else 0.0; n.heave = clampf(c.body.y, -0.07, 0.12) if c.wrecked <= 0.0 else 0.0; for q: String in n.shaking(dt, c.v, c.ay if c.wrecked <= 0.0 else 0.0, c.bodyv.y): fx.q_s = c.s; fx.q_d = c.d; fx.throw(n, q, t * n.body.transform, (c.shell.v if c.shell else road.along(c.s, c.d) * c.v) * 0.8 + Vector3(randf_range(-1.5, 1.5), randf_range(2.0, 5.0) if q in ["bonnet", "boot", "spoiler"] else 1.0, 0.0), Vector3(randf_range(-6, 6), randf_range(-3, 3), randf_range(-3, 3))); told.emit("torn", [c, q])
+		if far < 150.0: for q: Vector3 in n.drags: if randf() < dt * 38.0: fx.sparks(t * n.body.transform * q, road.along(c.s, c.d) * c.v * 0.55, 2, 2.2)
+		n.spin = fposmod(n.spin + c.u * (1.0 + (c.kr if c.kr > 0.0 else c.kf)) * dt / 0.34, TAU); n.steer = -c.delta if c.wrecked <= 0.0 else 0.25; n.pose()
 		var li: Color = road.light(c.s, clampf(c.d, -road.half, road.half) if c.d < 500.0 else c.d); var q: float = lerpf(n.get_meta("sh", li.r), li.r, 1.0 - exp(-dt * 16.0)); n.set_meta("sh", q); n.light("shade", q * world.look.shade); var tun := 1.0 if c.d < 500.0 and road.inside(c.s) else 0.0; n.light("tunnel", tun); n.stands(road, c.s, c.d); if tun > 0.0: n.light("along", c.s)
 		n.light("near_col", Vector3(li.r, li.g, li.b) * world.look.night * 0.55 + Vector3(0.6, 0.45, 0.25) * tun * 0.5 + (Vector3(0.9, 0.02, 0.05) if blink else Vector3(0.02, 0.1, 1.0)) * (0.6 * tinted if c == me else 0.0)); n.light("brake", 1.0 if c.stop > 0.04 and c.gear > 0 else 0.0); if n.damage > 0.42 and far < 140.0: fx.steam(t * Vector3(0, 0.75, n.info.size[5] - 0.7), (c.shell.v if c.shell else road.along(c.s, c.d) * c.v), n.damage, dt)
 		if c.shell: for x: Vector3 in c.shell.rubs: if randf() < dt * 34.0: fx.sparks(x, c.shell.v * 0.75, 3, 3.0)

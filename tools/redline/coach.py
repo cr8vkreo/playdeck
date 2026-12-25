@@ -188,7 +188,7 @@ def save(path, name, parts, info):
     def put(a):
         nonlocal at
         a = np.ascontiguousarray(a); s = at; blob.append(a.tobytes()); at += a.nbytes; return [s, int(a.size)]
-    for p, (V, Nn, K, A, W, F) in parts.items(): lo, hi = V.min(0), V.max(0) + 1e-6; head["parts"][p] = dict(n=len(V), lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), p=put(np.round((V - lo) / (hi - lo) * 65535).astype("<u2")), nn=put(np.round(Nn * 127).astype(np.int8)), c=put(np.stack([K * 20 + 10, np.round(np.clip(A, 0, 1) * 255), W * 40 + 20, np.full(len(K), 255)], 1).astype(np.uint8)), f=put(F.astype("<u2")))
+    for p, (V, Nn, K, A, W, F, *mark) in parts.items(): lo, hi = V.min(0), V.max(0) + 1e-6; head["parts"][p] = dict(n=len(V), lo=lo.round(5).tolist(), hi=hi.round(5).tolist(), p=put(np.round((V - lo) / (hi - lo) * 65535).astype("<u2")), nn=put(np.round(Nn * 127).astype(np.int8)), c=put(np.stack([K * 20 + 10, np.round(np.clip(A, 0, 1) * 255), W * 40 + 20, mark[0] if mark else np.full(len(K), 255)], 1).astype(np.uint8)), f=put(F.astype("<u2")))
     data = b"".join(blob); open(path, "w").write(json.dumps(head, separators=(",", ":")) + "\n" + str(len(data)) + "\n" + base64.b64encode(zlib.compress(data, 9)).decode() + "\n"); return {k: (len(v[0]), len(v[-1])) for k, v in parts.items()}
 def thin(V, F, K, W, share):
     out = []; ww = []

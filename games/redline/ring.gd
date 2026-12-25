@@ -82,7 +82,7 @@ func start(k: String) -> void: through(begin.bind(k))
 # At the end of a road the next one begins: another place, the same car as it is, the same run. The police turn back there.
 func cross_over() -> void:
 	var o: Node3D = race; var me: RefCounted = o.me; var node: Node3D = o.looks[me].car; var next := ""; for i in 3: if Menu.TRACKS[i][0] == road.id: next = Menu.TRACKS[(i + 1) % 3][0]
-	var c := {total = me.total, v = clampf(me.v, 24.0, 62.0), nitro = me.nitro, hurt = me.hurt, stage = o.stage, score = o.score, heat = maxf(0.4, o.heat - 0.6), clock = o.clock, near_miss = o.near_miss, felled = o.felled, cop_felled = o.cop_felled, best_drift = o.best_drift, chain = o.way.chain, car = [node.dents.duplicate(true), node.lost, node.glass, node.bent.duplicate(), node.wheels_off & 0, node.damage]}
+	var c := {total = me.total, v = clampf(me.v, 24.0, 62.0), nitro = me.nitro, hurt = me.hurt, stage = o.stage, score = o.score, heat = maxf(0.4, o.heat - 0.6), clock = o.clock, near_miss = o.near_miss, felled = o.felled, cop_felled = o.cop_felled, best_drift = o.best_drift, chain = o.way.chain, car = node.state()}
 	begin("run", c, next); moved = true
 func begin(k: String, carry := {}, place := "") -> void:
 	street = k in ["race", "run"]; if carry.is_empty(): hunted = 0.0; record_ = best.get("run", 0.0); moved = false
@@ -92,6 +92,7 @@ func begin(k: String, carry := {}, place := "") -> void:
 	downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); race.set_up(world, {kind = kind, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind == "run", traffic = (set_.traffic or kind == "run") and street, aid = aids(), carry = carry, scores = slid, local = duel.local, first = duel.run == 0}); race.set_meta("top", best.get("chain", 0.0)); race.set_meta("had", duel.runs[0] if duel.run == 1 else [0.0, 0.0]); race.fx.low = set_.low; race.helper = Mind.new(); race.helper.race = race; race.helper.skill = 0.92
 	world.line.set_shader_parameter("reach", reach()); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); mode = "race"; since = 0.0; watched = 9.0; stop_ = 0.0; gone = 0.0; if slides and duel.run == 0 and not shown and race.go < -3.0: shown = true; race.go -= cam.SHOT * 3.0
 	hud.start(); pads.forget(); sounds.gear = 1; sounds.voice(race.me_car()); sounds.tune("song_race"); cam.reset(); fresh_best = false; if kind == "time" and exam.is_empty(): old_read()
+var scrap_said := 0
 var shown := false          # the pictures of the mountain, once each time the game is opened
 func reach() -> float: return 170.0 if set_.line > 0 and not kind in ["drift", "tandem"] else 0.01
 func next_track() -> void: for i in 3: if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % 3][0]; start(key_()); return
@@ -155,6 +156,8 @@ func heard(what: String, more: Variant) -> void:
 		"load": loud_at("creak", more, 6.0)
 		"empty": sounds.play("pop")
 		"wreck": sounds.play("crush"); sounds.play("smash", -5.0); sounds.play("glass", -4.0); sounds.duck = 2.6; cam.kick(1.3); rumble(1.0, 1.0, 0.6); watch = null; told_first = true; watched = 0.0; fast_ = me.crash.from
+		"scrap": if Time.get_ticks_msec() > scrap_said: scrap_said = Time.get_ticks_msec() + 130; sounds.play("metal", -20.0 + minf(10.0, float(more) * 0.16), randf_range(1.2, 1.7)); rumble(0.15, 0.0, 0.08)
+		"works_loose", "torn": var q := far_of(more[0]); if q < 60.0: sounds.play("metal", (-9.0 if what == "torn" else -13.0) - q * 0.25, randf_range(0.7, 1.0))
 		"glass": var q := far_of(more); if q < 60.0: sounds.play("glass", -6.0 - q * 0.25, 1.1)
 		"saved": sounds.play("light", -4.0, 0.8); cam.kick(0.3)
 		"cut": sounds.play("whoosh", 0.0, 0.8)

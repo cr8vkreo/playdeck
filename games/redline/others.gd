@@ -1,12 +1,32 @@
 extends RefCounted
-# The other people on the road: vans, saloons and lorries that are only on their way home. In the endless run some of them come towards you, on their own side.
-const Shade := preload("shade.gd"); const Racer := preload("racer.gd"); const Body := preload("body.gd")
-const SIZE := [[2.46, 0.99, 1500.0], [2.46, 0.99, 1700.0], [4.80, 1.23, 7000.0]]          # half as long, half as wide, kilograms
-var race: Node3D; var road: RefCounted; var all: Array = []; var oncoming := 0.0; var brisk := 1.0; var tall := [1.6, 1.9, 3.2]
-func build(r: Node3D, n: int) -> void: race = r; road = r.road; for i in n: more(160.0 + i * 95.0 + randf() * 40.0)
+# The other people on the road: saloons, hatches, pickups, vans, taxis, buses and lorries that are only on their way home. In the endless run some of them come towards you, on their own side.
+const Shade := preload("shade.gd"); const Racer := preload("racer.gd"); const Body := preload("body.gd"); const Car := preload("car.gd")
+const KINDS := ["saloon", "hatch", "lorry", "suv", "pickup", "courier", "taxi", "bus"]
+const SIZE := [[2.36, 0.93, 1450.0], [1.92, 0.88, 1150.0], [4.98, 1.25, 7500.0], [2.28, 0.97, 1950.0], [2.44, 0.97, 2050.0], [2.28, 0.95, 1600.0], [2.36, 0.93, 1500.0], [5.28, 1.27, 9500.0]]          # half as long, half as wide, kilograms
+const MIX := {coast = [0, 1, 3, 0, 2, 5, 1, 0, 4, 7, 3], canyon = [4, 0, 3, 2, 4, 5, 0, 2, 3, 1], neon = [6, 0, 7, 1, 6, 3, 5, 0, 2, 6, 1, 3], snow = [3, 4, 0, 2, 3, 5, 0, 1, 2], works = [2, 5, 4, 0, 2, 3, 5, 1]}          # who drives here
+const COLOURS := ["8a9099", "d9dbdc", "16181b", "2b3a55", "5c1218", "3c4046", "b8b3a4", "24443a", "7d1f14", "a9b7c0", "20262d", "c6c9cb"]
+var race: Node3D; var road: RefCounted; var all: Array = []; var oncoming := 0.0; var brisk := 1.0; var tall: Array = []; var from := 0
+static func big(k: int) -> bool: return k == 2 or k == 7
+func build(r: Node3D, n: int) -> void:
+	race = r; road = r.road; from = randi() % 11; tall.resize(KINDS.size()); for k in KINDS.size(): tall[k] = shape(k).get_aabb().end.y if big(k) else 1.5
+	for k: int in MIX.get(road.info.theme, MIX.coast): coat(k, Color.WHITE)          # everything is ready before the start, nothing is fetched in the middle of a drive
+	for i in n: more(160.0 + i * 95.0 + randf() * 40.0)
+static func shape(k: int) -> Mesh: return Car.read("../world/heavy")[KINDS[k]] if big(k) else Car.read(KINDS[k]).far
 func more(ahead: float) -> void:
-	var i := all.size(); var P: Dictionary = race.world.props; var t := {s = 0.0, d = 0.0, v = 22.0, dir = 1.0, kind = [0, 1, 0, 2][i % 4], gone = 0.0, node = null, shell = null, seen = false, wild = 0.0}; var shape: Mesh = P.lorry if t.kind == 2 else P.van; var c := Color.from_hsv(randf(), [0.0, 0.5, 0.1, 0.0][i % 4], randf_range(0.35, 0.95))
-	var mi := MeshInstance3D.new(); mi.mesh = shape; t.mat = race.world.shade.mat(Shade.VAN, "", {lift = 0.35, tint = Vector4(c.r, c.g, c.b, 1.0)}); mi.material_override = t.mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; race.add_child(mi); t.node = mi; tall[t.kind] = shape.get_aabb().end.y; var sh := MeshInstance3D.new(); sh.mesh = PlaneMesh.new(); sh.material_override = race.dark_mat(); sh.sorting_offset = 6; mi.add_child(sh); t.shadow = sh; sh.scale = Vector3(1.35, 1, 3.0 if t.kind < 2 else 5.4); sh.position.y = 0.04; place(t, ahead); all.append(t)
+	var i := all.size(); var mix: Array = MIX.get(road.info.theme, MIX.coast); var k: int = mix[(i + from) % mix.size()]; var hex: String = COLOURS.pick_random(); if k == 6: hex = "f0b400"
+	if k == 5 and randf() < 0.6: hex = "e6e8e9"
+	if k == 7: hex = ["c23a22", "2f6f8f", "e6e2d4"].pick_random()
+	var c := Color(hex); var t := {s = 0.0, d = 0.0, v = 22.0, dir = 1.0, kind = k, gone = 0.0, node = null, shell = null, seen = false, wild = 0.0, hue = c, turn_ = 0.0}
+	var mi := MeshInstance3D.new(); mi.mesh = shape(k); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; t.mat = coat(k, c); mi.material_override = t.mat
+	race.add_child(mi); t.node = mi; tall[k] = mi.mesh.get_aabb().end.y; var sh := MeshInstance3D.new(); sh.mesh = PlaneMesh.new(); sh.material_override = race.dark_mat(); sh.sorting_offset = 6; mi.add_child(sh); t.shadow = sh; sh.scale = Vector3(SIZE[k][1] * 1.38, 1, SIZE[k][0] * 1.16); sh.position.y = 0.04; place(t, ahead); all.append(t)
+func coat(k: int, c: Color) -> ShaderMaterial:
+	if big(k): return race.world.shade.mat(Shade.VAN, "", {lift = 0.35, tint = Vector4(c.r, c.g, c.b, 1.0)})
+	var info: Dictionary = Car.read(KINDS[k]).info; var skin: String = "saloon" if k == 6 else KINDS[k]; var l := c.srgb_to_linear(); return race.world.shade.mat(Shade.CAR, ", cull_disabled", {coat = Shade.pic("cars/%s_coat" % skin), lampmap = Shade.pic("cars/%s_lamp" % skin), paint = Vector3(l.r, l.g, l.b), second = Vector3(0.02, 0.02, 0.022), metal = 0.5 if k != 5 else 0.1, gain = race.world.look.gain, solid = 1.0, dirt = randf() * 0.55, axles = Vector4(info.axles[0], info.axles[1], info.rim[0], info.rim[1])})
+# Light on it, wheels that turn, brake lamps: for what is near enough to be looked at.
+func shine(t: Dictionary, dt: float, g: float) -> void:
+	if big(t.kind) or g > 260.0: return
+	t.turn_ = fmod(t.turn_ + t.v * dt / 0.33, TAU); t.mat.set_shader_parameter("roll_", t.turn_); var on := 1.0 if t.v < t.get("was_v", t.v) - dt * 2.0 or t.v < 0.5 else 0.0; t.was_v = t.v; t.red = lerpf(t.get("red", 0.0), on, 1.0 - exp(-dt * 9.0)); t.mat.set_shader_parameter("brake", t.red)
+	if Engine.get_process_frames() % 4 == all.find(t) % 4: t.mat.set_shader_parameter("shade", road.light(t.s, clampf(t.d, -road.half, road.half)).r * race.world.look.shade); t.mat.set_shader_parameter("street", Vector4(t.s, t.d, road.half, 1.0)); t.mat.set_shader_parameter("ahead", road.vec(road.T, t.s))
 func place(t: Dictionary, ahead: float) -> void:
 	t.s = road.lap((race.me.s if race.me else 0.0) + ahead); t.dir = -1.0 if randf() < oncoming else 1.0; var h: float = road.half; if oncoming > 0.0: t.d = t.dir * h * (0.25 if randf() < 0.45 else 0.72)
 	else: t.d = h * 0.52 * (1.0 if randf() < 0.6 else -1.0)
@@ -17,12 +37,12 @@ func place(t: Dictionary, ahead: float) -> void:
 func dent(t: Dictionary, at: Vector3, way: Vector3, hard: float) -> void:
 	if hard < 1.5 or t.dents.size() >= 6: return
 	t.dents.append([at, way.normalized(), clampf(0.35 + hard * 0.03, 0.4, 1.1), clampf(hard * 0.022, 0.03, 0.5)]); var a: Array = []; var b: Array = []; for o: Array in t.dents: a.append(Vector4(o[0].x, o[0].y, o[0].z, o[2])); b.append(Vector4(o[1].x, o[1].y, o[1].z, o[3]))
-	while a.size() < 6: a.append(Vector4(0, 0, 0, 1)); b.append(Vector4.ZERO)
+	while a.size() < (6 if big(t.kind) else 10): a.append(Vector4(0, 0, 0, 1)); b.append(Vector4.ZERO)
 	t.mat.set_shader_parameter("dents", a); t.mat.set_shader_parameter("shoves", b); t.mat.set_shader_parameter("hurt", t.dents.size())
 func frame(t: Dictionary) -> Basis: var f: Basis = road.frame(t.s); return f if t.dir > 0.0 else f * Basis(Vector3.UP, PI)
 func loosen(t: Dictionary, vel: Vector3, spin: Vector3) -> void:
 	var z: Array = SIZE[t.kind]; var h: float = tall[t.kind]; var q := Body.new().car({size = [-z[1] - 0.10, 0.2, -z[0], z[1] + 0.10, h, z[0]], track = [z[1] - 0.12, z[1] - 0.12], axles = [z[0] * 0.62, -z[0] * 0.62]}, z[2]) as RefCounted
-	q.heart = Vector3(0, 0.62 if t.kind < 2 else 1.1, 0); for i in q.pts.size(): q.pts[i] = q.pts[i] + Vector3(0, 0.50, 0) - q.heart
+	q.heart = Vector3(0, 0.62 if not big(t.kind) else 1.1, 0); for i in q.pts.size(): q.pts[i] = q.pts[i] + Vector3(0, 0.50, 0) - q.heart
 	q.inv = Body.turning(Vector3(z[1], h * 0.45, z[0])); q.trip = 1.4; q.place(road, t.s, t.d, Transform3D(frame(t), road.at(t.s, t.d))); q.v = vel; q.w = spin; t.shell = q; t.gone = 1.0; t.shadow.visible = false; t.mat.set_shader_parameter("lamps", 0.0)
 func step(dt: float) -> void:
 	var me: RefCounted = race.me
@@ -31,11 +51,13 @@ func step(dt: float) -> void:
 			var q: RefCounted = t.shell; q.step(dt); t.s = road.lap(q.s); t.d = q.d; t.node.transform = q.where()
 			for n: Array in q.news:
 				dent(t, n[0], n[1], n[2]); if n[2] > 5.0: race.fx.sparks(n[3], q.v * 0.5, 6, 4.0)
+				if n[2] > 4.0: race.fx.scrap.burst(n[3], q.v * 0.7, clampi(int(n[2] * 0.35), 1, 5), t.hue, [1.0, -1.0, 0.0][randi() % 3], t.s, t.d)
 				if n[2] > 7.0: race.fx.shards(n[3], q.v * 0.6, 8)
 			q.news.clear(); for x: Vector3 in q.rubs: if randf() < dt * 30.0: race.fx.sparks(x, q.v * 0.7, 2, 2.5)
 			var g: float = road.gap(me.s, t.s); if g < -170.0: place(t, randf_range(520.0, 900.0))
 			continue
 		t.s = road.lap(t.s + t.dir * t.v * dt / maxf(0.4, 1.0 - road.num(road.k, t.s) * t.d)); var g: float = road.gap(me.s, t.s); if g < -160.0: place(t, randf_range(520.0, 900.0)); continue
+		shine(t, dt, absf(g))
 		t.wild = move_toward(t.wild, 0.0, dt * 0.8); var f := frame(t); var was: float = t.d; t.d = move_toward(t.d, t.to, dt * clampf(0.3 + t.v * 0.5, 0.0, 3.0)); t.lean = lerpf(t.get("lean", 0.0), clampf(atan2((t.d - was) / dt * t.dir, maxf(t.v, 2.0)), -0.45, 0.45), 1.0 - exp(-dt * 6.0)); t.turn = t.lean - sin(race.show_t * 9.0) * t.wild * 0.10; t.node.transform = Transform3D(f * Basis(Vector3.UP, -t.turn), road.at(t.s, t.d))
 		if t.has("stalled"): t.v = move_toward(t.v, 0.0, dt * 6.0); meetings(t, g, dt); continue
 		var slow: float = t.want; var on := INF          # brakes for what stands in its lane
@@ -83,8 +105,9 @@ func meetings(t: Dictionary, _g: float, _dt: float) -> void:
 		if c.ghost > 0.0: c.take(-n.x * close, -n.y * close, 0.0, 0.0); continue
 		var j: float = close * 1.12 / (1.0 / ma + 1.0 / m); var way: Vector3 = road.vec(road.T, t.s) * n.x + road.vec(road.R, t.s) * n.y; var arm: Vector2 = o[2] - Vector2(q, t.d)
 		race.shove(c, o[2] - Vector2(0.0, c.d), -n * j / ma, close * m / (ma + m) * 1.25); dent(t, Vector3(-arm.y * t.dir, 0.7, arm.x * t.dir), Vector3(-n.y * t.dir, 0.0, n.x * t.dir), close * ma / (ma + m) * 1.25)
+		if close > 3.0: race.fx.scrap.burst(at, road.vec(road.T, t.s) * t.v * t.dir * 0.6 + way * 2.0, clampi(int(close * 0.6), 1, 9), t.hue, signf(arm.x * t.dir), t.s, t.d)
 		race.fx.sparks(at, road.vec(road.T, c.s) * c.v * 0.6, int(clampf(close * 1.6, 3.0, 22.0)), 5.0); if close > 6.0: race.fx.shards(at, road.vec(road.T, c.s) * c.v * 0.5, int(clampf(close, 6.0, 18.0)))
-		var hard: float = close * m / (ma + m); if hard > 9.5 and c.wrecked <= 0.0 and c.ghost <= 0.0: c.tell_(); c.wreck(Vector3(0, 1.0 + minf(close * 0.05, 2.5), 0), "Head on" if t.dir < 0.0 else "Into a lorry" if t.kind == 2 else "Into traffic", null, Vector3(randf_range(-0.6, 0.6), 0, randf_range(-1.0, 1.0)))
+		var hard: float = close * m / (ma + m); if hard > 9.5 and c.wrecked <= 0.0 and c.ghost <= 0.0: c.tell_(); c.wreck(Vector3(0, 1.0 + minf(close * 0.05, 2.5), 0), "Head on" if t.dir < 0.0 else ["Into a lorry", "Into a bus"][int(t.kind == 7)] if big(t.kind) else "Into traffic", null, Vector3(randf_range(-0.6, 0.6), 0, randf_range(-1.0, 1.0)))
 		elif c.wrecked <= 0.0: c.say("wall", close)
 		if close * ma / (ma + m) > 3.2: var vel: Vector3 = road.vec(road.T, t.s) * t.v * t.dir + way * j / m; loosen(t, vel + Vector3.UP * minf(close * 0.05, 2.0), Vector3.UP * (arm.x * n.y - arm.y * n.x) * -1.0 * j / m * 0.35); race.told.emit("traffic", [c, at, close])
 		else: t.v = maxf(3.0, t.v + n.x * t.dir * j / m); t.wild = 1.0

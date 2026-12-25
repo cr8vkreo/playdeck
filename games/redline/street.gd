@@ -405,7 +405,7 @@ func hauling(dt: float) -> void:
 		if load_wait > 0.0 or race.stage < 2 or me.d > 500.0 or me.wrecked > 0.0: return
 		for t: Dictionary in race.others.all:
 			var g: float = road.gap(me.s, t.s)
-			if t.kind == 2 and t.dir > 0.0 and t.gone <= 0.0 and not t.has("stalled") and t.v > 10.0 and g > 60.0 and g < 170.0 and quiet(t.s, 0.0):
+			if race.others.big(t.kind) and t.dir > 0.0 and t.gone <= 0.0 and not t.has("stalled") and t.v > 10.0 and g > 60.0 and g < 170.0 and quiet(t.s, 0.0):
 				load_ = {t = t, n = 3 + mini(5, race.stage / 2), next = 0.9}
 				race.told.emit("load", road.at(t.s, t.d, 2.0))
 				return

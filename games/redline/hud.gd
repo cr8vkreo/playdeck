@@ -174,7 +174,7 @@ func law(race: Node3D) -> void:
 	if not race.chase: return
 	var b := fmod(clock * 2.4, 1.0) < 0.5; var x := w * 0.5; slab(Rect2(x - 230, 34, 460, 74), DARK); fade_(Rect2(x - 214, 98, 214, 5), RED if b else Color(RED, 0.2), RED if b else Color(RED, 0.2)); fade_(Rect2(x, 98, 200, 5), BLUE if not b else Color(BLUE, 0.2), BLUE if not b else Color(BLUE, 0.2)); txt("PURSUIT", Vector2(x - 190, 84), 40, ICE, 0, Kit.big())
 	for i in 3: star(Vector2(x + 96 + i * 46, 70), 19, GOLD if race.heat >= i + 0.98 or i == 0 else Color(1, 1, 1, 0.18))
-	if race.busted > 0.15: slab(Rect2(x - 160, 122, 320, 26), DARK); slab(Rect2(x - 160, 122, 320 * clampf(race.busted / 2.0, 0.03, 1.0), 26), BLUE); txt("THEY HAVE YOU. DRIVE!", Vector2(x, 180), 28, ICE, 1)
+	if race.busted > 0.8: slab(Rect2(x - 160, 122, 320, 26), DARK); slab(Rect2(x - 160, 122, 320 * clampf(race.busted / race.law_.HOLD, 0.03, 1.0), 26), BLUE); txt("THEY HAVE YOU. DRIVE!", Vector2(x, 180), 28, ICE, 1)
 	elif race.lost > 0.2: slab(Rect2(x - 160, 122, 320, 26), DARK); slab(Rect2(x - 160, 122, 320 * clampf(race.lost / (5.0 if ring.kind == "race" else 7.0), 0.03, 1.0), 26), GREEN); txt("LOSING THEM", Vector2(x, 180), 28, ICE, 1)
 func star(p: Vector2, r: float, c: Color) -> void:
 	var a := PackedVector2Array(); for i in 10: var q := r if i % 2 == 0 else r * 0.45; a.append(p + Vector2(sin(i * PI / 5.0), -cos(i * PI / 5.0)) * q)

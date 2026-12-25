@@ -2,6 +2,7 @@ extends RefCounted
 # The police. They live beside the road: at a station, in a lay-by, in the mouth of a side street. You can see them standing there. Nobody appears out of
 # nothing: whoever chases you has pulled out of one of these places, and a roadblock is made of the cars from the next one.
 const Racer := preload("racer.gd"); const Mind := preload("mind.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd")
+const HOLD := 5.0          # that long you have to stand among them before they have you
 var race: Node3D; var road: RefCounted; var posts: Array = []; var chase := false; var lost := 0.0; var close := 999.0; var calm := 12.0; var next_unit := 0.0; var next_block := 14.0; var busted := 0.0; var busts := 0; var felled := 0; var caught := false; var seen_t := 0.0; var most := 4
 func build(r: Node3D) -> void:
 	race = r; road = r.road; if not race.police: return
@@ -28,7 +29,7 @@ func in_the_way(u: Dictionary) -> bool:
 	if not u.has("at") or u.t > 6.0: return false
 	var nose: Vector2 = Vector2(cos(u.at[2]), sin(u.at[2])) * (3.2 + u.v * 0.28)
 	for c: RefCounted in race.racers + race.cops: if absf(road.gap(u.at[0], c.s) + c.u * 0.25 - nose.x) < 4.2 and absf(c.d - u.at[1] - nose.y) < 2.6: return true
-	if race.busy: for t: Dictionary in race.others.all: if absf(road.gap(u.at[0], t.s) + t.v * t.dir * 0.25 - nose.x) < (4.6 if t.kind < 2 else 7.0) and absf(t.d - u.at[1] - nose.y) < 2.8: return true
+	if race.busy: for t: Dictionary in race.others.all: if absf(road.gap(u.at[0], t.s) + t.v * t.dir * 0.25 - nose.x) < (4.6 if not race.others.big(t.kind) else 7.4) and absf(t.d - u.at[1] - nose.y) < 2.8: return true
 	for o: Dictionary in posts: for v: Dictionary in o.units: if v != u and v.state in ["rolling", "there"] and v.has("at") and v.t > u.t and absf(road.gap(u.at[0], v.at[0]) - nose.x) < 3.6 and absf(v.at[1] - u.at[1] - nose.y) < 2.4: return true
 	return false
 func join(u: Dictionary) -> void:          # from here it is a driver like the others
@@ -60,9 +61,9 @@ func step(dt: float) -> void:
 	lost = lost + dt if close > 150.0 and coming == 0 else maxf(0.0, lost - dt * 2.0); if units.is_empty() and coming == 0: lost += dt * 0.5
 	if lost > (5.0 if race.kind == "race" else 7.0) or me.done and units.is_empty(): over()
 	if race.kind != "race" and me.wrecked > 0.0 and close < 45.0 and me.crash.t > 1.2: caught = true
-	if caught and me.wrecked <= 0.0: caught = false; busted = 1.1 if me.v > 8.0 else 1.6
-	busted = busted + dt if me.v < 9.0 and close < 13.0 and me.wrecked <= 0.0 and me.ghost <= 0.0 and not me.done else maxf(0.0, busted - dt * 0.7)
-	if busted > 2.0: busted = 0.0; busts += 1; race.told.emit("busted", busts); me.nitro = 0.0; me.ghost = 3.0; me.u = 0.0; me.w = 0.0; me.r = 0.0; me.tell_(); race.heat = maxf(1.0, race.heat - 0.7); for c: RefCounted in units: c.v *= 0.3; if race.kind == "race": over()
+	if caught and me.wrecked <= 0.0: caught = false; busted = maxf(busted, 0.6)
+	busted = busted + dt * (1.0 if me.v < 2.5 else 0.6) * (1.0 if close < 7.0 else 0.6) if me.v < 6.0 and close < 11.0 and me.wrecked <= 0.0 and me.ghost <= 0.0 and not me.done else maxf(0.0, busted - dt * (1.6 if me.v > 6.0 else 0.8))
+	if busted > HOLD: busted = 0.0; busts += 1; race.told.emit("busted", busts); me.nitro = 0.0; me.ghost = 3.0; me.u = 0.0; me.w = 0.0; me.r = 0.0; me.tell_(); race.heat = maxf(1.0, race.heat - 0.7); for c: RefCounted in units: c.v *= 0.3; if race.kind == "race": over()
 func quiet(dt: float) -> void:
 	var me: RefCounted = race.me; seen_t = maxf(0.0, seen_t - dt)
 	if me.v > 42.0: race.heat += dt * (0.012 if race.kind == "race" else 0.03)

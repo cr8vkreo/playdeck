@@ -21,7 +21,7 @@ func boxes(g: Node3D) -> Array:
 		var b: AABB = n.body.mesh.get_aabb(); var t: Transform3D = n.body.global_transform; var kind_: String = "wreck" if c.wrecked > 0.0 else "ghost" if c.ghost > 0.0 else c.who if c.who != "rival" else "car"
 		out.append([kind_, Transform3D(t.basis.orthonormalized(), t * b.get_center()), b.size * 0.5 - Vector3(0.08, 0.1, 0.10), c])
 	for t: Dictionary in g.traffic:
-		var b: AABB = t.node.mesh.get_aabb(); var x: Transform3D = t.node.global_transform; out.append([("loose " if t.gone > 0.0 else "") + ("lorry" if t.kind == 2 else "van"), Transform3D(x.basis.orthonormalized(), x * b.get_center()), b.size * 0.5 - Vector3(0.08, 0.1, 0.10), t])
+		var b: AABB = t.node.mesh.get_aabb(); var x: Transform3D = t.node.global_transform; out.append([("loose " if t.gone > 0.0 else "") + ("lorry" if g.others.big(t.kind) else "car"), Transform3D(x.basis.orthonormalized(), x * b.get_center()), b.size * 0.5 - Vector3(0.08, 0.1, 0.10), t])
 	if g.law_: for o: Dictionary in g.law_.posts: for u: Dictionary in o.units: if u.car.visible and not g.looks.values().any(func(l: Dictionary) -> bool: return l.car == u.car): var b: AABB = u.car.body.mesh.get_aabb(); var x: Transform3D = u.car.body.global_transform; out.append([u.state + " patrol", Transform3D(x.basis.orthonormalized(), x * b.get_center()), b.size * 0.5 - Vector3(0.08, 0.1, 0.10), u])
 	return out
 func go() -> void:

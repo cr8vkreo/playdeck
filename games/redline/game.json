@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.7.0",
-  "build": 12,
+  "version": "0.8.0",
+  "build": 13,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "The ramps and the tricks in the air are gone: the road stays flat and it is all about driving. The endless run pays you better and fights back harder. Near misses and tight gaps show their points and build a chain that multiplies everything, lines of cones pay when you plough through them, and speed cameras pay for how fast you were. In your way now: roadworks behind cones and concrete, vans that have broken down, the oil that ran out of them, and lorries losing their barrels. Two new trophies.",
+  "notes": "Your car takes longer to look wrecked: first scratches, then mirrors and trim work loose and flap in the wind, then doors, bonnet and bumpers tear off. Many more pieces fly, bounce, get kicked around and stay lying on the road. The driving is firmer: going from side to side settles straight away instead of swimming, and holding the stick into a slide turns you in deeper, so you stay on the road. The police need longer to hold you before you are busted. And real everyday traffic: saloons, hatchbacks, SUVs, pickups, vans, taxis, city buses and box lorries.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, Esc pauses."
 }

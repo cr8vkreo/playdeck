@@ -113,6 +113,7 @@ func run_(track: String) -> void:
 	print("run ", track, " ", far); print("run ", seen); ok(all / float(steps) < 4000.0, "one step costs %.1f ms" % (all / 1000.0 / steps)); print("run %.2f ms a step, worst %.1f (%s)" % [all / 1000.0 / steps, worst / 1000.0, why])
 # The police: they stand at their places, they come out of them, nobody appears anywhere else, they keep up, they can stop you, they can be lost.
 func law(track: String) -> void:
+	if OS.get_environment("SEED") != "": seed(int(OS.get_environment("SEED")))
 	fresh(); r.track = track; r.begin("run"); var g: Node3D = r.race; g.go = 1.0; var t := 0.0; var near := 0.0; var on := 0.0; var seen := {}; var old := []; g.told.connect(func(w: String, _m: Variant) -> void: seen[w] = seen.get(w, 0) + 1); ok(g.law_.posts.size() == 6, "%d places" % g.law_.posts.size()); g.stage = 5; g.harder(); g.heat = 2.0; g.law_.calm = 0.0; g.events.odds = 0.0; g.way.front = 1e9; g.brain(g.me, 0.86); g.auto = true; var jump := 0.0; var was := {}
 	while t < 150.0:
 		t += 1.0 / 60.0; g.me.hurt = 0.0; g.stage = 5; g.step(1.0 / 60.0, NONE); if g.me.frozen: g.me.frozen = false; g.me.ghost = 2.5
@@ -204,7 +205,7 @@ func keep() -> void:
 func close() -> void:
 	fresh(); r.track = "coast"
 	for q: Array in [[2.2, 1.0, 1], [2.2, -1.0, 1], [2.8, 1.0, 1], [2.8, -1.0, 1], [3.6, 1.0, 0], [3.6, -1.0, 0]]:
-		r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.events.odds = 0.0; g.me.put(r.road, 60.0, -3.0, 45.0); var o: Dictionary = g.others.all[0]; o.dir = q[1]; o.s = r.road.lap(g.me.s + (70.0 if q[1] > 0.0 else 220.0)); o.v = 20.0; o.want = 20.0; o.seen = false; var said := []; g.told.connect(func(w: String, m: Variant) -> void: if w == "close": said.append(m))
+		r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.events.odds = 0.0; g.me.put(r.road, 60.0, -3.0, 45.0); var o: Dictionary = g.others.all.filter(func(x: Dictionary) -> bool: return not g.others.big(x.kind))[0]; o.dir = q[1]; o.s = r.road.lap(g.me.s + (70.0 if q[1] > 0.0 else 220.0)); o.v = 20.0; o.want = 20.0; o.seen = false; var said := []; g.told.connect(func(w: String, m: Variant) -> void: if w == "close": said.append(m))
 		o.home = -3.0 + q[0]; o.to = o.home
 		for i in 240: o.d = o.home; g.me.d = -3.0; g.step(1.0 / 60.0, {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0})
 		ok(g.near_miss == q[2], "%.1f m beside a car that %s: %d near misses" % [q[0], "drives ahead" if q[1] > 0.0 else "comes towards you", g.near_miss]); ok(said.size() == q[2] and (said.is_empty() or said[0][0] == (q[1] < 0.0)), "told %s" % [said])

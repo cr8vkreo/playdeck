@@ -6,7 +6,7 @@ extends RefCounted
 # been knocked over, patrol cars that are pulling out.
 const Racer := preload("racer.gd")
 const DRIVES := 0; const WRECK := 1; const VAN := 2; const LOOSE := 3; const PARKED := 4; const FIXED := 5
-var race: Node3D; var road: RefCounted; var knocks := {}
+var race: Node3D; var road: RefCounted; var knocks := {}; var steps := 0
 # One thing on the road: [kind, who, along (from me), across, how it is turned, half as long, half as wide, kg, its lowest, middle ahead of its origin, its highest]
 func thing(kind: int, x: Variant) -> Array:
 	var m := race.me.s as float
@@ -16,8 +16,8 @@ func thing(kind: int, x: Variant) -> Array:
 	if kind == PARKED: var at: Array = x.get("at", [x.s, x.d, x.yaw]); var h := size(x.car.info); var y: float = road.at(at[0], clampf(at[1], -road.half, road.half)).y; return [PARKED, x, road.gap(m, at[0]), at[1], at[2], h.x, h.y, 1e6, y, h.z, y + 1.3]
 	if kind == FIXED: var y: float = road.at(x.s, clampf((x.d0 + x.d1) * 0.5, -road.half, road.half)).y; return [FIXED, x, road.gap(m, x.s), (x.d0 + x.d1) * 0.5, 0.0, x.long * 0.5, (x.d1 - x.d0) * 0.5, 1e6, y, 0.0, y + x.high]
 	var z: Array = race.others.SIZE[x.kind]; var tall: float = race.others.tall[x.kind]
-	if x.gone > 0.0: return fallen(LOOSE, x, x.shell, Vector3(z[1], tall * 0.5 - 0.1, z[0]), Vector3(0.0, tall * 0.5 + 0.1, -0.2 if x.kind == 2 else 0.0), z[2], m)
-	var low: float = road.at(x.s, x.d).y; return [VAN, x, road.gap(m, x.s), x.d, x.get("turn", 0.0), z[0], z[1], z[2], low, -0.2 if x.kind == 2 else 0.0, low + tall]
+	if x.gone > 0.0: return fallen(LOOSE, x, x.shell, Vector3(z[1], tall * 0.5 - 0.1, z[0]), Vector3(0.0, tall * 0.5 + 0.1, 0.0), z[2], m)
+	var low: float = road.at(x.s, x.d).y; return [VAN, x, road.gap(m, x.s), x.d, x.get("turn", 0.0), z[0], z[1], z[2], low, 0.0, low + tall]
 # However it lies: the ground it covers, from how low to how high.
 func fallen(kind: int, x: Variant, q: RefCounted, half: Vector3, middle: Vector3, kg: float, m: float) -> Array:
 	var T: Vector3 = road.along(x.s, x.d); var R: Vector3 = road.across(x.s, x.d); var f: Vector3 = q.b.z if absf(q.b.z.y) < 0.75 else q.b.x if half.x > half.y else q.b.y; var yaw := atan2(f.dot(R), f.dot(T)); var F := T * cos(yaw) + R * sin(yaw); var W := R * cos(yaw) - T * sin(yaw)
@@ -61,7 +61,7 @@ func near_me() -> Array:
 	all = all.filter(func(a: Array) -> bool: return absf(a[2]) < 700.0); all.sort_custom(func(a: Array, b: Array) -> bool: return a[2] < b[2]); return all
 # The last word of every step.
 func step() -> void:
-	var all := near_me(); var pairs: Array = []
+	steps += 1; var all := near_me(); var pairs: Array = []
 	for i in all.size():
 		for j in range(i + 1, all.size()):
 			if all[j][2] - all[i][2] > 14.0: break
@@ -89,7 +89,8 @@ func knock(a: Array, b: Array) -> void:
 	var s: float = road.lap(race.me.s + a[2] + at.x); var p: Vector3 = road.at(s, at.y, 0.6); race.fx.sparks(p, road.vec(road.T, s) * speed(a).x * 0.5, int(clampf(close * 1.5, 3.0, 20.0)), 5.0); if close > 5.0: race.fx.shards(p, road.vec(road.T, s) * speed(a).x * 0.5, 9)
 	for q: Array in [[a, lb], [b, la]]:
 		var c: Array = q[0]; if c[0] != DRIVES: continue
-		var hard: float = close * (la if c == a else lb) / (la + lb); race.told.emit("traffic" if c[1] == race.me else "other_wall", [c[1], p if c[1] == race.me else close, close])
+		var hard: float = close * (la if c == a else lb) / (la + lb); var id: int = c[1].get_instance_id(); var again: bool = steps - knocks.get(id, -999) < 24 and close < 4.0; knocks[id] = steps          # leaning on it is one crash, not sixty a second
+		if not again: race.told.emit("traffic" if c[1] == race.me else "other_wall", [c[1], p if c[1] == race.me else close, close])
 		if hard > 13.0 and race.street and c[1].ghost <= 0.0: c[1].tell_(); c[1].wreck(Vector3(0, minf(close * 0.06, 2.4), 0), "Into a wreck", null, Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.2, 1.2)))
 func give(a: Array, arm: Vector2, dv: Vector2, hard: float) -> void:
 	var x: Variant = a[1]
