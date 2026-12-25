@@ -16,7 +16,7 @@ const PITCH := {
 	"post": "The sorting hall, a quarter to midnight. Tuck has one parcel left and the machines are still running: climb the shelves, ride the hooks, and post it before the last bell.",
 	"lantern": "Somebody took the five lanterns of the Row. Walk up the street and ask for them back with your hands: turn blows aside, break their balance, throw them through the furniture.",
 	"vigil": "Light the lamp again. A drowned bell town, three weapons, breath that runs out and three great foes who punish every careless swing.",
-	"wheelies": "Kart racing with no manners. Hold the drift until the sparks change, throw whatever you picked up, and settle it on one screen with up to three friends.",
+	"wheelies": "Whoever wins the Cup holds the keys to every road on the Block. Knox wants to throw them away. Slick has had them four years running.",
 	"redline": "Run until they stop you: close calls pay, roadworks and the police get in your way. Or race seven rivals clean, and drift a mountain pass at night, alone or in tandem.",
 	"scraps": "One to four friends in a world of felt and cardboard. Ten levels, a level maker with stickers and codes to give your levels away, and a board game with six small games in between.",
 	"recoil": "A small desert town, two teams and five weapons with real weight. Fight the bots street by street, then sharpen up on the range and the course.",
