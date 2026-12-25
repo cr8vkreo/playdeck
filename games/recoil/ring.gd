@@ -11,12 +11,13 @@ const Pads := preload("pads.gd")
 const Sounds := preload("sounds.gd")
 const Arsenal := preload("arsenal.gd")
 const Cups := preload("cups.gd")
+const Roles := preload("roles.gd")
 const SAVE := "user://recoil.cfg"
 const MISS := 2.0
 const WRONG := 5.0
 const RANKS := [[25.0, "GHOST"], [31.0, "ELITE"], [38.0, "SHARP"], [48.0, "STEADY"], [9999.0, "ROOKIE"]]
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
-var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, scope = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6}
+var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, scope = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", own_one = "smg", own_two = "shotgun", role = "assault", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6}
 const GOALS := {true: [20, 35, 60], false: [10, 20, 30]}
 var mode := "menu"
 var yard: Node3D                 # where you are: the town, or the yard with the range
@@ -42,7 +43,7 @@ var smooth_before := 0
 var scale_before := 1.0
 var foes := 0
 func _ready() -> void:
-	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(lane); lane.build(); yard = lane; man.yard = yard; man.fx = fx; man.sounds = sounds; add_child(man); man.slots = [set_.one, set_.two]; man.build(); add_child(fx); fx.build(yard, man.cam, man.view, sounds); man.did.connect(note)
+	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(lane); lane.build(); yard = lane; man.yard = yard; man.fx = fx; man.sounds = sounds; add_child(man); man.role = set_.role; man.slots = [set_.one, set_.two]; man.build(); add_child(fx); fx.build(yard, man.cam, man.view, sounds); man.did.connect(note)
 	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; add_child(war); war.build(self, lane); apply(); cups.wake(self); to_menu()
 func _exit_tree() -> void: let_go(); get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "game" and DisplayServer.get_name() != "headless": pause()
@@ -62,6 +63,11 @@ func keep_load() -> void:
 	for q: Array in [["stick", 1, 20], ["mouse", 1, 20], ["ads", 30, 150], ["scope", 20, 200], ["fov", 64, 110], ["bob", 0, 10], ["sound", 0, 100], ["music", 0, 100], ["cross", 0, 3], ["many", 2, 6], ["level", 0, 3], ["goal", 0, 2], ["minutes", 3, 15]]: set_[q[0]] = clampi(set_[q[0]], q[1], q[2])
 	if not set_.one in Arsenal.ORDER: set_.one = "rifle"
 	if not set_.two in Arsenal.ORDER or set_.two == set_.one: set_.two = "pistol" if set_.one != "pistol" else "rifle"
+	if not f.has_section_key("set", "role"): set_.role = "own"; set_.own_one = set_.one; set_.own_two = set_.two      # as they were before there were classes
+	if not Roles.ALL.has(set_.role): set_.role = "assault"
+	if not set_.own_one in Arsenal.ORDER: set_.own_one = "rifle"
+	if not set_.own_two in Arsenal.ORDER or set_.own_two == set_.own_one: set_.own_two = "pistol" if set_.own_one != "pistol" else "rifle"
+	if set_.role != "own": set_.one = Roles.ALL[set_.role].one; set_.two = Roles.ALL[set_.role].two
 	for k: String in ["best", "plates"]: if is_nan(set_[k]) or set_[k] < 0.0: set_[k] = 0.0
 func keep_save() -> void:
 	set_.one = man.slots[0]; set_.two = man.slots[1]; var f := ConfigFile.new()
@@ -107,8 +113,14 @@ func to_line() -> void: place("range"); stop_run(); fresh_range(); man.put(yard.
 func to_gate() -> void: place("range"); stop_run(); fresh_range(); man.put(yard.SPOTS.gate[0], yard.SPOTS.gate[1]); man.arm(man.slots[0], man.slots[1]); wipe = 1.0; into(); hud.shout("THE COURSE", "The clock starts when you walk through the gate")
 func pause() -> void: mode = "pause"; menu.open("pause"); hud.slide = 0.0; sounds.pick(); loose()
 func resume() -> void: into(); sounds.pick(true)
+func take_role(id_: String) -> void:       # a class: two weapons and one thing it is better at
+	var q: Dictionary = Roles.ALL[id_]; set_.role = id_; man.role = id_; if id_ == "own": man.arm(set_.own_one, set_.own_two)
+	else: man.arm(q.one, q.two)
+	if fight and war.me.live: war.me.full = man.better("hp", 100.0); war.me.hp = minf(war.me.hp, war.me.full)
+	keep_save()
 func choose(g: String) -> void:
-	man.give(g); keep_save()
+	if set_.role != "own": take_role("own")
+	man.give(g); set_.own_one = man.slots[0]; set_.own_two = man.slots[1]; keep_save()
 	if mode == "menu": menu.back(); return
 	if mode == "over": if fight: menu.back()
 	if mode == "over": if not fight: to_gate()

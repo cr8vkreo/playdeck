@@ -18,7 +18,7 @@ var team := 0; var tag := ""; var gun := "rifle"; var level := 1; var L: Diction
 var kind := "soldier"; var live := false; var up := false; var a := 0.0      # what the aim help wants to know
 var hp := 100.0; var healed := 9.0; var back_in := 0.0; var safe := 0.0; var fresh := 0.0
 var kills := 0; var deaths := 0; var points := 0; var streak := 0
-var yaw := 0.0; var pitch := 0.0; var vel := Vector3.ZERO; var low := false; var loaded := 30; var loading := -1.0; var cool := 0.0; var burst := 0; var pause := 0.0; var last_shot := -9.0
+var yaw := 0.0; var pitch := 0.0; var vel := Vector3.ZERO; var low := false; var loaded := 30; var loading := -1.0; var cool := 0.0; var burst := 0; var pause := 0.0; var last_shot := -9.0; var tagged := -9.0
 var foe: Object = null; var known := {}; var err := Vector2.ZERO; var wobble := Vector2.ZERO; var on_for := 0.0; var high := false; var hurt_by := {}
 var path := PackedVector3Array(); var leg := 0; var post := -1; var stay := 0.0; var look := Vector3.ZERO; var plan := "roam"; var plan_t := 0.0; var strafe := 0.0; var run := false
 var wait := 0.0; var clock := 0.0; var stuck := 0.0; var stuck_at := Vector3.ZERO; var step_at := 0.0; var skip := 0; var owed := 0.0; var turn_v := 0.0; var glance := 0.0
@@ -28,9 +28,18 @@ var luck := RandomNumberGenerator.new()
 func build(w: Node3D, who: String, colour: Color, field: Color) -> void:
 	war = w; luck.randomize(); clock = luck.randf() * 9.0; wait = luck.randf() * THINK; add_child(fig); fig.setup(who, colour, field); fig.hold(gun)
 	var c := CapsuleShape3D.new(); c.radius = 0.27; c.height = 1.7; shape.shape = c; shape.position.y = 0.88; body.collision_layer = 32; body.collision_mask = 0; body.set_meta("kind", "none"); body.add_child(shape); add_child(body); seen.aabb = AABB(Vector3(-1.2, -0.3, -1.2), Vector3(2.4, 2.4, 2.4)); add_child(seen); gone()
-func gone() -> void: visible = false; live = false; up = false; shape.disabled = true
+# ---- somebody has him from behind
+var held := {}
+func unaware(of: Object) -> bool: return foe != of and float(known.get(of, {}).get("see", 0.0)) < 0.9
+func grab(by: Object) -> void: held = {t = 0.0, by = by, done = false}; foe = null; vel = Vector3.ZERO; real = Vector3.ZERO; loading = -1.0; low = false; fig.carry_ = "hand"; fig.act("stab_back_b"); path.clear(); war.sounds.at("gasp", eyes(), war.lens(), -4.0)
+func _held(dt: float) -> void:
+	held.t += dt; fig.acts(dt); var to := position + Vector3(fig.gone.x, 0, fig.gone.z); if not war.wall(position + Vector3(0, 0.5, 0), to + fig.gone.normalized() * 0.35 + Vector3(0, 0.5, 0)): position = to
+	if held.t >= 0.46 and not held.done: held.done = true; hp = 0.0; live = false; up = false; shape.set_deferred("disabled", true); back_in = 6.0; war.downed(self, held.by, "knife", false, 0.6)
+	if held.t >= 1.55: held = {}; fig.acting = ""; fig.fade = 0.0; fig.drop(Vector3.ZERO, Vector3.ZERO, "body", 0.0)
+func let_go() -> void: if not held.is_empty() and not held.done: held = {}; fig.act("")
+func gone() -> void: held = {}; visible = false; live = false; up = false; shape.disabled = true
 func put(where: Vector3, turn: float) -> void:
-	fig.stand(); fig.hold(gun); position = where; yaw = turn; pitch = 0.0; rotation = Vector3(0, yaw, 0); visible = true; live = true; up = true; shape.disabled = false; hp = 100.0; healed = 9.0; safe = 1.2; fresh = 0.0; vel = Vector3.ZERO; real = Vector3.ZERO; shove = Vector3.ZERO; strafe = 0.0; low = false; loaded = int(Arsenal.ALL[gun].mag); loading = -1.0; cool = 0.0; burst = 0; foe = null; known.clear(); hurt_by.clear(); path = PackedVector3Array(); leg = 0; stay = 0.0; plan = "roam"; plan_t = 0.0; streak = 0; stuck = 0.0; stuck_at = where; fig.raised = 0.0; fig.rush = 0.0; fig.duck = 0.0; fig.pace = 0.0; fig.pose(0.016, Vector3.ZERO)
+	held = {}; fig.acting = ""; fig.fade = 0.0; fig.stand(); fig.hold(gun); position = where; yaw = turn; pitch = 0.0; rotation = Vector3(0, yaw, 0); visible = true; live = true; up = true; shape.disabled = false; hp = 100.0; healed = 9.0; safe = 1.2; fresh = 0.0; vel = Vector3.ZERO; real = Vector3.ZERO; shove = Vector3.ZERO; strafe = 0.0; low = false; loaded = int(Arsenal.ALL[gun].mag); loading = -1.0; cool = 0.0; burst = 0; foe = null; known.clear(); hurt_by.clear(); path = PackedVector3Array(); leg = 0; stay = 0.0; plan = "roam"; plan_t = 0.0; streak = 0; stuck = 0.0; stuck_at = where; fig.raised = 0.0; fig.rush = 0.0; fig.duck = 0.0; fig.pace = 0.0; fig.pose(0.016, Vector3.ZERO)
 # ---- what the rest wants to know about a body
 func feet() -> Vector3: return global_position
 func chest() -> Vector3: return fig.global_transform * fig.P[Figure.CHEST]
@@ -45,8 +54,9 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Dictionary:
 	r.kind = "flesh"; r.head = r.spot == "head"; r.front = true; return r
 func hit(much: float, h: Dictionary, dir: Vector3) -> Dictionary:      # by the one behind the screen
 	if h.get("spot", "body") == "limb": much *= 0.85
-	return take(much, war.me, dir, h.get("spot", "body"), war.man.id(), h.get("d", 1.0))
+	return take(much, war.me, dir, h.get("spot", "body"), h.get("with", war.man.id()), h.get("d", 1.0))
 func take(much: float, by: Object, dir: Vector3, spot: String, with: String, far: float) -> Dictionary:
+	if by == war.me and war.man.better("tag", 0.0) > 0.0: tagged = war.clock + war.man.better("tag", 0.0)
 	if not live or safe > 0.0: return {killed = false, points = 0, live = false}
 	hp -= much; healed = 0.0; fig.hurt(dir, much / 60.0); hurt_by[by] = hurt_by.get(by, 0.0) + much
 	if hp <= 0.0:
@@ -124,12 +134,13 @@ func clear(side: float) -> float:      # how far one could step that way
 # ---- one picture
 func step(dt: float) -> void:
 	clock += dt; fresh += dt
+	if not held.is_empty(): _held(dt); return
 	if not live:
 		if visible: fig.fall(dt); fig.mat.set_shader_parameter("fade", smoothstep(0.7, 0.1, back_in))
 		return
 	safe = maxf(0.0, safe - dt); healed += dt; plan_t -= dt; stay = stay - dt if arrived() else stay; glance -= dt; if healed > 5.0: hp = minf(100.0, hp + dt * 30.0)
 	wait -= dt; if wait <= 0.0: wait += THINK; think()
-	walk(dt); turn(dt); trigger(dt)
+	walk(dt); off_walls(dt); turn(dt); trigger(dt)
 	# out of sight nobody needs the fingers, and not every picture
 	owed += dt; skip += 1; var shown := seen.is_on_screen() or DisplayServer.get_name() == "headless"; if not shown and skip % 3 != 0: return
 	fig.raised = move_toward(fig.raised, 0.0 if run and foe == null and vel.length() > 3.2 else 1.0 if foe or plan in ["seek", "wait"] or glance > 0.0 else 0.35, owed * 5.0); fig.rush = move_toward(fig.rush, 1.0 if run and foe == null and vel.length() > 3.2 and loading < 0.0 else 0.0, owed * 5.0); fig.duck = move_toward(fig.duck, 1.0 if low else 0.0, owed * 4.5); fig.pitch = pitch; fig.reload = loading / float(LOAD[gun]) if loading >= 0.0 else -1.0; room_for_gun(owed); fig.pose(owed, real, shown); owed = 0.0
@@ -163,6 +174,13 @@ func walk(dt: float) -> void:
 		if want != Vector3.ZERO and leg < path.size() and stuck_at.distance_to(position) < 0.35: path.clear(); stay = 0.0; plan = "roam" if foe == null else plan
 		stuck = 0.0; stuck_at = position
 	step_at += Vector2(next.x - p.x, next.z - p.z).length(); if step_at > (1.35 if vel.length() < 4.0 else 1.95): step_at = 0.0; if not low: war.steps(self, vel.length())
+# Room for the feet and the elbows: one look a picture, all the way round in eight. Too near to a wall, he moves off it.
+var probe := 0
+func off_walls(dt: float) -> void:
+	probe = (probe + 3) % 8; var d := Vector3(sin(probe * PI / 4), 0, cos(probe * PI / 4)); var from := position + Vector3(0, 0.42, 0)
+	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + d * 0.42, 16)); if h.is_empty() or absf(h.normal.y) > 0.4: return
+	var n := Vector3(h.normal.x, 0, h.normal.z).normalized(); var gap: float = 0.38 - (from - h.position).dot(n); if gap <= 0.0: return
+	var to := position + n * minf(gap, 2.4 * dt); var ok: Vector3 = town.near(to); if absf(ok.y - to.y) < 0.7 and Vector2(ok.x - to.x, ok.z - to.z).length() < 0.05: position = to
 func turn(dt: float) -> void:
 	var to := Vector3.ZERO; var most := deg_to_rad(float(L.turn)); wobble = Vector2(sin(clock * 1.9 + tag.length()) + 0.6 * sin(clock * 4.3), cos(clock * 1.6) + 0.5 * sin(clock * 3.7)) * 0.62
 	if foe:

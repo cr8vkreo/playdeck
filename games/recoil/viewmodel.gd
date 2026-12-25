@@ -42,11 +42,25 @@ func build() -> void:
 				for one: Array in q.fingers: f.append(PackedFloat32Array(one))
 				grips[g][k] = [Transform3D(Basis(Vector3(t[0], t[3], t[6]), Vector3(t[1], t[4], t[7]), Vector3(t[2], t[5], t[8])).orthonormalized(), Vector3(q.at[0], q.at[1], q.at[2])), f]
 	add_child(arms); arms.build(); arms.set_lens(fov)
+	var kit := Gun.read("res://guns/gear.txt"); wear = ShaderMaterial.new(); wear.shader = Gun.PAINT; wear.set_shader_parameter("grain", Gun.Kit.picture("grain")); wear.set_shader_parameter("lens", fov); wear.set_shader_parameter("muzzle", -9.0)
+	for k: String in kit.parts: var m := MeshInstance3D.new(); m.mesh = kit.parts[k].mesh; m.material_override = wear; m.visible = false; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); gear[k] = m
 	shell = MeshInstance3D.new(); shell.mesh = Gun.read("res://guns/bits.txt").parts.shell.mesh; add_child(shell); shell.visible = false; shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func ready_gun(which: String, look: Dictionary = {}) -> Node3D:
 	if not guns.has(which):
 		var g := Gun.new(); add_child(g); g.build(which, look); g.visible = false; guns[which] = g; g.paint.set_shader_parameter("lens", fov); g.lens.set_shader_parameter("lens", fov)
 	return guns[which]
+# ---- things that are not guns: the knife, a charge, its clicker, and a hand that leans on something
+var gear := {}; var wear: ShaderMaterial; var lean_on := Vector3.INF        # lean_on: the edge under the left hand, in front of the eye
+func _fist(side: String, item: Transform3D) -> Transform3D:      # where the wrist is when the fist is closed round something that points to its thumb
+	var h: Dictionary = arms.info[side]; var mid: Vector3 = (h.at.f21 + h.at.f31 + h.at.f41 + h.at.f51) * 0.25 + h.palm * 0.025 - h.fwd * 0.016 + h.thumb * 0.010; var t: Vector3 = h.thumb; var f: Vector3 = h.fwd
+	var b := Basis(Vector3(0, 0, -1), Vector3(0, -1, 0), Vector3(0, 0, -1).cross(Vector3(0, -1, 0))) * Basis(t, f, t.cross(f)).transposed(); var B := item.basis * b; return Transform3D(B, item.origin - B * (mid - h.at.hand))
+func _flat(side: String, where: Vector3, ahead: Vector3, down: Vector3) -> Transform3D:      # the flat of the hand on something
+	var h: Dictionary = arms.info[side]; ahead = ahead.normalized(); down = (down - ahead * down.dot(ahead)).normalized(); var f: Vector3 = h.fwd; var p: Vector3 = (h.palm - f * h.palm.dot(f)).normalized()
+	var B := Basis(ahead, down, ahead.cross(down)) * Basis(f, p, f.cross(p)).transposed(); return Transform3D(B, where - B * ((h.at.f21 + h.at.f51) * 0.5 - h.at.hand + h.palm * 0.020))
+const ROUND_IT := [[-0.70, -1.25, 0.90, 1.0], [0.0, 1.36, 0.85, 1.15], [0.0, 1.28, 1.10, 1.15], [0.0, 1.18, 1.12, 1.15], [0.0, 1.05, 1.15, 1.05]]
+const ON_IT := [[0.55, 0.05, 0.10, 0.10], [-0.10, 0.10, 0.45, 0.30], [0.0, 0.10, 0.50, 0.32], [0.06, 0.12, 0.52, 0.34], [0.14, 0.16, 0.52, 0.34]]
+const CLAW := [[0.45, 0.30, 0.35, 0.30], [-0.08, 0.55, 0.70, 0.45], [0.0, 0.58, 0.74, 0.46], [0.05, 0.62, 0.74, 0.46], [0.10, 0.66, 0.72, 0.46]]
+static func _of(side: String, f: Array) -> Array: return f if side == "R" else f.map(func (q: Array) -> Array: return [-q[0], q[1], q[2], q[3]])      # spread goes the other way on the other hand
 func take(which: String) -> void:
 	ready_gun(which)
 	for k: String in guns: guns[k].visible = k == which
@@ -60,7 +74,7 @@ func play(what: String, speed := 1.0) -> void:
 	elif clip == "" and what not in ["draw"]: _mix = 0.0
 	clip = what; script_ = c; at = 0.0; rate = speed; _told = 0
 func stop() -> void:
-	if clip == "": return
+	if clip == "" or script_.get("whole", false): return
 	_keep(); clip = ""; script_ = {}; shell.visible = false
 	if gun.parts.has("mag"): gun.parts.mag.visible = true
 func _keep() -> void: _from = _lastl.duplicate(); _fromg = _lastg.duplicate(); _fromc = _lastc; _mix = 1.0
@@ -87,6 +101,11 @@ var shell_rel := Transform3D.IDENTITY
 func _hold(side: String, what: String, G: Transform3D) -> Array:
 	var sw := sin(stride * PI) * pace
 	match what:
+		"knife": return [_fist(side, _pose(Arsenal.along(script_.knife, at))), _of(side, ROUND_IT)]
+		"seize": var p := _pose(Arsenal.along(script_.seize, at)); return [_flat(side, p.origin, p.basis * Vector3.FORWARD, p.basis * Vector3.DOWN), _of(side, CLAW)]
+		"item": var p := _pose(Arsenal.along(script_.item, at)); var x := -0.068 if side == "L" else 0.068; return [_flat(side, p * Vector3(x, 0.020, 0.03), p.basis * Vector3(0, 0.25, -1), p.basis * Vector3(-signf(x), 0, 0)), _of(side, CLAW)]
+		"press": var p := _pose(Arsenal.along(script_.press, at)); return [_fist(side, p), _of(side, ROUND_IT)]
+		"lean": return [_flat(side, lean_on, Vector3(0.25, -0.10, -1.0), Vector3(0.1, -1, 0.05)), _of(side, ON_IT)]
 		"pouch": var g: Array = grips.shotgun.shell; return [Transform3D(Basis.from_euler(Vector3(-0.5, 0.2, 0.3)) * G.basis * g[0].basis, Vector3(-0.15, -0.34, -0.16)), g[1]]
 		"low": var g: Array = grips.any.loose; return [Transform3D(Basis.from_euler(Vector3(0.1, 0.0, 0.2)) * g[0].basis, Vector3(-0.21, -0.36, -0.22)), g[1]]
 		"swing": var g: Array = grips.any.fist; return [Transform3D(Basis.from_euler(Vector3(0.55 + sw * 0.55, -0.25, 0.25)) * g[0].basis, Vector3(-0.185 + absf(sw) * 0.03, -0.215 + sw * 0.055, -0.27 - sw * 0.10)), g[1]]
@@ -138,7 +157,7 @@ func step(dt: float) -> void:
 		g = Arsenal.along(script_.gun, at); left = script_.get("left", left); right = script_.get("right", [])
 		if script_.has("cam"): var q := Arsenal.along(script_.cam, at); c = Vector3(q[0], q[1], q[2])
 		for p: String in ["mag", "bolt", "slide", "pump", "charge"]:
-			if script_.has(p): moved[p] = _pose(Arsenal.along(script_[p], at))
+			if script_.has(p) and gun.parts.has(p): moved[p] = _pose(Arsenal.along(script_[p], at))
 	if _mix > 0.0:
 		var m := smoothstep(0.0, 1.0, _mix)
 		for k in 6: g[k] = lerpf(g[k], _fromg[k], m)
@@ -186,16 +205,22 @@ func step(dt: float) -> void:
 	var L := _track(left, "L", G, at)
 	# a pistol in both hands: the arms are a triangle, one from below on each side, elbows down and out
 	var near := lerpf(47.0, 34.0, aim) if small else 47.0          # the eye settles on the small sights
-	if near != fov: fov = near; arms.set_lens(fov); gun.paint.set_shader_parameter("lens", fov); gun.lens.set_shader_parameter("lens", fov)
+	if near != fov: fov = near; wear.set_shader_parameter("lens", fov); arms.set_lens(fov); gun.paint.set_shader_parameter("lens", fov); gun.lens.set_shader_parameter("lens", fov)
 	arms.wish = {R = [Vector3(0.27, -0.27, -0.16), 260.0 * aim], L = [Vector3(-0.23, -0.31, -0.10), 90.0 * aim]} if small and clip == "" else {}
 	if clip == "" and d > 0.0 and not small: L = _blend(L, _hold("L", "swing", G), d, 0.3)
 	if _mix > 0.0 and _from.size() == 2: L = _blend(L, _from, smoothstep(0.0, 1.0, _mix))
+	if clip != "" and script_.has("low"): arms.wish.L = [(L[0] as Transform3D).origin + Vector3(-0.15, -0.17, 0.13), 500.0]      # elbows under and behind the hand, never in the picture
 	_lastl = L; arms.hold("L", L[0], L[1])
 	var off_trigger := clampf(maxf(run, 1.0 if clip != "" and clip != "cycle" else 0.0) * 1.0 - trigger, 0.0, 1.0); _safe = move_toward(_safe, off_trigger, dt / 0.10); var R: Array
 	if right.is_empty():
 		R = _blend(_hold("R", "grip", G), _hold("R", "safe", G), smoothstep(0.0, 1.0, _safe)); R[1][1][2] += trigger * 0.16; R[1][1][3] += trigger * 0.12
 	else: R = _track(right, "R", G, at)
+	if clip != "" and script_.has("low") and not right.is_empty(): arms.wish.R = [(R[0] as Transform3D).origin + Vector3(0.15, -0.17, 0.13), 500.0]
 	arms.hold("R", R[0], R[1])
+	for k: String in gear: gear[k].visible = false
+	if clip != "":
+		for q: Array in script_.get("show", []):
+			if at >= q[1] and at < q[2]: var m: Node3D = gear[q[0]]; m.visible = true; m.transform = _pose(Arsenal.along(script_[q[3]], at)) if q[0] != "knife" else (R[0] as Transform3D) * _fist("R", Transform3D()).affine_inverse() if not right.is_empty() else (L[0] as Transform3D) * _fist("L", Transform3D()).affine_inverse()      # a knife is where the hand is
 	muzzle_at = G * gun.points.muzzle; eject_at = G * gun.points.eject
 	cam = c * lerpf(1.0, 0.7, aim) + _camk.x * Vector3(0.10, 0.1, 0.16) + Vector3(_land.x.x * 0.55, 0, _land.x.z * 0.3) + Vector3(s2 * 0.10, s * 0.10, -s * 0.22) * pace * lerpf(1.0, 0.25, aim) + Vector3(absf(s) * 0.35, s * 0.35, -s * 0.75) * maxf(run, dash) + Vector3(0, 0, -strafe * 0.7) + Vector3(0, 0, 3.2) * glide
 var _safe := 0.0

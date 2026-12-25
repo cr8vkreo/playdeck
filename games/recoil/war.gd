@@ -4,12 +4,13 @@ const Bot := preload("bot.gd")
 const Figure := preload("figure.gd")
 const Folk := preload("folk.gd")
 const Arsenal := preload("arsenal.gd")
+const Roles := preload("roles.gd")
 const BLUE := Color(0.13, 0.42, 0.95); const ORANGE := Color(1.0, 0.36, 0.05)
 const LEVELS := ["EASY", "NORMAL", "HARD", "BRUTAL"]
 const NAMES := ["MOSS", "FLINT", "JUNO", "ROOK", "SABLE", "WREN", "DUNE", "KITE", "MARLOW", "ONYX", "PIKE", "TALLY", "BRAM", "ZEPH", "CINDER", "HOLT"]
 const KIT := ["rifle", "rifle", "rifle", "rifle", "smg", "smg", "smg", "shotgun", "sniper"]
 class Me:                       # the one behind the screen, seen by the others
-	var war: Node3D; var man: Node3D; var live := false; var team := 0; var tag := "YOU"; var hp := 100.0; var healed := 9.0; var safe := 0.0; var kills := 0; var deaths := 0; var points := 0; var streak := 0; var last_shot := -9.0; var back_in := 0.0; var gun := "rifle"
+	var war: Node3D; var man: Node3D; var live := false; var team := 0; var tag := "YOU"; var hp := 100.0; var full := 100.0; var healed := 9.0; var safe := 0.0; var kills := 0; var deaths := 0; var points := 0; var streak := 0; var last_shot := -9.0; var back_in := 0.0; var gun := "rifle"
 	func feet() -> Vector3: return man.position
 	func eyes() -> Vector3: return man.position + Vector3(0, man.eye, 0)
 	func chest() -> Vector3: return man.position + Vector3(0, man.eye - 0.36, 0)
@@ -54,7 +55,8 @@ func place_all() -> void:
 func facing(p: Vector3) -> float: var w: PackedVector3Array = town.way(p, town.near(Vector3(0, 0, clampf(p.z, -6, 6)))); var d := (w[1] - p) if w.size() > 1 and w[1].distance_to(p) > 0.5 else -p; return atan2(-d.x, -d.z)
 func enter(x: Object, p: Vector3) -> void:
 	if x == me:
-		me.live = true; me.hp = 100.0; me.healed = 9.0; me.safe = 1.5; me.streak = 0; man.put(p, facing(p)); man.arm(man.slots[0], man.slots[1]); marks.clear(); flash = 0.0; chain = 0; dead_t = 0.0; ring.alive(true); if doll: doll.visible = false
+		me.live = true; me.full = man.better("hp", 100.0); me.hp = me.full; me.healed = 9.0; me.safe = 1.5; me.streak = 0; man.put(p, facing(p)); if man.role != "own": man.slots = [Roles.ALL[man.role].one, Roles.ALL[man.role].two]
+		man.arm(man.slots[0], man.slots[1]); marks.clear(); flash = 0.0; chain = 0; dead_t = 0.0; ring.alive(true); if doll: doll.visible = false
 	else: x.put(p, facing(p))
 func place_for(x: Object) -> Vector3:      # far from those who would shoot, out of their sight, near one's own if there are any
 	var best := Vector3.ZERO; var score_ := -INF; var foes := against(x).filter(func (y: Object) -> bool: return y.live)
@@ -81,14 +83,14 @@ func part(dt: float) -> void:
 		for j in range(i + 1, bots.size() + (1 if me.live else 0)):
 			var you: bool = j == bots.size(); if not you and not bots[j].live: continue
 			var to: Vector3 = me.feet() if you else bots[j].position; var d := a.position - to; if absf(d.y) > 1.2: continue
-			d.y = 0.0; var gap := 0.69 - d.length(); if gap <= 0.0: continue
+			d.y = 0.0; var gap := 0.76 - d.length(); if gap <= 0.0: continue
 			var out := d.normalized() if d.length() > 0.01 else Vector3(cos(i * 2.4), 0, sin(i * 2.4)); var most := 5.0 * dt; push(a, out, minf(gap * (1.0 if you else 0.5) + 0.004, most)); if not you: push(bots[j], -out, minf(gap * 0.5 + 0.004, most))
 func push(b: Node3D, out: Vector3, far: float) -> void:
 	for turn: float in [0.0, 0.9, -0.9]:          # against a wall it goes along the wall
 		var p: Vector3 = b.position + out.rotated(Vector3.UP, turn) * far; var ok: Vector3 = town.near(p); if absf(ok.y - p.y) < 0.7 and Vector2(ok.x - p.x, ok.z - p.z).length() < 0.05: b.position = p; return
 func room(b: Node3D) -> Vector3:
 	var out := Vector3.ZERO; var p := b.position
-	for y: Object in all: if y != b and y.live: var d: Vector3 = p - y.feet(); d.y *= 0.5; var n := d.length(); if n < 0.85 and n > 0.001: d.y = 0.0; out += d.normalized() * (0.85 - n) * 3.2
+	for y: Object in all: if y != b and y.live: var d: Vector3 = p - y.feet(); d.y *= 0.5; var n := d.length(); if n < 0.94 and n > 0.001: d.y = 0.0; out += d.normalized() * (0.94 - n) * 3.2
 	return out
 func steps(b: Node3D, fast: float) -> void: if not show_: var d := b.position.distance_to(lens()); if d < 20.0: sounds.at("step", b.position, lens(), -9.0 if fast > 4.0 else -15.0, 0.9)
 func click(b: Node3D) -> void: if not show_ and b.position.distance_to(lens()) < 14.0: sounds.at("mag_out", b.eyes(), lens(), -9.0)
@@ -174,7 +176,7 @@ func step(dt: float) -> void:
 	part(dt)
 	if show_: return
 	if me.live:
-		me.safe = maxf(0.0, me.safe - dt); me.healed += dt; if me.healed > 4.5 and me.hp < 100.0: me.hp = minf(100.0, me.hp + dt * 45.0)
+		me.safe = maxf(0.0, me.safe - dt); me.healed += dt; if me.healed > 4.5 and me.hp < me.full: me.hp = minf(me.full, me.hp + dt * 45.0)
 		beat -= dt; if me.hp < 34.0 and beat <= 0.0: beat = 0.86; sounds.play("heart", -5.0, 1.0, 0.0)
 	else:
 		dead_t += dt; if doll: doll.fall(dt)

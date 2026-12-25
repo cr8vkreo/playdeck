@@ -1,6 +1,6 @@
 extends SceneTree
 # Does every weapon load and fire as written, does the body move as fast and climb as high as it should, can the
-# course be finished, do the menus lead where they say. PART=hands|body|course|menus|keys
+# course be finished, do the menus lead where they say. PART=hands|body|course|menus|keys|knife
 const Pads := preload("pads.gd")
 const Arsenal := preload("arsenal.gd")
 const Yard := preload("yard.gd")
@@ -17,6 +17,7 @@ func go() -> void:
 	if part in ["", "course"]: await course()
 	if part in ["", "menus"]: await menus()
 	if part in ["", "keys"]: await keys()
+	if part in ["", "knife"]: await knife()
 	print("RECOIL ", part, " ", "ALL GOOD" if bad == 0 else "%d WRONG" % bad); quit(1 if bad else 0)
 func wish(d := {}) -> Dictionary: var o := Pads.blank(); o.merge(d, true); return o
 func one(d := {}) -> void: g.sounds.later.clear(); g.play(DT, wish(d)); await process_frame
@@ -26,6 +27,7 @@ func run(t: float, d := {}, first := {}) -> void:
 		if i == 0: q.merge(first, true)
 		await one(q)
 func hands() -> void:
+	man.role = "own"
 	for id: String in Arsenal.ORDER:
 		var it: Dictionary = Arsenal.ALL[id]; man.slots = [id, "pistol" if id != "pistol" else "smg"]; g.to_line(); man.yaw = 0.0; man.pitch = 0.9
 		for c: String in Arsenal.CLIPS[id]: var last := -1.0; for key: Array in Arsenal.CLIPS[id][c].gun: ok(key[0] > last, "%s %s has moments out of order" % [id, c]); last = key[0]
@@ -55,6 +57,7 @@ func hands() -> void:
 	man.slots = ["rifle", "pistol"]; g.to_line(); await run(0.8); man.position = Vector3(1.7, 0, 5.4); point(g.yard.shelf.sniper); await run(0.1); ok(g.near == "sniper" or g.near == "", "near is " + g.near); man.position = Vector3(2.75, 0, 5.4); await run(0.05); point(g.yard.shelf.sniper); await one(); await one({reloaded = true}); ok(man.id() == "sniper", "the wall did not hand over the sniper, near " + g.near)
 func point(at: Vector3) -> void: var d: Vector3 = at - man.cam.global_position; man.yaw = atan2(-d.x, -d.z); man.pitch = asin(clampf(d.normalized().y, -1, 1)); man.punch = Vector2.ZERO; man.bank = Vector2.ZERO
 func body() -> void:
+	man.role = "own"
 	man.slots = ["rifle", "pistol"]; g.to_line(); man.position = Vector3(-1.9, 0, -3); await run(0.6); var f := Vector2(0, 1)
 	await run(0.8, {move = f}); ok(absf(man.flat().length() - 4.37) < 0.1, "walks at %.2f" % man.flat().length()); await run(0.8, {move = f, run = true}); ok(absf(man.flat().length() - 6.37) < 0.1, "runs at %.2f" % man.flat().length()); ok(man.view.run > 0.95, "the weapon stays up on the run")
 	await run(0.8, {move = f, run = true}, {dashed = true}); ok(man.flat().length() > 7.3, "goes flat out at %.2f" % man.flat().length()); await run(2.4, {move = f, run = true}); ok(man.flat().length() < 6.6, "never tires"); var z: float = man.position.z
@@ -70,6 +73,23 @@ func body() -> void:
 	var y0: float = man.yaw; man.set_.assist = false; await run(0.5, {look = Vector2(0.5, 0), pad = true}); ok(man.yaw != y0, "the stick does not turn"); man.pitch = 0.0; await run(3.0, {look = Vector2(0, 1), pad = true}); ok(man.pitch < 1.5 and man.pitch > 1.3, "looks up to %.2f" % man.pitch)
 	man.pitch = 0.3; for i in 14: await one({fire = true, fired = i == 0})
 	var high: float = man.pitch; await run(1.2); ok(high > 0.32, "no recoil"); ok(man.pitch < high - 0.01, "recoil never settles")
+# The knife: from behind it ends it without a sound, from the front it needs to reach, and a press a little early still counts.
+func knife() -> void:
+	man.role = "own"; man.slots = ["rifle", "pistol"]; g.set_.many = 2; g.to_fight(); g.war.count_in = 0.0; var b: Node3D = null
+	for x: Node3D in g.war.bots: if b == null and x.team == 1: b = x
+	for x: Node3D in g.war.bots: if x != b: x.gone(); x.back_in = 999.0
+	for how: Array in [["behind", PI, 1.4, true], ["in front", 0.0, 2.0, true], ["far away", 0.0, 6.0, false]]:
+		b.put(Vector3(0, 0.0, 2.0), how[1]); b.safe = 0.0; b.path.clear(); b.wait = 9.0; b.stay = 9.0; man.put(Vector3(0, 0.02, 2.0 - float(how[2])), PI); g.war.me.live = true; g.war.me.safe = 99.0; b.yaw = 0.0 if how[0] != "behind" else PI; b.rotation.y = b.yaw; var kills: int = g.war.me.kills; var t := 0.0; var clip := ""
+		for k in 4: man.step(DT, wish()); await process_frame
+		var first := true
+		while t < 1.4:
+			b.wait = 9.0; b.stay = 9.0; b.foe = null; man.step(DT, wish({hit = first})); g.war.step(DT); g.fx.step(DT); first = false; t += DT
+			if man.view.clip in ["slash", "stab", "takedown"]: clip = man.view.clip
+			if int(t * 60.0) % 6 == 0: await process_frame
+			if OS.get_environment("TALK") != "" and int(t * 60.0) % 5 == 0: print("%s %.2f %s man %s b %s hp %.0f d %.2f" % [how[0], t, man.view.clip, man.position, b.position, b.hp, man.position.distance_to(b.position)])
+		ok(clip == {"behind": "takedown", "in front": "stab", "far away": "slash"}[how[0]], "the knife %s became %s" % [how[0], clip]); ok((g.war.me.kills > kills) == how[3], "the knife %s: down %s" % [how[0], g.war.me.kills > kills]); if how[3]: ok(not b.live, "still stands after the knife " + how[0])
+		await run(1.6)
+	man.view.stop(); man.view.play("draw", 1.0); await run(0.1, {}, {hit = true}); await run(0.25); ok(man.view.clip == "slash" or man.view.clip == "stab", "a knife press while drawing was lost: " + man.view.clip); g.to_menu()
 const WAY := [[3.0, -2.4], [3.0, 5.0], [4.0, 7.6], [7.4, 7.7], [8.4, 9.2], [10.6, 13.4], [15.4, 13.2], [18.6, 13.6], [19.9, 15.0], [19.9, 18.2], [16.4, 19.2], [15.4, 21.4], [15.2, 24.5], [12.8, 24.6], [11.4, 22.8], [8.6, 22.6], [3.0, 23.0], [2.7, 25.4], [2.7, 29.4], [7.8, 31.0], [11.4, 31.0], [13.4, 30.0], [16.2, 30.0], [18.4, 30.2], [22.8, 32.0]]
 func course() -> void:
 	man.slots = ["rifle", "pistol"]; g.set_.best = 0.0; g.to_gate(); await run(0.7); var i := 1; var t := 0.0; var stuck := 0.0; var was: Vector3 = man.position; var calm := 0
@@ -99,8 +119,13 @@ func menus() -> void:
 		seen[path[-1]] = true; g.menu.open("main"); for p: String in path.slice(1): g.menu.go(p)
 		ok(not g.menu.rows.is_empty(), "page %s is empty" % path[-1]); ok(g.menu.title().size() == 2, "page %s has no title" % path[-1])
 		for i in g.menu.rows.size(): var q: Dictionary = g.menu.rows[i]; if q.get("turns", false): g.menu.at = i; var before: String = str(g.menu.rows[i].value); g.menu.turn(1); ok(str(g.menu.rows[i].value) != before or q.key in ["bob"], "%s does not change" % q.key); g.menu.turn(-1)
-		for q: Dictionary in g.menu.rows: if q.key in ["guns", "guide", "settings", "leave", "set", "training"]: todo.append(path + [q.key])
-	ok(seen.size() == 7, "saw %d pages" % seen.size()); g.menu.open("main"); g.menu.go("guns"); var got := {}
+		for q: Dictionary in g.menu.rows: if q.key in ["role", "guide", "settings", "leave", "set", "training"]: todo.append(path + [q.key])
+	ok(seen.size() == 7, "saw %d pages" % seen.size()); g.menu.open("main"); g.menu.go("role"); var been := {}
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(-1, 0)]: been[g.menu.at] = true; g.menu.move(d); ok(g.menu.at >= 0 and g.menu.at < 5, "off the classes")
+	ok(been.size() == 5, "the classes cannot all be reached: %s" % [been.keys()])
+	for q: Array in [["assault", "rifle", "pistol"], ["runner", "smg", "pistol"], ["breacher", "shotgun", "pistol"], ["marksman", "sniper", "smg"]]:
+		g.menu.open("main"); g.menu.go("role"); g.menu.at = g.Roles.ORDER.find(q[0]); g.menu.press(); ok(man.role == q[0] and man.slots == [q[1], q[2]], "%s carries %s" % [q[0], man.slots]); g.to_fight(); ok(man.slots == [q[1], q[2]] and g.war.me.hp == (125.0 if q[0] == "breacher" else 100.0), "%s goes in with %s and %d" % [q[0], man.slots, g.war.me.hp]); g.to_menu()
+	g.menu.open("main"); g.menu.go("role"); g.menu.at = 4; g.menu.press(); ok(g.menu.name() == "guns" and man.role == "own", "your own does not lead to the weapons"); var got := {}
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, 1)]: got[g.menu.at] = true; g.menu.move(d); ok(g.menu.at >= 0 and g.menu.at < 5, "off the grid")
 	ok(got.size() >= 4, "the grid does not reach everything"); g.menu.at = 3; g.menu.press(); ok(man.id() == "sniper", "choosing the sniper gave " + man.id()); g.to_line(); ok(man.id() == "sniper", "the choice was lost"); await run(0.3); g.pause(); ok(g.mode == "pause", "does not pause"); g.menu.back(); ok(g.mode == "game", "does not go on"); g.pause(); g.menu.go("guns"); g.menu.at = 0; g.menu.press(); ok(g.mode == "game" and man.id() == "rifle", "no weapon change in the pause")
 	# through the scope the stick turns as fast as the scope's own setting says, and that setting leaves the other sights alone

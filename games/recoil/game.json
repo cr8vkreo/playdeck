@@ -1,10 +1,10 @@
 {
   "id": "recoil",
-  "version": "0.5.2",
-  "build": 10,
+  "version": "0.6.0",
+  "build": 11,
   "title": "Recoil",
   "genre": "FIRST-PERSON SHOOTER",
   "players": "1 PLAYER",
-  "notes": "The pistol is held properly now. Aiming down its sights used to bring both arms in from the left, with the gun tiny and far away. Now the right arm comes from your right, the left from your left, both thumbs point forward, the left hand wraps over the right, and the sights sit bigger in the middle of the picture. Reloading, drawing, running and hitting with it use the same grip. Soldiers also keep a little more room between each other.",
-  "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes the weapon you look at, Y switches, A jumps or climbs, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 hits, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V hits, T looks it over, Tab shows who is ahead. Esc pauses."
+  "notes": "A knife, a way over things, and classes. R1 (V on a keyboard) is a knife now: somebody in front of you gets a step and a stab, and somebody who has not seen you gets taken from behind without a sound. Jump next to a wall, a fence or a window and you go over it with your hand on the ledge, instead of hopping at it. Pick a class from one page: Assault reloads faster, Runner is quick and quiet, Breacher takes more before going down, Marksman holds a breath twice as long and marks whoever gets hit. Your own two weapons are still there. Soldiers also keep out of each other and out of the walls better.",
+  "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes the weapon you look at, Y switches, A jumps or goes over whatever is in front of you, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 uses the knife, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V uses the knife, T looks it over, Tab shows who is ahead. Esc pauses."
 }

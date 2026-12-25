@@ -1,10 +1,10 @@
 extends Node
 # What it sounds like. Far things are heard later than they are seen.
-const TAKES := {rifle = 4, smg = 4, pistol = 3, shotgun = 3, sniper = 3, step = 4, steel = 3, wood = 3, dirt = 3, case = 3, hull = 2, whip = 3, flesh = 3, hurt = 2}
+const TAKES := {rifle = 4, smg = 4, pistol = 3, shotgun = 3, sniper = 3, step = 4, steel = 3, wood = 3, dirt = 3, case = 3, hull = 2, whip = 3, flesh = 3, hurt = 2, stab = 2, thunder = 3}
 var clips := {}; var pool: Array = []; var places: Array = []; var turn := 0; var spot := 0; var last := {}; var luck := RandomNumberGenerator.new(); var loud := 1.0; var song := 0.5; var later: Array = []; var music := AudioStreamPlayer.new(); var wind := AudioStreamPlayer.new()
 func _ready() -> void:
 	luck.randomize()
-	for f in ["mag_out", "mag_in", "mag_touch", "bolt_back", "bolt_home", "slide_back", "slide_home", "pump_back", "pump_home", "shell_in", "shell_touch", "bolt_up", "bolt_down", "dry", "switch", "cloth", "draw", "grab", "swing", "slide", "butt", "land", "magfall", "hit", "head", "down", "beep", "go", "bad", "done", "pick", "yes", "motor", "wind", "menu", "heart"]: take(f)
+	for f in ["mag_out", "mag_in", "mag_touch", "bolt_back", "bolt_home", "slide_back", "slide_home", "pump_back", "pump_home", "shell_in", "shell_touch", "bolt_up", "bolt_down", "dry", "switch", "cloth", "draw", "grab", "swing", "slide", "butt", "land", "magfall", "hit", "head", "down", "beep", "go", "bad", "done", "pick", "yes", "motor", "wind", "menu", "heart", "knife_out", "knife_pull", "gasp", "radio", "tick", "boom", "groan", "crash", "hiss", "horn", "riser", "rain", "train", "siren", "quiet", "loud"]: take(f)
 	for k: String in TAKES: for i: int in TAKES[k]: take(k + str(i + 1))
 	for i in 26: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	for i in 22: var p := AudioStreamPlayer3D.new(); p.unit_size = 9.0; p.max_db = 3.0; p.attenuation_filter_cutoff_hz = 9000.0; add_child(p); places.append(p)
@@ -40,7 +40,7 @@ func step(dt: float) -> void:
 			elif loud > 0.0: var s := one(q[1]); if s: spot = (spot + 1) % places.size(); var p: AudioStreamPlayer3D = places[spot]; p.global_position = q[4]; p.stream = s; p.volume_db = q[2] + linear_to_db(loud); p.pitch_scale = q[3] * luck.randf_range(0.95, 1.05); p.play()
 	later = later.filter(func (q: Array) -> bool: return q[0] > 0.0)
 func pick(yes := false) -> void: play("yes" if yes else "pick", -8.0, 1.0, 0.0)
-const HANDS := {mag_out = -5.0, mag_in = -2.0, mag_touch = -8.0, bolt_back = -4.0, bolt_home = -2.0, slide_back = -5.0, slide_home = -2.0, pump_back = -2.0, pump_home = -1.0, shell_in = -4.0, shell_touch = -11.0, bolt_up = -4.0, bolt_down = -3.0, cloth = -15.0, draw = -10.0, grab = -10.0, swing = -4.0}
+const HANDS := {knife_out = -7.0, knife_pull = -5.0, mag_out = -5.0, mag_in = -2.0, mag_touch = -8.0, bolt_back = -4.0, bolt_home = -2.0, slide_back = -5.0, slide_home = -2.0, pump_back = -2.0, pump_home = -1.0, shell_in = -4.0, shell_touch = -11.0, bolt_up = -4.0, bolt_down = -3.0, cloth = -15.0, draw = -10.0, grab = -10.0, swing = -4.0}
 func hand(key: String) -> void: play(key, HANDS.get(key, -6.0), 1.0, 0.03)
 func shot(id: String, left: int) -> void:
 	play(id, {rifle = -3.0, smg = -5.0, pistol = -4.0, shotgun = -1.0, sniper = 0.0}[id], 1.0, 0.025); soon(0.19, id, -23.0, 0.80); soon(0.43, id, -29.0, 0.66)

@@ -9,3 +9,7 @@ equipment clicks by Jahalo.
 Menu music: a lofi hip hop loop by omfgdude.
 Steps, cloth, hits and signals were made with the same tool, passing bullets
 and the heart with tools/recoil/sounds_town.py.
+
+The knife, rain, thunder, train, siren, radio and everything else for the
+night missions, with their two pieces of music, were made from nothing with
+tools/recoil/sounds_raid.py and belong to this game.

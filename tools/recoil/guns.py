@@ -189,4 +189,24 @@ def bits():
     g.add("shell", lathe([(35, 9.8), (34, 10.6), (32, 10.6), (31.8, 9.9), (18, 9.9)], (0, 0), 20), BRASS); g.add("shell", lathe([(18.4, 9.5), (-32, 9.5), (-34, 8), (-34, 0)], (0, 0), 20), RED)
     return g
 
-for n in (sys.argv[3:] or ["rifle", "smg", "pistol", "shotgun", "sniper", "bits"]): save(globals()[n](), OUT + n + ".txt")
+# what is not a gun: the knife (edge down, point ahead, the fist round 0), a charge with its receiver, the clicker for it
+def gear():
+    g = Gun("gear"); K = "knife"
+    def slice_(z, top, edge, t): m = top - (top - edge) * 0.46; return [(t, top, z), (t, m, z), (0.18, edge, z), (-0.18, edge, z), (-t, m, z), (-t, top, z)]
+    blade = loft([slice_(*q) for q in [(-56, 13, -11, 2.4), (-66, 13, -14, 2.4), (-120, 13.4, -14.6, 2.4), (-150, 13.6, -14, 2.3), (-166, 12.4, -12.6, 2.1), (-184, 11, -8, 1.7), (-198, 9.4, -1.6, 1.2), (-208, 8, 5, 0.6), (-211, 7.2, 6.6, 0.25)]])
+    for q in (-1, 1): blade = cut(blade, shifted(plate([(-156, 6), (-80, 6), (-80, 9.2), (-156, 9.2)], -1, 1), x=q * 2.7))
+    for i in range(6): blade = cut(blade, shifted(turned(box(-6, 6, -3.2, 3.2, -3.2, 3.2), 45, "X"), y=15.6, z=-74 - i * 8))
+    g.add(K, bevel(blade, 0.25, 1), BARE)
+    g.add(K, bevel(cut(plate([(-60, 21), (-54, 22), (-52, 14), (-52, -14), (-56, -27), (-62, -25), (-60, -12)], -7, 7), box(-3, 3, 16, 19, -70, -40)), 1.2, 2), STEEL)
+    g.add(K, bevel(sweep([(-52, 0, 19, 25, 7), (-38, -1, 21, 27, 8), (-16, 0, 23, 30, 9), (10, 0, 23, 29, 9), (36, -1, 21, 27, 8), (52, -1, 22, 29, 8), (58, -1, 20, 26, 7)], 5), 0.6, 1), RUBBER)
+    for z in range(-40, 48, 9): g.add(K, bevel(sweep([(z, -0.5, 24.6, 31, 9), (z + 4.6, -0.5, 24.6, 31, 9)], 5), 0.9, 2), RUBBER)
+    g.add(K, bevel(sweep([(56, -1, 22, 29, 8), (66, -1, 20, 27, 8), (69, -1, 13, 18, 6)], 5), 0.8, 2), STEEL)
+    C = "charge"; g.add(C, bevel(box(-62, 62, 0, 44, -95, 95), 5, 3), TAN)
+    for z in (-58, 58): g.add(C, bevel(box(-64.5, 64.5, -1, 46.5, z - 12, z + 12), 1.5, 2), RUBBER); g.add(C, bevel(box(-16, 16, 45, 51, z - 9, z + 9), 1.5, 2), STEEL)
+    g.add(C, bevel(box(-34, 34, 43, 64, -34, 34), 3, 3), POLY); g.add(C, bevel(box(-24, 24, 62, 66, -8, 24), 1, 1), STEEL); g.add("screen", box(-20, 20, 66, 66.5, -4, 20), DOT)
+    g.add(C, lathe([(64, 5), (71, 5), (72, 3.4)], (18, -22), 18, "y"), RED); g.add(C, lathe([(62, 3), (150, 2.2), (152, 3)], (-26, -26), 12, "y"), RUBBER)
+    for x, m in ((-44, RED), (-50, COPPER), (44, RED)): g.add(C, sweep([(-88, 44, 4, 4, 1.8), (-70, 52, 4, 4, 1.8), (-30, 52, 4, 4, 1.8), (0, 50, 4, 4, 1.8), (40, 53, 4, 4, 1.8), (80, 44, 4, 4, 1.8)], 3) if x == 0 else shifted(sweep([(-88, 44, 4, 4, 1.8), (-70, 52, 4, 4, 1.8), (-30, 52, 4, 4, 1.8), (0, 50, 4, 4, 1.8), (40, 53, 4, 4, 1.8), (80, 44, 4, 4, 1.8)], 3), x=x), m)
+    D = "clicker"; g.add(D, bevel(sweep([(-46, 0, 26, 22, 6), (-30, 0, 28, 25, 7), (20, 0, 28, 25, 7), (44, 0, 26, 23, 7)], 4), 0.8, 2), POLY); g.add(D, lathe([(-74, 2.2), (-40, 3)], (-6, 4), 10), RUBBER); g.add(D, bevel(box(-8, 8, 11, 17, -34, -10), 2, 2), RED)
+    return g
+
+for n in (sys.argv[3:] or ["rifle", "smg", "pistol", "shotgun", "sniper", "bits", "gear"]): save(globals()[n](), OUT + n + ".txt")

@@ -3,12 +3,13 @@ extends Control
 const Kit := preload("kit.gd")
 const Arsenal := preload("arsenal.gd")
 const Menu := preload("menu.gd")
+const Roles := preload("roles.gd")
 const INK := Color("0b0d11"); const PAPER := Color("f3f1ea"); const SOFT := Color(0.95, 0.94, 0.91, 0.66); const HOT := Color("ffc21a"); const BAD := Color("ff4b33")
 const CROSS := [Color("ffffff"), Color("ffd21f"), Color("4dff7c"), Color("ff6ad5")]
 const BARS := ["DAMAGE", "FIRE RATE", "ACCURACY", "MOBILITY", "RANGE"]
 var ring: Node
 var k := 1.0; var w := 1920.0; var clock := 0.0; var slide := 0.0; var words: Array = []; var call_ := {text = "", sub = "", age = 9.0}; var hits: Array = []; var legend := 0.0
-var table := false; var chart: ImageTexture; var chart_for: Node3D; var hit := 9.0; var hit_big := false; var hit_head := false; var gap := 0.0; var pop := 0.0; var numbers := 9.0; var shown := [0.0, 0.0, 0.0, 0.0, 0.0]
+var quiet := 0; var table := false; var chart: ImageTexture; var chart_for: Node3D; var hit := 9.0; var hit_big := false; var hit_head := false; var gap := 0.0; var pop := 0.0; var numbers := 9.0; var shown := [0.0, 0.0, 0.0, 0.0, 0.0]
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE
 func fresh() -> void: words.clear(); hit = 9.0; pop = 0.0
 func tell(text: String, tone: Color, size_ := 30) -> void:
@@ -50,7 +51,9 @@ func field(fight := false) -> void:
 		var t := hit / (0.32 if hit_big else 0.22); if t < 1.0: var a := 1.0 - t * t; var r0 := 11.0 + 7.0 * t * (1.6 if hit_big else 1.0); var r1 := r0 + (15.0 if hit_big else 11.0); var tone := BAD if hit_big else HOT if hit_head else PAPER; for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: draw_line(c + d * r0 * 0.74, c + d * r1 * 0.74, Color(INK, a * 0.55), 6.0); draw_line(c + d * r0 * 0.74, c + d * r1 * 0.74, Color(tone, a), 3.2, true)
 	var y := 470.0
 	for q: Array in words: var t: float = q[2]; var a := clampf(minf(t * 14.0, (1.6 - t) * 3.0), 0, 1); out(q[0], Vector2(c.x + 96 - 24 * exp(-t * 18.0), y), q[3], Color(q[1], a), Kit.bold(), 0, 6); y -= q[3] * 1.25
-	weapon(m); if ring.near != "": prompt("%s   TAKE THE %s" % ["X" if m.o.pad else "E", Arsenal.ALL[ring.near].name])
+	weapon(m); quiet = quiet + 1 if fight and m.hold_.is_empty() and m.view.clip != "takedown" and m.from_behind() != null else 0
+	if quiet > 2: prompt("%s   KNIFE" % ("R1" if m.o.pad else "V"), HOT)
+	elif ring.near != "": prompt("%s   TAKE THE %s" % ["X" if m.o.pad else "E", Arsenal.ALL[ring.near].name])
 	elif m.ammo[m.id()] == 0 and not m.loading(): prompt("RELOADING" if m.idle_empty > 0.0 else "EMPTY", BAD)
 	elif m.view.clip == "" and m.ammo[m.id()] <= int(m.gun().mag * 0.25) and m.gun().mag > 5: prompt("%s   RELOAD" % ("X" if m.o.pad else "R"))
 	if m.scoped > 0.5 and m.breath < 3.95: var v: float = m.breath / 4.0; draw_rect(Rect2(c.x - 90, 1010, 180, 5), Color(1, 1, 1, 0.2)); draw_rect(Rect2(c.x - 90, 1010, 180 * v, 5), BAD if m.gasp > 0.0 else PAPER)
@@ -73,7 +76,7 @@ func around(c: Vector2, m: Node3D) -> void:
 	var war: Node3D = ring.war; chart_(Vector2(172, 172), m); bar(c)
 	var y := 60.0
 	for q: Dictionary in war.feed:
-		var a := clampf(minf(q.age * 10.0, (5.5 - q.age) * 2.0), 0, 1); var f := Kit.bold(); var mid := "  %s%s  " % [Arsenal.ALL[q.gun].name, "  HEAD" if q.head else ""]; var l0 := f.get_string_size(q.by, 0, -1, 23).x; var l1 := f.get_string_size(mid, 0, -1, 18).x; var l2 := f.get_string_size(q.who, 0, -1, 23).x; var x := w - 60 - l0 - l1 - l2
+		var a := clampf(minf(q.age * 10.0, (5.5 - q.age) * 2.0), 0, 1); var f := Kit.bold(); var mid := "  %s%s  " % [Arsenal.called(q.gun), "  HEAD" if q.head else ""]; var l0 := f.get_string_size(q.by, 0, -1, 23).x; var l1 := f.get_string_size(mid, 0, -1, 18).x; var l2 := f.get_string_size(q.who, 0, -1, 23).x; var x := w - 60 - l0 - l1 - l2
 		draw_rect(Rect2(x - 14, y - 25, l0 + l1 + l2 + 28, 34), Color(INK, (0.72 if q.mine else 0.42) * a)); if q.mine: draw_rect(Rect2(x - 14, y - 25, 4, 34), Color(HOT, a))
 		txt(q.by, Vector2(x, y), 23, Color((q.by_c as Color).lerp(PAPER, 0.35), a)); txt(mid, Vector2(x + l0, y - 1), 18, Color(HOT if q.head else SOFT, a * 0.9)); txt(q.who, Vector2(x + l0 + l1, y), 23, Color((q.who_c as Color).lerp(PAPER, 0.35), a)); y += 40
 	y = 432.0
@@ -105,7 +108,7 @@ func chart_(at: Vector2, m: Node3D) -> void:      # the town from above, turned 
 	draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, chart); var war: Node3D = ring.war
 	for b: Object in war.all:
 		if b == war.me or not b.live: continue
-		var mate: bool = war.friends(war.me, b); var since: float = war.clock - b.last_shot; if not mate and since > 1.7: continue
+		var mate: bool = war.friends(war.me, b); var since: float = minf(war.clock - b.last_shot, 0.0 if war.clock < b.tagged else 9.0); if not mate and since > 1.7: continue
 		var g := Vector2(b.position.x, b.position.z) - me; var p := Vector2(g.dot(right), -g.dot(fwd)) * k_; if maxf(absf(p.x), absf(p.y)) > r - 6.0: if mate: continue
 		p = p.clamp(Vector2(-r + 7, -r + 7), Vector2(r - 7, r - 7)); if mate: arrow(at + p, yaw - b.yaw, 8.5, Color("7db4ff"))
 		else: draw_circle(at + p, 8.0, Color(INK, 0.6)); draw_circle(at + p, 6.2, Color(1.0, 0.24, 0.12, clampf((1.7 - since) * 1.6, 0, 1)))
@@ -194,6 +197,7 @@ func answers(r: Rect2, i: int, q: Dictionary, sel: bool) -> void:      # all the
 	hits.append([r, i, true])
 func page() -> void:
 	var m: RefCounted = ring.menu; var ti: Array = m.title(); var n: String = m.name(); if n == "guns": guns(ti); return
+	if n == "role": roles(ti); return
 	var e := 1.0 - pow(1.0 - slide, 3); var l: Array = m.places(w); var from := Vector2(0, 46.0 * (1.0 - e))
 	if n in ["main", "training", "leave"]: fade_down(Rect2(0, 380, w, 700), 0.94); fade_down(Rect2(0, 0, w, 330), 0.60, true)
 	elif n == "pause": fade_down(Rect2(0, 700, w, 380), 0.94)
@@ -227,6 +231,18 @@ func guns(ti: Array) -> void:
 	var g: Dictionary = Arsenal.ALL[Arsenal.ORDER[clampi(m.at, 0, 4)]]; var p := Vector2(x0 + 2 * (cw + 24), 222 + ch + 24); draw_rect(Rect2(p, Vector2(cw, ch)), Color("14171d", 0.9)); draw_multiline_string(Kit.plain(), p + Vector2(24, 40), g.text, HORIZONTAL_ALIGNMENT_LEFT, cw - 48, 23, 3, PAPER)
 	for i in 5: shown[i] = lerpf(shown[i], g.bars[i] / 100.0, 0.25); var y := p.y + 134 + i * 34; txt(BARS[i], Vector2(p.x + 24, y + 9), 19, SOFT); draw_rect(Rect2(p.x + 160, y - 3, cw - 190, 10), Color(1, 1, 1, 0.12)); draw_rect(Rect2(p.x + 160, y - 3, (cw - 190) * shown[i], 10), HOT)
 	txt("%d ROUNDS    ·    %d A MINUTE" % [g.mag, int(g.rate)], Vector2(p.x + 24, p.y + ch - 20), 19, SOFT); txt("A  take it      B  back", Vector2(x0, 1010), 22, SOFT, Kit.plain())
+func roles(ti: Array) -> void:      # everybody on one page, the way they stand there
+	var m: RefCounted = ring.menu; draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.74)); var all := minf(w - 144.0, 1776.0); var x0 := (w - all) / 2; txt(ti[0], Vector2(x0 - 3, 122), 84, PAPER, Kit.big()); tape(Rect2(x0 + 2, 140, 190, 10), 1.0); txt(ti[1], Vector2(x0 + 214, 153), 25, SOFT, Kit.plain()); var gap_ := 20.0; var cw := (all - gap_ * 3) / 4.0; var ch := 640.0
+	for i in 4:
+		var id: String = Roles.ORDER[i]; var q: Dictionary = Roles.ALL[id]; var sel: bool = i == m.at; var r := Rect2(x0 + i * (cw + gap_), 186, cw, ch); hits.append([r, i]); if sel: r.position.y -= 8.0; draw_rect(r.grow(6), HOT)
+		draw_rect(r, Color("14181f")); cover(Kit.picture("class_" + id), r, Color.WHITE if sel else Color(0.60, 0.63, 0.68)); draw_polygon(PackedVector2Array([Vector2(r.position.x, r.end.y - 380), Vector2(r.end.x, r.end.y - 380), Vector2(r.end.x, r.end.y - 150), Vector2(r.position.x, r.end.y - 150)]), PackedColorArray([Color(INK, 0.0), Color(INK, 0.0), Color(INK, 0.92), Color(INK, 0.92)])); draw_rect(Rect2(r.position.x, r.end.y - 150, cw, 150), Color(INK, 0.92))
+		var p := Vector2(r.position.x + 24, r.end.y); txt(q.name, p + Vector2(0, -192), 60, HOT if sel else PAPER, Kit.big()); txt("%s  +  %s" % [Arsenal.ALL[q.one].name, Arsenal.ALL[q.two].name], p + Vector2(2, -156), 22, PAPER, Kit.bold()); draw_rect(Rect2(p + Vector2(2, -138), Vector2(cw - 50, 2)), Color(1, 1, 1, 0.18)); txt(q.skill, p + Vector2(2, -104), 25, HOT, Kit.bold()); draw_multiline_string(Kit.plain(), p + Vector2(2, -74), q.text, HORIZONTAL_ALIGNMENT_LEFT, cw - 44, 22, 3, SOFT)
+		if ring.set_.role == id: box(Rect2(r.end.x - 142, r.position.y + 16, 126, 36), HOT, 8); txt("YOURS", Vector2(r.end.x - 79, r.position.y + 43), 23, INK, Kit.bold(), 1)
+	var own: Dictionary = Roles.ALL.own; var b := Rect2(x0, 850, all, 128); var on: bool = m.at == 4; hits.append([b, 4]); if on: draw_rect(b.grow(6), HOT)
+	draw_rect(b, Color("14181f")); txt(own.name, b.position + Vector2(24, 62), 52, HOT if on else PAPER, Kit.big()); txt(own.skill, b.position + Vector2(26, 100), 24, HOT, Kit.bold()); txt(own.text, b.position + Vector2(190, 100), 22, SOFT, Kit.plain()); var mine := [ring.set_.own_one, ring.set_.own_two]
+	for i in 2: var pic := Kit.picture("card_" + mine[i]); var r := Rect2(b.end.x - 470 + i * 236, b.position.y + 8, 224, 112); if pic: draw_texture_rect(pic, r, false, Color.WHITE if on else Color(0.7, 0.72, 0.76))
+	if ring.set_.role == "own": box(Rect2(b.position.x + 330, b.position.y + 26, 126, 36), HOT, 8); txt("YOURS", Vector2(b.position.x + 393, b.position.y + 53), 23, INK, Kit.bold(), 1)
+	txt("A  take it      B  back", Vector2(x0, 1030), 22, SOFT, Kit.plain())
 func result() -> void:
 	if ring.menu.name() != "over": page(); return
 	var r: Dictionary = ring.run; var e := 1.0 - pow(1.0 - slide, 3); var x := w / 2 - 560; var y := 190.0 + 40 * (1.0 - e); box(Rect2(x, y, 1120, 700), Color(INK, 0.90), 26); txt("THE COURSE", Vector2(x + 56, y + 78), 30, SOFT); txt(r.rank, Vector2(x + 52, y + 178), 112, HOT, Kit.big()); txt(ring.clocked(r.total), Vector2(x + 1064, y + 178), 112, PAPER, Kit.big(), 2)

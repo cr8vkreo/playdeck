@@ -64,7 +64,8 @@ func eye() -> Vector3: return global_transform * (P[HEAD] + G[HEAD] * Vector3(0,
 # One picture. go: how it moves over the ground, in the world.
 func pose(dt: float, go: Vector3, fine := true) -> void:
 	if limp: fall(dt); return
-	idle += dt; kick = move_toward(kick * exp(-dt * 11.0), 0.0, dt * 0.05); spring(dt); legs(dt, go)
+	if acting != "": act("")
+	fade = maxf(0.0, fade - dt / 0.16); idle += dt; kick = move_toward(kick * exp(-dt * 11.0), 0.0, dt * 0.05); spring(dt); legs(dt, go)
 	# trunk: what the legs did to it, then most of the way to where it aims
 	var n1 := G[0] * Basis(q[S1]); var n2 := n1 * Basis(q[S2]); var n3 := n2 * Basis(q[CHEST]); var long: bool = gun != "pistol"
 	var yaw := lerpf(-0.10, -0.42 if long else -0.12, raised) + rush * 0.10; var bend := 0.16 + 0.10 * duck + rush * 0.14 - pitch * 0.62 * raised
@@ -90,6 +91,27 @@ func pose(dt: float, go: Vector3, fine := true) -> void:
 		var m: Vector3 = t * (pts.mag as Vector3); var pouch := P[S1] + G[S1] * Vector3(-0.10, 0.02, -0.20); var k := reload; var to_mag := smoothstep(0.05, 0.22, k) * (1.0 - smoothstep(0.80, 0.98, k)); var to_belt := smoothstep(0.28, 0.44, k) * (1.0 - smoothstep(0.50, 0.68, k))
 		where = where.lerp(m.lerp(pouch, to_belt), to_mag); ly = ly.lerp(t.basis * Vector3(0.35, 0.75, -0.45), to_mag); lz = lz.lerp(t.basis * Vector3(0.2, -0.45, 0.85), to_mag)
 	limb(UL, LL, HL, frame(ly, lz), where, Vector3(-0.50, -0.85, 0.15)); finish(true)
+# ---- whole movements from the library (acts/): over a wall, from behind, at a table. The weapon goes in the right hand,
+# or on the back, or stays where it is.
+const Body := preload("acts/body.gd")
+const Moves := preload("acts/moves.gd")
+var body: Node3D; var acting := ""; var fade := 0.0; var fade_q: Array[Quaternion] = []; var fade_at := Vector3.ZERO; var carry_ := "hand"; var gone := Vector3.ZERO
+func act(what: String, how := {}) -> void:
+	if body == null and what != "":
+		if not Moves.has("stab_back_b"): Moves.open("res://acts/moves.txt")
+		body = Body.new(); add_child(body); body.setup(sk); for i in 22: fade_q.append(Quaternion())
+	if body: fade = 1.0; fade_at = sk.get_bone_pose_position(0); for i in 22: fade_q[i] = sk.get_bone_pose_rotation(i)
+	acting = what; if what != "": body.actor.play(what, how)
+func acts(dt: float) -> void:            # one picture of it; gone: how far it took the body, in the world
+	var was_ := arm.transform; body.step(dt); gone = body.motion; fade = maxf(0.0, fade - dt / 0.16); var k := smoothstep(0.0, 1.0, fade)
+	if fade > 0.0:
+		sk.set_bone_pose_position(0, sk.get_bone_pose_position(0).lerp(fade_at, k)); for i in 22: sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i).slerp(fade_q[i], k))
+	for i in 22: var t := sk.get_bone_global_pose(i); P[i] = t.origin; G[i] = t.basis.orthonormalized()
+	var to := was_
+	match carry_:
+		"hand": var hy := Vector3(0.10, -0.38, -0.92).normalized(); var held_ := frame(hy, Vector3(0, 0.95, -0.31)); var b := G[HR] * held_.inverse(); to = Transform3D(b, P[HR] + G[HR] * Vector3(0, 0.085, 0.012) - b * ((pts.grip as Vector3) + Vector3(0, 0.022, -0.002)))
+		"back": to = Transform3D(G[CHEST] * Folk.rest[CHEST].basis.inverse() * Basis.from_euler(Vector3(-1.15, PI, 0.0)) * Basis(Vector3.FORWARD, 0.0), P[CHEST] + G[CHEST] * Folk.rest[CHEST].basis.inverse() * Vector3(0.05, 0.10, 0.17))
+	arm.transform = was_.interpolate_with(to, clampf(dt * 14.0, 0.0, 1.0)) if fade > 0.0 else to
 # What a hit does to the trunk. In small steps: a slow picture must not throw it out of balance.
 func spring(dt: float) -> void:
 	var n := clampi(ceili(dt / 0.012), 1, 24); var h := minf(dt, 0.28) / n
@@ -154,10 +176,11 @@ static func turn_to(a: Vector3, b: Vector3) -> Quaternion:
 	a = a.normalized(); b = b.normalized(); if a.dot(b) < -0.9999: return Quaternion(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT, PI)
 	return Quaternion(a, b)
 func finish(arms: bool) -> void:
-	sk.set_bone_pose_position(0, P[0])
+	var at0 := P[0]; if fade > 0.0: at0 = at0.lerp(fade_at, smoothstep(0.0, 1.0, fade))
+	sk.set_bone_pose_position(0, at0)
 	for i in 22:
 		if not arms and i in [UL, LL, HL, UR, LR, HR]: G[i] = G[i - 1] * Folk.local[i].basis; P[i] = P[i - 1] + G[i - 1] * Folk.local[i].origin
-		var p := Folk.parent[i]; sk.set_bone_pose_rotation(i, (G[i] if p < 0 else G[p].inverse() * G[i]).orthonormalized().get_rotation_quaternion())
+		var p := Folk.parent[i]; var turn_ := (G[i] if p < 0 else G[p].inverse() * G[i]).orthonormalized().get_rotation_quaternion(); sk.set_bone_pose_rotation(i, turn_.slerp(fade_q[i], smoothstep(0.0, 1.0, fade)) if fade > 0.0 else turn_)
 func shot() -> void: kick = minf(kick + 0.055, 0.11)
 func hurt(dir: Vector3, much: float) -> void: var d := global_basis.inverse() * dir; flinch_v += Vector2(-d.z, -d.x) * -clampf(much, 0.2, 1.0) * 5.5
 # The first thing a line finds on this body: {at, normal, d, spot} or nothing.
