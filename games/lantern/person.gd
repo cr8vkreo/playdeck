@@ -54,6 +54,11 @@ static func load_(who: String) -> Dictionary:
 			for j in 4:
 				bo[i * 4 + j] = b[g + i * 4 + j]
 				w[i * 4 + j] = b.decode_u16(h + (i * 4 + j) * 2) / 65535.0
+		if d.kind == "skin":                  # what a shirt that rides up lets you see is an undershirt
+			for i in n:
+				var in_ := 0.0
+				for j in 4: if head.bones[bo[i * 4 + j]][0] in ["pelvis", "spine_01", "spine_02", "thigh_l", "thigh_r"]: in_ += w[i * 4 + j]
+				c[i].a = 1.0 if in_ > 0.5 else 0.0
 		var idx := PackedInt32Array(); idx.resize(int(d.f[1]))
 		var z := int(d.f[0])
 		for i in idx.size(): idx[i] = b.decode_u16(z + i * 2)
@@ -67,7 +72,12 @@ static func load_(who: String) -> Dictionary:
 		arr[Mesh.ARRAY_WEIGHTS] = w
 		arr[Mesh.ARRAY_INDEX] = idx
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var far := {}                         # lighter versions, for further away and for the mirror in the wet
+		for l: Array in d.get("lod", []):
+			var li := PackedInt32Array(); li.resize(int(l[1]))
+			for i in li.size(): li[i] = b.decode_u16(int(l[0]) + i * 2)
+			far[float(l[2])] = li
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], far)
 		out.mesh.append([d.kind, d.get("tex", ""), m])
 	made[who] = out
 	return out
@@ -104,6 +114,10 @@ func build(who: String, paint := {}) -> void:
 				mat.set_shader_parameter("stubble", float(look.get("stubble", 0.0)))
 				mat.set_shader_parameter("scalp", float(look.get("scalp", 0.0)))
 				mat.set_shader_parameter("hair_tint", dark)
+				var u: Variant = {boiler = Color(0.30, 0.31, 0.33), hask = Color(0.30, 0.05, 0.04), stripe = Color(0.12, 0.05, 0.07), tee = Color(0.30, 0.04, 0.04), vest = Color(0.14, 0.13, 0.13), suit = Color(0.55, 0.54, 0.52), vane = Color(0.55, 0.54, 0.52), ren = Color(0.05, 0.05, 0.06), mo = Color(0.05, 0.05, 0.06)}.get(who)
+				if u != null:
+					mat.set_shader_parameter("under", 1.0)
+					mat.set_shader_parameter("vest", u)
 			"cloth", "shoes", "hat":
 				mat.set_shader_parameter("photo", picture(m[1]))
 				mat.set_shader_parameter("tint", look.get("tint" if kind == "cloth" else kind, Color.WHITE))

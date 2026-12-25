@@ -4,6 +4,7 @@ extends RefCounted
 #   var t := Things.new("res://kit"); add_child(t.make("jian"))
 #   t.reach("jian") gives where the blade begins and ends, for the hits; t.names() what there is
 # Materials are shared: every steel blade in the game is one material, so a hundred cost what one costs.
+const Kit := preload("res://kit.gd")
 const KINDS := [["steel", 1.0, 1.0], ["iron", 1.0, 1.0], ["steel", 1.0, 1.0], ["wood", 0.0, 1.0], ["leather", 0.0, 1.0], ["cloth", 0.0, 1.0], ["black", 0.0, 1.0]]
 const TINT := [Color(1, 1, 1), Color(1, 1, 1), Color(1.12, 0.86, 0.46), Color(1, 1, 1), Color(1, 1, 1), Color(1, 1, 1), Color(0.35, 0.35, 0.36)]
 var folder := ""
@@ -72,15 +73,15 @@ func paint(kind: int) -> StandardMaterial3D:
 	m.vertex_color_is_srgb = true
 	m.albedo_color = TINT[kind]
 	var pic: String = folder + "/stuff/" + k[0]
-	if ResourceLoader.exists(pic + ".jpg"):
-		m.albedo_texture = load(pic + ".jpg")
+	if FileAccess.file_exists(pic + ".jpg"):
+		m.albedo_texture = Kit.picture(pic + ".jpg")
 		m.normal_enabled = true
-		m.normal_texture = load(pic + "_n.jpg")
-		m.roughness_texture = load(pic + "_m.jpg")
+		m.normal_texture = Kit.picture(pic + "_n.jpg")
+		m.roughness_texture = Kit.picture(pic + "_m.jpg")
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		m.metallic = 1.0 if float(k[1]) > 0.0 else 0.0
 		if m.metallic > 0.0:
-			m.metallic_texture = load(pic + "_m.jpg")
+			m.metallic_texture = Kit.picture(pic + "_m.jpg")
 			m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 	else:
 		m.metallic = float(k[1])

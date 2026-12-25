@@ -12,6 +12,7 @@ const Cam := preload("res://cam.gd")
 const Fx := preload("res://fx.gd")
 const Stage := preload("res://stage.gd")
 const Story := preload("res://story.gd")
+const Someone := preload("res://fighter.gd")
 const EASE := [["STUDENT", "They show their blows longer and hit softer", 1.28, 0.6, 1.5], ["DISCIPLE", "As it was meant", 1.0, 1.0, 1.0], ["MASTER", "Quick, hard, and they do not wait", 0.84, 1.45, 0.65]]
 var ring: Node
 var sounds: Node
@@ -41,8 +42,15 @@ var over_ := false
 var scene := {}                    # a scene is on: {t, long, ...}
 var hint := ""
 var open_foe: Node3D = null        # who can be thrown now
-var trial := false
-var mark := {}
+var folk := {}                     # people of a scene
+var beats: Array = []
+var walks := {}                    # who walks where in a scene
+var after_ := Callable()
+var seen := {}                     # scenes you already saw tonight
+var with_scenes := true
+var over_t := -1.0                 # since the last one of the chapter fell
+var tide := 0
+var tide_t := 0.0
 func _ready() -> void: luck.randomize()
 func build() -> void:
 	Clips.open("res://moves.txt")
@@ -64,6 +72,21 @@ func guard_scale() -> float: return [0.6, 1.0, 1.35][ease_]
 # ---- places
 func keep_in(p: Vector3, r: float) -> Vector3: return stage.keep_in(p, r)
 func floor_at(p: Vector3) -> float: return stage.floor_at(p)
+# Eyes on one of them, or on nobody again.
+func lock_on() -> void:
+	if you.lock:
+		you.lock = null
+		return
+	var least := INF
+	var look := -cam.basis.z
+	for f: Node3D in foes:
+		if not f.alive() or not f.here: continue
+		var d: Vector3 = f.position - you.position
+		if d.length() > 12.0: continue
+		var bad: float = d.length() * 0.25 + (1.0 - Vector3(d.x, 0, d.z).normalized().dot(Vector3(look.x, 0, look.z).normalized())) * 4.0
+		if bad < least:
+			least = bad
+			you.lock = f
 func nearest(w: Node3D, most: float) -> Node3D:
 	var best: Node3D = null
 	for f: Node3D in foes:
@@ -88,6 +111,14 @@ func clear_() -> void:
 	over_ = false
 	fall_t = -1.0
 	scene = {}
+	cam.scene = {}
+	beats = []
+	walks = {}
+	for n: String in folk: folk[n].queue_free()
+	folk = {}
+	over_t = -1.0
+	tide = 0
+	tide_t = 2.0
 	hint = ""
 	slow = 1.0
 	slow_t = 0.0
@@ -116,8 +147,10 @@ func begin(c: int, from := 0) -> void:
 	for i in Story.CHAPTERS[c].fights.size():
 		stage.gate(i, i < from, true)
 		if i >= from: people(i)
+	if Story.CHAPTERS[c].has("endless"): for i in stage.gates.size(): stage.gate(i, false, true)
 	for t: Array in Story.CHAPTERS[c].things: drop(t[0], Vector3(t[1], 0.02, t[2]), true)
 	cam.snap()
+	if from == 0 and Story.CHAPTERS[c].has("open"): once("c%d" % c, Story.CHAPTERS[c].open, Callable())
 # Those who already stand there when you come; the others wait out of sight.
 func people(i: int) -> void:
 	for f: Dictionary in Story.CHAPTERS[chapter].fights[i].foes: if f.get("wait", 0) == 0: come(f, i)
@@ -137,6 +170,142 @@ func come(f: Dictionary, i: int) -> Node3D:
 	foes.append(n)
 	if n.k.has("boss"): boss = n
 	return n
+# The endless night: a wave, a breath, the next one.
+func night(dt: float) -> void:
+	if fight_ < 0: fight_ = 0
+	if living() > 0: return
+	tide_t -= dt
+	if tide_t > 0.0: return
+	if tide > 0:
+		you.hp = minf(you.hp_max, you.hp + 18.0)
+		told.emit("tide_over", tide)
+	tide += 1
+	tide_t = 2.4
+	for f: Node3D in foes.duplicate():
+		if f.resting:
+			foes.erase(f)
+			f.queue_free()
+	var t: Array = Story.TIDES[(tide - 1) % Story.TIDES.size()].duplicate()
+	for i in (tide - 1) / Story.TIDES.size(): t.append(["tee", "stripe", "vest", "suit"][luck.randi() % 4])
+	var near := you.position.z > -10.0
+	for i in t.size():
+		var n := come({kind = t[i], at = [(i - (t.size() - 1) * 0.5) * 1.3, -16.4 + (i % 2) * 0.8 if near else 1.6 - (i % 2) * 0.8], turn = 180.0 if near else 0.0, thing = ["pipe", "bat", "staff"][luck.randi() % 3] if t[i] != "boiler" and luck.randf() < 0.08 * tide else ""}, 0)
+		n.wake()
+	told.emit("tide", tide)
+# ---- scenes: the camera walks, people speak, somebody does something
+func once(id: String, list: Array, after: Callable) -> void:
+	if seen.has(id) or not with_scenes:
+		if after.is_valid(): after.call()
+		return
+	seen[id] = true
+	show_(list, after)
+func show_(list: Array, after: Callable) -> void:
+	beats = list.duplicate()
+	after_ = after
+	you.vel = Vector3.ZERO
+	if you.state in ["blow", "guard", "dodge"]: you.stand()
+	told.emit("scene", true)
+	next_beat()
+static func v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+func next_beat() -> void:
+	if beats.is_empty():
+		scene_over()
+		return
+	var b: Dictionary = beats.pop_front()
+	if b.has("place"): stage.load_(b.place)
+	var o := Vector3.ZERO
+	if b.has("near") and boss and is_instance_valid(boss):
+		o = boss.actor.spot(1)
+		o.y = 0.0
+	for n: String in b.get("drop", []):
+		walks.erase(folk[n])
+		folk[n].queue_free()
+		folk.erase(n)
+	for n: String in b.get("hide", []): who_(n).visible = false
+	for n: String in b.get("bring", []): who_(n).visible = true
+	for n: String in b.get("cast", {}):
+		var c: Dictionary = b.cast[n]
+		var w := Someone.new()
+		w.game = self
+		add_child(w)
+		w.make(c.who, c.get("paint", {}))
+		w.position = Vector3(c.at[0], 0, c.at[1])
+		w.yaw = deg_to_rad(c.turn)
+		w.rotation.y = w.yaw
+		if c.has("clip"):
+			w.enter("play", 1.0)
+			w.actor.play(c.clip)
+		folk[n] = w
+	scene = {time = 0.0, long = b.long, todo = b.get("do", []).duplicate(true)}
+	cam.scene = {from = o + v3(b.from), to = o + v3(b.to), look = o + v3(b.look), look2 = o + v3(b.get("look2", b.look)), time = 0.0, long = b.long, fov = b.get("fov", 45.0)}
+	told.emit("say", b.get("say", []))
+func scene_over() -> void:
+	beats = []
+	if not busy.is_empty():
+		for w: Node3D in [busy.a, busy.b]:
+			w.let_go()
+			w.stand()
+		busy = {}
+	you.visible = true
+	for n: String in folk: folk[n].queue_free()
+	folk = {}
+	walks = {}
+	scene = {}
+	cam.scene = {}
+	cam.snap()
+	told.emit("say", [])
+	told.emit("scene", false)
+	var f := after_
+	after_ = Callable()
+	if f.is_valid(): f.call()
+func skip() -> void: if not scene.is_empty() and scene.time > 0.3: scene_over()
+func who_(n: String) -> Node3D: return you if n == "ren" else boss if n == "boss" else folk[n]
+func act_out(d: Array) -> void:
+	var w := who_(d[1])
+	match d[2]:
+		"play":
+			w.enter("play")
+			w.actor.play(d[3], {join = 0.25})
+		"walk": walks[w] = Vector3(d[3][0], 0, d[3][1])
+		"turn": w.set_meta("turn", deg_to_rad(d[3]))
+		"hits":
+			w.enter("play")
+			w.actor.play(d[4], {join = 0.15})
+			scene.todo.append([d[0] + float(Clips.info(d[4]).hit) / Clips.FPS, d[3], "struck", d[1]])
+		"struck":
+			var way: Vector3 = who_(d[3]).to(w).normalized()
+			fx.blow(w.actor.spot(5), way, true, false, false)
+			sounds.at("hit_big", w.actor.spot(5), 0.0)
+			w.fall(way, "die")
+			w.hp = 0.0
+			cam.kick(0.3, way)
+		"pair":
+			var o := who_(d[3])
+			var e := Clips.info(d[4] + "_a")
+			w.position = Vector3(0.0, 0, 0.9)
+			w.yaw = 0.0
+			var frame := Transform3D(Basis(Vector3.UP, w.yaw), w.position)
+			frame.origin -= frame.basis * Vector3(-e.place[0], 0, -e.place[1])
+			w.hold_on(frame, d[4] + "_a")
+			o.hold_on(frame, d[4] + "_b")
+			busy = {a = w, b = o, how = d[4], frame = frame, t = 0.0, scene = true}
+func scene_step(dt: float) -> void:
+	scene.time += dt
+	for d: Array in scene.todo.duplicate():
+		if scene.time < float(d[0]): continue
+		scene.todo.erase(d)
+		act_out(d)
+	for w: Node3D in walks:
+		var d: Vector3 = walks[w] - w.position
+		d.y = 0.0
+		if w.state == "play": w.stand()
+		w.vel = w.vel.move_toward(d.normalized() * 1.5 if d.length() > 0.2 else Vector3.ZERO, dt * 5.0)
+		w.turn_to(walks[w], 5.0, dt)
+	if boss and boss.has_meta("turn"): boss.yaw = rotate_toward(boss.yaw, boss.get_meta("turn"), dt * 3.0)
+	for n: String in folk: folk[n].tick(dt)
+	if not busy.is_empty() and busy.has("scene"):
+		for w: Node3D in [busy.a, busy.b]: w.mount(busy.frame)
+	if scene.time >= scene.long: next_beat()
 func start_fight(i: int) -> void:
 	fight_ = i
 	queue = Story.CHAPTERS[chapter].fights[i].foes.filter(func (f: Dictionary) -> bool: return f.get("wait", 0) > 0)
@@ -145,8 +314,20 @@ func start_fight(i: int) -> void:
 func living() -> int: return foes.filter(func (f: Node3D) -> bool: return f.alive() and f.get_meta("fight") == fight_).size()
 func story(dt: float) -> void:
 	var all: Array = Story.CHAPTERS[chapter].fights
+	if Story.CHAPTERS[chapter].has("endless"):
+		night(dt)
+		return
+	if over_t >= 0.0:
+		over_t += dt
+		if over_t > 2.6:
+			over_t = -1.0
+			once("e%d" % chapter, Story.CHAPTERS[chapter].close, func () -> void: told.emit("chapter", chapter))
+		return
 	if fight_ < 0:
-		if done < all.size() and you.position.z < all[done].line: start_fight(done)
+		if done < all.size() and you.position.z < all[done].line and not you.state in ["pair", "down"]:
+			var i := done
+			if all[i].has("open"): once("f%d.%d" % [chapter, i], all[i].open, start_fight.bind(i))
+			else: start_fight(i)
 		return
 	var n := living()
 	var came := false
@@ -165,8 +346,9 @@ func story(dt: float) -> void:
 		done = i + 1
 		stage.gate(i, true)
 		turns.clear()
+		you.hp = minf(you.hp_max, you.hp + 15.0)
 		told.emit("cleared", i)
-		if done >= all.size(): told.emit("chapter", chapter)
+		if done >= all.size(): over_t = 0.0
 # ---- who may attack now
 var turns: Array = []
 func manage(_dt: float) -> void:
@@ -427,12 +609,12 @@ func grabbed(a: Node3D, o: Node3D) -> void:
 	var frame := Transform3D(Basis(Vector3.UP, a.yaw), a.position)
 	frame.origin -= frame.basis * Vector3(-e.place[0], 0, -e.place[1])
 	busy = {a = a, b = o, how = "clinch_knee", hit = false, t = 0.0, hurt = a.blow.get("hurt", 20.0) * hurt_scale(), frame = frame}
-	if you.held != "": pass
+	for w: Node3D in [a, o]: if w.held != "" and Blows.THINGS[w.held].way != "one" or w == you and you.held != "": fly_off(w, a.ahead() * -0.6)          # both hands are needed
 	a.hold_on(frame, "clinch_knee_a")
 	o.hold_on(frame, "clinch_knee_b")
 	sounds.at("cloth", a.position)
 func both(dt: float) -> void:
-	if busy.is_empty(): return
+	if busy.is_empty() or busy.has("scene"): return
 	var a: Node3D = busy.a
 	var b: Node3D = busy.b
 	busy.t += dt
@@ -601,7 +783,7 @@ func fly(dt: float) -> void:
 func apart(dt: float) -> void:
 	var all: Array = [you]
 	all.append_array(foes)
-	all = all.filter(func (w: Node3D) -> bool: return w.solid() and not w.riding and not w.state in ["down", "pair"])
+	all = all.filter(func (w: Node3D) -> bool: return (w.solid() or w.state == "down" and w.alive()) and not w.riding and w.state != "pair")
 	for turn in 2:
 		for i in all.size():
 			for j in range(i + 1, all.size()):
@@ -613,8 +795,12 @@ func apart(dt: float) -> void:
 				if far >= need: continue
 				var n := d / far if far > 0.001 else Vector3.RIGHT
 				var by := (need - far) * (1.0 if dt > 0.0 else 0.0)
+				var lies: bool = a.state == "down" or b.state == "down"
+				if lies or a.state == "rise" and a.clock < 0.45 or b.state == "rise" and b.clock < 0.45: by = minf(by, dt * (1.0 if lies else 2.4))          # you step off somebody who lies there, nobody jumps
 				var share := 0.5
-				if a.state == "blow" and b.state != "blow": share = 0.2
+				if a.state == "down" and b.state == "down": continue
+				if lies: share = 0.0 if a.state == "down" else 1.0
+				elif a.state == "blow" and b.state != "blow": share = 0.2
 				elif b.state == "blow" and a.state != "blow": share = 0.8
 				shove(a, -n * by * share)
 				shove(b, n * by * (1.0 - share))
@@ -625,7 +811,7 @@ func apart(dt: float) -> void:
 		for w: Node3D in all:
 			var d: Vector3 = w.position - c
 			d.y = 0.0
-			if d.length() < 0.42: shove(w, (d.normalized() if d.length() > 0.01 else Vector3.RIGHT) * minf(0.42 - d.length(), dt * 2.5))
+			if w.state != "down" and d.length() < 0.42: shove(w, (d.normalized() if d.length() > 0.01 else Vector3.RIGHT) * minf(0.42 - d.length(), dt * 2.5))
 func shove(w: Node3D, by: Vector3) -> void:
 	var was: Vector3 = w.position
 	w.position = keep_in(w.position + by, w.wide)
@@ -638,6 +824,7 @@ func tick(dt: float, turn: Vector2) -> void:
 	slow_t -= dt
 	if slow_t <= 0.0: slow = move_toward(slow, 1.0, dt * 5.0)
 	var d := dt * slow
+	if not scene.is_empty(): scene_step(d)
 	if scene.is_empty():
 		time += dt
 		if fight_ >= 0: score.time += dt

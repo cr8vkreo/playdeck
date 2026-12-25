@@ -42,6 +42,7 @@ var nod_v := Vector2.ZERO
 var arms := {l = 0.0, r = 0.0}    # hands up in front of the face
 var catch_ := {}                  # {side, who, limb, t}: a hand that meets a blow
 var flash := 0.0
+var fade := 0.0                    # so close to the camera that you see through them
 var tilt_far := 0.0
 var foot_clock := 0.0
 var down_way := "back"
@@ -220,6 +221,7 @@ func tick(dt: float) -> void:
 			if actor.ended: stand()
 		"hurt": if clock >= long and not steps.on: stand()
 		"dodge": if clock >= long: stand()
+		"play": if actor.ended and long <= 0.0: stand()
 		"open":
 			if clock >= long:
 				tip = tip_max * 0.35
@@ -295,6 +297,11 @@ func hands_(dt: float) -> void:
 func look_on(_dt: float) -> void:
 	var c: PackedVector3Array = game.stage.around(position + Vector3(0, 0.9, 0))
 	for k: String in fig.mats: fig.mats[k].set_shader_parameter("cube", c)
+	var eye: Vector3 = game.cam.global_position - position
+	var near := smoothstep(1.15, 0.65, Vector2(eye.x, eye.z).length()) if game.cam.scene.is_empty() and eye.y < 2.3 else 0.0
+	if near != fade:
+		fade = near
+		for k: String in fig.mats: fig.mats[k].set_shader_parameter("fade", near * 1.01)
 	for k: String in fig.mats: if k != "eyes" and k != "brows": fig.mats[k].set_shader_parameter("flash", flash)
 	if fig.mats.has("skin"): fig.mats.skin.set_shader_parameter("hurt", clampf(1.0 - hp / hp_max, 0.0, 1.0) * hurt_look)
 func sound_steps() -> void:

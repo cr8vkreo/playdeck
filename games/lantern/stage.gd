@@ -2,6 +2,7 @@ extends Node3D
 # The place: what you see (built and lit in tools/lantern/stage.py) and what you bump into.
 const NEAR := 26.0
 const SHOW := preload("res://shaders/stage.gdshader")
+const Kit := preload("res://kit.gd")
 const RAIN := preload("res://shaders/rain.gdshader")
 var net := PackedByteArray()
 var drops: MultiMeshInstance3D = null
@@ -88,12 +89,12 @@ func _read(path: String) -> void:
 	for g: Dictionary in info.gates: g.node = null
 	if DisplayServer.get_name() == "headless" and not OS.has_environment("DRAW"): return
 	var base := path.trim_suffix(".txt")
-	var lit: Texture2D = load(base + "_light.jpg")
+	var lit: Texture2D = Kit.picture(base + "_light.jpg")
 	var hold := {}
 	for m: String in info.mats:
 		var d: Dictionary = info.mats[m]
 		var q := ShaderMaterial.new()
-		q.shader = SHOW
+		q.shader = _both() if d.get("two", false) else SHOW
 		q.set_shader_parameter("lit", lit)
 		q.set_shader_parameter("scale", info.scale)
 		for k: String in ["rough", "metal", "wet", "dull"]: if d.has(k): q.set_shader_parameter(k, float(d[k]))
@@ -102,13 +103,13 @@ func _read(path: String) -> void:
 		if info.has("rain"): q.set_shader_parameter("dry", Vector4(info.rain[0], info.rain[1], info.rain[2], info.rain[3]))
 		if d.has("tex"):
 			q.set_shader_parameter("has_tex", true)
-			if d.tex == "SIGNS": q.set_shader_parameter("tex", load(base + "_signs.jpg"))
+			if d.tex == "SIGNS": q.set_shader_parameter("tex", Kit.picture(base + "_signs.jpg"))
 			else:
-				q.set_shader_parameter("tex", load("res://stuff/%s.jpg" % d.tex))
-				if not few:
-					q.set_shader_parameter("has_bump", true)
-					q.set_shader_parameter("bump", load("res://stuff/%s_n.jpg" % d.tex))
-					q.set_shader_parameter("map", load("res://stuff/%s_m.jpg" % d.tex))
+				q.set_shader_parameter("tex", Kit.picture("res://stuff/%s.jpg" % d.tex))
+				q.set_shader_parameter("has_bump", not few)
+				if true:
+					q.set_shader_parameter("bump", Kit.picture("res://stuff/%s_n.jpg" % d.tex))
+					q.set_shader_parameter("map", Kit.picture("res://stuff/%s_m.jpg" % d.tex))
 		hold[m] = q
 		mats.append(q)
 	for c: Dictionary in info.chunks:
@@ -173,13 +174,21 @@ func _read(path: String) -> void:
 		env.fog_density = info.fog[1]
 		env.fog_sky_affect = 0.0
 	if info.has("rain"): _rain()
+# Cloth is seen from both sides, and the light behind it shines through.
+static var both_: Shader = null
+static func _both() -> Shader:
+	if both_ == null:
+		both_ = Shader.new()
+		both_.code = SHOW.code.replace("cull_back", "cull_disabled")
+	return both_
 func _rain() -> void:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_custom_data = true
 	var q := QuadMesh.new()
 	m.mesh = q
-	m.instance_count = 260 if few else 700
+	m.instance_count = 700
+	m.visible_instance_count = 220 if few else -1
 	var r := RandomNumberGenerator.new()
 	for i in m.instance_count: m.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
 	drops = MultiMeshInstance3D.new()
@@ -286,6 +295,7 @@ func _mirror() -> void:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		view.positional_shadow_atlas_size = 0
 		view.msaa_3d = Viewport.MSAA_DISABLED
+		view.mesh_lod_threshold = 6.0
 		eye = Camera3D.new()
 		eye.cull_mask = 1 | 2
 		add_child(view)
@@ -299,6 +309,13 @@ func _mirror() -> void:
 	var f := Vector3(1, -1, 1)
 	eye.global_transform = Transform3D(Basis(t.basis.x * f, -(t.basis.y * f), t.basis.z * f), t.origin * f)
 	eye.fov = game.cam.fov
+# For a computer that gets hot: no mirror in the wet, no fine grain, no shadows, less rain.
+func lighter(on: bool) -> void:
+	few = on
+	see = not on
+	sun.shadow_enabled = not on
+	for m: ShaderMaterial in mats: m.set_shader_parameter("has_bump", not on and m.get_shader_parameter("bump") != null)
+	if drops: drops.multimesh.visible_instance_count = 220 if on else -1
 func boxes() -> Array:
 	var out: Array = info.solids.duplicate()
 	for g: Dictionary in gates: if g.open < 0.6: out.append(g.box)
@@ -337,7 +354,7 @@ func keep_in(p: Vector3, r: float) -> Vector3:
 	return p
 func floor_at(_p: Vector3) -> float: return 0.0
 # How far a line gets before a wall, 0 to 1.
-func ray(a: Vector3, b: Vector3, r: float) -> float:
+func ray(a: Vector3, b: Vector3, r: float) -> float:      # for the camera: it never goes in under an awning, so what stands along a wall counts as tall
 	var best := 1.0
 	var d := b - a
 	var all := boxes()
@@ -346,9 +363,10 @@ func ray(a: Vector3, b: Vector3, r: float) -> float:
 		var v := d[w[0]]
 		if signf(v) == float(w[2]) and absf(v) > 0.0001: best = minf(best, maxf(0.0, (float(w[1]) - a[w[0]]) / v))
 	for q: Array in all:
+		var tall: float = 3.4 if float(q[4]) > 0.9 and minf(absf(q[0] - e[0]), absf(q[2] - e[2])) < 0.4 else float(q[4])
 		var lo := 0.0
 		var hi := 1.0
-		for ax: Array in [[a.x, d.x, q[0] - r, q[2] + r], [a.z, d.z, q[1] - r, q[3] + r], [a.y, d.y, -1.0, float(q[4]) + r]]:
+		for ax: Array in [[a.x, d.x, q[0] - r, q[2] + r], [a.z, d.z, q[1] - r, q[3] + r], [a.y, d.y, -1.0, tall + r]]:
 			if absf(ax[1]) < 0.00001:
 				if ax[0] < ax[2] or ax[0] > ax[3]: hi = -1.0
 				continue
