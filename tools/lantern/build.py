@@ -153,7 +153,7 @@ class Place:
         for (x, y, z), (dx, dy, dz), w, h, col, e in getattr(s, "panels", []): l = bpy.data.lights.new("a", "AREA"); l.shape = "RECTANGLE"; l.size = w; l.size_y = h; l.energy = e; l.color = col; o = bpy.data.objects.new("a", l); o.location = (x, -z, y); from mathutils import Vector; o.rotation_euler = Vector((dx, -dz, dy)).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(o)
         w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; next(n for n in w.node_tree.nodes if n.type == "BACKGROUND").inputs[0].default_value = (*sky, 1)
         # the net of points for the people
-        x0, z1, x1, z0 = s.bound; nx = int(math.ceil((x1 - x0) / probe_step)) + 1; nz = int(math.ceil((z1 - z0) / probe_step)) + 1; ys = (.5, 1.6); pv, pf, puv = [], [], []; k = 0; cells = nx * nz * 2 * 6; cols = int(math.ceil(math.sqrt(cells))); px = 4; P = cols * px
+        x0, z1, x1, z0 = s.bound; nx = int(math.ceil((x1 - x0) / probe_step)) + 1; nz = int(math.ceil((z1 - z0) / probe_step)) + 1; ys = getattr(s, 'ys', (.5, 1.6)); pv, pf, puv = [], [], []; k = 0; cells = nx * nz * len(ys) * 6; cols = int(math.ceil(math.sqrt(cells))); px = 4; P = cols * px
         for yy in ys:
             for j in range(nz):
                 for i in range(nx):
@@ -164,7 +164,7 @@ class Place:
         for p in pm.polygons: p.normal
         sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = samples; sc.cycles.max_bounces = 4; sc.cycles.diffuse_bounces = 3; sc.cycles.use_adaptive_sampling = False; sc.cycles.sample_clamp_indirect = 4; sc.render.threads_mode = "FIXED"; sc.render.threads = 2; bk = dict(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=6, use_clear=True)
         bpy.ops.object.bake(**bk); ob.select_set(False); po.select_set(True); bpy.context.view_layer.objects.active = po; sc.cycles.samples = 128; bpy.ops.object.bake(**bk); print("lit", flush=True)
-        L = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(L); L = L.reshape(size, size, 4)[::-1, :, :3]; N = np.empty(P * P * 4, np.float32); pi.pixels.foreach_get(N); N = N.reshape(P, P, 4)[..., :3]; cube = np.array([N[(c // cols) * px + 1:(c // cols) * px + 3, (c % cols) * px + 1:(c % cols) * px + 3].mean((0, 1)) for c in range(cells)]).reshape(2, nz, nx, 6, 3)
+        L = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(L); L = L.reshape(size, size, 4)[::-1, :, :3]; N = np.empty(P * P * 4, np.float32); pi.pixels.foreach_get(N); N = N.reshape(P, P, 4)[..., :3]; cube = np.array([N[(c // cols) * px + 1:(c // cols) * px + 3, (c % cols) * px + 1:(c % cols) * px + 3].mean((0, 1)) for c in range(cells)]).reshape(len(ys), nz, nx, 6, 3)
         # grains out, edges kept: a small bilateral filter in the root of the light
         R = np.sqrt(np.clip(L, 0, None)); A = R.copy(); W = np.ones(R.shape[:2] + (1,)); 
         for dy in range(-2, 3):
