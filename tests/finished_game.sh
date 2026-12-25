@@ -1,15 +1,21 @@
 #!/bin/bash
 # Finished game packages on the engine players have, which is stricter than the
-# one games are made with: is every script read, and does the game open?
+# one games are made with: is every script read, does the game open, and is
+# every file it asks for really in the package? Drawn, not only thought:
+# a missing mesh does no harm until somebody tries to show it.
 #   tests/finished_game.sh PACKAGE.deck...
 set -u
 here=$(cd "$(dirname "$0")" && pwd); work=$(mktemp -d); bad=0
 cp -r "$here/player" "$work/player"
 (cd "$work/player" && timeout 60 godot --headless --path . --export-release p "$work/play" >/dev/null 2>&1)
+look=(--headless); command -v xvfb-run >/dev/null && look=(--rendering-driver opengl3 --audio-driver Dummy --resolution 320x200)
 for deck in "$@"; do
 	n=$(basename "$deck"); mkdir -p "$work/$n"
-	XDG_DATA_HOME="$work/$n" timeout 45 "$work/play" --headless -- "$(realpath "$deck")" 3 >"$work/$n/log" 2>&1
-	if grep -q "^Game ready" "$work/$n/log" && ! grep -q "SCRIPT ERROR" "$work/$n/log"; then echo "PASS $n: $(grep '^Game ready' "$work/$n/log")"
-	else bad=1; echo "FAIL $n"; grep -A1 -E "^Game|SCRIPT ERROR" "$work/$n/log" | head -12; fi
+	run=("$work/play" "${look[@]}" -- "$(realpath "$deck")" 6)
+	[ "${look[0]}" = --headless ] || run=(xvfb-run -a "${run[@]}")
+	XDG_DATA_HOME="$work/$n" timeout 60 "${run[@]}" >"$work/$n/log" 2>&1; code=$?
+	wrong=$(grep -A1 -E "^Game broken|SCRIPT ERROR|^ERROR|Segmentation" "$work/$n/log" | grep -v -E "still in use at exit|leaked at exit|^--" | grep -A1 -E "^Game|ERROR|Segm")
+	if grep -q "^Game ready" "$work/$n/log" && [ -z "$wrong" ] && [ $code = 0 ]; then echo "PASS $n: $(grep '^Game ready' "$work/$n/log")"
+	else bad=1; echo "FAIL $n (left with $code)"; echo "$wrong" | head -12; fi
 done
 exit $bad
