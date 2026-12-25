@@ -77,9 +77,10 @@ func trail(c: RefCounted, dt: float) -> void:
 			last[key] = c.p
 			var up: Vector3 = (Vector3.UP - side * c.road.slant(c.s, 1.0)).normalized()
 			var on := gone.normalized() if gone.length() < 4.0 else c.ahead() as Vector3      # rubber lies the way the kart went, not the way it looks
-			var b := Basis(up.cross(on).normalized(), up, on).orthonormalized()
-			b.z *= clampf(gone.length() * 1.12, 0.9, 2.4) if gone.length() < 4.0 else 1.0
-			for o: int in [-1, 1]: stitch(back + side * o * 0.55 + Vector3.UP * 0.03, b, tone.lerp(Color("120a18"), 0.45) if q > 0 else Color("120c18"))
+			var across := up.cross(on).normalized()
+			var b := Basis(across, on.cross(across), on)          # uphill the rubber goes uphill
+			b.z *= clampf(gone.length() * 1.25, 1.0, 2.4) if gone.length() < 4.0 else 1.0
+			for o: int in [-1, 1]: stitch(back + side * o * 0.55 + Vector3.UP * 0.05, b, tone.lerp(Color("120a18"), 0.45) if q > 0 else Color("120c18"))
 	if c.boost > 0.0 and luck.randf() < dt * 90.0: puff(back - f * 0.35 + Vector3.UP * 0.35, 2, Color("ffc21f") if luck.randf() < 0.55 else Color("ff4a0c"), 0.24, 0.9, 0.24, 0.6, 0.0, true, wake * 0.72)
 	if c.off and c.v > 6.0 and luck.randf() < dt * 26.0: puff(back + Vector3.UP * 0.1, 1, Color({park = "9a8ca0", kitchen = "cfd6e6", canyon = "b0522c"}.get(c.road.id, "d9a970")), 0.26, 1.6, 0.5, 1.9, 5.0, false, wake * 0.3)
 	if c.gold > 0.0 and luck.randf() < dt * 30.0: puff(c.p + Vector3.UP * 0.6, 1, Color("ffd84a"), 0.12, 1.8, 0.5, 1.2, 1.0, true, wake * 0.6)

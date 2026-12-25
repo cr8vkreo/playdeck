@@ -106,13 +106,16 @@ func shade() -> void:
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	blob.top_level = true
 	add_child(blob)
+var hazy := false
 func ghostly(a: float) -> void:
 	mat.set_shader_parameter("thin", a)
 	doll.ghostly(a)
 	blob.visible = a <= 0.0
 func follow(c: RefCounted, dt: float, t: float) -> void:
-	var away: bool = c.safe > 0.0 and c.spin <= 0.0 and c.rescue <= 0.0 and fmod(t, 0.14) < 0.05
-	visible = not away
+	var away: bool = c.safe > 0.0 and c.spin <= 0.0 and c.rescue <= 0.0 and fmod(t, 0.28) < 0.14      # just been hit, and safe for a moment: you see through it now and then, but it never goes
+	if away != hazy:
+		hazy = away
+		ghostly(0.5 if away else 0.0)
 	size = c.size
 	var f: Vector3 = c.road.vec(c.road.T, c.s)
 	var climb := atan2(f.y, Vector2(f.x, f.z).length()) if not c.air else clampf(c.vy * 0.045, -0.4, 0.5)
