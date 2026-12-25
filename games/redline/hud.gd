@@ -1,8 +1,9 @@
 extends Control
 # Everything flat on the screen: instruments. Dark dials, lit numbers, a red needle. Drawn for a height of 1080 and scaled.
-const Kit := preload("kit.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Slide := preload("slide_hud.gd")
+const Kit := preload("kit.gd"); const ShopHud := preload("shop_hud.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Shop := preload("shop.gd"); const Slide := preload("slide_hud.gd")
 const RED := Color("ff2f3a"); const ICE := Color("eef3f8"); const DIM := Color("9aa6b5"); const DARK := Color(0.025, 0.032, 0.048, 0.72); const BLUE := Color("2fb6ff"); const GOLD := Color("ffc02e"); const GREEN := Color("3df08a");
 var ring: Node; var k := 1.0; var w := 1920.0; var clock := 0.0; var calls: Array = []; var big_ := {text = "", sub = "", age = 9.0, c = RED}; var path := PackedVector2Array(); var path_of := ""; var box := Rect2(); var show_nitro := 0.0; var flash_ := 0.0; var needle := 0.0; var count := 0; var count_age := 9.0; var red_ := 0.0; var feed: Array = []; var place_seen := 0; var place_age := 9.0; var split := {text = "", age = 9.0, good = true}; var swing_ := 0.0; var plate_ := StyleBoxFlat.new(); var gone_ := 0.0; var slide := Slide.new()
+var shop_ := ShopHud.new()
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE
 func start() -> void: slide.start(); gone_ = 0.0; cut_t = -9.0; calls.clear(); feed.clear(); big_.age = 9.0; count_age = 9.0; split.age = 9.0; place_seen = 0
 func tick(dt: float) -> void:
@@ -46,6 +47,12 @@ func heard(what: String, more: Variant) -> void:
 		"chase": shout("POLICE", "They are pulling out", BLUE)
 		"clear": shout("YOU LOST THEM", "", GREEN)
 		"block": shout("ROADBLOCK AHEAD", "Find the gap", BLUE)
+		"h_call": shout("SPEEDING", "%s, coming up behind you" % more[1], GOLD)
+		"h_go": shout("GO GET THEM", "Clocked at %s" % pace_(more[1]), BLUE)
+		"h_got": shout("ARRESTED", "%s   +%d" % [more[1], more[2]], GREEN)
+		"h_gone": shout("GOT AWAY", ("Out of time. " if more[1] else "") + ("%d more and the shift is over" % more[0] if more[0] > 0 else "That was the third"), RED)
+		"h_block": say("ROADBLOCK IN %d m" % more, BLUE)
+		"h_no": say(more, DIM)
 		"busted": shout("BUSTED", "%.1f km" % (me.total * 0.001) if ring.kind == "run" else "", BLUE); red_ = 1.0
 		"lap":
 			if ring.test_on(): return
@@ -112,7 +119,7 @@ func film(t: float) -> void:
 	var a := clampf(t * 0.9 - 0.5, 0.0, 1.0) * clampf((shot * 2.0 - 0.3 - t) * 1.5, 0.0, 1.0); var x := 120.0; for c in "KUROMORI PASS": txt(c, Vector2(x, 900), 54, Color(ICE, a * 0.95)); x += long(c, 54) + 15.0 + t * 0.8
 	draw_rect(Rect2(122, 922, (x - 137) * clampf(t * 0.5 - 0.3, 0.0, 1.0), 2), Color(RED, a)); txt("GAS TO DRIVE", Vector2(w - 120, 1030), 26, Color(DIM, clampf(t - 0.8, 0.0, 0.8)), 2)
 func intro() -> void:
-	var u := clampf((ring.race.go + 3.6) * 2.2, 0.0, 1.0); var x := lerpf(-900.0, 90.0, 1.0 - pow(1.0 - u, 3.0)); draw_rect(Rect2(0, 0, w, 76), Color(0, 0, 0, 0.9)); draw_rect(Rect2(0, 1004, w, 640), Color(0, 0, 0, 0.9)); slab(Rect2(x, 700, 860, 190), DARK); draw_rect(Rect2(x + 40, 726, 8, 140), RED); edge(ring.where_text().to_upper(), Vector2(x + 76, 806), 92, ICE, 0, 0); txt({race = "STREET RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], clean = "CIRCUIT RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], run = "THE RUN  ·  AS FAR AS IT GOES", time = "TIME TRIAL", drift = "PRACTICE  ·  40 BENDS, NO CLOCK", tandem = ("YOU FOLLOW " if ring.duel.run == 0 else "YOU LEAD, BEHIND YOU ") + Slide.Tandem.LOCALS[ring.duel.local].name}[ring.key_()], Vector2(x + 80, 858), 34, DIM)
+	var u := clampf((ring.race.go + 3.6) * 2.2, 0.0, 1.0); var x := lerpf(-900.0, 90.0, 1.0 - pow(1.0 - u, 3.0)); draw_rect(Rect2(0, 0, w, 76), Color(0, 0, 0, 0.9)); draw_rect(Rect2(0, 1004, w, 640), Color(0, 0, 0, 0.9)); slab(Rect2(x, 700, 860, 190), DARK); draw_rect(Rect2(x + 40, 726, 8, 140), RED); edge(ring.where_text().to_upper(), Vector2(x + 76, 806), 92, ICE, 0, 0); txt({race = "STREET RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], clean = "CIRCUIT RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], run = "THE RUN  ·  AS FAR AS IT GOES", versus = "ONE AGAINST ONE  ·  %s" % ("" if ring.foe < 0 else Shop.RIVALS[ring.foe].name), hunt = "ON PATROL", time = "TIME TRIAL", drift = "PRACTICE  ·  40 BENDS, NO CLOCK", tandem = ("YOU FOLLOW " if ring.duel.run == 0 else "YOU LEAD, BEHIND YOU ") + Slide.Tandem.LOCALS[ring.duel.local].name}[ring.key_()], Vector2(x + 80, 858), 34, DIM)
 func corner(race: Node3D, me: RefCounted) -> void:
 	if ring.kind == "run":          # how far, how far to the next gate, what is left of the car
 		slab(Rect2(40, 36, 440, 188), DARK); rim(Rect2(40, 36, 440, 188), Color(1, 1, 1, 0.10)); var km: float = maxf(0.0, me.total) * 0.001; var whole := "%.2f" % km; edge(whole, Vector2(64, 122), 84, GOLD if ring.record_ > 0.0 and me.total > ring.record_ else ICE, 0, 0); txt("KM", Vector2(76 + long(whole, 84, Kit.big()), 122), 32, DIM); txt("%d" % int(race.score), Vector2(456, 84), 30, ICE, 2); txt("POINTS", Vector2(456, 112), 18, DIM, 2); chained(race.way)
@@ -120,6 +127,7 @@ func corner(race: Node3D, me: RefCounted) -> void:
 		var good: float = 1.0 - me.hurt; var c := GREEN if good > 0.55 else GOLD if good > 0.28 else RED; if good < 0.28 and fmod(clock * 3.0, 1.0) < 0.4: c = Color(c, 0.35)
 		txt("CAR", Vector2(64, 204), 24, DIM); for i in 14: slab(Rect2(122 + i * 24, 184, 20, 20), c if good > (i + 0.05) / 14.0 else Color(1, 1, 1, 0.12))
 		return
+	if race.hunt: beat(race, me); return
 	if ring.test_on():
 		var e: Dictionary = race.test; var i: int = ring.test; slab(Rect2(40, 36, 620, 180), DARK); txt("TEST %d  ·  %s" % [i + 1, e.name], Vector2(84, 82), 30, GOLD); edge(ring.clocked(maxf(0.0, me.time) if race.go > 0.0 else 0.001), Vector2(72, 150), 62, ICE, 0, 0); txt("%d m" % int(maxf(0.0, e.run - me.total)), Vector2(610, 148), 44, ICE, 2)
 		for q in 3: draw_circle(Vector2(86 + q * 185, 186), 10, Color(School.COLOURS[3 - q])); txt(ring.clocked(e.times[2 - q]), Vector2(104 + q * 185, 196), 26, ICE if me.time < e.times[2 - q] else Color(DIM, 0.5))
@@ -134,6 +142,22 @@ func corner(race: Node3D, me: RefCounted) -> void:
 	txt("LAP" if ring.kind == "race" else "BEST", Vector2(262, 84), 26, DIM); txt("%d/%d" % [clampi(me.lap + 1, 1, race.laps), race.laps] if ring.kind == "race" else ring.clocked(ring.best.get("time_" + ring.track, 0.0)), Vector2(338, 86), 34, ICE); txt("TIME", Vector2(254, 138), 26, DIM); txt(ring.clocked(maxf(0.0, race.clock if ring.kind == "race" else race.clock - me.lap_from) if race.go > 0.0 else 0.001), Vector2(332, 140), 34, ICE)
 	if ring.kind == "time" and ring.old.size() > 20 and race.go > 1.0 and not me.done: var g: float = ring.gap_; slab(Rect2(w * 0.5 - 110, 36, 220, 62), DARK); txt("%+.2f" % g, Vector2(w * 0.5, 82), 44, GREEN if g <= 0.0 else RED, 1)
 	if split.age < 3.0: edge(split.text, Vector2(w * 0.5, 250), 44, Color(GREEN if split.good else GOLD, clampf((3.0 - split.age) * 2.0, 0.0, 1.0)), 1)
+func pace_(v: float) -> String: return "%d km/h" % int(v * 3.6) if ring.set_.kmh else "%d mph" % int(v * 2.237)
+# On patrol: your shift on the left, the one you are after in the middle.
+func beat(race: Node3D, me: RefCounted) -> void:
+	var q: RefCounted = race.hunt; slab(Rect2(40, 36, 440, 188), DARK); rim(Rect2(40, 36, 440, 188), Color(1, 1, 1, 0.10)); edge(str(q.got.size()), Vector2(64, 122), 84, ICE, 0, 0); txt("ARRESTS", Vector2(80 + long(str(q.got.size()), 84, Kit.big()), 122), 30, DIM); txt(str(int(race.score)), Vector2(456, 84), 30, ICE, 2); txt("POINTS", Vector2(456, 112), 18, DIM, 2)
+	txt("GOT AWAY", Vector2(64, 166), 22, DIM); for i in 3: draw_circle(Vector2(192 + i * 34, 158), 10, RED if i < q.gone else Color(1, 1, 1, 0.16))
+	var good: float = 1.0 - me.hurt; var c := GREEN if good > 0.55 else GOLD if good > 0.28 else RED; txt("CAR", Vector2(64, 204), 24, DIM); for i in 14: slab(Rect2(122 + i * 24, 184, 20, 20), c if good > (i + 0.05) / 14.0 else Color(1, 1, 1, 0.12))
+	var x := w * 0.5; var s: RefCounted = q.sus
+	if q.state == "wait" and q.gone < 3: slab(Rect2(x - 250, 34, 500, 62), DARK); txt("RADAR ON  ·  ROAD CLEAR", Vector2(x, 76), 30, Color(GREEN, 0.6 + 0.4 * sin(clock * 3.0)), 1); return
+	if s == null: return
+	if q.state == "coming": slab(Rect2(x - 300, 34, 600, 118), DARK); txt("BEHIND YOU", Vector2(x - 270, 74), 24, RED); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 270, 122), 36, ICE); edge(pace_(s.v), Vector2(x + 272, 122), 62, GOLD if fmod(clock * 3.0, 1.0) < 0.7 else ICE, 2, 0); return
+	if q.state != "chase": return
+	var b := fmod(clock * 2.4, 1.0) < 0.5; slab(Rect2(x - 330, 34, 660, 128), DARK); fade_(Rect2(x - 330, 156, 330, 6), RED if b else Color(RED, 0.2), RED if b else Color(RED, 0.2)); fade_(Rect2(x, 156, 330, 6), BLUE if not b else Color(BLUE, 0.2), BLUE if not b else Color(BLUE, 0.2)); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 304, 78), 34, ICE); var g: float = q.gap(); txt("%d m %s" % [int(absf(g)), "ahead" if g > 0.0 else "behind you"], Vector2(x + 304, 78), 32, RED if g > 280.0 and b else ICE, 2)
+	var h: float = q.good(); for i in 22: slab(Rect2(x - 304 + i * 22.4, 96, 19, 18), (GOLD if h > 0.35 else RED) if h > (i + 0.05) / 22.0 else Color(1, 1, 1, 0.12))
+	txt("%d s" % ceili(q.left), Vector2(x + 304, 116), 30, RED if q.left < 15.0 else GOLD, 2); txt("THEY ARE STOPPING" if s.hurt >= 1.0 else "HOLD THEM THERE" if q.boxed > 0.2 else "THEY ARE GETTING AWAY" if g > 280.0 else "Hit them, turn them round, or box them in", Vector2(x - 304, 146), 21, DIM, 0, Kit.plain())
+	var on: bool = q.calls > 0 and q.due.is_empty(); txt("%s  ROADBLOCK  %s" % ["D-PAD UP" if ring.lately_pad else "E", "ON ITS WAY" if not q.due.is_empty() else "x%d" % q.calls], Vector2(x, 196), 25, BLUE if not on else ICE, 1)
+	if s.wrecked <= 0.0: var p: Vector3 = s.where().origin + Vector3.UP * 2.1; var cam: Camera3D = ring.cam; if not cam.is_position_behind(p) and absf(g) < 420.0: var v: Vector2 = cam.unproject_position(p) / k * (size / get_viewport_rect().size); var r := clampf(16.0 - absf(g) * 0.02, 8.0, 16.0); draw_colored_polygon(PackedVector2Array([v, v + Vector2(-r, -r * 1.3), v + Vector2(r, -r * 1.3)]), RED)
 func board(race: Node3D, me: RefCounted) -> void:
 	if ring.kind == "race":
 		for i in race.order.size():
@@ -182,12 +206,13 @@ func star(p: Vector2, r: float, c: Color) -> void:
 func prompt(race: Node3D, me: RefCounted) -> void:
 	if race.chase or big_.age < 2.3 or race.go < 1.0 or me.wrecked > 0.0: return
 	var i := int(race.clock / 5.5); var a: Array = []
+	if race.hunt: return
 	if ring.kind == "run" and ring.record_ <= 0.0: a = ["Red lamps that blink beside the road: something is about to move", "Near misses, cones and speed cameras pay. One after the other multiplies it", "Every kilometre repairs the car a little. Keep it in one piece"]
 	elif ring.kind == "race" and ring.wins == 0: a = ["Sliding, near misses and driving close behind others fill the nitro"] if ring.street else ["Brake in a straight line, then turn. Full brakes and full lock together push the nose wide"]
 	if i < a.size(): txt(a[i], Vector2(w * 0.5, 262), 30, ICE, 1)
 func banner() -> void:
 	if big_.age > 2.3: return
-	var a := clampf(minf(big_.age * 8.0, (2.3 - big_.age) * 4.0), 0.0, 1.0); var y := 250.0; var wide := maxf(long(big_.text, 72, Kit.big()), long(big_.sub, 30)) + 130.0; var grow := lerpf(0.4, 1.0, 1.0 - pow(1.0 - clampf(big_.age * 5.0, 0.0, 1.0), 3.0)); var r := Rect2(w * 0.5 - wide * 0.5 * grow, y - 78, wide * grow, 104 if big_.sub == "" else 146)
+	var a := clampf(minf(big_.age * 8.0, (2.3 - big_.age) * 4.0), 0.0, 1.0); var y := 310.0 if ring.kind == "hunt" else 250.0; var wide := maxf(long(big_.text, 72, Kit.big()), long(big_.sub, 30)) + 130.0; var grow := lerpf(0.4, 1.0, 1.0 - pow(1.0 - clampf(big_.age * 5.0, 0.0, 1.0), 3.0)); var r := Rect2(w * 0.5 - wide * 0.5 * grow, y - 78, wide * grow, 104 if big_.sub == "" else 146)
 	slab(r, Color(0.02, 0.024, 0.034, 0.80 * a)); rim(r, Color(big_.c, 0.9 * a), 3.0); txt(big_.text, Vector2(w * 0.5, y), 72, Color(ICE.lerp(big_.c, 0.12), a), 1, Kit.big()); if big_.sub != "": txt(big_.sub, Vector2(w * 0.5, y + 44), 30, Color(DIM, a), 1)
 # ---- the pages
 func logo(p: Vector2, s: float) -> void: var x := p.x; edge("RED", Vector2(x, p.y), int(120 * s), RED, 0, 0); x += long("RED", int(120 * s), Kit.big()); edge("LINE", Vector2(x, p.y), int(120 * s), ICE, 0, 0)
@@ -208,14 +233,14 @@ func revs(all: Array) -> void:
 func page() -> void:
 	var n: String = ring.menu.name(); var all: Array = ring.menu.rects(w); var t: Array = ring.menu.title(); var turn: bool = ring.menu.dial()
 	if ring.mode == "menu":
-		if turn or n == "garage": draw_rect(Rect2(0, 0, 420, 1600), Color(0.01, 0.012, 0.02, 0.92)); fade_(Rect2(420, 0, 900, 1600), Color(0.01, 0.012, 0.02, 0.92), Color(0.01, 0.012, 0.02, 0.0)); fade_(Rect2(w - 700, 0, 700, 1600), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.80 if n == "garage" else 0.30))
+		if n in Menu.DEN: shop_.draw(self, n, all); hint(); return
+		if turn: draw_rect(Rect2(0, 0, 420, 1600), Color(0.01, 0.012, 0.02, 0.92)); fade_(Rect2(420, 0, 900, 1600), Color(0.01, 0.012, 0.02, 0.92), Color(0.01, 0.012, 0.02, 0.0)); fade_(Rect2(w - 700, 0, 700, 1600), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.30))
 		else: draw_rect(Rect2(0, 0, w, 1600), Color(0.01, 0.012, 0.02, 0.74))
 	if turn:
 		if n == "main": logo(Vector2(70, 142), 1.0); txt("BETA", Vector2(w - 70, 90), 30, DIM, 2); notice()
 		else: edge(t[0], Vector2(70, 142), 88, ICE, 0, 0); txt(t[1], Vector2(78, 186), 30, DIM, 0, Kit.plain())
 		revs(all); hint(); return
-	if t[0] != "": edge(t[0], Vector2(w * 0.5 - 780 if n != "garage" else 70.0, 150), 88, ICE, 0, 0); txt(t[1], Vector2(w * 0.5 - 774, 200), 32, DIM, 0, Kit.plain())
-	if n == "garage": garage(all); hint(); return
+	if t[0] != "": edge(t[0], Vector2(w * 0.5 - 780, 150), 88, ICE, 0, 0); txt(t[1], Vector2(w * 0.5 - 774, 200), 32, DIM, 0, Kit.plain())
 	if n == "guide": guide()
 	if n == "bends": slide.bends_page(self)
 	if n == "locals": slide.locals_(self, all); hint(); return
@@ -224,7 +249,7 @@ func page() -> void:
 		match q.key:
 			"track": card(r, q, on)
 			"test": plate(r, on); var c := Color(School.COLOURS[q.medal]); draw_circle(r.position + Vector2(418, 84), 48, Color("0b0d12")); arc(r.position + Vector2(418, 84), 46, 0, TAU, Color(c, 1.0 if q.medal > 0 else 0.3), 6.0); txt(str(q.n + 1), r.position + Vector2(418, 102), 50, c if q.medal > 0 else DIM, 1, Kit.big()); flow(q.name, r.position + Vector2(40, 84), 310, 42, ICE, 2); flow(q.hint, r.position + Vector2(40, 184), 420, 25, ICE if on else DIM, 2); txt(ring.clocked(q.best) if q.best > 0.0 else "not done yet", r.position + Vector2(40, 270), 28, GOLD)
-			"level": plate(r, on); edge(q.name, r.position + Vector2(44, 110), 66, ICE, 0, 0); flow(q.hint, r.position + Vector2(46, 160), 400, 30, ICE if on else DIM)
+			"level", "beat": plate(r, on); edge(q.name, r.position + Vector2(44, 110), 66 if q.key == "level" else 50, ICE, 0, 0); flow(q.hint, r.position + Vector2(46, 160), 400, 30, ICE if on else DIM)
 			_:
 				plate(r, on, false); if q.has("value"): txt(q.name, r.position + Vector2(36, 36 if q.hint != "" else 50), 30, ICE); txt(q.value, Vector2(r.end.x - 34, r.position.y + (36 if q.hint != "" else 50)), 28, GOLD, 2); txt(q.hint, r.position + Vector2(36, 65), 21, Color(ICE, 0.85) if on else DIM, 0, Kit.plain())
 				else: txt(q.name, r.get_center() + Vector2(0, 14), 38, ICE, 1, Kit.big())
@@ -241,23 +266,6 @@ func hint() -> void: var a := ["A", "B"] if ring.lately_pad else ["ENTER", "ESC"
 func card(r: Rect2, q: Dictionary, on: bool) -> void:
 	var p := Kit.picture("track_" + q.id); plate(r, on); if p: draw_texture_rect(p, Rect2(r.position + Vector2(10, 10), Vector2(r.size.x - 20, 318)), false, Color.WHITE if on else Color(0.62, 0.64, 0.70))
 	edge(q.name, r.position + Vector2(34, 404), 50, ICE, 0, 0); flow(q.hint, r.position + Vector2(34, 446), 430, 27, DIM, 2); txt(q.best, r.position + Vector2(34, 530), 28, GOLD)
-func garage(all: Array) -> void:
-	var rows: Array = ring.menu.rows; var x: float = all[5].position.x; txt("PAINT", Vector2(x, 236), 26, DIM); txt("PATTERN", Vector2(x, 450), 26, DIM); txt("PATTERN COLOUR", Vector2(x, 710), 26, DIM)
-	for i in all.size():
-		var r: Rect2 = all[i]; var q: Dictionary = rows[i]; var on: bool = i == ring.menu.at
-		match q.key:
-			"car":
-				var mine: bool = ring.look.car == q.id; plate(r, on, false); if mine: draw_circle(r.position + Vector2(r.size.x - 34, 34), 9, GOLD)
-				txt(q.name, r.position + Vector2(34, 48), 42, ICE, 0, Kit.big()); txt(q.hint, r.position + Vector2(34, 80), 21, ICE if on else DIM, 0, Kit.plain())
-			"paint", "mark":
-				var c := Color(Car.PAINTS[q.n]); draw_rect(r, c); draw_rect(r, Color(1, 1, 1, 0.18), false, 2.0); if ring.look[q.key] == q.n: draw_circle(r.get_center(), 13, Color.BLACK); draw_circle(r.get_center(), 10, GOLD)
-				if on: draw_rect(r.grow(5), ICE, false, 4.0)
-			_: var mine: bool = q.key == "livery" and ring.look.livery == q.n; plate(r, on, false); txt(q.name, r.get_center() + Vector2(0, 11), 26 if q.key == "livery" else 38, GOLD if mine and not on else ICE, 1, Kit.bold() if q.key == "livery" else Kit.big()); if mine: rim(r, GOLD, 2.5)
-	var id: String = rows[ring.menu.at].id if rows[ring.menu.at].key == "car" else ring.look.car; var s: Dictionary = Racer.SPECS[id]; var y := 880.0; var m := w * 0.5 - 130.0
-	for q: Array in [["TOP SPEED", (s.top - 62.0) / 25.0, "%d km/h" % int(s.top * 3.6)], ["POWER", (s.hp - 100.0) / 460.0, "%d hp" % int(s.hp)], ["GRIP", (s.grip - 1.12) / 0.30, "%.2f g" % s.grip], ["WEIGHT", (s.kg - 600.0) / 1250.0, "%d kg" % int(s.kg)]]:
-		txt(q[0], Vector2(m - 210, y + 18), 24, ICE, 2); for j in 14: slab(Rect2(m - 180 + j * 30, y, 26, 20), RED if (j + 0.5) / 14.0 < q[1] else Color(1, 1, 1, 0.14))
-		txt(q[2], Vector2(m + 262, y + 18), 24, ICE)
-		y += 34.0
 # ---- afterwards
 func done() -> void:
 	var race: Node3D = ring.race; var me: RefCounted = race.me; var x := w * 0.5 - 780.0; var all: Array = ring.menu.rects(w)
@@ -270,6 +278,10 @@ func done() -> void:
 		for i in race.order.size():
 			var c: RefCounted = race.order[i]; var y = 210.0 + i * 74.0; var a := clampf(ring.since * 6.0 - i * 0.5, 0.0, 1.0); var mine := c == me; slab(Rect2(x - 60.0 * (1.0 - a), y, 960, 66), Color(RED, 0.9 * a) if mine else Color(DARK, 0.82 * a)); edge(str(i + 1), Vector2(x + 70, y + 50), 46, Color(ICE, a), 1, 0); draw_rect(Rect2(x + 120, y + 17, 32, 32), Color(Car.PAINTS[race.looks[c].car.look.paint], a)); txt(c.name, Vector2(x + 180, y + 46), 36, Color(ICE, a)); txt(Menu.NAMES[race.looks[c].car.look.car], Vector2(x + 440, y + 45), 27, Color(ICE if mine else DIM, a), 0, Kit.plain()); txt(ring.clocked(c.time) if c.done else "still driving", Vector2(x + 900, y + 46), 32 if c.done else 26, Color(ICE, a), 2)
 		facts(Vector2(x + 1010, 210), ([["TAKEDOWNS", str(race.felled)], ["PATROL CARS", str(race.cop_felled)]] if ring.street else []) + [["BEST LAP", ring.clocked(me.laps_t.min() if not me.laps_t.is_empty() else 0.0)], ["RACES WON", str(ring.wins)]])
+	elif race.hunt:
+		var q: RefCounted = race.hunt; edge("CAR IN THE WORKSHOP" if me.hurt >= 1.0 else "END OF SHIFT", Vector2(x, 150), 96, BLUE, 0, 0); facts(Vector2(x + 1010, 210), [["ARRESTS", str(q.got.size())], ["GOT AWAY", str(q.gone)], ["POINTS", str(int(race.score))], ["BEST SHIFT", "%d arrests" % int(ring.best.get("hunt", 0.0))]])
+		if q.got.is_empty(): plate(Rect2(x, 210, 960, 120), false, false); txt("Nobody in the cells tonight", Vector2(x + 40, 282), 34, DIM, 0, Kit.plain())
+		for i in mini(8, q.got.size()): var o: Dictionary = q.got[q.got.size() - mini(8, q.got.size()) + i]; var y := 210.0 + i * 78.0; slab(Rect2(x, y, 960, 70), DARK); txt(o.name, Vector2(x + 34, y + 46), 34, ICE); txt("%s %s" % [o.tone, o.car.capitalize()], Vector2(x + 230, y + 45), 26, DIM, 0, Kit.plain()); txt(o.why, Vector2(x + 500, y + 45), 25, ICE, 0, Kit.plain()); txt(pace_(o.fast), Vector2(x + 926, y + 46), 28, GOLD, 2)
 	elif ring.kind == "run":
 		var by := "BUSTED" if race.busts > 0 else "THE CAR IS DONE"; edge(by, Vector2(x, 150), 110, BLUE if race.busts > 0 else RED, 0, 0); var c := Vector2(x + 330, 560); draw_circle(c, 330, Color(0.008, 0.010, 0.015, 0.94)); arc(c, 318, 0, TAU, Color(0.10, 0.11, 0.14), 14.0); var top: float = maxf(5000.0, maxf(me.total, ring.record_) * 1.12); var a0 := PI * 0.75; var a1 := PI * 2.25; gone_ = lerpf(gone_, clampf(ring.since * 0.7, 0.0, 1.0), 0.2)
 		for i in 51: var q := lerpf(a0, a1, i / 50.0); var d := Vector2(cos(q), sin(q)); var big := i % 10 == 0; draw_line(c + d * (270 if big else 286), c + d * 304, Color(ICE, 0.8 if big else 0.35), 5.0 if big else 2.5, true); if big: txt("%d" % int(roundf(top * i / 50000.0)) if top > 9000.0 else "%.1f" % (top * i / 50000.0), c + d * 236 + Vector2(0, 11), 30, DIM, 1)
@@ -279,6 +291,9 @@ func done() -> void:
 	else:
 		edge("THREE LAPS", Vector2(x, 150), 110, ICE, 0, 0); var a: Array = []; for i in me.laps_t.size(): a.append(["LAP %d" % (i + 1), ring.clocked(me.laps_t[i])])
 		a.append(["BEST ON THIS ROAD", ring.clocked(ring.best.get("time_" + ring.track, 0.0))]); facts(Vector2(x, 260), a)
-	if ring.fresh_best: txt("NEW BEST", Vector2(w * 0.5 + 780, 150), 54, GOLD, 2, Kit.big())
+	if ring.kind == "run": shop_.strip(self, x + 720.0, 835.0)
+	elif ring.kind != "tandem" or ring.duel.run > 1: shop_.strip(self, x, 1560.0)
+	if ring.prize_car != "": txt("THE %s IS YOURS" % Menu.NAMES[ring.prize_car], Vector2(w * 0.5 + 780, 150), 60, GOLD, 2, Kit.big())
+	elif ring.fresh_best: txt("NEW BEST", Vector2(w * 0.5 + 780, 150), 54, GOLD, 2, Kit.big())
 	for i in all.size(): var r: Rect2 = all[i]; var on: bool = i == ring.menu.at; plate(r, on, false); txt(ring.menu.rows[i].name, r.get_center() + Vector2(0, 14), 38, ICE, 1, Kit.big())
 func facts(p: Vector2, a: Array, cols := 1) -> void: for i in a.size(): var r := Rect2(p.x + (i % cols) * 425.0, p.y + (i / cols) * 122.0, 550 if cols == 1 else 410, 110); plate(r, false); txt(a[i][0], r.position + Vector2(30, 38), 25, DIM); edge(a[i][1], r.position + Vector2(29, 88), 48, ICE, 0, 0)

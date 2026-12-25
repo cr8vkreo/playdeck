@@ -17,7 +17,11 @@ const SPECS := {          # kg, horsepower, top speed m/s, grip, what the air pr
 	mako = {kg = 1490.0, hp = 455.0, top = 84.0, grip = 1.27, press = 0.00011, front = 0.0, loose = 0.01, nitro = 0.95, line = "Long legs. Fastest on the straights"},
 	bruiser = {kg = 1710.0, hp = 520.0, top = 79.0, grip = 1.24, press = 0.00008, front = 0.0, loose = 0.035, nitro = 1.05, line = "All torque. Watch the back wheels"},
 	wasp = {kg = 960.0, hp = 250.0, top = 71.0, grip = 1.39, press = 0.00011, front = 0.0, loose = 0.005, nitro = 1.05, line = "Light. Brakes late, sticks in the bends"},
-	halo = {kg = 1280.0, hp = 430.0, top = 85.0, grip = 1.29, press = 0.00019, front = 0.38, loose = -0.01, nitro = 0.85, line = "Four driven wheels and a lot of wing"}}
+	halo = {kg = 1280.0, hp = 430.0, top = 85.0, grip = 1.29, press = 0.00019, front = 0.38, loose = -0.01, nitro = 0.85, line = "Four driven wheels and a lot of wing"},
+	comet = {kg = 1470.0, hp = 445.0, top = 80.0, grip = 1.27, press = 0.00007, front = 0.0, loose = 0.03, nitro = 1.05, line = "Fifty years old and still in a hurry"},
+	baron = {kg = 1290.0, hp = 360.0, top = 78.0, grip = 1.34, press = 0.00012, front = 0.0, loose = 0.012, nitro = 1.0, line = "Four doors, one idea: the next bend"},
+	rogue = {kg = 1370.0, hp = 490.0, top = 84.0, grip = 1.33, press = 0.00014, front = 0.30, loose = 0.0, nitro = 1.0, line = "Pulls out of wet corners like dry ones"},
+	onyx = {kg = 1190.0, hp = 610.0, top = 89.0, grip = 1.38, press = 0.00020, front = 0.0, loose = 0.01, nitro = 1.0, line = "The last word. Hold on to it"}}
 var road: RefCounted; var spec: Dictionary; var name := ""; var who := "rival"          # me, rival, cop
 var s := 0.0; var d := 0.0; var v := 0.0; var psi := 0.0; var slip := 0.0; var y := 0.0; var vy := 0.0; var air := false; var airtime := 0.0
 var turned := 0.0; var u := 0.0; var w := 0.0; var r := 0.0; var said_v := 0.0; var said_p := 0.0; var said_s := 0.0; var fresh_ := true
@@ -54,7 +58,7 @@ func step(dt: float, wish: Dictionary) -> void:
 	if brakes and v > want_v * 1.02 and v > 12.0: stop = maxf(stop, clampf((v - want_v) * 0.22, 0.0, 1.0)); gas = minf(gas, 0.2)
 	if manual: gear = clampi(gear + int(wish.get("shift", 0)), 1, 6) if gear > 0 else gear; if int(wish.get("shift", 0)) != 0: shifting = 0.10
 	burn = 0 if nitro <= 0.0 or done or frozen or flat > 0.0 or not fuel else int(wish.boost)
-	if burn > 0: nitro = maxf(0.0, nitro - dt * (0.17 if burn == 1 else 0.36)); if nitro <= 0.0: say("empty")
+	if burn > 0: nitro = maxf(0.0, nitro - dt * (0.17 if burn == 1 else 0.36) / spec.get("tank", 1.0)); if nitro <= 0.0: say("empty")
 	if slide: kick(dt, int(wish.boost) > 0)
 	if air:
 		fly(dt, tapped, wish.x); var way: Vector2 = road.flow(s, d); var along := (u * cos(turned) - w * sin(turned)) / maxf(0.35, way.y); s += along * dt; d += (u * sin(turned) + w * cos(turned)) * dt; turned += (r * 0.2 - way.x * along) * dt; hop(); walls()
@@ -86,7 +90,7 @@ func roll_on(dt: float) -> void:
 	if burn > 0: pull += [0.0, 4.2, 7.0][burn]
 	rpm = lerpf(rpm, clampf(maxf(f, 0.30 + 0.45 * gas if u < 9.0 and gear == 1 else 0.16), 0.1, 1.06), 1.0 - exp(-dt * 22.0)); change(f, dt)
 	# brakes, front first; the hand brake holds the back wheels only
-	var slow := stop * 15.5; var ahead: float = spec.front if not slide else 0.0; var wantf: float = pull * ahead; var wantr: float = pull * (1.0 - ahead)
+	var slow: float = stop * 15.5 * spec.get("stop", 1.0); var ahead: float = spec.front if not slide else 0.0; var wantf: float = pull * ahead; var wantr: float = pull * (1.0 - ahead)
 	if back: wantf = 0.0; wantr = -stop * 3.4 if u > -9.0 else 0.0; slow = gas * 12.0
 	var bf := slow * 0.63; var br := slow * 0.37 + (30.0 if hand else 0.0); var way := signf(u) if absf(u) > 0.25 else 0.0
 	kf = turn_(kf, wantf - bf * way, cf, dt, bf > 0.0, false); kr = turn_(kr, wantr - br * way, cr, dt, br > 0.0, hand)
@@ -146,7 +150,7 @@ func change(f: float, dt: float) -> void:
 	if back_for > 0.35: gear = -1; shifting = 0.0; back_for = 0.0; return
 	if manual or shifting > 0.0: return
 	if f > 0.985 and gear < 6 and kr < KEEN * 2.5:
-		gear += 1; shifting = 0.11; if who == "me": say("shift", 1)
+		gear += 1; shifting = 0.11 * spec.get("quick", 1.0); if who == "me": say("shift", 1)
 	elif gear > 1 and absf(u) < GEARS[gear - 2] * spec.top * (0.80 if stop < 0.2 else 0.88): gear -= 1; shifting = 0.07; if who == "me": say("shift", -1)
 # ---- sliding, and what a slide is worth
 func sideways(dt: float) -> void:

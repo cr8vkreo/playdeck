@@ -48,7 +48,8 @@ func drive(race: Node3D, dt: float, slow: float) -> void:
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); for i in 3:
 		if i < all.size(): var o: RefCounted = all[i][1]; keep("o%d" % i, 0.20 / (1.0 + all[i][0] * 0.10), (0.42 + clampf(o.rpm, 0.2, 1.05) * 0.84) * (1.0 + clampf((o.v - c.v) * signf(-road.gap(c.s, o.s)) / 340.0, -0.2, 0.2)) * slow * [0.96, 1.05, 0.9][i], dt)
 		else: keep("o%d" % i, 0.0, 1.0, dt)
-	var n := 0; for o: RefCounted in race.cops:
+	var n := 0; if race.hunt and race.hunt.siren and c.wrecked <= 0.0: keep("siren", 0.15, 0.97 * slow, dt); n = 1
+	for o: RefCounted in race.cops:
 		if o.frozen or o.wrecked > 0.0 or n > 1: continue
 		var q: float = absf(road.gap(c.s, o.s)); if q < 260.0: keep(["siren", "siren2"][n], 0.26 / (1.0 + q * 0.022), ([1.0, 1.13][n] + clampf((o.v - c.v) * signf(-road.gap(c.s, o.s)) / 300.0, -0.15, 0.15)) * slow, dt); n += 1
 	for i in range(n, 2): keep(["siren", "siren2"][i], 0.0, 1.0, dt)

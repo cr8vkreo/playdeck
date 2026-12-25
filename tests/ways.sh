@@ -5,7 +5,7 @@ declare -A pages setup
 pages[recoil]="main set training guns settings guide leave *pause *settings"; setup[recoil]="g.to_fight()"
 setup[hoops]="[g.to_select(false), g.random_rest()]"; pages[hoops]="main play practice settings guide leave *pause *settings over"
 setup[clash]="g.begin(true)"; pages[clash]="main options guide *pause *lab"
-setup[redline]="g.begin('race')"; pages[redline]="main drives slide locals tracks school levels garage options guide leave *pause"
+setup[redline]="g.begin('race')"; pages[redline]="main drives slide locals tracks school levels garage cars parts colours rivals beats options guide leave *pause"
 setup[wheelies]="g.start_race()"; pages[wheelies]="main tracks pace options guide leave *pause"
 setup[vigil]="g.start(0)"; pages[vigil]="main ease fights options keys leave *pause"
 setup[scraps]="g.play_level(0)"; pages[scraps]="main worlds minis rounds mine options leave *pause"

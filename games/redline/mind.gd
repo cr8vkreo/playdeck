@@ -83,7 +83,7 @@ func cop(c: RefCounted, dt: float) -> Dictionary:
 	var road: RefCounted = c.road; plan_t -= dt; if prey == null or prey.wrecked > 0.0 or prey.done or think <= 0.0: choose(c)
 	if c.lost_for > 1.5 and absf(road.gap(c.s, race.me.s)) > 80.0 or c.lost_for > 5.0: c.back()
 	think -= dt; if c.get_meta("tired", false): c.nitro = 0.0; return aim(c, dt, road.half * 0.6 if c.d < 500.0 else road.LANE, 26.0, 14.0, 3.0)
-	var me: RefCounted = race.me; var by: float = road.gap(c.s, me.s)
+	var me: RefCounted = race.me if race.hunt == null or race.hunt.sus == null else race.hunt.sus; var by: float = road.gap(c.s, me.s)
 	if me.wrecked > 0.0 and by > -30.0 and by < 130.0 and c.d < 500.0:          # they stop beside a wreck instead of driving into it
 		var side := 1.0 if c.d > me.d else -1.0; if me.d * side > road.half * 0.35: side = -side
 		var q := aim(c, dt, me.d + side * 3.6, 14.0 + c.v * 0.3, sqrt(2.0 * 7.0 * maxf(0.0, by - 7.0)), 3.2); q.boost = 0; if by < 9.0: q.gas = 0.0; q.stop = 1.0 if c.v > 0.5 else 0.0; q.brake = c.v > 0.5
@@ -118,4 +118,5 @@ func cop(c: RefCounted, dt: float) -> Dictionary:
 	return o
 func choose(c: RefCounted) -> void:
 	think = randf_range(4.0, 7.0); var best := 1e9; prey = null
+	if race.hunt: prey = race.hunt.sus if race.hunt.state == "chase" else null; return
 	for o: RefCounted in race.racers: if o.wrecked <= 0.0 and not o.done and not o.spent: var g: float = absf(c.road.gap(c.s, o.s)); g = g * (0.45 if o.who == "me" else 1.0) + randf() * 14.0; if g < best: best = g; prey = o

@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.8.0",
-  "build": 13,
+  "version": "0.9.0",
+  "build": 14,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "Your car takes longer to look wrecked: first scratches, then mirrors and trim work loose and flap in the wind, then doors, bonnet and bumpers tear off. Many more pieces fly, bounce, get kicked around and stay lying on the road. The driving is firmer: going from side to side settles straight away instead of swimming, and holding the stick into a slide turns you in deeper, so you stay on the road. The police need longer to hold you before you are busted. And real everyday traffic: saloons, hatchbacks, SUVs, pickups, vans, taxis, city buses and box lorries.",
-  "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, Esc pauses."
+  "notes": "A real garage: neon on brick, your car on a polished floor. Races, runs and shifts pay prize money, and you spend it on seven upgrades with three steps each: engine, gearbox, tyres, brakes, weight, nitro and roll cage. Four rivals are waiting, one after another. Beat them one against one and their car is yours: Comet, Baron, Rogue and Onyx. And you can wear the badge now: in POLICE you wait beside the road until somebody comes past far too fast, then you go after them. Hit them, turn them round, box them in or call a roadblock (D-pad up or E). Three may get away, then the shift is over.",
+  "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, D-pad up calls a roadblock when you are the police, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, E roadblock, Esc pauses."
 }

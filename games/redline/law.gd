@@ -11,8 +11,13 @@ func build(r: Node3D) -> void:
 		for i in 2: var heavy: bool = i == 1 and q.kind == "station"; var c := car("bruiser" if heavy else "mako"); var u := {car = c, heavy = heavy, state = "parked", t = 0.0, path = [], s = o.s + (3.4 if i else -3.4), d = o.side * (road.half + 8.2), yaw = -o.side * (0.95 if i else 1.15), v = 0.0, then = Callable(), post = o}; o.units.append(u); stand(u)
 		posts.append(o)
 func car(what: String) -> Node3D:
-	var c := Car.new(); race.add_child(c); c.dress({car = what, paint = 11, livery = 6, mark = 9}, false, race.world.shade); c.light("gain", race.world.look.gain); c.light("solid", 0.0); var b := MeshInstance3D.new(); b.mesh = race.world.props.bar; var m: ShaderMaterial = race.world.shade.mat(Shade.PROP, "", {bright = 0.0}); b.material_override = m; c.body.add_child(b); b.position = Vector3(0, c.info.size[4] - 0.02, -0.15); c.set_meta("bar", m)
+	var c := Car.new(); race.add_child(c); c.dress({car = what, paint = 11, livery = 6, mark = 9}, false, race.world.shade); c.light("gain", race.world.look.gain); c.light("solid", 0.0); c.set_meta("bar", lamp(c))
 	var sh := MeshInstance3D.new(); sh.mesh = PlaneMesh.new(); sh.material_override = race.dark_mat(); sh.sorting_offset = 6; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; c.add_child(sh); sh.scale = Vector3(1.25, 1, 2.6); sh.position.y = 0.035; c.set_meta("under", sh); return c
+func lamp(c: Node3D) -> ShaderMaterial: var b := MeshInstance3D.new(); b.mesh = race.world.props.bar; var m: ShaderMaterial = race.world.shade.mat(Shade.PROP, "", {bright = 0.0}); b.material_override = m; c.body.add_child(b); b.position = Vector3(0, roof(c) - 0.02, -0.15); return m
+func roof(c: Node3D) -> float:          # where the sheet metal is above the seats, not the top of a wing
+	if c.id in ["mako", "bruiser"]: return c.info.size[4]
+	var y := 0.0; var v: PackedVector3Array = c.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; for p: Vector3 in v: if absf(p.x) < 0.45 and absf(p.z + 0.15) < 0.30: y = maxf(y, p.y)
+	return y if y > 0.8 else c.info.size[4]
 func stand(u: Dictionary) -> void: put(u, u.s, u.d, u.yaw, 0.0)
 func put(u: Dictionary, s: float, d: float, yaw: float, steer: float) -> void: var c: Node3D = u.car; c.transform = Transform3D(road.frame(s) * Basis(Vector3.UP, -yaw), road.at(s, clampf(d, -road.half - 3.0, road.half + 3.0)) + road.vec(road.R, s) * (d - clampf(d, -road.half - 3.0, road.half + 3.0))); c.steer = -steer; c.spin += u.v * 0.05; c.stands(road, s, clampf(d, -road.half, road.half)); var l: Color = road.light(s, clampf(d, -road.half, road.half)); c.light("shade", l.r * race.world.look.shade); c.light("near_col", Vector3(l.r, l.g, l.b) * race.world.look.night * 0.5); c.pose()
 # Drives a way of its own, from where it stands to a place on the road. yaw: which way it looks there, 0 = with the traffic.
@@ -42,13 +47,18 @@ func refill(u: Dictionary) -> void:
 	u.state = "parked"; u.v = 0.0; u.s = u.post.s + (3.4 if u.post.units[1] == u else -3.4); u.d = u.post.side * (road.half + 8.2); u.yaw = -u.post.side * (0.95 if u.post.units[1] == u else 1.15); u.erase("yaw_"); stand(u)
 func live() -> Array: return race.cops.filter(func(c: RefCounted) -> bool: return not c.get_meta("dead", false))
 func step(dt: float) -> void:
-	var me: RefCounted = race.me; calm = maxf(0.0, calm - dt); if posts.is_empty(): return
+	calm = maxf(0.0, calm - dt); if posts.is_empty(): return
+	yard(dt); if race.hunt == null: after(dt)
+# The cars at the posts: rolling out, standing across the road, back in their place when nobody looks.
+func yard(dt: float) -> void:
+	var me: RefCounted = race.me
 	for o: Dictionary in posts: for u: Dictionary in o.units:
 		if u.state == "rolling": rolling(u, dt)
 		elif u.state != "parked" and absf(road.gap(o.s, me.s)) > 480.0 and not (u.state == "there" and race.hazards.any(func(h: Dictionary) -> bool: return h.get("unit") == u and absf(road.gap(h.s, me.s)) < 200.0)): refill(u)
 	var blue := int(race.show_t * 5.0) % 2
 	for o: Dictionary in posts: for u: Dictionary in o.units: if u.state in ["rolling", "there"]: u.car.get_meta("bar").set_shader_parameter("bright", 7.0 if blue else 2.0)
-	if not chase: quiet(dt); return
+func after(dt: float) -> void:
+	var me: RefCounted = race.me; if not chase: quiet(dt); return
 	var heat: float = race.heat; var units := live(); var n := mini(most, (1 if race.kind == "race" else 2) + int(heat)); next_unit -= dt; next_block -= dt; var coming := 0; for o: Dictionary in posts: for u: Dictionary in o.units: coming += int(u.state == "rolling" and u.fast >= 1.0)
 	if not me.done and me.wrecked <= 0.0:
 		for o: Dictionary in posts:

@@ -19,6 +19,8 @@ func go() -> void:
 		"cross": cross()
 		"pages": pages()
 		"keep": keep()
+		"garage": garage()
+		"hunt": hunt(p[1])
 		"street": street()
 		"slide": slide()
 		"mountain": mountain()
@@ -135,6 +137,23 @@ func law(track: String) -> void:
 	ok(got.count(-1) <= 1, "you can stand still and they drive by: %s" % [got]); print("law caught after ", got, " s")
 	r.set_.police = false; r.begin("race"); g = r.race; g.heat = 3.0; for i in 900: g.step(1.0 / 60.0, {x = 0.0, gas = 1.0, brake = false, boost = 0})
 	ok(g.cops.is_empty() and not g.chase and g.law_.posts.is_empty(), "police although they are switched off")
+# You are the police: suspects come from out of sight, can be caught, can get away, and the call for a roadblock works.
+class Officer extends "mind.gd":
+	func rival(c: RefCounted, dt: float) -> Dictionary: return cop(c, dt) if race.hunt.state == "chase" else aim(c, dt, 3.5, 20.0, 24.0, 3.0)
+func hunt(track: String) -> void:
+	fresh(); r.track = track; r.begin("hunt"); var g: Node3D = r.race; var h: RefCounted = g.hunt; var m := Officer.new(); m.race = g; g.minds[g.me] = m; g.auto = true; g.me.assist = 0.94; var t := 0.0; var seen := {}; var lost := 0.0; var long_ := 0.0; var far := 999.0; var acts := {blocks = 0}
+	ok(g.me.v < 1.0 and absf(g.me.d) < r.road.half and g.cops.is_empty(), "you do not start beside the road"); g.told.connect(func(w: String, more: Variant) -> void: seen[w] = seen.get(w, 0) + 1; if w == "h_call": acts.at = absf(h.gap()); acts.low = minf(acts.get("low", 999.0), acts.at))
+	while t < 140.0 and not h.over:
+		t += 1.0 / 60.0; var w := NONE.duplicate(); w.call = h.state == "chase" and h.t > 16.0 and int(h.t * 60.0) % 300 == 0; g.step(1.0 / 60.0, w); ok(sane(g.me, g), "you are nowhere"); ok(not g.me.frozen or h.over, "the police arrest you"); g.me.frozen = false
+		if h.sus and h.state in ["coming", "chase"]: if not sane(h.sus, g) or h.sus.wrecked <= 0.0 and not h.sus.air and not inside(h.sus, r.road): lost += 1.0 / 60.0
+		if h.state == "coming": long_ = maxf(long_, h.t)
+		acts.blocks = maxi(acts.blocks, g.law_.posts.reduce(func(a: int, o: Dictionary) -> int: return a + o.units.filter(func(u: Dictionary) -> bool: return u.state in ["there", "rolling"]).size(), 0))
+	print("hunt %s %.0f s: %d arrests, %d away, nearest start %.0f m, waited %.0f s, off the road %.1f s, %d units in roadblocks, car %.2f, %s" % [track, t, h.got.size(), h.gone, acts.get("low", 0.0), long_, lost, acts.blocks, g.me.hurt, seen])
+	ok(h.got.size() >= 2, "an officer who does his job gets only %d" % h.got.size()); ok(acts.get("low", 0.0) > 190.0, "they appear %.0f m away" % acts.get("low", 0.0)); ok(lost < 1.0, "a suspect is beside the road"); ok(acts.blocks >= 2, "nobody comes to block the road"); ok(not seen.has("busted"), "the police arrest you")
+	var purse: int = r.shop.cash; r.over(); ok(r.shop.cash > purse and r.best.get("hunt", 0.0) >= h.got.size(), "a shift pays nothing")
+	r.begin("hunt"); g = r.race; h = g.hunt; t = 0.0; while t < 150.0 and not h.over: t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE.merged({gas = 0.0}, true))
+	ok(h.over and h.gone == 3 and h.got.size() <= 1, "standing still: %d away, %d arrests" % [h.gone, h.got.size()]); print("hunt standing still: shift over after %.0f s" % t)
+	r.begin("run"); ok(r.race.hunt == null, "the shift goes on in the next drive")
 # What moves beside the road: it always comes with a warning, and somebody who watches gets past it.
 func movers(track: String) -> void:
 	fresh(); r.track = track; var got := {}
@@ -169,16 +188,19 @@ func cross() -> void:
 	ok(r.mode == "over" and r.best.has("run"), "a car that is done does not end the run"); r.since = 2.0; r.menu.at = 0; r.menu.press(); ok(r.mode == "race" and r.key_() == "run" and r.race.me.total < 1.0 and r.race.score == 0.0, "once more does not start afresh")
 func pages() -> void:
 	fresh(); var m: RefCounted = r.menu
-	for p: String in ["main", "drives", "tracks", "levels", "school", "garage", "guide", "options", "leave", "pause", "over"]:
+	for p: String in ["main", "drives", "tracks", "levels", "school", "garage", "cars", "parts", "colours", "rivals", "beats", "guide", "options", "leave", "pause", "over"]:
 		m.open(p); for w: float in [1660.0, 1728.0, 1920.0, 2560.0]:
 			var a: Array = m.rects(w); ok(a.size() == m.rows.size(), p + ": rows and places differ"); for i in a.size(): ok(Rect2(0, 0, w, 1080).encloses(a[i]), "%s: row %d is off the screen at %d" % [p, i, int(w)]); for j in range(i + 1, a.size()): ok(not a[i].grow(-1.0).intersects(a[j].grow(-1.0)), "%s: rows %d and %d touch" % [p, i, j])
 			var seen := {0: true}; var open_: Array = [0]
 			while not open_.is_empty(): var i: int = open_.pop_back(); for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]: var n: int = m.near(i, d, w); if not seen.has(n): seen[n] = true; open_.append(n)
 			ok(seen.size() == a.size(), "%s: %d of %d can be reached" % [p, seen.size(), a.size()])
 	for id: String in ["vesper", "mako", "bruiser", "wasp", "halo"]:
-		m.open("main"); m.go("garage"); for i in m.rows.size(): if m.rows[i].key == "car" and m.rows[i].id == id: m.at = i; m.press()
-		ok(r.look.car == id and r.stand.look.car == id, id + " cannot be chosen")
+		m.open("main"); m.go("garage"); m.go("cars"); r.showroom(0.02); for i in m.rows.size(): if m.rows[i].key == "car" and m.rows[i].id == id: m.at = i; m.press()
+		for i in 12: r.showroom(0.02)
+		ok(r.look.car == id and r.den.car.look.car == id, id + " cannot be chosen")
+	m.open("main"); m.go("garage"); m.go("colours")
 	for i in m.rows.size(): if m.rows[i].key in ["paint", "livery", "mark"]: m.at = i; m.press(); ok(r.look[m.rows[i].key] == m.rows[i].n, "colour not taken")
+	m.open("main"); r.showroom(0.02); ok(r.den == null and r.world.visible and r.stand.look.mark == r.look.mark, "the road does not come back after the garage")
 	m.open("options"); for i in m.rows.size(): m.at = i; for j in 3: m.press()
 	for k: String in ["race", "clean", "run", "time"]:
 		for t: Array in m.TRACKS:
@@ -193,6 +215,24 @@ func pages() -> void:
 	ok(r.mode == "over", "no results after the finish"); r.since = 2.0; m.at = 1; m.press(); ok(r.track == "coast" and r.mode == "race", "next track"); r.over(); r.since = 2.0; m.at = 2; m.press(); ok(r.mode == "menu", "menu after the results")
 	r.back_now(); var gone := {n = 0}; r.launcher = {home = func() -> void: gone.n += 1}; m.open("main"); m.back(); ok(m.name() == "leave", "no question before leaving"); m.at = 1; m.press(); ok(gone.n == 1, "leaving does not go home")
 	for f: String in DirAccess.get_files_at("res://"): if f.ends_with(".gd") and not f.begins_with("check"): var s := FileAccess.get_file_as_string("res://" + f); ok(not "_STICK\n" in s and not "JOY_BUTTON_LEFT_STICK" in s and not "JOY_BUTTON_RIGHT_STICK" in s, f + " uses a stick press")
+# Money, parts, rivals: what costs what, what it does, who gives up their car, and that none of it is lost.
+func garage() -> void:
+	fresh(); var s: RefCounted = r.shop; var m: RefCounted = r.menu; ok(s.cars.size() == 5 and not s.has("onyx"), "a new player has %s" % [s.cars]); s.cash = 100000
+	for id: String in s.ALL:
+		var a: Dictionary = s.spec(id); ok(FileAccess.file_exists("res://cars/%s.txt" % id) and m.NAMES.has(id), id + " is not there")
+		for p: Array in s.PARTS:
+			var b: Dictionary = s.tuned(id, {p[0]: 3}); var n := 0; for k: String in b: n += int(not is_equal_approx(b[k], a[k]) if b[k] is float else b[k] != a[k])
+			ok(n >= 1, "%s does nothing for %s" % [p[0], id]); ok(b.kg <= a.kg and b.hp >= a.hp and b.grip >= a.grip and b.top >= a.top, p[0] + " makes the car worse")
+	r.look.car = "wasp"; m.open("main"); m.go("garage"); m.go("parts"); r.showroom(0.02); var was: int = s.cash; m.at = 0; for i in 4: m.press()
+	ok(s.step("wasp", "engine") == 3 and s.cash == was - 24000, "three engines cost %d" % (was - s.cash)); s.cash = 10; m.at = 1; m.press(); ok(s.step("wasp", "gears") == 0 and s.cash == 10, "bought without money")
+	m.open("main"); m.go("garage"); m.go("cars"); for i in 9: if m.rows[i].id == "rogue": m.at = i; m.press(); break
+	ok(r.look.car == "wasp" and m.name() == "rivals" and m.at == 2, "somebody else's car leads to its owner"); m.press(); ok(r.mode == "menu", "Kira races before her turn"); m.at = 0; m.press(); var g: Node3D = r.race
+	ok(r.mode == "race" and g.racers.size() == 2 and g.racers[0].name == "JUNO" and g.looks[g.racers[0]].car.look.car == "comet" and r.den == null and r.world.visible, "Juno does not come"); ok(g.me.spec.hp > 290.0, "the engine that was paid for is not in the car: %.0f hp" % g.me.spec.hp)
+	g.me.done = true; g.me.place = 2; r.over(); ok(not s.has("comet") and s.cash == 610, "a lost race: %d" % s.cash); r.since = 2.0; m.at = 0; m.press(); ok(r.foe == 0 and r.race.racers.size() == 2, "once more is a different race")
+	r.race.me.done = true; r.race.me.place = 1; r.over(); ok(s.has("comet") and s.cash == 5610 and r.prize_car == "comet" and s.open_(1) and not s.open_(2), "a won race: %d %s" % [s.cash, s.cars]); r.since = 2.0; m.at = 1; m.press(); ok(m.name() == "garage" and r.foe == 0, "from the race to the garage")
+	r.begin("run"); ok(r.foe == -1 and r.race.racers.size() == 1, "a rival in the run"); r.race.me.total = 10000.0; r.race.score = 3000.0; r.race.felled = 2; r.over(); ok(s.paid() == 3400 + 100 + 400, "the run paid %d" % s.paid()); var c: int = s.cash
+	r.keep_save(); r.free(); fresh(); s = r.shop; ok(s.cash == c and s.has("comet") and s.step("wasp", "engine") == 3 and s.beaten == ["juno"], "the garage was not kept: %d %s %s" % [s.cash, s.cars, s.fitted])
+	var f := FileAccess.open("user://redline.cfg", FileAccess.WRITE); f.store_string("[car]\ncar=\"onyx\"\n[garage]\ncash=-40\nbeaten=[3, \"me\"]\nfitted={\"onyx\": {\"engine\": 3}, \"mako\": {\"engine\": 99, \"wings\": 3}, 4: 4}\n"); f.close(); fresh(); s = r.shop; ok(s.cash == 0 and s.beaten.is_empty() and r.look.car == "vesper" and s.step("mako", "engine") == 3 and s.fitted.keys() == ["mako"], "a garage that cannot be: %d %s %s" % [s.cash, s.beaten, s.fitted]); print("garage, a run pays ", c)
 func keep() -> void:
 	var f := FileAccess.open("user://redline.cfg", FileAccess.WRITE); f.store_string("[set]\nsound=9000\nline=77\npolice=\"yes\"\n[car]\ncar=\"../../x\"\npaint=-4\nmark=400\n[play]\ntrack=\"moon\"\nlevel=9\nwins=-3\n[best]\nrace_coast=nan\nrun=inf\ntime_neon=\"a\"\n"); f.close(); fresh()
 	ok(r.set_.sound == 100 and r.set_.line == 2 and r.set_.police is bool, "settings taken as they were"); ok(r.look.car == "vesper" and r.look.paint == 0 and r.look.mark == 11, "car taken as it was"); ok(r.track == "coast" and r.level == 2 and r.wins == 0 and r.best.is_empty(), "play taken as it was")
