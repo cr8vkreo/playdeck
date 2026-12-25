@@ -216,23 +216,37 @@ def scraps():
     im = title(im, 'SCRAPS', 'lilita-one', 430, W / 2, 1320, body=[(0, 'ffffff'), (.35, 'ffe45a'), (.7, 'ff9a2a'), (1, 'f0482a')], rimc='ffffff', edge=(('3a1050', 30), ('e8306a', 15)), side='8a1a2a', arc=60, bevel=20, shine=.5)
     print_(maker(im), 'scraps', con=1.10, vig=.25)
 
+def splash(cx, cy, r, seed, drips=9, rough=.42):
+    """Paint thrown at a wall: a burst with drops around it and runs below. 0 to 1."""
+    g = np.random.default_rng(seed); a = np.arctan2(yy - cy, xx - cx); d = np.hypot(xx - cx, yy - cy); e = np.zeros((H, W), np.float32)
+    for f, k in ((5, .5), (9, .34), (17, .30), (31, .26)): e += np.sin(a * f + g.uniform(0, 6.28)) * k
+    arms = np.clip(e, 0, 2) ** 2.2; m = (d < r * (1 + rough * (arms - .12) + .10 * (cloud(60, 4, seed) - .5))).astype(np.float32)
+    for i in range(90): q = g.uniform(0, 6.283); l = r * g.uniform(1.05, 1.75); s = g.uniform(2, 15) * (1.9 - l / r) + 2; m = np.maximum(m, (np.hypot(xx - cx - np.cos(q) * l, yy - cy - np.sin(q) * l) < s).astype(np.float32))
+    for i in range(drips):
+        x = cx + r * g.uniform(-.75, .75); y0 = cy + np.sqrt(max(0, r * r - (x - cx) ** 2)) * .8; l = g.uniform(90, 360); w = g.uniform(5, 11); m = np.maximum(m, ((np.abs(xx - x) < w * (1 - .3 * ss(y0, y0 + l, yy))) & (yy > y0 - 80) & (yy < y0 + l)).astype(np.float32)); m = np.maximum(m, (np.hypot(xx - x, yy - y0 - l) < w * 1.35).astype(np.float32))
+    return blur(m, 1.4)
+
+def curl(cx, cy, r, w, flip=1):                                                  # a horn, as sprayed by hand
+    L = Image.new('L', (W, H)); d = ImageDraw.Draw(L)
+    for t in np.linspace(0, 1, 400): a = np.radians(200 - 420 * t); R = r * (1 - .66 * t); q = w * (1 - t) ** .55 + 3; x, y = cx + flip * R * np.cos(a), cy - R * np.sin(a); d.ellipse([x - q, y - q, x + q, y + q], 255)
+    return np.asarray(L).astype(np.float32) / 255
+
 def wheelies():
-    vx, vy = 760, 560; im = ramp([(0, '12062e'), (.18, '34107a'), (.31, 'b02a9a'), (.40, 'ff8a5a'), (.46, 'ffd98a'), (1, 'ffd98a')], yy / 1330)
-    g = np.random.default_rng(9)
-    for i in range(46):                                                         # lamps of paper on their strings, out of focus
-        x, y, r = g.uniform(0, W), g.uniform(20, 520), g.uniform(8, 44); q = np.hypot(xx - x, yy - y); im += (ss(r, r - 6, q) * (.45 + .55 * ss(r * .5, r, q)) * g.uniform(.12, .5))[..., None] * hx(['ffd060', 'ff6ac0', '6ae0ff', 'b08aff'][i % 4])
-    im += (rays(vx, vy, 30, 7) * .16)[..., None] * hx('ffe0a0')
-    z = 1 / np.clip((yy - vy) / 200, .004, 99); u = (xx - vx) / 1000 * z; u2 = u + .10 * z * z * .1; low = ss(vy, vy + 4, yy)
-    felt = .82 + .36 * cloud(9, 2, 5); grass = mix(np.broadcast_to(hx('2a8a5a'), im.shape), np.broadcast_to(hx('56c04a'), im.shape), (np.mod(z * 3.2, 1) < .5).astype(np.float32)) * felt[..., None]
-    road = np.broadcast_to(hx('4a3aa8'), im.shape) * (.75 + .5 * cloud(7, 2, 8))[..., None]; seam = ((np.abs(u2) < .012) & (np.mod(z * 5, 1) < .6)).astype(np.float32); road = mix(road, np.broadcast_to(hx('fff2c8'), im.shape), seam)
-    kerb = mix(np.broadcast_to(hx('ff4a6a'), im.shape), np.broadcast_to(hx('fff6e8'), im.shape), (np.mod(z * 6, 1) < .5).astype(np.float32)); k = np.abs(u2)
-    ground = mix(mix(grass, kerb, ss(.70, .69, k)), road, ss(.60, .59, k)); ground = zoom(ground.astype(np.float32), vx, vy, .10, 14); im = mix(im, ground, low); im += (halo(vx, vy, 240, 1.4) * .42)[..., None] * hx('ffd890')
-    for nm, h, x, y, t, f in (('wl_1', 350, 1110, 640, 3, False), ('wl_2', 390, 260, 660, -4, False), ('wl_3', 620, 985, 915, 5, False), ('wl_0', 640, 455, 985, -5, False)):
-        c = load(nm, h=h, turn=t, flip=f); a = place(c, x, y)[1]; d = np.clip(blur(nd.shift(a, (h * .10, 0), order=1), h * .06), 0, 1) * ss(y, y + h * .4, yy); im = im * (1 - .7 * d)[..., None]
-        im = stand(im, c, x, y, 'ffd890', 'ff5ac8', (1, -1), 10, .42, .7, curve=.82, rich=1.3)
-    im = sparks(im, 150, 'ffc850', 6, (20, 130), area=(0, 760, W, 1300), cx=vx, cy=vy); im = floor_dark(im, 1170, 1420, '1a0a3a', .85)
-    im = title(im, 'WHEELIES', 'lilita-one', 400, W / 2, 1330, body=[(0, 'f0ffff'), (.3, '7af0ff'), (.48, '1a9ae8'), (.52, '0a2a8a'), (.75, '2a7af0'), (1, 'a0f4ff')], rimc='ffffff', edge=(('1a0a4a', 30), ('ffc02a', 15)), side='0c1a6a', arc=60, bevel=20, shine=.5)
-    print_(maker(im), 'wheelies', con=1.10, vig=.3)
+    bh, bw = 74, 176; row = np.floor(yy / bh); bx = np.mod(xx + (row % 2) * bw / 2, bw); by = np.mod(yy, bh); g = np.random.default_rng(3); tint = g.random((40, 24))[row.astype(int) % 40, (np.floor((xx + (row % 2) * bw / 2) / bw)).astype(int) % 24]
+    edge = np.minimum(np.minimum(bx, bw - bx), np.minimum(by, bh - by)); wall = ramp([(0, '120a26'), (.5, '2a1650'), (1, '3f2272')], np.clip(.25 + .4 * tint + .55 * (cloud(26, 5, 4) - .4), 0, 1)); wall = mix(np.broadcast_to(hx('0c0718'), wall.shape), wall, ss(2, 7, edge)); wall = wall + (ss(9, 5, by) * ss(1, 4, by) * .10)[..., None] * hx('a080ff')
+    im = wall; spray = lambda im, m, col, k=.96: mix(im, col * (.72 + .4 * ss(2, 8, edge) * (.6 + .6 * cloud(30, 4, 8)))[..., None], m * k)
+    teal = splash(1120, 380, 270, 21, 7); im = spray(im, teal, np.broadcast_to(hx('12c2b0'), im.shape))
+    hot = splash(650, 620, 520, 8, 12, .36); q = np.hypot(xx - 650, yy - 620) / 700; col = ramp([(0, 'ffd23a'), (.42, 'ff9a14'), (.75, 'ff4a12'), (1, 'd81a1c')], q); im = im * (1 - .6 * blur(np.roll(hot, (16, 12), (0, 1)), 10))[..., None]; im = spray(im, hot, col, 1.0)
+    dots = (np.hypot(np.mod(xx + yy, 30) - 15, np.mod(xx - yy, 30) - 15) < 13 * ss(.35, .95, q)).astype(np.float32) * hot; im = mix(im, np.broadcast_to(hx('b01018'), im.shape), blur(dots, 1) * .38)
+    for x, y, r, w, f, c in ((1130, 330, 150, 34, 1, 'fff4dc'), (150, 250, 120, 27, -1, 'ffc62a'), (1240, 930, 100, 22, 1, '8a3cff')): m = curl(x, y, r, w, f); im = mix(im, np.broadcast_to(hx('120a26'), im.shape), np.clip(blur(m, 7) * 1.6, 0, 1) * .8); im = mix(im, np.broadcast_to(hx(c), im.shape), blur(m, 1.2) * (.80 + .3 * cloud(20, 3, 5)))
+    im = im + (rays(650, 560, 26, 5) * .10)[..., None] * hx('fff0c0'); gy = 1120; road = ss(gy, gy + 5, yy); z = 1 / np.clip((yy - gy + 60) / 200, .05, 99); tar = ramp([(0, '0a0814'), (1, '2c2440')], np.clip(.3 + .5 * (cloud(7, 2, 6) - .3), 0, 1)); refl = im[np.clip((2 * gy - yy).astype(int), 0, H - 1), xx.astype(int)]; tar = tar + blur(refl.astype(np.float32), 16) * .34; im = mix(im, tar.astype(np.float32), road); im = im * (1 - .55 * np.exp(-np.abs(yy - gy) / 16))[..., None]
+    smoke = ss(.38, .75, cloud(190, 6, 14)) * np.clip(halo(1190, 1070, 420, 2.0) + .8 * halo(980, 1180, 300) + .6 * halo(180, 1190, 300), 0, 1); im = mix(im, np.broadcast_to(hx('ffd8b8'), im.shape), smoke * .62)
+    c = load('wk', w=1290); a = place(c, 690, 770)[1]; d = np.clip(blur(nd.shift(a, (70, 10), order=1), 46), 0, 1) * ss(900, 1150, yy); im = im * (1 - .85 * d)[..., None]
+    im = stand(im, c, 690, 770, 'ffc850', '58e8ff', (1, -.9), 9, .5, .75, curve=.92, rich=1.14)
+    smoke = ss(.46, .82, cloud(150, 6, 31)) * np.clip(halo(1290, 1150, 270) + .8 * halo(700, 1300, 240), 0, 1); im = mix(im, np.broadcast_to(hx('ffe0c4'), im.shape), smoke * .55)
+    im = sparks(im, 220, 'ffb030', 6, (20, 150), area=(200, 900, W, 1340), cx=560, cy=1240); im = flare(im, 345, 958, 'fff0c8', .55, 260); im = floor_dark(im, 1210, 1450, '0d0620', .93)
+    im = title(im, 'WHEELIES', 'rammetto-one', 330, W / 2 - 10, 1385, body=[(0, 'fff8c0'), (.28, 'ffd22a'), (.50, 'ff8a10'), (.53, 'e8280e'), (.80, 'ff5a14'), (1, 'ffc23a')], rimc='ffffff', edge=(('0d0620', 34), ('7a22e0', 17)), side='4a0a10', arc=46, turn=-.055, bevel=18, shine=.6, wide=1240)
+    print_(maker(im), 'wheelies', con=1.10, vig=.32)
 
 def vigil():
     v = yy / H + (cloud(420, 6, 17, 1.7) - .5) * .30; im = ramp([(0, '04070f'), (.22, '0c1a34'), (.42, '27456e'), (.52, '6a86a8'), (.62, '16243c'), (1, '04060c')], v)
@@ -310,5 +324,26 @@ def post():
     im = title(im, 'POST', 'bowlby-one', 320, W / 2 - 130, 1460, body=[(0, 'ffffff'), (.4, 'fff0b0'), (.75, 'ffc23a'), (1, 'e8871a')], rimc='ffffff', edge=(('07102e', 28), ('0f7a5a', 14)), side='7a3a0a', turn=-.05, bevel=18, shine=.5, wide=930)
     print_(maker(im), 'post', con=1.10, vig=.35)
 
-ALL = dict(post=post, vigil=vigil, one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, wheelies=wheelies, redline=redline)
+def runback():
+    """She works with herself: the last three takes run beside her, out of the grooves of a gold record."""
+    tones = ('ff8a1e', '19d3c5', 'ff3d8b', 'ffe14a'); cx, cy, R = 700, 640, 600; v = yy / H + (cloud(420, 5, 6) - .5) * .25; im = ramp([(0, '1a0c22'), (.4, '3a1230'), (.7, '5a1c1c'), (1, '0a0508')], v)
+    im += (halo(cx, cy, 760, 1.6) * .30)[..., None] * hx('ff9a3a'); im += (rays(cx, cy, 34, 11) * .10)[..., None] * hx('ffd890')
+    d = np.hypot(xx - cx, yy - cy); a = np.arctan2(yy - cy, xx - cx); m = ss(R + 1.5, R - 1.5, d); im = im * (1 - .7 * np.exp(-np.clip(np.hypot(xx - cx - 26, yy - cy - 34) - R, 0, 999) / 46) * (1 - m))[..., None]
+    sheen = sum(np.abs(np.cos((a - q) / 2)) ** k * w for q, k, w in ((-.7, 26, 1.0), (2.45, 26, .9), (.9, 70, .45), (-2.2, 70, .45))); groove = .84 + .16 * np.sin(d * 1.05) * ss(230, 240, d); groove = groove * (1 - .5 * sum(np.exp(-((d - q) / 3) ** 2) for q in (330, 420, 505)))
+    disc = ramp([(0, '5a2c04'), (.35, 'b8730e'), (.65, 'f0b428'), (.88, 'ffe07a'), (1, 'fff8d8')], np.clip(.34 + .60 * sheen, 0, 1)) * groove[..., None]; im = mix(im, disc, m)
+    lab = ss(212, 209, d); im = mix(im, np.broadcast_to(hx('8a1420'), im.shape) * (.9 + .2 * cloud(8, 2, 4))[..., None], lab)
+    for i, c in enumerate(tones): im = mix(im, np.broadcast_to(hx(c), im.shape), ss(2, 0, np.abs(d - 176 + i * 22) - 8) * lab)
+    for i, c in enumerate(tones):                                                 # four tracks run off the record and down the box
+        x0 = 1010 + i * 62; y = yy - 250 + 0 * xx; path = x0 + 150 * np.sin((yy - 100) / 520.) * 1.0 - (yy - 200) * .02; b = ss(27, 25, np.abs(xx - path)); wave = .82 + .18 * np.sign(np.sin(yy * .21 + i) + .8 * np.sin(yy * .053 * (i + 2))); im = mix(im, hx(c) * (wave * (.65 + .4 * ss(1500, 200, yy)))[..., None], b * .92)
+    for nm, h, x, y, rim, k in (('rb3', 1010, 1130, 600, 'ffe14a', .80), ('rb2', 1070, 270, 630, 'ff3d8b', .86), ('rb1', 1150, 960, 690, '19d3c5', .92)):
+        c = load(nm, h=h); q, al = place(c, x, y); g = np.clip(q @ np.array([.3, .59, .11], np.float32) * 1.55, 0, 1) ** .9; tone = ramp([(0, '08060e'), (.45, rim), (1, 'ffffff')], g); q = mix(q * 1.5, tone, .62) * (.86 + .14 * np.sign(np.sin(yy * 1.1)))[..., None]; glow = np.clip(blur(al, 30) - al * .4, 0, 1); im = im + (glow * .55 * k)[..., None] * hx(rim); im = mix(im, q, al * k)
+        e = np.clip(al - nd.shift(blur(al, 3), (0, 6), order=1), 0, 1) + np.clip(al - nd.shift(blur(al, 3), (0, -6), order=1), 0, 1); im = im + (np.clip(e, 0, 1) * al * .9)[..., None] * hx(rim)
+    im = stand(im, load('rb0', h=1270), 610, 745, 'ffb050', '30e0d8', (-1, -.7), 9, .55, .8, curve=.80, rich=1.18)
+    im = sparks(im, 120, 'ffd060', 5, (6, 60), way=2.6, area=(0, 700, W, 1300)); im = floor_dark(im, 1130, 1400, '0c0610', .95)
+    rings = (('0c0610', 58), ('ffe14a', 46), ('ff3d8b', 36), ('19d3c5', 26), ('ff8a1e', 16)); body = [(0, 'ffffff'), (.45, 'fff3d6'), (.55, 'ffe2a6'), (1, 'fff8e8')]
+    im = title(im, 'Run it back', 'shrikhand', 330, W / 2, 1360, body=body, rimc='1a0a16', edge=rings, side='3a1220', turn=-.07, deep=10, bevel=12, shine=.25, wide=1190)
+    im = words(im, 'A FOUR TRACK HEIST', 'disp', 58, W / 2 - 200, 1610, 'fff3d6', 10)
+    print_(maker(im), 'runback', con=1.10, vig=.36)
+
+ALL = dict(runback=runback, post=post, vigil=vigil, one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, wheelies=wheelies, redline=redline)
 for k in (sys.argv[4:] or ALL): ALL[k]()

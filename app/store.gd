@@ -12,10 +12,11 @@ const SHELVES := [["games", "Games"], ["beta", "Beta"], ["mine", "My library"]]
 const PAGES := [["about", "About"], ["new", "What’s new"], ["keys", "Controls"], ["facts", "Details"]]
 const SIX := 6
 const PITCH := {
+	"runback": "Cass has one night, one sampler and nobody to call. So she does every part herself: record a take, run it back, and work beside your own echoes.",
 	"post": "The sorting hall, a quarter to midnight. Tuck has one parcel left and the machines are still running: climb the shelves, ride the hooks, and post it before the last bell.",
 	"lantern": "Somebody took the five lanterns of the Row. Walk up the street and ask for them back with your hands: turn blows aside, break their balance, throw them through the furniture.",
 	"vigil": "Light the lamp again. A drowned bell town, three weapons, breath that runs out and three great foes who punish every careless swing.",
-	"wheelies": "Kart racing through a toy box: eight little drivers and four worlds of felt, cardboard and string lights. Drift for a boost, throw yarn, bring friends.",
+	"wheelies": "Kart racing with no manners. Hold the drift until the sparks change, throw whatever you picked up, and settle it on one screen with up to three friends.",
 	"redline": "Run until they stop you: close calls pay, roadworks and the police get in your way. Or race seven rivals clean, and drift a mountain pass at night, alone or in tandem.",
 	"scraps": "One to four friends in a world of felt and cardboard. Ten levels, a level maker with stickers and codes to give your levels away, and a board game with six small games in between.",
 	"recoil": "A small desert town, two teams and five weapons with real weight. Fight the bots street by street, then sharpen up on the range and the course.",
@@ -23,6 +24,7 @@ const PITCH := {
 	"clash": "Knock them off the stage. Eight heroes, gangsters and warriors, two stages, and all the movement a platform fighter should have.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
+	"runback": [preload("shop/runback_1.jpg"), preload("shop/runback_2.jpg"), preload("shop/runback_3.jpg")],
 	"post": [preload("shop/post_1.jpg"), preload("shop/post_2.jpg"), preload("shop/post_3.jpg")],
 	"lantern": [preload("shop/lantern_1.jpg"), preload("shop/lantern_2.jpg"), preload("shop/lantern_3.jpg")],
 	"vigil": [preload("shop/vigil_1.jpg"), preload("shop/vigil_2.jpg"), preload("shop/vigil_3.jpg")],
