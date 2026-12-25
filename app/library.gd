@@ -2,6 +2,7 @@ extends Control
 # CR8V Station: a side-scrolling console home screen and its pages. How it
 # looks (theme, colours, background) is in look.gd.
 const Keep = preload("keep.gd")
+const Rows = preload("rows.gd")
 const Look = preload("look.gd")
 const Picture = preload("picture.gd")
 const Trophies = preload("trophies.gd")
@@ -23,10 +24,10 @@ var MUTED: Color:
 	get: return Look.muted
 var LINE: Color:
 	get: return Look.line
-const FILMS = {"lantern": preload("play_lantern.ogv"), "vigil": preload("play_vigil.ogv"), "wheelies": preload("play_wheelies.ogv"), "redline": preload("play_redline.ogv"), "scraps": preload("play_scraps.ogv"), "recoil": preload("play_recoil.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
-const ART = {"vigil": preload("cover_vigil.jpg"), "wheelies": preload("cover_wheelies.jpg"), "redline": preload("cover_redline.jpg"), "scraps": preload("cover_scraps.jpg"), "recoil": preload("cover_recoil.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
-const TINTS = {"lantern": Color("ff5a2a"), "vigil": Color("e0a04a"), "wheelies": Color("6a4dff"), "redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
-const SUBS = {"lantern": "One street, five lanterns, one long night", "vigil": "One night, one lamp, three who will not rest", "wheelies": "Eight toys, four tracks, no brakes", "redline": "Run until they stop you", "scraps": "Four friends and a sewing box", "recoil": "One small town, five weapons", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
+const FILMS = {"post": preload("play_post.ogv"), "lantern": preload("play_lantern.ogv"), "vigil": preload("play_vigil.ogv"), "wheelies": preload("play_wheelies.ogv"), "redline": preload("play_redline.ogv"), "scraps": preload("play_scraps.ogv"), "recoil": preload("play_recoil.ogv"), "clash": preload("play_clash.ogv"), "hoops": preload("play_hoops.ogv"), "ringside": preload("play_two.ogv")}
+const ART = {"post": preload("cover_post.jpg"), "lantern": preload("cover_lantern.jpg"), "vigil": preload("cover_vigil.jpg"), "wheelies": preload("cover_wheelies.jpg"), "redline": preload("cover_redline.jpg"), "scraps": preload("cover_scraps.jpg"), "recoil": preload("cover_recoil.jpg"), "clash": preload("cover_clash.jpg"), "hoops": preload("cover_hoops.jpg"), "ringside": preload("cover_two.jpg")}
+const TINTS = {"post": Color("ffc23a"), "lantern": Color("ff5a2a"), "vigil": Color("e0a04a"), "wheelies": Color("6a4dff"), "redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
+const SUBS = {"post": "One hall, one parcel, before the last bell", "lantern": "One street, five lanterns, one long night", "vigil": "One night, one lamp, three who will not rest", "wheelies": "Eight toys, four tracks, no brakes", "redline": "Run until they stop you", "scraps": "Four friends and a sewing box", "recoil": "One small town, five weapons", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
 const ICON = preload("icon.svg")
 const Matches = preload("matches.gd")
@@ -942,6 +943,8 @@ func refresh():
 		for n in ui.get_children():
 			if n is Button and n.position.is_equal_approx(held_spot): focus_target = n
 		held_spot = Vector2.INF
+	if tab == 13: Rows.tie(Rows.of(ui))
+	elif tab != 0: Rows.mend(Rows.of(ui))
 	if focus_target and not focus_target.disabled: focus_target.grab_focus()
 
 func change(id):
@@ -1004,6 +1007,7 @@ func library():
 	for id in ids:
 		var d = vault.installed[id]
 		var pending = wifi.pending.has(id) or releases.offers.has(id)
+		var newest = releases.offers.get(id, wifi.pending.get(id, {}))
 		var base = base_of(id)
 		var beta = d.has("beta")
 		var sub = SUBS.get(base, "")
@@ -1014,8 +1018,12 @@ func library():
 		var buttons = [["play", "Play"]]
 		if party_games().has(id): buttons.append(["together", "Play with party" if party.live() else "Play with friends"])
 		if releases.restart_ready: buttons.append(["restart", restart_word()])
-		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, base = base, film = FILMS.get(base), cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else ("update" if pending or id in wifi.config.get_value("display", "fresh", []) else ""),
-			buttons = buttons, news = "     •     ".join([("UPDATE READY — open Updates to install" if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
+		# What the case says about updates, in a ribbon over its corner.
+		var ribbon = "UPDATED" if id in wifi.config.get_value("display", "fresh", []) else ""
+		if pending: ribbon = "UPDATING" if releases.busy and releases.stage == "game" and releases.current == id else "UPDATE"
+		if ribbon == "UPDATE": buttons.append(["update", "Update now"])
+		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, base = base, film = FILMS.get(base), cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else "", ribbon = ribbon,
+			buttons = buttons, news = "     •     ".join([({UPDATING = "UPDATING NOW", UPDATE = "UPDATE READY   v" + str(newest.get("version", ""))}[ribbon] if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	var fresh = store.unseen()
 	if list.is_empty():
 		list.append({cat = "store", key = "page", title = "Store", sub = "Pick your first game.", icon = "store", buttons = [["open", "Open the store"]]})
@@ -1084,6 +1092,9 @@ func home_option(cat_key, item_key, option):
 		"play": launch()
 		"together": bring_party(item_key)
 		"controls": show_info()
+		"update":
+			if releases.offers.has(item_key): releases.want(releases.offers[item_key])
+			else: change(1)
 		"favorite": favorite()
 		"updates": change(1)
 		"feedback": open_feedback(base_of(item_key) if cat_key == "games" else "")
@@ -1122,7 +1133,7 @@ func columns() -> Array:
 		if tile.cat != "games":
 			games.append({title = tile.title, sub = tile.sub, act = home_activate.bind(tile.cat, tile.key)})
 			continue
-		games.append({title = tile.title, sub = ("Updated   ·   " if tile.badge != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
+		games.append({title = tile.title, sub = (tile.get("ribbon", "").capitalize() + "   ·   " if tile.get("ribbon", "") != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
 	games.append({title = "Store", sub = "%d new" % store.unseen() if store.unseen() else "Every game, and the betas", act = change.bind(13)})
 	var settings = []
 	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", feedback = "A problem, an idea, what you think", account = account.line(), safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}

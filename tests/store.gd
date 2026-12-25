@@ -88,6 +88,22 @@ func go():
 	r.read.emit()
 	expect(not "clash" in s.ledger("follow", []) and ids("games").has("clash"), "told when it left beta")
 	expect(s.history(s.entry("clash"))[0][0] == "1.0.0" and s.ledger("past", {}).racer[0][0] == "1.0.0", "notes are kept")
+	# The case on the shelf says that something newer is there, for a beta too.
+	r.set_auto(false)
+	var tile := func (): return lib.home.tiles.filter(func (q): return q.key == "clash__next")[0]
+	lib.change(0); await process_frame
+	var plain = tile.call().face
+	expect(tile.call().get("ribbon") == "UPDATED" or tile.call().get("ribbon") == "", "no update, no word of one")
+	r.read_feed(FileAccess.get_file_as_string(args[0] + "/third.json")); r.read.emit(); lib.refresh(); await process_frame
+	expect(tile.call().ribbon == "UPDATE" and tile.call().badge == "BETA" and tile.call().face != plain, "the case shows an update, and still that it is a beta")
+	expect(tile.call().buttons.any(func (b): return b[0] == "update") and "v0.6.0" in tile.call().news, "with a button for it")
+	lib.change(13); s.show_shelf("beta"); await process_frame
+	expect("UPDATE\n" in words(), "so does the store")
+	lib.change(0); lib.home_option("games", "clash__next", "update"); lib.refresh()
+	expect(tile.call().ribbon == "UPDATING", "it says when it is on its way")
+	await rest(func (): return not r.busy); lib.refresh(); await process_frame
+	expect(tile.call().ribbon == "UPDATED" and lib.vault.installed["clash__next"].build == 29000001, "and when it is in")
+	r.set_auto(true); lib.change(13)
 	r.install_next(); await process_frame
 	expect(not s.getting("puzzle") and not s.getting("clash"), "removed and new games stay out of automatic updates")
 	s.install(s.entry("puzzle"))

@@ -1,1 +1,1 @@
-Fixed: 0.32.0 opened to an empty home screen with no games on it. Sorry about that. Also from 0.32.0: read your feedback box from a second account (Feedback, Box, "Who else reads this"), and "Are you sure?" no longer also presses what lies behind it.
+A game with an update now says so on its case: a yellow ribbon while it waits or downloads, green once it is in and not played yet. Betas too. In the store, left and right stay in their row, stop at the ends, and turn the page when there are more games. Lantern Row and Night Post have covers.

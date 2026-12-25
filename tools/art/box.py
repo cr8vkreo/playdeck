@@ -285,5 +285,30 @@ def ring_two():
     im = title(im, 'RINGSIDE', 'b900i', 420, W / 2, 1360, rimc='bff0ff', edge=(('070214', 26), ('2a5ae0', 13)), side='0c1640', turn=.06, bevel=12, glow=('3a7aff', .5))
     im = words(im, 'AFTER DARK', 'disp', 92, 470, 1620, 'ffd0f0', 14, '070214'); print_(maker(im), 'two', con=1.15)
 
-ALL = dict(vigil=vigil, one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, wheelies=wheelies, redline=redline)
+def letter(w, turn, face='fff3d6', seal='c8302a'):
+    """An envelope with its flap and a drop of wax."""
+    h = int(w * .64); k = 3; im = Image.new('RGBA', (w * k, h * k)); d = ImageDraw.Draw(im); c = tuple(int(v * 255) for v in hx(face)); s = tuple(int(v * .82) for v in c)
+    d.rounded_rectangle([0, 0, w * k - 1, h * k - 1], 10 * k, fill=c + (255,)); q = [(0, 0), (w * k, 0), (w * k / 2, h * k * .58)]; d.polygon(q, fill=s + (255,)); d.line([q[0], q[2], q[1]], fill=(150, 112, 74, 255), width=int(3 * k))
+    r = w * k * .085; x, y = w * k / 2, h * k * .56; d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v * 255) for v in hx(seal)) + (255,))
+    im = im.convert('RGBa').rotate(turn, Image.BICUBIC, expand=True); im = im.resize((im.width // k, im.height // k), Image.LANCZOS)
+    return np.asarray(im.convert('RGBA')).astype(np.float32) / 255
+
+def post():
+    vx, vy = 640, 640; bg = np.asarray(Image.open(f'{cuts}/hall0.png').convert('RGB').resize((W, int(W * 1130 / 900)), Image.LANCZOS)).astype(np.float32) / 255; im = np.zeros((H, W, 3), np.float32); im[:min(H, bg.shape[0])] = bg[:H]
+    im = zoom(im, vx, vy, .13, 20); g = im @ np.array([.3, .59, .11], np.float32)
+    im = mix(im, ramp([(0, '07102e'), (.40, '123a80'), (.72, 'd07a3a'), (1, 'ffe8a8')], np.clip(g * 1.25, 0, 1)), .66) * .80
+    im += (rays(vx, vy, 28, 11) * ss(160, 1000, np.hypot(xx - vx, yy - vy)) * .16)[..., None] * hx('ffd080') + (halo(vx, vy, 520, 1.7) * .20)[..., None] * hx('ffb050')
+    g = np.random.default_rng(23)
+    for x, y, w, t in ((150, 250, 210, 24), (1180, 200, 250, -18), (1010, 90, 120, 30), (420, 110, 130, -26), (90, 610, 170, -14), (1290, 560, 190, 22), (1180, 850, 150, -34), (150, 930, 200, 32)):
+        c = letter(w, t); h = 5 if w < 160 else 3                             # the far ones a little soft
+        im = stand(im, nd.gaussian_filter(c, (h * .4, h * .4, 0)), x, y, 'ffd890', '5aa0ff', (1, -1), 6, .5, .45)
+    im = sparks(im, 170, 'ffd070', 8, (16, 120), area=(0, 0, W, 1250), cx=vx, cy=vy)
+    im = stand(im, load('top5', h=1120, turn=5), 690, 640, 'ffd890', '5ab0ff', (1, -.8), 8, .42, .75, curve=1.02, rich=1.12)
+    for x, y, w, t in ((250, 1130, 330, -16), (1160, 1110, 300, 20)): im = stand(im, letter(w, t), x, y, 'ffe2a0', '5ab0ff', (1, -1), 8, .6, .7)
+    im = floor_dark(im, 1130, 1400, '07102e', .9)
+    im = title(im, 'NIGHT', 'bowlby-one', 270, W / 2 - 60, 1232, body=[(0, 'ffffff'), (.4, 'fff0b0'), (.75, 'ffc23a'), (1, 'e8871a')], rimc='ffffff', edge=(('07102e', 28), ('0f7a5a', 14)), side='7a3a0a', turn=-.05, bevel=16, shine=.5, wide=880)
+    im = title(im, 'POST', 'bowlby-one', 320, W / 2 - 130, 1460, body=[(0, 'ffffff'), (.4, 'fff0b0'), (.75, 'ffc23a'), (1, 'e8871a')], rimc='ffffff', edge=(('07102e', 28), ('0f7a5a', 14)), side='7a3a0a', turn=-.05, bevel=18, shine=.5, wide=930)
+    print_(maker(im), 'post', con=1.10, vig=.35)
+
+ALL = dict(post=post, vigil=vigil, one=ring_one, two=ring_two, clash=clash, hoops=hoops, recoil=recoil, scraps=scraps, wheelies=wheelies, redline=redline)
 for k in (sys.argv[4:] or ALL): ALL[k]()

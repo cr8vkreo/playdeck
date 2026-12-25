@@ -64,5 +64,24 @@ func _draw():
 		var tag := StyleBoxFlat.new()
 		tag.bg_color = Color("ffd23f")
 		tag.set_corner_radius_all(15)
-		draw_style_box(tag, Rect2(266, 64, 76, 30))
-		draw_string(display, Vector2(266, 86), {update = "NEW"}.get(tile.badge, str(tile.badge)), HORIZONTAL_ALIGNMENT_CENTER, 76, 20, Color("20160a"))
+		var x := 266.0 if tile.get("ribbon", "") == "" else 32.0
+		draw_style_box(tag, Rect2(x, 64, 76, 30))
+		draw_string(display, Vector2(x, 86), str(tile.badge), HORIZONTAL_ALIGNMENT_CENTER, 76, 20, Color("20160a"))
+	if tile.get("ribbon", "") != "": ribbon(str(tile.ribbon))
+
+# A ribbon over the upper right corner of the sleeve: this game has something
+# new. Green once the update is in and not played yet.
+func ribbon(word: String):
+	var c := Vector2(354, 52)
+	var band := func (from: float, to: float): return PackedVector2Array([c + Vector2(-to, 0), c + Vector2(-from, 0), c + Vector2(0, from), c + Vector2(0, to)])
+	var col := Color("3fe08a") if word == "UPDATED" else Color("ffd23f")
+	draw_colored_polygon(band.call(92, 180), Color(0, 0, 0, 0.45))
+	draw_colored_polygon(band.call(96, 172), col.darkened(0.45))
+	draw_colored_polygon(band.call(100, 168), col)
+	draw_colored_polygon(band.call(161, 164), Color(1, 1, 1, 0.75))
+	draw_colored_polygon(band.call(104, 107), Color(1, 1, 1, 0.75))
+	var px := 31
+	while display.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 152: px -= 1
+	draw_set_transform(c + Vector2(-67, 67), PI/4)
+	draw_string(display, Vector2(-120, px*0.36), word, HORIZONTAL_ALIGNMENT_CENTER, 240, px, Color("20160a"))
+	draw_set_transform(Vector2.ZERO)

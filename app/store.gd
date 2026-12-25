@@ -12,6 +12,7 @@ const SHELVES := [["games", "Games"], ["beta", "Beta"], ["mine", "My library"]]
 const PAGES := [["about", "About"], ["new", "What’s new"], ["keys", "Controls"], ["facts", "Details"]]
 const SIX := 6
 const PITCH := {
+	"post": "The sorting hall, a quarter to midnight. Tuck has one parcel left and the machines are still running: climb the shelves, ride the hooks, and post it before the last bell.",
 	"lantern": "Somebody took the five lanterns of the Row. Walk up the street and ask for them back with your hands: turn blows aside, break their balance, throw them through the furniture.",
 	"vigil": "Light the lamp again. A drowned bell town, three weapons, breath that runs out and three great foes who punish every careless swing.",
 	"wheelies": "Kart racing through a toy box: eight little drivers and four worlds of felt, cardboard and string lights. Drift for a boost, throw yarn, bring friends.",
@@ -22,6 +23,7 @@ const PITCH := {
 	"clash": "Knock them off the stage. Eight heroes, gangsters and warriors, two stages, and all the movement a platform fighter should have.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
+	"post": [preload("shop/post_1.jpg"), preload("shop/post_2.jpg"), preload("shop/post_3.jpg")],
 	"lantern": [preload("shop/lantern_1.jpg"), preload("shop/lantern_2.jpg"), preload("shop/lantern_3.jpg")],
 	"vigil": [preload("shop/vigil_1.jpg"), preload("shop/vigil_2.jpg"), preload("shop/vigil_3.jpg")],
 	"wheelies": [preload("shop/wheelies_1.jpg"), preload("shop/wheelies_2.jpg"), preload("shop/wheelies_3.jpg")],
@@ -50,6 +52,7 @@ var shot := 0
 var genre := ""
 var words := ""
 var turn := 0                # page of the row
+var turned_at := 0
 var past_at := 0
 var on_card := ""
 var hero: Control
@@ -211,6 +214,7 @@ func follow(e: Dictionary):
 # L1 and R1 go through the shelves, or through the pictures of a game.
 func handle(ev) -> bool:
 	if ev.is_action_pressed("ui_cancel"): return leave()
+	if open == "" and turned(ev): return true
 	var way := 0
 	if ev is InputEventJoypadButton: way = int(ev.button_index == JOY_BUTTON_RIGHT_SHOULDER) - int(ev.button_index == JOY_BUTTON_LEFT_SHOULDER)
 	if ev is InputEventKey: way = int(ev.keycode == KEY_PAGEDOWN) - int(ev.keycode == KEY_PAGEUP)
@@ -222,6 +226,24 @@ func handle(ev) -> bool:
 	else:
 		var keys := SHELVES.map(func (s): return s[0])
 		show_shelf(keys[posmod(keys.find(shelf) + way, keys.size())])
+	return true
+
+# Right on the last case brings the next page of the shelf, left on the first
+# one the page before.
+func turned(ev) -> bool:
+	var way := int(ev.is_action_pressed("ui_right")) - int(ev.is_action_pressed("ui_left"))
+	var at = lib.get_viewport().gui_get_focus_owner()
+	if way == 0 or at == null or not at.has_meta("game"): return false
+	# A stick tells of one push many times.
+	if ev is InputEventJoypadMotion and Time.get_ticks_msec() - turned_at < 250: return true
+	var list := shown()
+	var i: int = list.find_custom(func (e): return e.id == at.get_meta("game"))
+	var next := i + way
+	if i < 0 or next < 0 or next >= list.size() or next / SIX == i / SIX: return false
+	turned_at = Time.get_ticks_msec()
+	on_card = list[next].id
+	turn = next / SIX
+	lib.refresh()
 	return true
 
 # ---- Drawing ---------------------------------------------------------------
@@ -393,8 +415,9 @@ func card(e: Dictionary, x: int, y: int):
 	var state := state_word(e)
 	within(holder, func ():
 		cover(e, 0, 0, 172, 217, 10.0)
-		if e.beta: chip(8, 8, "BETA", Color("ff3f5e"))
-		elif e.here and e.newer: chip(8, 8, "UPDATE", Look.accent, Look.ink)
+		var at := 8.0
+		if e.beta: at = chip(at, 8, "BETA", Color("ff3f5e"))
+		if e.here and e.newer: chip(at, 8, "UPDATE", Color("ffd23f"), Color("20160a"))
 		lib.label(2, 221, 170, 24, e.title, 17, lib.TEXT, true)
 		lib.label(2, 243, 170, 20, state[0], 14, state[1], true))
 	var hit = lib.link(x - 9, y - 9, 190, 283, look_at.bind(e.id))

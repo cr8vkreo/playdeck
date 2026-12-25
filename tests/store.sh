@@ -23,9 +23,11 @@ race=put(*pack('racer',1,'1.0.0','Night Racer'),'racer-1.deck')
 two=put(*pack('puzzle',2,'1.1.0','Puzzle Box'),'puzzle-2.deck')
 line,out=pack('clash',5,'0.5.0','CR8V Clash','--beta','next','--label','BETA','--build','29000000')
 beta=put(line,out,'clash__next-29000000.deck')
+line,out=pack('clash',6,'0.6.0','CR8V Clash','--beta','next','--label','BETA','--build','29000001')
+beta2=put(line,out,'clash__next-29000001.deck')
 full=put(*pack('clash',9,'1.0.0','CR8V Clash'),'clash-9.deck')
 many=[pack(f'game{i}',1,'1.0.0',f'Game {i}')[0] for i in range(9)]
-feed('first.json',[one,race],[beta]); feed('second.json',[two,race,full]+many,[beta])
+feed('first.json',[one,race],[beta]); feed('second.json',[two,race,full]+many,[beta]); feed('third.json',[two,race,full]+many,[beta2])
 P
 port=$((20000 + RANDOM % 20000)); python3 -m http.server "$port" --bind 127.0.0.1 --directory "$tmp/www" >/dev/null 2>&1 & server=$!
 sleep 1

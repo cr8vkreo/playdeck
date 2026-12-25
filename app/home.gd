@@ -19,7 +19,7 @@ const REACH := 5
 const BAR := [["store", "store", "Store"], ["party", "party", "Party"], ["clips", "clips", "Clips"], ["trophy", "trophies", "Trophies"], ["friends", "friends", "Friends"], ["download", "updates", "Updates"], ["wifi", "wifi", "Wi-Fi"], ["settings", "settings", "Settings"], ["power", "exit", "Exit"]]
 
 # Each tile: {cat, key, title, tag, sub, cover (Texture2D) or icon (mark id),
-# badge, buttons: [[key, label]], news}
+# badge, ribbon, buttons: [[key, label]], news}
 var tiles := []
 var options_for: Callable
 var index := 0
@@ -136,7 +136,7 @@ func current() -> Dictionary:
 func bake():
 	var keep := {}
 	for tile in tiles:
-		var id = str([tile.cat, tile.key, tile.title, tile.get("badge", "")])
+		var id = str([tile.cat, tile.key, tile.title, tile.get("badge", ""), tile.get("ribbon", "")])
 		tile.face = id
 		keep[id] = true
 		if faces.has(id): continue

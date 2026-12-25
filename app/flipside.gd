@@ -5,6 +5,7 @@ extends Control
 const Look = preload("look.gd")
 const SIZE := Vector2(360, 500)
 const TOLD := {
+	"post": ["BETA", ["Run, long jump, roll and wall jump", "Hang on, pull up, climb and swing", "Carry the parcel, throw it, stand on it", "Mind the presses", "Three lost letters are hidden"]],
 	"lantern": ["BETA", ["Stick fighting: flick at whoever you want to hit", "Cover late and turn the blow aside", "Break their balance, then throw them", "Pipes, bats, stools: whatever lies near", "Three chapters, then the night that does not end"]],
 	"vigil": ["BETA", ["Sword and shield, greatsword or spear", "Raise the shield late and throw the blow back", "Roll through a swing, mind your breath", "Three great foes, each with a second half", "Gentle, steady or cruel"]],
 	"wheelies": ["BETA", ["One to four on the same screen", "Hold a drift: blue, orange, then pink", "Ten things to throw, drop and drink", "Win a cup of four races", "Race your own ghost for a medal"]],
