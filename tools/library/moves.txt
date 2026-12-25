@@ -160,6 +160,14 @@ brawl_jab | u:Punch_Jab | punch jab brawl street | hit=9 limb=hand_l hands=fist
 brawl_cross | u:Punch_Cross | punch cross brawl street | hit=10 limb=hand_r hands=fist
 brawl_hook | u:Melee_Hook | punch hook brawl street | hit=9 limb=hand_r hands=fist
 brawl_hook_back | u:Melee_Hook_Rec | punch hook recover | hands=fist
+brawl_idle | a:vary.idle | fight guard stance idle fists street brawl | loop hands=fist
+brawl_hook_whole | a:vary.cut_hook | punch hook right brawl street big step whole | limb=hand_r hands=fist
+brawl_hook_left | a:vary.hook_l | punch hook left brawl street big | limb=hand_l hands=fist
+brawl_body | a:vary.body | punch body cross ribs brawl street | limb=hand_r hands=fist
+brawl_body_left | a:vary.body_l | punch body hook left liver brawl street | limb=hand_l hands=fist
+brawl_upper | a:vary.upper | punch uppercut right brawl street | limb=hand_r hands=fist
+brawl_upper_left | a:vary.upper_l | punch uppercut left brawl street | limb=hand_l hands=fist
+brawl_elbow | a:vary.elbow | elbow strike right brawl street close | limb=lowerarm_r hands=fist
 [kick]
 karate_front | 135_04@78-112 | kick front karate right | hit=93 limb=foot_r hands=fist
 karate_round | 135_07@14-46 | kick round karate right | hit=29 limb=foot_r hands=fist
@@ -173,6 +181,12 @@ kick_front_left | 144_09@206-240 | kick front high left | hit=222 limb=foot_l
 kick_mid_left | 144_10@287-318 | kick front middle left | hit=305 limb=foot_l
 kick_low_left | 144_09@278-302 | kick low left shin | hit=289 limb=foot_l
 kick_low_right | 144_05@342-370 | kick low right shin | hit=357 limb=foot_r
+brawl_knee | a:vary.knee | knee strike right close brawl street | limb=calf_r hands=fist
+brawl_front | a:vary.front | kick front push heel brawl street | limb=foot_r hands=fist
+brawl_low | a:vary.low | kick low leg shin round brawl street | limb=foot_r hands=fist
+brawl_mid | a:vary.mid | kick round middle ribs shin brawl street | limb=foot_r hands=fist
+brawl_high | a:vary.high | kick round high head brawl street | limb=foot_r hands=fist
+brawl_side | a:vary.side | kick side turn heel brawl street | limb=foot_r hands=fist
 kick_combo | 141_14@54-120 | punch kick combo low side | hit=68 limb=foot_r aim=0
 kick_jump | 90_05@40-100 | kick jump flying | hit=70 limb=foot_r pin=0 aim=0
 kick_jump_2 | 90_06@81-130 | kick jump flying | hit=104 limb=foot_r pin=0 aim=0
@@ -211,6 +225,8 @@ sword_a_back | u:Sword_Regular_A_Rec | sword slash recover | hands=grip prop=swo
 sword_b | u:Sword_Regular_B | sword slash combo second one hand | hit=7 limb=hand_r hands=grip prop=sword
 sword_b_back | u:Sword_Regular_B_Rec | sword slash recover | hands=grip prop=sword
 sword_c | u:Sword_Regular_C | sword slash combo third heavy one hand | hit=19 limb=hand_r hands=grip prop=sword
+sword_a_whole | a:vary.cut_a | sword slash first with its way back one hand | limb=hand_r hands=grip prop=sword
+sword_b_whole | a:vary.cut_b | sword slash second with its way back one hand | limb=hand_r hands=grip prop=sword
 sword_combo | u:Sword_Regular_Combo | sword slash combo whole one hand | hands=grip prop=sword
 sword_heavy_combo | u:Sword_Heavy_Combo | sword slash combo heavy whole | hands=grip prop=sword
 sword_attack | u:Sword_Attack | sword slash overhead one hand | hit=18 limb=hand_r hands=grip prop=sword

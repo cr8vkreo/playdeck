@@ -135,7 +135,7 @@ def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
         j = h
         while j < n and j < h + 4 and v[j + 1] > top * .5: j += 1
         if o.get("prop") not in (None, "shield", "ball"): i = min(i, h - 3); j = max(j, h + 2)      # an edge cuts on its way in
-        e["live"] = [int(max(i, 0)), int(max(j, h + 1))]; e["reach"] = round(float(np.hypot(J[h, I[limb], 0] - J[0, 0, 0], J[h, I[limb], 2] - J[0, 0, 2])), 2); e["height"] = round(float(J[h, I[limb], 1]), 2); e["power"] = round(float(top), 1)
+        e["live"] = m["live"] if m["src"].startswith("a:vary") and "live" in m else [int(max(i, 0)), int(max(j, h + 1))]; e["reach"] = round(float(np.hypot(J[h, I[limb], 0] - J[0, 0, 0], J[h, I[limb], 2] - J[0, 0, 2])), 2); e["height"] = round(float(J[h, I[limb], 1]), 2); e["power"] = round(float(top), 1)
     for k in ("with", "hands", "prop", "note", "gap", "carry"):
         if k in o: e[k] = o[k].replace("_", " ") if k == "note" else o[k]
     return m["name"], m["family"], e, Q, root

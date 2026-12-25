@@ -52,6 +52,7 @@ var firm := true               # standing feet stay where they stand
 var ground := Callable()       # world place -> height of the floor there
 var place := Transform3D()     # where the body is: this actor's space to the world
 var reach := {}                # "l"/"r" -> [place in the world, how much, turn or null]
+var foot := {}                 # "l"/"r" -> where the game wants that ankle, in the world (footwork.gd)
 # ---- What came out
 var q: Array[Quaternion] = []       # every bone, seen from the one above
 var hip := Vector3.ZERO             # middle of the hip joints
@@ -87,6 +88,7 @@ func _init() -> void:
 		a.fill(Quaternion())
 	at.resize(N)
 	_axis.resize(N)
+	_axis.fill(Vector3.UP)
 	_a0.resize(N)
 	_v0.resize(N)
 # ---- Playing ---------------------------------------------------------------
@@ -323,11 +325,11 @@ func _begin(dt: float) -> void:
 		var d := _was[i] * q[i].inverse()
 		if d.w < 0.0: d = -d
 		var x := 2.0 * acos(clampf(d.w, -1.0, 1.0))
-		_axis[i] = Vector3(d.x, d.y, d.z).normalized() if x > 0.0005 else Vector3.UP
+		_axis[i] = Vector3(d.x, d.y, d.z).normalized() if x > 0.002 else Vector3.UP
 		var e := _was2[i] * _raw[i].inverse()
 		if e.w < 0.0: e = -e
 		var y := 2.0 * atan2(Vector3(e.x, e.y, e.z).dot(_axis[i]), e.w)
-		_a0[i] = x if x > 0.0005 else 0.0
+		_a0[i] = x if x > 0.002 else 0.0
 		_v0[i] = clampf(wrapf(x - y, -PI, PI) / _dt, -30.0, 30.0)
 		if i < HAND_L or i > FORE_R and i < BALL_L or i == THIGH_R or i == CALF_R: most = maxf(most, x)
 	_h0 = _hip1 - hip
@@ -402,6 +404,15 @@ func _feet(dt: float) -> void:
 				var mid := way.dot(Vector3(at[PELVIS].x, 0, at[PELVIS].z))
 				p += way * (way.dot(p) - mid) * (warp - 1.0)
 				work[s] = true
+		var want = foot.get("lr"[s])
+		if want != null:                      # the game puts this foot somewhere
+			goal[s] = to_world.affine_inverse() * (want as Vector3)
+			work[s] = true
+			_pin[s] = null
+			_slack[s] = Vector3.ZERO
+			_hop[s] = 0.0
+			_down[s] = true
+			continue
 		var on := _stands(s, f)
 		if on and not _down[s]: fell.append("lr"[s])
 		_down[s] = on
@@ -479,6 +490,8 @@ func _hand(s: String, r: Array) -> void:
 		var t := place.basis.get_rotation_quaternion().inverse() * (r[2] as Quaternion)
 		q[a + 2] = (turn[a + 1].inverse() * turn[a + 2].slerp(t, r[1])).normalized()
 		turn[a + 2] = turn[a + 1] * q[a + 2]
+# Where the ankles are now, in the world: [left, right].
+func ankles() -> Array[Vector3]: return [place * at[FOOT_L], place * at[FOOT_R]]
 func _tilt() -> float:
 	if not info.has("tilt"): return 0.0
 	var f := time * Moves.FPS

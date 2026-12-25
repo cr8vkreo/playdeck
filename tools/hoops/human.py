@@ -87,7 +87,7 @@ def weights(count=len(BASE)):
         while q not in OWNER:
             q = RIG["bones"][q]["parent"]
         for v, w in list_: W[v, OWNER[q]] += w
-    s = W.sum(1, keepdims=True); W[s[:, 0] == 0, NAMES.index("head")] = 1
+    s = W.sum(1, keepdims=True); W[s[:, 0] == 0, NAMES.index("head" if "head" in NAMES else "Head")] = 1
     return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
 
 def joints(P):

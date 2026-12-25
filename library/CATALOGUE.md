@@ -1,6 +1,6 @@
 # Every movement
 
-373 movements.
+389 movements.
 
 Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is metres forward for one run of it on a body of 1.80 m; for a blow: the frame it lands (30 a second), how far it reaches and at what height.
 
@@ -164,7 +164,7 @@ Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is m
 | `slide` | slide low loop | 2.0 loop | 0.0 | slide, slide |  |
 | `slide_exit` | slide exit stand up | 0.5 | -0.0 | slide, stand |  |
 
-## Fists  (`box`, 20)
+## Fists  (`box`, 28)
 
 | name | what | s | go | starts, ends | blow |
 |---|---|---|---|---|---|
@@ -188,8 +188,16 @@ Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is m
 | `brawl_cross` | punch cross brawl street | 1.0 | 0.0 | stand, stand | hand_r at 10, 0.69 m, 1.32 m high |
 | `brawl_hook` | punch hook brawl street | 0.5 | 0.3 | stand, low | hand_r at 9, 1.31 m, 0.62 m high |
 | `brawl_hook_back` | punch hook recover | 0.6 | -0.4 | low, stand |  |
+| `brawl_idle` | fight guard stance idle fists street brawl | 1.6 loop | -0.0 | stand, stand |  |
+| `brawl_hook_whole` | punch hook right brawl street big step whole | 1.1 | -0.1 | stand, stand | hand_r at 9, 1.30 m, 0.63 m high |
+| `brawl_hook_left` | punch hook left brawl street big | 0.9 | 0.0 | stand, stand | hand_l at 7, 0.61 m, 1.20 m high |
+| `brawl_body` | punch body cross ribs brawl street | 0.9 | 0.0 | stand, stand | hand_r at 8, 0.85 m, 0.94 m high |
+| `brawl_body_left` | punch body hook left liver brawl street | 0.9 | 0.0 | stand, stand | hand_l at 8, 0.50 m, 0.74 m high |
+| `brawl_upper` | punch uppercut right brawl street | 1.0 | 0.0 | stand, stand | hand_r at 9, 0.39 m, 1.18 m high |
+| `brawl_upper_left` | punch uppercut left brawl street | 1.0 | 0.0 | stand, stand | hand_l at 9, 0.39 m, 1.16 m high |
+| `brawl_elbow` | elbow strike right brawl street close | 0.9 | -0.0 | stand, stand | lowerarm_r at 8, 0.82 m, 1.00 m high |
 
-## Kicks, martial arts, blocks  (`kick`, 23)
+## Kicks, martial arts, blocks  (`kick`, 29)
 
 | name | what | s | go | starts, ends | blow |
 |---|---|---|---|---|---|
@@ -205,6 +213,12 @@ Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is m
 | `kick_mid_left` | kick front middle left | 1.0 | 0.4 | stand, stand | foot_l at 18, 1.16 m, 1.35 m high |
 | `kick_low_left` | kick low left shin | 0.8 | 0.2 | stand, stand | foot_l at 11, 0.92 m, 0.64 m high |
 | `kick_low_right` | kick low right shin | 0.9 | 0.3 | stand, stand | foot_r at 15, 1.02 m, 0.52 m high |
+| `brawl_knee` | knee strike right close brawl street | 1.0 | -0.0 | stand, stand | calf_r at 9, 0.77 m, 0.99 m high |
+| `brawl_front` | kick front push heel brawl street | 1.1 | -0.0 | stand, stand | foot_r at 10, 0.93 m, 0.99 m high |
+| `brawl_low` | kick low leg shin round brawl street | 1.2 | -0.0 | stand, stand | foot_r at 11, 0.87 m, 0.41 m high |
+| `brawl_mid` | kick round middle ribs shin brawl street | 1.2 | -0.0 | stand, stand | foot_r at 11, 0.93 m, 1.09 m high |
+| `brawl_high` | kick round high head brawl street | 1.2 | -0.0 | stand, stand | foot_r at 11, 0.79 m, 1.61 m high |
+| `brawl_side` | kick side turn heel brawl street | 1.3 | -0.0 | stand, stand | foot_r at 12, 1.06 m, 1.09 m high |
 | `kick_combo` | punch kick combo low side | 2.2 | 0.3 | stand, stand | foot_r at 14, 0.54 m, 0.48 m high |
 | `kick_jump` | kick jump flying | 2.0 | 2.4 | stand, stand | foot_r at 30, 2.03 m, 0.79 m high |
 | `kick_jump_2` | kick jump flying | 1.6 | 2.2 | stand, stand | foot_r at 23, 1.32 m, 1.18 m high |
@@ -244,7 +258,7 @@ Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is m
 | `stab_back_a` | backstab stab behind sword grab execute with `stab_back_b` | 2.0 | 0.1 | stand, stand | hand_r at 13, 0.00 m, 0.00 m high |
 | `stab_back_b` | backstab stab behind stabbed die with `stab_back_a` | 2.0 | 0.8 | stand, face |  |
 
-## Swords, spears, axes, shields, bows  (`blade`, 44)
+## Swords, spears, axes, shields, bows  (`blade`, 46)
 
 | name | what | s | go | starts, ends | blow |
 |---|---|---|---|---|---|
@@ -254,6 +268,8 @@ Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is m
 | `sword_b` | sword slash combo second one hand | 0.5 | 0.1 | low, low | hand_r at 7, 0.84 m, 0.67 m high |
 | `sword_b_back` | sword slash recover | 1.0 | -0.0 | low, stand |  |
 | `sword_c` | sword slash combo third heavy one hand | 2.0 | -0.0 | low, stand | hand_r at 19, 0.87 m, 1.31 m high |
+| `sword_a_whole` | sword slash first with its way back one hand | 1.4 | -0.0 | stand, stand | hand_r at 6, 0.54 m, 0.44 m high |
+| `sword_b_whole` | sword slash second with its way back one hand | 1.6 | 0.1 | low, stand | hand_r at 8, 0.95 m, 0.90 m high |
 | `sword_combo` | sword slash combo whole one hand | 3.0 | 0.0 | stand, stand |  |
 | `sword_heavy_combo` | sword slash combo heavy whole | 4.3 | 0.0 | stand, stand |  |
 | `sword_attack` | sword slash overhead one hand | 1.5 | 0.0 | stand, stand | hand_r at 18, 0.63 m, 0.50 m high |
