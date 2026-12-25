@@ -53,6 +53,13 @@ f = fbm(151, 60); g = noise(0.75, 152); st = np.clip((noise(1.1, 153) - 0.62) * 
 t, u, v, e = cells(8, 8, 0.5, 0.0035, 161); g = noise(0.8, 162); f = fbm(163, 40); c = tone(t * 0.6 + g * 0.35, (0.20, 0.20, 0.21), (0.43, 0.42, 0.41)); c *= (0.70 + 0.30 * e)[..., None] * (0.72 + 0.28 * np.clip((v) * 5, 0, 1))[..., None] * (0.85 + 0.3 * f)[..., None]; save("shingle", c, v * 3.0 + e * 1.4 + g * 0.6, 1.2)
 # a lawn nobody waters
 g = n01(sum(nd.gaussian_filter(np.random.default_rng(170 + k).normal(size=(N, N)), s, mode="wrap") * w for k, (s, w) in enumerate((((3.4, 0.7), 1.0), ((0.7, 3.4), 1.0), ((1.6, 1.6), 1.2), ((0.7, 0.7), 0.35))))); f = fbm(175, 60); dry = np.clip((f - 0.46) * 3.2, 0, 1); c = tone(g, (0.13, 0.17, 0.065), (0.40, 0.46, 0.19)) * (1 - dry)[..., None] + tone(g, (0.29, 0.245, 0.13), (0.62, 0.54, 0.32)) * dry[..., None]; save("lawn", c, g * 5.0, 1.1)
+# deck planks out in the salt air: grey, split, nailed twice at every beam, the dark of the water between them
+t, u, v, e = cells(12, 2, 0.5, 0.0030, 221); g = n01(nd.gaussian_filter(np.random.default_rng(222).normal(size=(N, N)), (0.8, 30), mode="wrap")); f = fbm(223, 50); w = np.clip(1 - np.abs(((x * 4) % 1) - 0.5) * 2 * 1.0 / 0.06, 0, 1); nail = np.zeros((N, N))
+for r in range(12):
+    for k in range(4):
+        for s in (0.27, 0.73): cy = (r + s) / 12; cx = (k + 0.5) / 4; nail = np.maximum(nail, np.clip(1.6 - np.hypot(((x - cx + 0.5) % 1 - 0.5), ((y - cy + 0.5) % 1 - 0.5)) * N / 2.0, 0, 1))
+rot = np.clip((fbm(225, 34) - 0.58) * 6, 0, 1); split = np.clip((g - 0.72) * 9, 0, 1); c = tone(t * 0.45 + g * 0.55, (0.245, 0.215, 0.18), (0.50, 0.46, 0.405)); c = c * (1 - 0.35 * rot)[..., None] * np.array([1.0, 0.99, 0.95]); c *= (1 - 0.5 * split)[..., None]; c = c * (1 - 0.75 * nail)[..., None] + (0.75 * nail)[..., None] * np.array([0.20, 0.12, 0.08]); e2 = np.clip(e, 0, 1); c *= (0.06 + 0.94 * e2)[..., None]
+save("deck", c, e2 * 5.0 + g * 1.1 + t * 0.8 - split * 0.8 + nail * 0.6, 1.5)
 # floor boards
 t, u, v, e = cells(10, 2, 0.5, 0.0022, 181); g = n01(nd.gaussian_filter(np.random.default_rng(182).normal(size=(N, N)), (0.9, 26), mode="wrap")); f = fbm(183, 50); c = tone(t * 0.5 + g * 0.4, (0.235, 0.135, 0.075), (0.50, 0.32, 0.185)); c *= (0.35 + 0.65 * e)[..., None] * (0.86 + 0.24 * f)[..., None]; save("boards", c, e * 1.6 + g * 0.5, 1.0)
 # plaster, with the damp in it

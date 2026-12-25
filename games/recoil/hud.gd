@@ -39,6 +39,7 @@ func _draw() -> void:
 		"wait": opening()
 		"game":
 			if ring.tale.on: story()
+			elif ring.nightly(): nights()
 			else: field(ring.fight)
 		"pause": draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.45)); page()
 		"menu": page()
@@ -57,8 +58,9 @@ func field(fight := false) -> void:
 	weapon(m); quiet = quiet + 1 if (fight or ring.tale.on) and m.hold_.is_empty() and m.view.clip != "takedown" and m.from_behind() != null else 0
 	if quiet > 2: prompt("%s   KNIFE" % ("R1" if m.o.pad else "V"), HOT)
 	elif ring.tale.on and ring.tale.ask != "": asks(m)
+	elif ring.nightly() and not ring.night.ask.is_empty(): offer_(ring.night.ask, m)
 	elif ring.near != "": prompt("%s   TAKE THE %s" % ["X" if m.o.pad else "E", Arsenal.ALL[ring.near].name])
-	elif m.ammo[m.id()] == 0 and not m.loading(): prompt("RELOADING" if m.idle_empty > 0.0 else "EMPTY", BAD)
+	elif m.ammo[m.id()] == 0 and not m.loading(): prompt("NOT A ROUND LEFT FOR IT" if m.spare.get(m.id(), 1) <= 0 else "RELOADING" if m.idle_empty > 0.0 else "EMPTY", BAD)
 	elif m.view.clip == "" and m.ammo[m.id()] <= int(m.gun().mag * 0.25) and m.gun().mag > 5: prompt("%s   RELOAD" % ("X" if m.o.pad else "R"))
 	if m.scoped > 0.5 and m.breath < 3.95: var v: float = m.breath / 4.0; draw_rect(Rect2(c.x - 90, 1010, 180, 5), Color(1, 1, 1, 0.2)); draw_rect(Rect2(c.x - 90, 1010, 180 * v, 5), BAD if m.gasp > 0.0 else PAPER)
 	var r: Dictionary = ring.run
@@ -67,12 +69,12 @@ func field(fight := false) -> void:
 	elif ring.rack.on: out("%.2f" % ring.rack.time, Vector2(c.x, 92), 54, PAPER, Kit.big(), 1)
 	if call_.age < 2.8 and call_.text != "": var t: float = call_.age; var a := clampf(minf(t * 8.0, (2.8 - t) * 2.0), 0, 1); out(call_.text, Vector2(c.x, 262), int(74 + 40 * exp(-t * 14.0)), Color(HOT, a), Kit.big(), 1, 9); out(call_.sub, Vector2(c.x, 304), 27, Color(PAPER, a), Kit.bold(), 1, 6)
 	if fight: around(c, m); return
-	if ring.tale.on: return
+	if ring.tale.on or ring.nightly(): return
 	if legend > 0.0: keys(clampf(legend, 0, 1))
 # ---- the story: what is said, where to go, and black where there is nothing to see
 const ON_KEY := {JUMP = ["A", "SPACE"], SKIP = ["A", "SPACE"]}
 func asks(m: Node3D) -> void: var q: Array = ON_KEY.get(ring.tale.ask, ["X", "E"]); prompt("%s   %s" % [q[0] if m.o.pad else q[1], ring.tale.ask], HOT)
-func opening() -> void: draw_rect(Rect2(0, 0, w, 1080), Color.BLACK); txt("NIGHT FREIGHT", Vector2(w / 2, 530), 64, Color(PAPER, 0.85), Kit.big(), 1); draw_rect(Rect2(w / 2 - 95, 556, 190, 5), HOT); txt("One moment", Vector2(w / 2, 606), 24, SOFT, Kit.plain(), 1)
+func opening() -> void: draw_rect(Rect2(0, 0, w, 1080), Color.BLACK); txt("NIGHT FREIGHT" if ring.bound_ == "tale" else "LAST FERRY", Vector2(w / 2, 530), 64, Color(PAPER, 0.85), Kit.big(), 1); draw_rect(Rect2(w / 2 - 95, 556, 190, 5), HOT); txt("One moment", Vector2(w / 2, 606), 24, SOFT, Kit.plain(), 1)
 func story() -> void:
 	var s: Node = ring.tale; var m: Node3D = ring.man; var c := Vector2(w / 2, 540); var calm: bool = s.film or s.locked; var bars_: float = 118.0 * smoothstep(0.0, 1.0, s.bars)
 	if not calm: under_fire(c); if ring.war.me.live: goal(s, m); field(false)
@@ -107,6 +109,61 @@ func tale_done() -> void:
 	var s: Node = ring.tale; var q: Dictionary = s.whole; var e := 1.0 - pow(1.0 - slide, 3); cover(Kit.picture("tile_tale"), Rect2(0, 0, w, 1080), Color(0.5, 0.52, 0.56)); draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.45)); var x := 150.0 - 60.0 * (1.0 - e); txt("NIGHT FREIGHT", Vector2(x, 300), 128, PAPER, Kit.big()); tape(Rect2(x + 4, 326, 300, 12), 1.0); txt("The first night. Eleven trains to go.", Vector2(x + 330, 342), 28, SOFT, Kit.plain()); var y := 440.0
 	for l: Array in [["ON THE CLOCK", ring.clocked(q.time) + ("   BEST" if q.get("new", false) else "")], ["WENT DOWN", "NEVER" if q.falls == 0 else str(q.falls)], ["TAKEN WITHOUT A SOUND", str(ring.man.quiet)], ["THE ALARM", "NOBODY HEARD YOU COMING" if not q.loud else "THEY HEARD YOU"], ["BROUGHT DOWN", str(q.get("downs", 0))], ["SHOTS THAT HIT", "%d%%" % roundi(100.0 * q.get("hits", 0) / maxf(1.0, q.get("shots", 0)))]]: txt(l[0], Vector2(x, y), 26, SOFT); txt(l[1], Vector2(x + 430, y), 30, PAPER, Kit.bold()); y += 52
 	for i in ring.menu.rows.size(): var b := Rect2(x + i * 474, 840, 450, 76); hits.append([b, i]); bar_button(b, "", i == ring.menu.at); txt(ring.menu.rows[i].name, Vector2(b.get_center().x, b.get_center().y + 13), 34, INK if i == ring.menu.at else PAPER, Kit.big(), 1)
+# ---- the night on the pier
+const JADE := Color("33ffbd")
+func ticket(r: Rect2, c: Color, holes := true) -> void:      # a stub with bites out of both ends
+	var l := PackedVector2Array(); var n := 7; var b := r.size.y * 0.20; l.append(r.position); l.append(Vector2(r.end.x, r.position.y))
+	for i in n + 1: var a := -PI / 2 - PI * i / n; l.append(Vector2(r.end.x, r.get_center().y) + Vector2(cos(a), sin(a)) * b)
+	l.append(r.end); l.append(Vector2(r.position.x, r.end.y))
+	for i in n + 1: var a := PI / 2 - PI * i / n; l.append(Vector2(r.position.x, r.get_center().y) + Vector2(cos(a), sin(a)) * b)
+	draw_colored_polygon(l, c); if not holes: return
+	for i in int(r.size.y / 9.0): draw_rect(Rect2(r.position.x + 26, r.position.y + 4 + i * 9.0, 2, 4), Color(INK, 0.45)); draw_rect(Rect2(r.end.x - 28, r.position.y + 4 + i * 9.0, 2, 4), Color(INK, 0.45))
+func sign_of(id: String, c: Vector2, s: float, tone: Color) -> void:      # the five cards, each with one drawing
+	match id:
+		"candle": draw_rect(Rect2(c.x - s * 0.13, c.y - s * 0.02, s * 0.26, s * 0.42), tone); draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.44) * s, c + Vector2(0.13, -0.18) * s, c + Vector2(0.0, -0.07) * s, c + Vector2(-0.13, -0.18) * s]), Color(1.0, 0.62, 0.2))
+		"hare": draw_circle(c + Vector2(0, 0.16) * s, s * 0.21, tone); for q: float in [-1.0, 1.0]: draw_colored_polygon(PackedVector2Array([c + Vector2(0.03 * q, 0.02) * s, c + Vector2(0.10 * q, -0.42) * s, c + Vector2(0.20 * q, -0.38) * s, c + Vector2(0.17 * q, 0.06) * s]), tone)
+		"oak": draw_rect(Rect2(c.x - s * 0.07, c.y, s * 0.14, s * 0.40), tone.darkened(0.3)); for q: Vector2 in [Vector2(0, -0.20), Vector2(-0.18, -0.06), Vector2(0.18, -0.06)]: draw_circle(c + q * s, s * 0.19, tone)
+		"twin": for q: float in [-1.0, 1.0]: draw_circle(c + Vector2(0.15 * q, -0.17) * s, s * 0.12, tone); draw_colored_polygon(PackedVector2Array([c + Vector2(0.15 * q - 0.13, 0.34) * s, c + Vector2(0.15 * q - 0.10, -0.01) * s, c + Vector2(0.15 * q + 0.10, -0.01) * s, c + Vector2(0.15 * q + 0.13, 0.34) * s]), tone)
+		"swallow": draw_colored_polygon(PackedVector2Array([c + Vector2(-0.44, -0.24) * s, c + Vector2(-0.08, -0.10) * s, c + Vector2(0.0, -0.22) * s, c + Vector2(0.08, -0.10) * s, c + Vector2(0.44, -0.24) * s, c + Vector2(0.10, 0.10) * s, c + Vector2(0.14, 0.38) * s, c + Vector2(0.0, 0.20) * s, c + Vector2(-0.14, 0.38) * s, c + Vector2(-0.10, 0.10) * s]), tone)
+func card_(id: String, r: Rect2, name_ := false) -> void:
+	var q: Dictionary = ring.night.CARDS[id] if ring.night else ring.Night.CARDS[id]; draw_rect(r.grow(2), Color(INK, 0.8)); draw_rect(r, Color("efe6cf")); draw_rect(r.grow(-r.size.x * 0.07), Color("1c2430")); draw_rect(r.grow(-r.size.x * 0.10), Color(q.tone, 0.55), false, 1.5); sign_of(id, r.get_center() - Vector2(0, r.size.y * 0.06 if name_ else 0.0), r.size.x * 0.72, q.tone)
+	if name_: txt(q.name, Vector2(r.get_center().x, r.end.y - r.size.y * 0.09), int(r.size.x * 0.125), Color("efe6cf"), Kit.big(), 1)
+func offer_(a: Dictionary, m: Node3D) -> void:
+	var can: bool = a.cost >= 0; var short_: bool = a.cost > ring.night.tickets; var s: String = ("%s   " % ("X" if m.o.pad else "E") if can else "") + a.text; var wide := Kit.bold().get_string_size(s, 0, -1, 28).x; var x := w / 2 - (wide + (150.0 if a.cost > 0 else 0.0)) / 2; out(s, Vector2(x, 690), 28, SOFT if not can else PAPER, Kit.bold(), 0, 8)
+	if a.cost > 0: var r := Rect2(x + wide + 24, 660, 126, 42); ticket(r, BAD if short_ else HOT); txt(str(a.cost), Vector2(r.get_center().x, 691), 28, INK, Kit.big(), 1)
+	if a.has("hold"): var u: float = clampf(ring.night.held / a.hold, 0, 1); draw_rect(Rect2(w / 2 - 130, 712, 260, 8), Color(INK, 0.6)); draw_rect(Rect2(w / 2 - 130, 712, 260 * u, 8), HOT)
+func nights() -> void:
+	var s: Node3D = ring.night; var m: Node3D = ring.man; var c := Vector2(w / 2, 540); under_fire(c); if ring.war.me.live: field(false)
+	if s.white > 0.0: draw_rect(Rect2(0, 0, w, 1080), Color(0.80, 1.0, 0.90, minf(0.85, s.white * 0.8)))
+	# the round, on a board with lamps round it
+	var tone := JADE if s.tide else Color("ff5a48"); var r := Rect2(60, 52, 150, 150); draw_rect(r, Color(INK, 0.72)); var n := 0
+	for side in 4: for i in 7: var p: Vector2 = [Vector2(i, 0), Vector2(7, i), Vector2(7 - i, 7), Vector2(0, 7 - i)][side] / 7.0 * r.size + r.position; var on_ := (n + int(clock * (9.0 if s.phase == "calm" else 2.5))) % 3 != 0; draw_circle(p, 6.0 if on_ else 4.0, Color("ffd27a") if on_ else Color(0.30, 0.22, 0.12)); n += 1
+	txt("ROUND" if not s.tide else "TIDE", Vector2(135, 90), 24, Color("ffd27a"), Kit.bold(), 1); var big := 92 if s.round_ < 100 else 66; txt(str(maxi(1, s.round_)), Vector2(135, 178), big, tone, Kit.big(), 1)
+	if s.phase == "calm" and s.round_ > 0: txt("NEXT ONE IN %d" % ceili(s.t), Vector2(230, 90), 22, SOFT)
+	# tickets and what they bought
+	var y := 1006.0; var t := Rect2(60, y - 62, 236, 80); ticket(t, Color("ffd24a") if not s.timers.has("double") else Color("ff9a3a")); txt(str(s.tickets), Vector2(t.get_center().x, y - 6), 54, INK, Kit.big(), 1); txt("TICKETS", Vector2(t.get_center().x, y + 12), 15, Color(INK, 0.8), Kit.bold(), 1)
+	for q: Dictionary in s.pops: var u: float = q.age / 1.1; out(("+%d" if q.n > 0 else "%d") % q.n, Vector2(330 + q.x + 40.0 * u, y - 20 - 70.0 * u), 32, Color(HOT if q.n > 0 else BAD, 1.0 - u * u), Kit.big(), 0, 6)
+	for i in s.cards.size(): card_(s.cards[i], Rect2(60 + i * 62, y - 152, 52, 76))
+	# what is running out
+	var x: float = c.x - (s.timers.size() - 1) * 130.0; for k_: String in s.timers: var q: Array = s.PRIZES[k_]; var left: float = s.timers[k_]; var a := 1.0 if left > 6.0 or fmod(left, 0.5) > 0.2 else 0.35; box(Rect2(x - 120, 996, 240, 50), Color(INK, 0.7), 8); draw_rect(Rect2(x - 120, 1041, 240 * left / 30.0, 5), Color(q[2], a)); txt(q[0], Vector2(x, 1030), 24, Color(q[2], a), Kit.bold(), 1); x += 260.0
+	if s.ferry.state == "called": var left: float = maxf(0.0, s.HOLD - s.ferry.t); box(Rect2(c.x - 190, 38, 380, 92), Color(INK, 0.72)); txt("%d" % ceili(left), Vector2(c.x, 100), 62, Color("ffd27a"), Kit.big(), 1); txt("SECONDS TO THE FERRY", Vector2(c.x, 122), 19, SOFT, Kit.bold(), 1)
+	elif s.ferry.state == "here": box(Rect2(c.x - 230, 38, 460, 70), Color(INK, 0.72)); txt("GET ON THE FERRY", Vector2(c.x, 92), 48, Color("ffd27a") if fmod(clock, 0.7) < 0.45 else PAPER, Kit.big(), 1)
+	if s.ferry.state in ["called", "here"]: beacon(m, Vector3(16.4, 1.2, -70.0))
+	if s.card_t < 2.6 and s.card_id != "": var u: float = s.card_t; var a := smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(2.1, 2.6, u)); var wide := 190.0 * maxf(0.04, absf(cos(minf(1.0, u / 0.55) * PI))); if a > 0.02: card_(s.card_id, Rect2(w - 330 - wide / 2, 330 + 26.0 * (1.0 - a), wide, 276), wide > 120.0)
+	if not ring.war.me.live and s.dead_wait > 0.4: var a := clampf((s.dead_wait - 0.4) * 1.5, 0, 1); out("THE SEA HAS YOU", Vector2(c.x, 540), 104, Color(JADE.lerp(PAPER, 0.3), a), Kit.big(), 1, 12); out("Round %d" % maxi(1, s.round_), Vector2(c.x, 592), 32, Color(PAPER, a), Kit.bold(), 1, 7)
+func beacon(m: Node3D, at: Vector3) -> void:
+	var cam: Camera3D = m.cam; if cam.is_position_behind(at): return
+	var p: Vector2 = cam.unproject_position(at) / k; var b := 11.0 + 2.0 * sin(clock * 4.0); draw_colored_polygon(PackedVector2Array([p + Vector2(0, -b), p + Vector2(b, 0), p + Vector2(0, b), p + Vector2(-b, 0)]), Color("ffd27a")); out("%d m" % roundi(at.distance_to(m.position)), p + Vector2(0, 36), 21, PAPER, Kit.bold(), 1, 6)
+func night_page() -> void:
+	txt("LAST FERRY", Vector2(68, 208), 150, PAPER, Kit.big()); var x := 76.0; for i in 22: draw_circle(Vector2(x + i * 24, 246), 6.0 if (i + int(clock * 5.0)) % 3 != 0 else 4.0, Color("ffd27a") if (i + int(clock * 5.0)) % 3 != 0 else Color(0.34, 0.25, 0.13))
+	draw_multiline_string(Kit.plain(), Vector2(72, 306), "Halcyon Pier, the last night of the season, 1962. The storm took the way back to the beach. The band played on, and then the sea started sending people up.", HORIZONTAL_ALIGNMENT_LEFT, 860, 27, 3, PAPER); var y := 452.0
+	for q: Array in [["TICKETS", "Every hit pays. They open doors, buy guns and the fortune teller's cards"], ["WINDOWS", "They tear the boards off. Nail them back on between rounds"], ["POWER", "Out at the pier head. It wakes the cards, the high striker and the lighthouse"], ["HIGH TIDE", "Every fifth round the water comes up, and something heavy with it"], ["THE WAY OUT", "From round %d on, ring for the ferry and hold the pier head" % ring.Night.FERRY_FROM]]: txt(q[0], Vector2(72, y), 24, HOT); txt(q[1], Vector2(262, y), 24, PAPER, Kit.plain()); y += 44
+	var s: Dictionary = ring.set_; txt("BEST   ROUND %d   ·   %d DOWN%s" % [s.night_best, s.night_kills, "   ·   MADE THE FERRY" if s.night_sailed else ""] if s.night_best > 0 else "NOBODY HAS TRIED IT YET", Vector2(72, y + 34), 32, Color("ffd27a"), Kit.big())
+func night_done() -> void:
+	var s: Node3D = ring.night; var q: Dictionary = s.whole; if q.is_empty(): return
+	var e := 1.0 - pow(1.0 - slide, 3); cover(Kit.picture("tile_night"), Rect2(0, 0, w, 1080), Color(0.62, 0.64, 0.66)); fade(Rect2(0, 0, w * 0.8, 1080), Color(INK, 0.94), Color(INK, 0.1)); var x := 150.0 - 60.0 * (1.0 - e); txt("THE LAST FERRY" if q.won else "ROUND %d" % q.round, Vector2(x, 280), 150, Color("ffd27a") if q.won else PAPER, Kit.big()); txt("You made it. Nobody else did" if q.won else "The furthest you have ever got" if q.best else "Your best is round %d" % ring.set_.night_best, Vector2(x + 6, 336), 30, HOT if q.best or q.won else SOFT, Kit.plain()); var y := 440.0
+	for l: Array in [["SENT BACK TO THE SEA", str(q.kills)], ["TO THE HEAD", str(q.heads)], ["WITH THE KNIFE", str(q.knifed)], ["TICKETS EARNED", str(q.tickets)], ["ON YOUR FEET", ring.clocked(q.time).split(".")[0]], ["SHOTS THAT HIT", "%d%%" % roundi(100.0 * q.hits / maxf(1.0, q.shots))]]: txt(l[0], Vector2(x + 6, y), 26, SOFT); txt(l[1], Vector2(x + 440, y), 32, PAPER, Kit.bold()); y += 54
+	for i in ring.menu.rows.size(): var b := Rect2(x + i * 474, 860, 450, 76); hits.append([b, i]); bar_button(b, "", i == ring.menu.at); txt(ring.menu.rows[i].name, Vector2(b.get_center().x, b.get_center().y + 13), 34, INK if i == ring.menu.at else PAPER, Kit.big(), 1)
 # ---- a fight
 func under_fire(c: Vector2) -> void:
 	var war: Node3D = ring.war; var low: float = clampf(1.0 - war.me.hp / 60.0, 0.0, 1.0) if war.me.live else 0.45; var a := clampf(low * 0.62 + war.flash * 0.40 + 0.06 * low * sin(clock * 7.3), 0.0, 0.85); if a < 0.01: return
@@ -180,6 +237,10 @@ func outcome() -> void:
 		if ring.menu.name() == "over": tale_done()
 		else: page()
 		return
+	if ring.nightly():
+		if ring.menu.name() == "over": night_done()
+		else: page()
+		return
 	if not ring.fight: result(); return
 	if ring.menu.name() != "over": page(); return
 	var war: Node3D = ring.war; var m: Node3D = ring.man; var r: int = war.result(); var e := 1.0 - pow(1.0 - slide, 3); var x := w / 2 - 760; var y0 := 70.0 + 40 * (1.0 - e); box(Rect2(x, y0, 1520, 940), Color(INK, 0.90), 26); txt(["LOST", "EVEN", "WON"][r + 1], Vector2(x + 52, y0 + 128), 124, HOT if r >= 0 else BAD, Kit.big()); txt("%d : %d" % war.score if war.teams else ordinal(war.place_()) + " OF %d" % war.all.size(), Vector2(x + 1468, y0 + 128), 108, PAPER, Kit.big(), 2); draw_rect(Rect2(x + 52, y0 + 152, 1416, 3), Color(1, 1, 1, 0.14)); roll(Vector2(x + 52, y0 + 176), 880)
@@ -207,8 +268,9 @@ func scope(c: Vector2, m: Node3D) -> void:
 	draw_circle(c, 2.6, Color(1.0, 0.16, 0.08)); draw_circle(c, 5.0, Color(1.0, 0.16, 0.08, 0.25))
 func weapon(m: Node3D) -> void:
 	var g: Dictionary = m.gun(); var n: int = m.ammo[m.id()]; var full: int = g.mag; var x := w - 74; var low := n <= int(full * 0.25); fade(Rect2(w - 520, 902, 520, 128), Color(INK, 0.0), Color(INK, 0.62)); draw_rect(Rect2(w - 46, 902, 5, 128), HOT)
-	txt(str(n), Vector2(x - 74, 990), 86 + int(6 * pop), BAD if low else PAPER, Kit.big(), 2); txt("/ %d" % full, Vector2(x, 988), 34, SOFT, Kit.bold(), 2); txt(g.name, Vector2(x, 1020), 24, PAPER, Kit.bold(), 2)
-	var other: Dictionary = Arsenal.ALL[m.slots[1 - m.hand]]; txt(other.name, Vector2(x, 892), 20, Color(PAPER, 0.45), Kit.bold(), 2); var step := minf(11.0, 250.0 / full)
+	txt(str(n), Vector2(x - 74, 990), 86 + int(6 * pop), BAD if low else PAPER, Kit.big(), 2); txt("/ %d" % m.spare.get(m.id(), full), Vector2(x, 988), 34, BAD if m.spare.get(m.id(), 9) <= 0 else SOFT, Kit.bold(), 2); txt(g.name, Vector2(x, 1020), 24, PAPER, Kit.bold(), 2)
+	var other: Dictionary = m.what_(m.slots[1 - m.hand]); if m.slots[0] != m.slots[1]: txt(other.name, Vector2(x, 892), 20, Color(PAPER, 0.45), Kit.bold(), 2)
+	var step := minf(11.0, 250.0 / full)
 	for i in full: draw_rect(Rect2(x - 176 - i * step, 1004, step * 0.55, 16), Color(HOT if not low else BAD, 0.95) if i < n else Color(1, 1, 1, 0.16))
 func keys(a: float) -> void:
 	var pad: bool = ring.man.o.pad or not ring.Pads.all().is_empty(); var y := 640.0; box(Rect2(48, y - 44, 470, 372), Color(INK, 0.66 * a))
@@ -231,7 +293,8 @@ func tile(r: Rect2, q: Dictionary, sel: bool, pic: String, lead := false) -> voi
 	if sel: r.position.y -= 12.0 * minf(1.0, slide * 1.5); draw_rect(r.grow(6), HOT)
 	draw_rect(r, Color("14181f")); if pic != "": cover(Kit.picture(pic), r, Color.WHITE if sel else Color(0.62, 0.65, 0.70))
 	draw_polygon(PackedVector2Array([Vector2(r.position.x, r.end.y - 190), Vector2(r.end.x, r.end.y - 190), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([Color(INK, 0.0), Color(INK, 0.0), Color(INK, 0.94), Color(INK, 0.94)]))
-	txt(q.name, Vector2(r.position.x + 24, r.end.y - 52), 74 if lead else 44, HOT if sel else PAPER, Kit.big()); draw_string(Kit.plain(), Vector2(r.position.x + 26, r.end.y - 20), q.hint, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40, 22, SOFT)
+	var big := 74 if lead else 44; var wide := Kit.big().get_string_size(q.name, 0, -1, big).x; if wide > r.size.x - 44: big = int(big * (r.size.x - 44) / wide)
+	txt(q.name, Vector2(r.position.x + 24, r.end.y - 52), big, HOT if sel else PAPER, Kit.big()); draw_string(Kit.plain(), Vector2(r.position.x + 26, r.end.y - 20), q.hint, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40, 22, SOFT)
 	if sel and lead: tape(Rect2(r.position, Vector2(r.size.x, 12)), 1.0)
 func bar_button(r: Rect2, s: String, sel: bool, danger := false) -> void: draw_rect(r, (BAD if danger else HOT) if sel else Color(INK, 0.84)); if not sel: draw_rect(Rect2(r.position, Vector2(5, r.size.y)), Color(1, 1, 1, 0.20))
 func answers(r: Rect2, i: int, q: Dictionary, sel: bool) -> void:      # all there is to choose from, side by side
@@ -248,21 +311,24 @@ func page() -> void:
 	var e := 1.0 - pow(1.0 - slide, 3); var l: Array = m.places(w); var from := Vector2(0, 46.0 * (1.0 - e))
 	if n in ["main", "training", "leave"]: fade_down(Rect2(0, 380, w, 700), 0.94); fade_down(Rect2(0, 0, w, 330), 0.60, true)
 	elif n == "tale": cover(Kit.picture("tile_tale"), Rect2(0, 0, w, 1080)); fade_down(Rect2(0, 300, w, 780), 0.97); fade_down(Rect2(0, 0, w, 330), 0.55, true)
+	elif n == "night": cover(Kit.picture("tile_night"), Rect2(0, 0, w, 1080)); fade(Rect2(0, 0, w * 0.75, 1080), Color(INK, 0.93), Color(INK, 0.0)); fade_down(Rect2(0, 500, w, 580), 0.8)
 	elif n == "pause": fade_down(Rect2(0, 700, w, 380), 0.94)
 	else: draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.84))
 	if n == "main": logo(Vector2(68, 208))
 	elif n == "tale": txt("NIGHT FREIGHT", Vector2(68, 208), 150, PAPER, Kit.big()); tape(Rect2(72, 232, 300, 12), 1.0); draw_multiline_string(Kit.plain(), Vector2(72, 296), "Halcyon Lane was a test that nobody ever called off, and somebody has started the countdown again. The clock it runs on comes in by rail tonight, in car nine. Two of you are on that train.", HORIZONTAL_ALIGNMENT_LEFT, 900, 27, 4, PAPER)
+	elif n == "night": night_page()
 	elif n != "pause": txt(ti[0], Vector2(68, 150), 92, PAPER, Kit.big()); tape(Rect2(72, 170, 190, 10), 1.0); txt(ti[1], Vector2(284, 184), 24, SOFT, Kit.plain())
 	if n == "pause":
 		if ring.fight: txt("PAUSED", Vector2(w / 2 - 490, 116), 60, PAPER, Kit.big()); var c: int = maxi(0, int(ring.war.left)); txt("%d:%02d" % [c / 60, c % 60], Vector2(w / 2 + 490, 116), 60, HOT, Kit.big(), 2); roll(Vector2(w / 2 - 490, 140), 980)
+		elif ring.nightly(): txt("PAUSED", Vector2(w / 2, 430), 120, PAPER, Kit.big(), 1); txt("Round %d  ·  %d sent back to the sea  ·  %d tickets" % [ring.night.round_, ring.night.kills, ring.night.tickets], Vector2(w / 2, 480), 28, SOFT, Kit.plain(), 1)
 		else: txt("PAUSED", Vector2(w / 2, 430), 120, PAPER, Kit.big(), 1); txt(ring.tally(), Vector2(w / 2, 480), 28, SOFT, Kit.plain(), 1)
 	if n == "guide": guide()
 	for i in l.size():
 		var q: Dictionary = m.rows[i]; var sel: bool = i == m.at; var r: Rect2 = l[i]; r.position += from; hits.append([r, i])
-		if n == "main" and i < 5 or n == "training": tile(r, q, sel, (["tile_tale", "tile_fight", "tile_set", "foe", "card_" + str(ring.man.slots[0])] if n == "main" else ["foe", "friend", "card_" + str(ring.man.slots[0])])[i], i == 0 and n == "main"); continue
-		if n in ["set", "settings", "tale"]:
+		if n == "main" and i < 6 or n == "training": tile(r, q, sel, (["tile_tale", "tile_night", "tile_fight", "tile_set", "foe", "card_" + str(ring.man.slots[0])] if n == "main" else ["foe", "friend", "card_" + str(ring.man.slots[0])])[i], i == 0 and n == "main"); continue
+		if n in ["set", "settings", "tale", "night"]:
 			if q.has("turns"): draw_rect(r, HOT if sel else Color(1, 1, 1, 0.05)); txt(q.name, Vector2(r.position.x + 22, r.get_center().y + 10), 28, INK if sel else PAPER, Kit.bold()); var part := 0.32 if n == "set" else 0.40 if n == "tale" else 0.46; answers(Rect2(r.position + Vector2(r.size.x * part, 9), Vector2(r.size.x * (1.0 - part) - 16, r.size.y - 18)), i, q, sel); continue
-			draw_rect(r, HOT if sel else Color(1, 1, 1, 0.10)); var big_: bool = q.key in ["fight", "go_on", "go_in"] and i == 0; txt(q.name, Vector2(r.position.x + 22, r.get_center().y + (16 if big_ else 11)), 46 if big_ else 30, INK if sel else PAPER, Kit.big()); if n == "tale": txt(q.get("hint", ""), Vector2(r.end.x - 24, r.get_center().y + 10), 26, Color(INK, 0.8) if sel else SOFT, Kit.plain(), 2)
+			draw_rect(r, HOT if sel else Color(1, 1, 1, 0.10)); var big_: bool = q.key in ["fight", "go_on", "go_in", "night_in"] and i == 0; txt(q.name, Vector2(r.position.x + 22, r.get_center().y + (16 if big_ else 11)), 46 if big_ else 30, INK if sel else PAPER, Kit.big()); if n == "tale": txt(q.get("hint", ""), Vector2(r.end.x - 24, r.get_center().y + 10), 26, Color(INK, 0.8) if sel else SOFT, Kit.plain(), 2)
 			continue
 		bar_button(r, q.name, sel, q.key in ["leave_now", "quit"]); txt(q.name, Vector2(r.get_center().x, r.get_center().y + 13), 36 if r.size.x > 230 else 28, INK if sel else PAPER, Kit.big(), 1)
 	if n in ["set", "settings"]: txt(m.rows[m.at].get("hint", ""), Vector2(72, 1000 if n == "settings" else 960), 26, SOFT, Kit.plain())

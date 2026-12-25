@@ -2,7 +2,7 @@ extends Node3D
 # Building things out of a few surfaces: everything of one surface becomes one mesh, everything of one hardness one body.
 const Kit := preload("kit.gd")
 const LAYER := 16
-const SKIN := {concrete = [4.0, 4.0, 0.86, 0.0, 0.8, "stone"], ply = [4.88, 2.44, 0.80, 0.0, 0.7, "wood"], ribs = [1.6, 2.6, 0.50, 0.35, 1.0, "steel"], paint = [2.0, 2.0, 0.46, 0.25, 0.7, "steel"], bag = [0.55, 0.55, 0.94, 0.0, 1.0, "bag"], dirt = [4.0, 4.0, 0.95, 0.0, 0.6, "dirt"],
+const SKIN := {concrete = [4.0, 4.0, 0.86, 0.0, 0.8, "stone"], ply = [4.88, 2.44, 0.80, 0.0, 0.7, "wood"], ribs = [1.6, 2.6, 0.50, 0.35, 1.0, "steel"], paint = [2.0, 2.0, 0.46, 0.25, 0.7, "steel"], bag = [0.55, 0.55, 0.94, 0.0, 1.0, "bag"], dirt = [4.0, 4.0, 0.95, 0.0, 0.6, "dirt"], deck = [2.6, 2.6, 0.82, 0.0, 1.0, "wood"],
 	siding = [2.2, 2.2, 0.62, 0.0, 0.9, "wood"], asphalt = [6.0, 6.0, 0.90, 0.0, 0.7, "stone"], shingle = [2.4, 2.4, 0.92, 0.0, 1.0, "stone"], lawn = [3.4, 3.4, 0.96, 0.0, 1.0, "dirt"], boards = [2.2, 2.2, 0.48, 0.0, 0.7, "wood"], plaster = [3.0, 3.0, 0.86, 0.0, 0.7, "wood"], brick = [1.8, 1.35, 0.88, 0.0, 1.0, "stone"], tiles = [1.8, 1.8, 0.34, 0.0, 0.5, "stone"]}
 class Pile:
 	var p := PackedVector3Array(); var n := PackedVector3Array(); var t := PackedFloat32Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var i := PackedInt32Array()
@@ -15,6 +15,7 @@ var bodies := {}
 var skirt := Pile.new()
 var luck := RandomNumberGenerator.new()
 var wet := false                # built for a night when it rains
+var calm := false               # and has stopped raining
 var grid := 0.0                 # over 0: one mesh for each patch this wide, so each gets the lamps around it and no others
 var here := Vector3.ZERO
 func pile(skin: String) -> Pile:
@@ -101,13 +102,14 @@ static func bake(q: Pile) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = q.p; arr[Mesh.ARRAY_NORMAL] = q.n; arr[Mesh.ARRAY_TANGENT] = q.t; arr[Mesh.ARRAY_TEX_UV] = q.uv; arr[Mesh.ARRAY_COLOR] = q.c; arr[Mesh.ARRAY_INDEX] = q.i
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 static var mats := {}
-static func skin_of(skin: String, ground := 0.0, rain := false) -> ShaderMaterial:
-	var key := skin + str(ground) + str(rain)
+static func skin_of(skin: String, ground := 0.0, rain := false, calm := false) -> ShaderMaterial:
+	var key := skin + str(ground) + str(rain) + str(calm)
 	if not mats.has(key):
-		var m := ShaderMaterial.new(); m.shader = preload("shaders/wet.gdshader") if rain else preload("shaders/wall.gdshader"); var s: Array = SKIN[skin]; m.set_shader_parameter("pic", Kit.picture(skin)); m.set_shader_parameter("dents", Kit.picture(skin + "_n")); m.set_shader_parameter("grain", Kit.picture("grain")); m.set_shader_parameter("rough", s[2]); m.set_shader_parameter("metal", s[3]); m.set_shader_parameter("deep", s[4]); m.set_shader_parameter("far", ground); mats[key] = m
+		var m := ShaderMaterial.new(); m.shader = preload("shaders/wet.gdshader") if rain else preload("shaders/wall.gdshader"); var s: Array = SKIN[skin]; m.set_shader_parameter("pic", Kit.picture(skin)); m.set_shader_parameter("dents", Kit.picture(skin + "_n")); m.set_shader_parameter("grain", Kit.picture("grain")); m.set_shader_parameter("rough", s[2]); m.set_shader_parameter("metal", s[3]); m.set_shader_parameter("deep", s[4]); m.set_shader_parameter("far", ground); if calm: m.set_shader_parameter("calm" if rain else "roof", 1.0 if rain else 0.62)
+		mats[key] = m
 	return mats[key]
 func finish() -> void:
-	for skin: String in piles: var m := MeshInstance3D.new(); m.mesh = bake(piles[skin]); m.material_override = skin_of(skin.get_slice("@", 0), 0.0, wet); add_child(m)
+	for skin: String in piles: var m := MeshInstance3D.new(); m.mesh = bake(piles[skin]); m.material_override = skin_of(skin.get_slice("@", 0), 0.0, wet and not skin.ends_with("~"), calm); add_child(m)
 	piles.clear()
 	if skirt.p.size() > 0:
 		var m := MeshInstance3D.new(); m.mesh = bake(skirt); var k := StandardMaterial3D.new(); k.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; k.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; k.vertex_color_use_as_albedo = true; k.cull_mode = BaseMaterial3D.CULL_DISABLED; k.render_priority = -1; m.material_override = k; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); skirt = Pile.new()

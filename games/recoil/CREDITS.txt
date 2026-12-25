@@ -10,4 +10,8 @@ How the soldiers walk, run and crouch comes from the Universal Animation
 Library by Quaternius (CC0). The soldiers, the town and everything in it were
 made for this game with tools/recoil. The town is not a real place.
 
+The drowned were shaped from the MakeHuman base mesh, its clothes and its hair
+(CC0) with tools/recoil/drowned.py. Halcyon Pier, the fair on it and everything
+that stands there were made for this game. It is not a real place either.
+
 Lettering: Barlow, see fonts/LICENSE.txt. Sounds and music: sfx/LICENSE-SOUNDS.txt.

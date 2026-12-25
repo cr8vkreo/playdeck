@@ -14,12 +14,14 @@ const Cups := preload("cups.gd")
 const Roles := preload("roles.gd")
 const Raid := preload("raid.gd")
 const Mission := preload("mission.gd")
+const Pier := preload("pier.gd")
+const Night := preload("night.gd")
 const SAVE := "user://recoil.cfg"
 const MISS := 2.0
 const WRONG := 5.0
 const RANKS := [[25.0, "GHOST"], [31.0, "ELITE"], [38.0, "SHARP"], [48.0, "STEADY"], [9999.0, "ROOKIE"]]
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
-var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, scope = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", own_one = "smg", own_two = "shotgun", role = "assault", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6, tale = 0, tale_done = false, tale_best = 0.0}
+var set_ := {fov = 80, stick = 6, mouse = 6, ads = 85, scope = 85, invert = false, assist = true, bob = 10, auto_run = true, stand_up = true, hold_low = false, toggle_aim = false, rumble = true, sound = 90, music = 50, low = false, cross = 0, words = true, one = "rifle", two = "pistol", own_one = "smg", own_two = "shotgun", role = "assault", best = 0.0, plates = 0.0, seen = false, teams = true, many = 4, level = 1, goal = 1, minutes = 6, tale = 0, tale_done = false, tale_best = 0.0, night_best = 0, night_kills = 0, night_sailed = false}
 const GOALS := {true: [20, 35, 60], false: [10, 20, 30]}
 var mode := "menu"
 var yard: Node3D                 # where you are: the town, or the yard with the range
@@ -27,6 +29,9 @@ var lane := Town.new()
 var plot: Node3D                 # built when somebody asks for it
 var freight: Node3D              # Halcyon Yard, for the story, built the same way
 var tale := Mission.new(); var wait_ := 0; var from_ := 0
+var pier: Node3D                 # Halcyon Pier, for the night, built when somebody goes there
+var night: Node3D; var bound_ := "tale"      # what the wait is for
+func nightly() -> bool: return night != null and night.on
 var war := War.new()
 var fight := false
 var man := Man.new()
@@ -51,11 +56,13 @@ func _ready() -> void:
 	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; add_child(war); war.build(self, lane); add_child(tale); apply(); cups.wake(self); to_menu()
 func _exit_tree() -> void: let_go(); get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "game" and DisplayServer.get_name() != "headless": pause()
-func let_go() -> void: for y: Node3D in [lane, plot, freight]: if y and not y.is_inside_tree(): y.free()
+func let_go() -> void: for y: Node3D in [lane, plot, freight, pier]: if y and not y.is_inside_tree(): y.free()
 func place(where: String) -> void:       # one of the two at a time; the other one waits outside
 	if where != "freight" and tale.on: tale.stop()
+	if where != "pier" and nightly(): night.stop()
+	if where == "pier" and pier == null: pier = Pier.new(); add_child(pier); pier.build()
 	if where == "freight" and freight == null: freight = Raid.new(); add_child(freight); freight.build()
-	var to: Node3D = lane if where == "town" else freight if where == "freight" else plot
+	var to: Node3D = lane if where == "town" else freight if where == "freight" else pier if where == "pier" else plot
 	if to == null: plot = Yard.new(); add_child(plot); plot.build(); to = plot; foes = plot.cast.filter(func (t: Node3D) -> bool: return t.kind == "foe").size()
 	if where != "town" and war.on: war.close()
 	fight = where == "town"; if where != "range": war.town = to
@@ -66,7 +73,7 @@ func keep_load() -> void:
 	var f := ConfigFile.new(); if f.load(SAVE) != OK: return
 	for k: String in set_: var v: Variant = f.get_value("set", k, set_[k]); if typeof(v) == typeof(set_[k]): set_[k] = v
 	if not f.has_section_key("set", "scope"): set_.scope = set_.ads         # as it was before the scope had its own
-	for q: Array in [["stick", 1, 20], ["mouse", 1, 20], ["ads", 30, 150], ["scope", 20, 200], ["fov", 64, 110], ["bob", 0, 10], ["sound", 0, 100], ["music", 0, 100], ["cross", 0, 3], ["many", 2, 6], ["level", 0, 3], ["goal", 0, 2], ["minutes", 3, 15], ["tale", 0, 6]]: set_[q[0]] = clampi(set_[q[0]], q[1], q[2])
+	for q: Array in [["stick", 1, 20], ["mouse", 1, 20], ["ads", 30, 150], ["scope", 20, 200], ["fov", 64, 110], ["bob", 0, 10], ["sound", 0, 100], ["music", 0, 100], ["cross", 0, 3], ["many", 2, 6], ["level", 0, 3], ["goal", 0, 2], ["minutes", 3, 15], ["tale", 0, 6], ["night_best", 0, 9999], ["night_kills", 0, 999999]]: set_[q[0]] = clampi(set_[q[0]], q[1], q[2])
 	if not set_.one in Arsenal.ORDER: set_.one = "rifle"
 	if not set_.two in Arsenal.ORDER or set_.two == set_.one: set_.two = "pistol" if set_.one != "pistol" else "rifle"
 	if not f.has_section_key("set", "role"): set_.role = "own"; set_.own_one = set_.one; set_.own_two = set_.two      # as they were before there were classes
@@ -76,7 +83,8 @@ func keep_load() -> void:
 	if set_.role != "own": set_.one = Roles.ALL[set_.role].one; set_.two = Roles.ALL[set_.role].two
 	for k: String in ["best", "plates", "tale_best"]: if is_nan(set_[k]) or set_[k] < 0.0: set_[k] = 0.0
 func keep_save() -> void:
-	set_.one = man.slots[0]; set_.two = man.slots[1]; var f := ConfigFile.new()
+	if not nightly(): set_.one = man.slots[0]; set_.two = man.slots[1]
+	var f := ConfigFile.new()
 	for k: String in set_: f.set_value("set", k, set_[k])
 	f.save(SAVE)
 func apply() -> void:
@@ -99,7 +107,7 @@ func to_menu() -> void: mode = "menu"; stop_run(); place("town"); scene(); eye.m
 func into() -> void:
 	mode = "game"
 	if tale.on and tale.film: eye.make_current(); man.view.visible = false
-	elif not (fight or tale.on) or war.me.live: man.cam.make_current(); man.view.visible = true
+	elif not (fight or tale.on or nightly()) or war.me.live: man.cam.make_current(); man.view.visible = true
 	else: eye.make_current(); man.view.visible = false
 	hud.fresh(); pads.forget(); man.punch = Vector2.ZERO; man.bank = Vector2.ZERO; keep_save()
 	if DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -109,10 +117,22 @@ func sides() -> String: return "%d against %d" % [set_.many, set_.many] if set_.
 func scene() -> void: man.position = Vector3(0, -50, 0); war.open({teams = true, bots = 2 if set_.low else 3, level = 2, limit = 9999, minutes = 99.0}, true)      # others at it, behind the menu
 func to_fight() -> void:
 	stop_run(); place("town"); fx.wipe(); man.shots = 0; man.hits = 0; man.heads = 0; man.downs = 0; war.open({teams = set_.teams, bots = set_.many - 1 if set_.teams else set_.many * 2 - 1, level = set_.level, limit = GOALS[set_.teams][set_.goal], minutes = float(set_.minutes)}); wipe = 1.0; into(); hud.shout("%d AGAINST %d" % [set_.many, set_.many] if set_.teams else "EVERYBODY FOR THEMSELVES", "You are with the blue ones" if set_.teams else "Nobody here is your friend")
-func to_tale(b := 0) -> void: mode = "wait"; wait_ = 0; from_ = b; wipe = 0.0; menu.after = -1      # first a word on the screen, then the work behind it
+func to_tale(b := 0) -> void: mode = "wait"; bound_ = "tale"; wait_ = 0; from_ = b; wipe = 0.0; menu.after = -1      # first a word on the screen, then the work behind it
 func _tale() -> void:
 	stop_run(); place("freight"); fx.wipe(); if tale.place == null: tale.build(self)
 	man.role = set_.role; tale.begin(from_); wipe = 0.0; into(); hud.legend = 0.0
+func to_night() -> void: mode = "wait"; bound_ = "night"; wait_ = 0; wipe = 0.0; menu.after = -1
+func _night() -> void:
+	stop_run(); place("pier"); fx.wipe()
+	if night == null: night = Night.new(); add_child(night); night.build(self, pier)
+	night.begin(); wipe = 1.0; into(); hud.legend = 0.0; hud.shout("LAST FERRY", "Halcyon Pier, the last night of the season")
+func night_over() -> void: keep_save(); cups.keep(); mode = "over"; menu.open("over"); hud.slide = 0.0; loose()
+func nights(dt: float, wish: Dictionary) -> void:
+	man.o = wish; near = ""; night.step(dt, wish); if mode != "game": return
+	war.me.gun = man.id()
+	if war.me.live: man.step(dt, wish)
+	else: war.watch(eye, dt)
+	war.step(dt); pier.step(dt); fx.step(dt)
 func tale_over() -> void: mode = "over"; menu.open("over"); hud.slide = 0.0; loose()
 func alive(yes: bool) -> void:
 	man.view.visible = yes; near = ""
@@ -172,10 +192,11 @@ func course(dt: float) -> void:
 
 func note(what: String, more: Variant) -> void:
 	match what:
-		"shot": var k: float = {rifle = 0.45, smg = 0.35, pistol = 0.45, shotgun = 1.0, sniper = 1.0}[more]; buzz(k * 0.7, k, 0.07 + 0.09 * k); hud.fired(); if fight or tale.on: war.me.last_shot = war.clock; war.me.safe = 0.0; war.noise(war.me, man.position, 34.0)
+		"shot": var k: float = {rifle = 0.45, smg = 0.35, pistol = 0.45, shotgun = 1.0, sniper = 1.0}[more]; buzz(k * 0.7, k, 0.07 + 0.09 * k); hud.fired(); if fight or tale.on or nightly(): war.me.last_shot = war.clock; war.me.safe = 0.0; war.noise(war.me, man.position, 34.0)
 		"land": if more > 0.8: buzz(0.2, 0.5, 0.12)
 		"use": if near != "": man.give(near); sounds.pick(true); keep_save(); hud.tell(Arsenal.ALL[near].name, hud.HOT)
-		"hit": struck(more)
+		"hit":
+			struck(more); if nightly(): night.shot_at(more)
 func struck(e: Dictionary) -> void:
 	var k: String = e.kind; if not k in ["paper", "friend"] and (e.live or k == "gong"): hud.mark(e.killed, e.head)
 	if k == "friend":
@@ -189,7 +210,7 @@ func struck(e: Dictionary) -> void:
 			if e.get("bash", false): cups.win("up_close")
 			elif cups.one_of("guns", man.id()) >= 5: cups.win("whole_wall")
 			cups.keep()
-		if k == "soldier" and cups.add("people") >= 100: cups.win("hundred")
+		if k == "soldier" and not nightly() and cups.add("people") >= 100: cups.win("hundred")
 		sounds.play("down", -7.0); buzz(0.0, 0.35, 0.08); if k == "foe" and run.state == "on": run.down += 1
 		if k == "foe" and set_.words: hud.tell("%s   %d m" % ["HEADSHOT" if e.head else "UP CLOSE" if e.get("bash", false) else "DOWN", roundi(e.far)], hud.HOT if e.head else hud.PAPER, 34 if e.head else 28)
 		if k == "plate":
@@ -211,7 +232,9 @@ func buzz(a: float, b: float, t: float) -> void: if set_.rumble: pads.rumble(a, 
 # ---- one picture
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05); clock += dt; steer_menu(); wipe = maxf(0.0, wipe - dt * 2.4); ease_off(dt); sounds.mood(mode == "menu"); sounds.held = mode == "pause"; sounds.step(dt)
-	if mode == "wait": wait_ += 1; if wait_ == 4: _tale(); return
+	if mode == "wait":
+		wait_ += 1
+		if wait_ == 4: call("_" + bound_); return
 	if mode == "game": play(dt, pads.read(dt))
 	elif mode == "menu" or mode == "over" and fight: yard.step(dt); war.step(dt if mode == "menu" else dt * 0.0); fx.step(dt)
 	if mode == "menu":
@@ -244,6 +267,7 @@ func lying() -> void:                    # a weapon on the ground, in front of t
 func play(dt: float, wish: Dictionary) -> void:
 	hud.table = wish.table and fight; if fight: battle(dt, wish); return
 	if tale.on: story(dt, wish); return
+	if nightly(): nights(dt, wish); return
 	near = ""; var f := -man.cam.global_basis.z
 	for g: String in yard.shelf: var to: Vector3 = yard.shelf[g] - man.cam.global_position; if to.length() < 2.6 and f.angle_to(to) < 0.30 and not g in man.slots: near = g
 	man.alone = near != ""; yard.step(dt); man.step(dt, wish); fx.step(dt); course(dt)

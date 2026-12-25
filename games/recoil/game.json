@@ -1,10 +1,10 @@
 {
   "id": "recoil",
-  "version": "0.7.0",
-  "build": 12,
+  "version": "0.8.0",
+  "build": 13,
   "title": "Recoil",
   "genre": "FIRST-PERSON SHOOTER",
   "players": "1 PLAYER",
-  "notes": "The story starts: NIGHT FREIGHT, the first mission. Ride into Halcyon Yard in the rain on the last car of a night train with Marlow, take the sentries with a knife before anybody hears you, go through the signal house window, fight your way between the wagons, blow the radio mast, and then run for the train that is leaving without you: over walls, through windows, across the dock, and jump. Pick your class before you go in. It keeps your place, so you can stop and go on later. Three new trophies. New sounds, storm, rain and wet ground, and explosions that look like explosions.",
-  "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads or takes the weapon you look at, Y switches, A jumps or goes over whatever is in front of you, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 uses the knife, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R reloads, Q switches, V uses the knife, T looks it over, Tab shows who is ahead. Esc pauses."
+  "notes": "LAST FERRY, a new way to play: survive the night on Halcyon Pier, 1962. The storm took the way back to the beach, and the sea is sending people up. They climb the rail, tear the boards off the windows and come in after you, round after round. Every hit earns tickets. Tickets open the arcade, the ballroom, the dodgems and the pier head, buy guns, work the claw machine and pay the fortune teller, whose five cards each change how you play. Turn the power on, ring the high striker to turn a gun into something it was never meant to be, switch on the live floor, and nail the windows shut between rounds. Every fifth round the tide comes up with something heavy in it. From round ten you can ring for the last ferry and try to get off. Twelve new trophies, new sounds, and an organ waltz of its own.",
+  "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads, buys or takes what you look at, and boards up a window while you hold it, Y switches, A jumps or goes over whatever is in front of you, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 uses the knife, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R or E reloads and buys, Q switches, V uses the knife, T looks it over, Tab shows who is ahead. Esc pauses."
 }

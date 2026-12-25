@@ -20,5 +20,17 @@
   {"id": "night_freight", "name": "Night Freight", "how": "Finish the first night of the story.", "tier": "bronze"},
   {"id": "no_sound", "name": "Not a Sound", "how": "Reach the yard before anybody hears you.", "tier": "silver"},
   {"id": "one_ticket", "name": "One Way Ticket", "how": "Finish the first night without going down.", "tier": "gold"},
+  {"id": "night_power", "name": "Let There Be Light", "how": "Bring the lights back on Halcyon Pier.", "tier": "bronze"},
+  {"id": "night_5", "name": "High Tide", "how": "Reach round five on the pier.", "tier": "bronze"},
+  {"id": "night_doors", "name": "Open for Business", "how": "Open every way there is on the pier.", "tier": "bronze"},
+  {"id": "night_claw", "name": "Good Grip", "how": "Take four different guns out of the claw.", "tier": "silver"},
+  {"id": "night_prizes", "name": "Every Prize a Winner", "how": "Pick up all five kinds of prizes.", "tier": "silver"},
+  {"id": "night_10", "name": "Double Figures", "how": "Reach round ten on the pier.", "tier": "silver"},
+  {"id": "night_diver", "name": "Bends", "how": "Send the diver back down.", "tier": "silver"},
+  {"id": "night_gold", "name": "Ring the Bell", "how": "Turn a gun into something it was never meant to be.", "tier": "silver"},
+  {"id": "night_500", "name": "Lifeguard", "how": "Send 500 of them back to the sea.", "tier": "silver"},
+  {"id": "night_cards", "name": "Full House", "how": "Hold all five of the fortune teller's cards.", "tier": "gold"},
+  {"id": "night_ferry", "name": "The Last Ferry", "how": "Get off the pier.", "tier": "gold"},
+  {"id": "night_20", "name": "Out of Season", "how": "Reach round twenty on the pier.", "tier": "gold"},
   {"id": "everything", "name": "Master of the Lane", "how": "Win every other trophy.", "tier": "crown"}
 ]

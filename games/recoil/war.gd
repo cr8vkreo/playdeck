@@ -39,6 +39,8 @@ func open(how: Dictionary, just_show := false) -> void:
 	town.targets.clear(); town.targets.append_array(bots); place_all()
 func raid(story: Node) -> void:
 	close(); tale = story; on = true; show_ = false; teams = true; limit = 9999; left = 9999.0; clock = 0.0; score = [0, 0]; feed.clear(); marks.clear(); pops.clear(); flash = 0.0; first = true; over = 0.0; warned = 9; medals = {}; nemesis = null; count_in = 0.0; me.team = 0; me.live = false; stats = {shots = 0, hits = 0, heads = 0, best = 0, far = 0.0, streak = 0}; chain = 0; killer = null; turns.clear(); level = ring.set_.level; all = [me]; somebody(13)
+func night(who: Node) -> void:      # nobody but you, and what night.gd sends
+	close(); tale = who; on = true; show_ = false; teams = true; limit = 9999; left = 9999.0; clock = 0.0; score = [0, 0]; feed.clear(); marks.clear(); pops.clear(); flash = 0.0; first = true; over = 0.0; warned = 9; medals = {}; nemesis = null; count_in = 0.0; me.team = 0; me.live = false; me.kills = 0; me.deaths = 0; stats = {shots = 0, hits = 0, heads = 0, best = 0, far = 0.0, streak = 0}; chain = 0; killer = null; turns.clear(); level = 1; all = [me]
 # In a story not everybody shoots at once. Two at a time (three when it is hard), and the turn goes round.
 var turns := {}; var mild := 1.0      # mild: how much of it gets through, for a stretch where nobody can stop to shoot back
 func may(b: Object) -> bool:
@@ -138,7 +140,7 @@ func wound(much: float, by: Object, dir: Vector3, spot: String, with: String, fa
 	if not me.live or me.safe > 0.0 or over > 0.0: return {killed = false}
 	me.hp -= much; me.healed = 0.0; worst = minf(worst, me.hp); flash = minf(1.0, flash + much / 45.0); marks.append({from = by.feet(), age = 0.0, much = much}); if marks.size() > 6: marks.pop_front()
 	man.punch += Vector2(luck.randf_range(-1.0, 1.0), luck.randf_range(0.2, 1.0)) * clampf(much / 30.0, 0.3, 1.4) * 0.9; sounds.play("hurt", -3.0); ring.buzz(0.4, 0.7, 0.12)
-	if me.hp > 0.0: return {killed = false}
+	if me.hp > 0.0 or tale and tale.has_method("saved") and tale.saved(): return {killed = false}
 	me.live = false; me.back_in = 4.0; dead_t = 0.0; killer = by; killer_gun = with; nemesis = by; lay_down(dir, spot, much); downed(me, by, with, spot == "head", far); return {killed = true}
 func lay_down(dir: Vector3, spot: String, much: float) -> void:
 	if doll == null: doll = Figure.new(); add_child(doll); doll.setup("trooper", BLUE)
@@ -146,7 +148,7 @@ func lay_down(dir: Vector3, spot: String, much: float) -> void:
 
 # ---- somebody is down
 func downed(who: Object, by: Object, gun: String, head: bool, far: float) -> void:
-	who.deaths += 1; who.streak = 0; if by != who: by.kills += 1; by.points += 100; by.streak += 1; score[by.team if teams else 0] += 1
+	who.deaths += 1; who.streak = 0; if by != who and "kills" in by: by.kills += 1; by.points += 100; by.streak += 1; score[by.team if teams else 0] += 1
 	if show_: return
 	if tale:
 		if who == me: tale.fell()

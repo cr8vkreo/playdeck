@@ -194,7 +194,7 @@ func outside() -> void:      # what looks over the wall
 
 # All the things, joined into a few pieces.
 func stand() -> void:
-	var file: Dictionary = Gun.read("res://town/props.txt"); var head: Dictionary = JSON.parse_string(FileAccess.open("res://town/props.txt", FileAccess.READ).get_line()); var tools := {}
+	var file: Dictionary = Gun.read(props_); var head: Dictionary = JSON.parse_string(FileAccess.open(props_, FileAccess.READ).get_line()); var tools := {}
 	for what: String in things:
 		var mesh: ArrayMesh = file.parts[what].mesh; var arr := mesh.surface_get_arrays(0); var c0: PackedColorArray = arr[Mesh.ARRAY_COLOR]; var tinted := {}
 		for q: Array in things[what]:
@@ -204,7 +204,7 @@ func stand() -> void:
 				if tint != Color.WHITE: for i in c.size():
 					var p := c[i]; if p.a > 0.7 and maxf(p.r, maxf(p.g, p.b)) - minf(p.r, minf(p.g, p.b)) < 0.012: c[i] = Color(minf(p.r * t.r, 1.0), minf(p.g * t.g, 1.0), minf(p.b * t.b, 1.0), p.a)
 				var a2 := arr.duplicate(); a2[Mesh.ARRAY_COLOR] = c; a2[Mesh.ARRAY_TEX_UV] = null; var m2 := ArrayMesh.new(); m2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2); tinted[key] = m2
-			var where: Transform3D = q[0]; var part := "%d%d%s" % [int(where.origin.x > 0), int(where.origin.z > 0), "r" if q[2] > 0.3 else ""]
+			var where: Transform3D = q[0]; var part := "%d_%d%s" % [floori(where.origin.x / grid) if grid > 0.0 else int(where.origin.x > 0), floori(where.origin.z / grid) if grid > 0.0 else int(where.origin.z > 0), "r" if q[2] > 0.3 else ""]
 			if not tools.has(part): var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); tools[part] = st
 			(tools[part] as SurfaceTool).append_from(tinted[key], 0, where)
 			for s: Array in head.info.solids[what]:
@@ -213,7 +213,7 @@ func stand() -> void:
 	things.clear()
 	for part: String in tools: var m := MeshInstance3D.new(); m.mesh = (tools[part] as SurfaceTool).commit(); var k := ShaderMaterial.new(); k.shader = preload("shaders/prop.gdshader"); k.set_shader_parameter("grain", Kit.picture("grain")); k.set_shader_parameter("rust", 0.6 if part.ends_with("r") else 0.15); m.material_override = k; add_child(m)
 # Where feet can go. Worked out once by check_town.gd and kept in ways.json.
-var ways_ := "res://town/ways.json"
+var ways_ := "res://town/ways.json"; var props_ := "res://town/props.txt"
 func spare() -> Array: return ELSE
 func find_ways() -> void:
 	if not FileAccess.file_exists(ways_): return

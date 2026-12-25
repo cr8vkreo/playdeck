@@ -6,7 +6,9 @@ const View := preload("viewmodel.gd")
 const Pads := preload("pads.gd")
 const Roles := preload("roles.gd")
 var role := "own"
-func better(what: String, plain := 1.0) -> float: return Roles.perk(role, what, plain)
+func better(what: String, plain := 1.0) -> float: return Roles.perk(role, what, plain) * float(gift.get(what, 1.0))
+var tuned := {}; var gift := {}; var spare := {}      # one night only: guns that are worth more, cards, and rounds that run out (empty: they do not)
+func what_(g: String) -> Dictionary: return tuned.get(g, Arsenal.ALL[g])
 const FALL := 18.0; const JUMP := 6.0; const WALK := 4.6; const RUN := 6.7; const DASH := 7.9; const LOW := 2.5; const TALL := 1.80; const SHORT := 1.12
 const EYE := 1.66; const EYE_LOW := 1.02; const EYE_SLIDE := 0.76
 var yard: Node3D; var fx: Node3D; var sounds: Node; var o: Dictionary = Pads.blank()
@@ -19,7 +21,7 @@ var punch := Vector2.ZERO; var bank := Vector2.ZERO; var scoped := 0.0; var brea
 var shots := 0; var hits := 0; var heads := 0; var downs := 0
 var luck := RandomNumberGenerator.new()
 func id() -> String: return slots[hand]
-func gun() -> Dictionary: return Arsenal.ALL[slots[hand]]
+func gun() -> Dictionary: return what_(slots[hand])
 func build() -> void:
 	luck.randomize(); form.radius = 0.32; form.height = TALL; shape.shape = form; shape.position.y = TALL * 0.5; add_child(shape); collision_layer = 0; collision_mask = 16 | 32; floor_snap_length = 0.25; floor_max_angle = deg_to_rad(47); motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	cam.top_level = true; cam.near = 0.03; cam.far = 1500.0; add_child(cam); cam.add_child(view); view.build(); view.happened.connect(told); for g: String in Arsenal.ORDER: ammo[g] = int(Arsenal.ALL[g].mag)
@@ -28,11 +30,11 @@ func build() -> void:
 func put(at: Vector3, turn: float) -> void:
 	hold_ = {}; rush_t = 0.0; want_hit = 0.0; position = at; yaw = turn; pitch = 0.0; velocity = Vector3.ZERO; climb = {}; slide = 0.0; low = false; rise = false; eye = EYE; punch = Vector2.ZERO; bank = Vector2.ZERO; run = 0.0; dash = 0.0; ads = 0.0; aiming = false; scoped = 0.0; _size(TALL); reset_physics_interpolation()
 func arm(a: String, b: String) -> void: slots = [a, b]; hand = 0; fill(); view.take(a); view.empty = false; view.play("draw", _draw()); cool = 0.0; cycle_in = -1.0; next_slot = -1
-func fill() -> void: for g: String in ammo: ammo[g] = int(Arsenal.ALL[g].mag)
+func fill() -> void: for g: String in ammo: ammo[g] = int(what_(g).mag)
 func give(g: String) -> void:             # into the hand; what was there goes
 	if g == slots[hand]: return
 	if g == slots[1 - hand]: slots[1 - hand] = slots[hand]
-	slots[hand] = g; ammo[g] = int(Arsenal.ALL[g].mag); view.take(g); view.empty = false; view.play("draw", _draw()); cycle_in = -1.0; next_slot = -1; ads = 0.0; scoped = 0.0; cool = 0.0
+	slots[hand] = g; ammo[g] = int(what_(g).mag); view.take(g); view.empty = false; view.play("draw", _draw()); cycle_in = -1.0; next_slot = -1; ads = 0.0; scoped = 0.0; cool = 0.0
 func _draw() -> float: return 0.62 / float(gun().draw) * better("draw")
 func _size(h: float) -> void: form.height = h; shape.position.y = h * 0.5
 func roof() -> bool: return low and test_move(global_transform, Vector3(0, TALL - SHORT + 0.02, 0))
@@ -139,6 +141,7 @@ func _go(dt: float) -> void:                # the engine moves by its own clock;
 	var f := dt / maxf(get_process_delta_time(), 0.0001); velocity *= f; move_and_slide(); velocity /= maxf(f, 0.0001)
 func _ledge() -> bool:                     # something to get over, not too high and with room on top
 	if o.move.y < 0.3 or slide > 0.0: return false
+	if not spare.is_empty(): var r := PhysicsRayQueryParameters3D.create(position + Vector3(0, 1.3, 0), position + Vector3(0, 1.3, 0) + ahead() * 1.7, 32); if not get_world_3d().direct_space_state.intersect_ray(r).is_empty(): return false      # the night keeps everybody on the pier
 	var f := ahead(); var feet := position; var hit := {}
 	var up_ := not is_on_floor()
 	for y: float in ([-0.30, 0.0, 0.35, 0.75, 1.15] if up_ else [0.35, 0.75, 1.15]): var r: Dictionary = yard.trace(feet + Vector3(0, y, 0), f, (0.95 if up_ else 1.20) + 0.06 * flat().length(), true); if r.kind != "" and r.kind != "none" and absf(r.normal.y) < 0.4: hit = r; break
@@ -208,21 +211,24 @@ func hands(dt: float) -> void:
 	else: breath = minf(4.0, breath + dt * 1.2)
 var _aim_was := false; var _aim_on := false
 func reload() -> void:
-	var g := id(); if ammo[g] >= int(gun().mag) or loading() or view.clip in ["away", "melee", "cycle", "slash", "stab", "takedown", "plant"] or cycle_in > 0.0: return
+	var g := id(); if spare.get(g, 1) <= 0: return
+	if ammo[g] >= int(gun().mag) or loading() or view.clip in ["away", "melee", "cycle", "slash", "stab", "takedown", "plant"] or cycle_in > 0.0: return
 	was_empty = ammo[g] <= 0; enough = false; view.play("empty" if was_empty and Arsenal.CLIPS[g].has("empty") else "reload", better("load")); did.emit("reload", was_empty)
 func swap(to: int) -> void:
-	if to == hand and view.clip != "away": return
+	if to == hand and view.clip != "away" or slots[0] == slots[1]: return
 	next_slot = to; cycle_in = -1.0; if view.clip != "away": view.play("away")
 func told(what: String, more: Variant) -> void:      # the hands say how far they are
 	var g := id()
 	match what:
 		"play": sounds.hand(more)
-		"add": ammo[g] = int(gun().mag) if g != "shotgun" else mini(ammo[g] + 1, int(gun().mag)); if g != "shotgun" and not was_empty: view.empty = false
+		"add":
+			var want := int(gun().mag) - int(ammo[g]) if g != "shotgun" else mini(1, int(gun().mag) - int(ammo[g])); if spare.has(g): want = mini(want, spare[g]); spare[g] -= want
+			ammo[g] += want; if g != "shotgun" and not was_empty: view.empty = false
 		"close": view.empty = false; if g == "smg" or g == "rifle" or g == "pistol": pass
 		"eject": fx.case_out(gun().case, velocity * 0.9)
 		"drop": var m: Node3D = view.gun.parts.mag; fx.mag_out(m.mesh, view.gun.transform * m.transform, view.gun.paint, velocity * 0.6)
 		"hit": bash()
-		"next": if more == "shell" and (ammo[g] >= int(gun().mag) or enough): view.play("finish_empty" if was_empty else "finish")
+		"next": if more == "shell" and (ammo[g] >= int(gun().mag) or enough or spare.get(g, 1) <= 0): view.play("finish_empty" if was_empty else "finish")
 		"done":
 			if more == "away" and next_slot >= 0: hand = next_slot; next_slot = -1; view.take(id()); view.empty = ammo[id()] <= 0 and id() in ["rifle", "pistol"]; view.play("draw", _draw()); ads = 0.0; heat = 0.0; did.emit("swap", null)
 			elif more in ["finish_empty", "reload", "empty"]: view.empty = false

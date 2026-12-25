@@ -13,3 +13,7 @@ and the heart with tools/recoil/sounds_town.py.
 The knife, rain, thunder, train, siren, radio and everything else for the
 night missions, with their two pieces of music, were made from nothing with
 tools/recoil/sounds_raid.py and belong to this game.
+
+The pier by night, the voices of the drowned, the bells, the claw machine and
+the organ with its waltz were made from nothing with
+tools/recoil/sounds_pier.py and belong to this game.
