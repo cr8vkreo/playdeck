@@ -115,6 +115,8 @@ func whole() -> void:
 func grow(c: Vector2, big: float, turn := 0.0) -> void: draw_set_transform_matrix(Transform2D(0.0, Vector2(k, k) * z, 0.0, o * k) * Transform2D(turn, Vector2(big, big), 0.0, c) * Transform2D(0.0, -c))
 static func th(n: int) -> String: return ["ST", "ND", "RD"][n - 1] if n < 4 else "TH"
 func face(c: RefCounted) -> String: return "seat%d" % c.seat if c.seat >= 0 else "who%d" % c.who
+# A name in somebody's own colour, light enough to read on a dark plate.
+func ink(c: Color, more: float) -> Color: return c.lightened(more) if c.v > 0.45 else Color("cfd0e0")
 func tone(c: RefCounted) -> Color: return Color(Doll.TONES[ring.seats[c.seat].look.tone]) if c.seat >= 0 and c.seat < ring.seats.size() else Color(Doll.TONES[Doll.tone_of(c.who)])
 func _draw() -> void:
 	if ring == null or size.y < 10: return
@@ -280,7 +282,7 @@ func speech(r: Rect2) -> void:
 	draw_line(Vector2(r.position.x + 3, r.end.y - 3), Vector2(r.end.x - 18, r.end.y - 3), radio.tone, 6.0)
 	draw_circle(r.position + Vector2(68, 60), 50, Color(radio.tone, 0.9))
 	icon("who%d" % radio.who, r.position + Vector2(68, 46), 122)
-	txt(str(Crew.of(radio.who).name).to_upper(), r.position + Vector2(136, 40), 34, (radio.tone as Color).lightened(0.30))
+	txt(str(Crew.of(radio.who).name).to_upper(), r.position + Vector2(136, 40), 34, ink(radio.tone, 0.30))
 	draw_multiline_string(Kit.firm(), r.position + Vector2(136, 70), radio.text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 160, 25, 2, PAPER)
 	for i in 4: draw_line(r.position + Vector2(r.size.x - 70 + i * 11, 38), r.position + Vector2(r.size.x - 70 + i * 11, 38 - 20.0 * absf(sin(clock * 9.0 + i * 1.7)) - 3.0), Color(radio.tone, 0.9), 6.0)
 func txt_out(s: String, p: Vector2, sz: int, c: Color, align := 0) -> void: out(s, p, sz, c, align, 12)
@@ -603,7 +605,7 @@ func strip() -> void:
 	var t := Color(Doll.TONES[q.tone])
 	patch(r, Color(PLATE, 0.95), Color(1, 1, 1, 0))
 	draw_line(Vector2(r.position.x + 3, r.end.y - 3), Vector2(r.end.x - 18, r.end.y - 3), t, 6.0)
-	txt(str(q.name).to_upper(), r.position + Vector2(36, 60), 62, t.lightened(0.25))
+	txt(str(q.name).to_upper(), r.position + Vector2(36, 60), 62, ink(t, 0.25))
 	draw_multiline_string(Kit.firm(), r.position + Vector2(36, 84), q.what, HORIZONTAL_ALIGNMENT_LEFT, 330, 17, 2, Color(PAPER, 0.75))
 	draw_multiline_string(Kit.plain(), r.position + Vector2(396, 36), q.tale, HORIZONTAL_ALIGNMENT_LEFT, 980, 23, 3, PAPER)
 # The page of one: a name as big as a wall, and why they are here.
@@ -618,14 +620,14 @@ func story() -> void:
 	var x := r.position.x + 44
 	var much := r.size.x - 92
 	var name_ := str(q.name).to_upper()
-	out(name_, Vector2(x, r.position.y + 116), 100, t.lightened(0.20), 0, 20, Kit.big())
+	out(name_, Vector2(x, r.position.y + 116), 100, ink(t, 0.20), 0, 20, Kit.big())
 	txt(q.what, Vector2(x, r.position.y + 164), fit(q.what, much, 34), PAPER)
 	draw_multiline_string(Kit.plain(), Vector2(x, r.position.y + 210), q.tale, HORIZONTAL_ALIGNMENT_LEFT, much, 27, 8, Color(PAPER, 0.92))
 	txt("WANTS", Vector2(x, r.position.y + 492), 32, GOLD)
 	draw_multiline_string(Kit.firm(), Vector2(x, r.position.y + 526), q.want, HORIZONTAL_ALIGNMENT_LEFT, much, 27, 2, PAPER)
 	var v: Dictionary = Crew.of(q.rival)
 	var o_ := Color(Doll.TONES[v.tone])
-	txt("TO %s" % str(v.name).to_upper(), Vector2(x + 128, r.position.y + 612), 32, o_.lightened(0.25))
+	txt("TO %s" % str(v.name).to_upper(), Vector2(x + 128, r.position.y + 612), 32, ink(o_, 0.25))
 	draw_circle(Vector2(x + 54, r.position.y + 634), 48, o_)
 	icon("who%d" % q.rival, Vector2(x + 54, r.position.y + 621), 116)
 	draw_multiline_string(Kit.firm(), Vector2(x + 128, r.position.y + 646), "\u201c%s\u201d" % q.rivals, HORIZONTAL_ALIGNMENT_LEFT, much - 130, 26, 3, PAPER)
