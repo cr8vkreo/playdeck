@@ -698,6 +698,7 @@ func _give_way() -> void:
 	var eye: Camera3D = game.cam if game and game.get("cam") else null
 	var away := 0.0
 	var him := Vector2.ZERO
+	var foot: float = game.hero.feet.y if game and game.get("hero") else 0.0
 	if eye and eye.is_current() and eye.show_.is_empty() and game.hero:
 		var q: Vector3 = eye.global_transform.affine_inverse() * (game.hero.feet + Vector3(0, 0.75, 0))
 		if q.z < -1.6:
@@ -715,9 +716,11 @@ func _give_way() -> void:
 		m.set_shader_parameter("inner", inner)
 		m.set_shader_parameter("away", away)
 		m.set_shader_parameter("him", him)
+		m.set_shader_parameter("foot", foot)
 	for d: Array in dolls: for m: ShaderMaterial in d[1]:
 		m.set_shader_parameter("away", away)
 		m.set_shader_parameter("him", him)
+		m.set_shader_parameter("foot", foot)
 func _chains() -> void:
 	if DisplayServer.get_name() == "headless": return
 	var m: ImmediateMesh = chains.mesh

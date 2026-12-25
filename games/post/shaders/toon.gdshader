@@ -13,6 +13,7 @@ uniform float wide_ = 1.0;
 uniform float fade = 0.0;
 uniform float away = 0.0;
 uniform vec2 him = vec2(0.0);
+uniform float foot = 0.0;             // what he stands on never gives way
 uniform vec3 iris : source_color = vec3(0.13, 0.42, 0.38);
 uniform vec3 skin : source_color = vec3(0.93, 0.66, 0.50);
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
@@ -21,7 +22,7 @@ varying vec3 rest;
 void vertex() { rest = VERTEX; }
 vec3 around(vec3 n) { vec3 q = n * n; return q.x * cube[n.x > 0.0 ? 0 : 1] + q.y * cube[n.y > 0.0 ? 2 : 3] + q.z * cube[n.z > 0.0 ? 4 : 5]; }
 void fragment() {
-	if (away > 0.0) {                    // what stands between the eye and him gives way
+	if (away > 0.0 && (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y > foot + 0.06) {                    // what stands between the eye and him gives way
 		float far_ = -VERTEX.z; float off = length(VERTEX.xy - him * far_ / away);
 		float k = smoothstep(away - 0.5, away - 1.1, far_) * smoothstep(1.05, 0.65, off * mix(1.0, away / max(far_, 0.05), 0.55));
 		if (far_ < 0.9) k = max(k, smoothstep(0.9, 0.5, far_));

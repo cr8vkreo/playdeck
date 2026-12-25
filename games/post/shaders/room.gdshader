@@ -25,6 +25,7 @@ uniform float shade = 0.55;
 uniform float clock = 0.0;
 uniform float away = 0.0;             // how far from the eye he stands; 0: nothing gives way
 uniform vec2 him = vec2(0.0);
+uniform float foot = 0.0;             // what he stands on never gives way
 uniform vec4 inner = vec4(-1e6, 1e6, -1e6, 1e6);  // while the eye is behind a wall, all that hangs on that wall is left out
 varying vec3 at;
 uniform float even = 0.0;            // how little the bumps show in what it mirrors: rough iron must not glitter
@@ -46,7 +47,7 @@ vec2 drops(vec2 p, float t) {
 }
 void fragment() {
 	if (at.y > 0.015 && (at.x < inner.x || at.x > inner.y || at.z < inner.z || at.z > inner.w)) discard;
-	if (away > 0.0) {                    // what stands between the eye and him gives way
+	if (away > 0.0 && at.y > foot + 0.06) {                    // what stands between the eye and him gives way
 		float far_ = -VERTEX.z; float off = length(VERTEX.xy - him * far_ / away);
 		float k = smoothstep(away - 0.5, away - 1.1, far_) * smoothstep(1.05, 0.65, off * mix(1.0, away / max(far_, 0.05), 0.55));
 		if (k > fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.0671, 0.00584)))) + 0.02) discard;
