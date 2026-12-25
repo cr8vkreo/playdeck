@@ -125,6 +125,7 @@ func draw_rest(pad:bool):
 	var girl:int=scene.scenes.GIRL
 	if scene.rest_ticks<=girl:
 		scene.scenes.board_words(self,"ROUND %d"%(scene.round_no+1),"NEXT BELL IN %d"%ceili(scene.rest_ticks/60.0),girl-scene.rest_ticks,girl)
+		if scene.online_side>=0 and not scene.watched: U.text(self,0,738,scene.scenes.asking(),17,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
 		return
 	draw_rect(Rect2(0,0,1280,800),Color(U.NIGHT,0.72))
 	U.scrim(self,Rect2(0,196,640,386),Color(U.NIGHT,0.2),Color(U.NIGHT,0.96))
@@ -141,7 +142,8 @@ func draw_rest(pad:bool):
 		U.text(self,120 if i==0 else 760,506,said,U.fit(said,400,17,U.medium()),U.PALE,U.medium(),HORIZONTAL_ALIGNMENT_CENTER,400)
 	U.text(self,0,424,"VS",30,U.PALE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
 	U.text(self,0,524,"TOTAL   %d – %d"%scene.cards,22,Color.WHITE,U.wide(),HORIZONTAL_ALIGNMENT_CENTER,1280)
-	U.text(self,0,560,"Next bell in %d     %s to continue"%[ceili(scene.rest_ticks/60.0),"Cross" if pad else "Enter"],19,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+	var how:String="" if scene.watched else (scene.scenes.asking() if scene.online_side>=0 else "%s to continue"%("Cross" if pad else "Enter"))
+	U.text(self,0,560,"Next bell in %d     %s"%[ceili(scene.rest_ticks/60.0),how],19,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
 
 # After Dark keeps everything along the bottom: a box for each corner and the
 # clock between them, so the top of the picture stays clear.

@@ -561,7 +561,9 @@ func _input(e):
 	if menu.visible:
 		menu.handle(e)
 		return
-	if rest_ticks>0 and rest_ticks<REST-60 and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_ENTER) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A)):
+	# Online the press goes out with the punches (see rest_asks). Moving the
+	# clock here would do it on this side alone and break the match.
+	if online_side<0 and rest_ticks>0 and rest_ticks<REST-60 and e.is_pressed() and ((e is InputEventKey and e.keycode==KEY_ENTER) or (e is InputEventJoypadButton and e.button_index==JOY_BUTTON_A)):
 		rest_ticks=scenes.GIRL+1 if rest_ticks>scenes.GIRL else 1
 		return
 	if replay.playing and e.is_pressed() and not (e is InputEventKey and (e.echo or e.keycode in [KEY_R,KEY_ESCAPE])) and not (e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_BACK,JOY_BUTTON_START]) and not e is InputEventJoypadMotion and not e is InputEventMouseMotion:
@@ -845,6 +847,7 @@ func at_bell():
 	round_scores.append(score)
 	if round_no<E.ROUNDS:
 		rest_ticks=REST
+		keen=[false,false]
 		fx.bell(2)
 		reset_sticks()
 
@@ -889,9 +892,30 @@ func next_round():
 # card as part of the match, so that both sides of an online one agree.
 func rest_step():
 	rest_ticks-=1
+	if online_side>=0: rest_asks()
 	if rest_ticks==0: return next_round()
 	if rest_ticks==scenes.GIRL-1: scenes.corners()
 	for f in [a,b]: f.settle()
+
+# Who asks to go on, online: any punch button, read from the match's own list
+# of what both sides pressed, so it counts on the same tick for everybody.
+# Both have to ask. The skip leaves SOON ticks, longer than a late press can
+# take back, so the bell never rings in a corrected tick.
+const SOON:=12
+func rest_asks():
+	var room=menu.net.room
+	var sim=room.get("sim") if room else null
+	if sim==null: return
+	var on_card:bool=rest_ticks<=scenes.GIRL
+	if rest_ticks<=SOON or (rest_ticks>scenes.GIRL and rest_ticks<=scenes.GIRL+SOON): return
+	if rest_ticks>=REST-60 or (on_card and rest_ticks>scenes.GIRL-20): return
+	var n:int=sim.tick
+	var other=sim.remote.get(n,sim.guesses.get(n))
+	var pair:Array=[sim.inputs.get(n),other] if sim.side==0 else [other,sim.inputs.get(n)]
+	for i in 2: keen[i]=keen[i] or (pair[i]!=null and pair[i][2]>=0)
+	if keen[0] and keen[1]:
+		keen=[false,false]
+		rest_ticks=SOON if on_card else scenes.GIRL+SOON
 
 func start_count():
 	count_ticks=Fighter.FALL_TICKS+Fighter.BEAT*10

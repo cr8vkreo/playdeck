@@ -428,11 +428,16 @@ func bars(k:int):
 	draw_rect(Rect2(0,0,1280,h),Color.BLACK)
 	draw_rect(Rect2(0,800-h,1280,h),Color.BLACK)
 	if k<=18 or scene.watched: return
-	var words:="Press any button to skip"
-	if scene.online_side>=0:
-		var mine:bool=scene.keen[scene.online_side]
-		words="Waiting for the other corner to skip" if mine else ("The other corner wants to skip. Press %s"%("Cross" if U.on_pad() else "J") if scene.keen[1-scene.online_side] else "%s to skip, when both of you press it"%("Cross" if U.on_pad() else "J"))
-	U.text(self,0,779,words,17,PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+	var words:=asking() if scene.online_side>=0 else "Press any button to skip"
+	# The launcher keeps the last strip of the screen for itself online.
+	U.text(self,0,738 if scene.online_side>=0 else 779,words,17,PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+
+# Online both have to press. Who already did?
+func asking() -> String:
+	var key:="Cross" if U.on_pad() else "J"
+	if scene.keen[scene.online_side]: return "Waiting for the other corner to skip"
+	if scene.keen[1-scene.online_side]: return "The other corner wants to skip. Press %s"%key
+	return "%s to skip, when both of you press it"%key
 
 func _draw():
 	if stage==INTRO:

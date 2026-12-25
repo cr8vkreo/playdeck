@@ -1,5 +1,10 @@
 # Ringside release notes
 
+## 0.9.20 (build 56)
+
+- Online, skipping the scenes between rounds moved the clock on one side only, and the match was stopped. The press now goes out with the punches: when both have asked, both skip on the same tick.
+- The words that say who wants to skip stand above the network line, where they can be read.
+
 ## 0.9.18 (build 54)
 
 - One Ringside. Ringside I is gone from the launcher and what it had lives here: the City Gloves title show takes turns with After Dark, and your record, badges, best times and made fighters move in by themselves, once. The old save file stays on the device.

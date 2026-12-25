@@ -129,6 +129,40 @@ func fight(a, b, games, ticks):
 	check(a.live and b.live, "in step for %d ticks  %s  %s" % [ticks, a.info, b.info])
 	if a.sim and b.sim: check(absi(a.sim.tick - b.sim.tick) < 12 and a.sim.tick > ticks * 0.6, "neither side waits")
 
+# Cross on a controller, the way the launcher gets it. Without a real one the
+# game does not count it as a punch, so the key for the same punch follows.
+func cross(d):
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = JOY_BUTTON_A
+		e.pressed = down
+		d._input(e)
+		var k := InputEventKey.new()
+		k.keycode = KEY_J
+		k.pressed = down
+		d._input(k)
+
+# The break between rounds. Cross asks to go on, and both have to ask: neither
+# side may move its own clock alone, or the two fights fall out of step.
+func breather(a, b, games, stand):
+	var from: int = games[0].round_no
+	check(await until(func (): return games.all(func (g): return g.rest_ticks > 0 and g.rest_ticks < g.REST - 80), 20000), "the round is over on both sides")
+	cross(a)
+	await wait(40)
+	check(a.live and b.live and games.all(func (g): return g.rest_ticks > g.scenes.GIRL + 20), "one press asks, it does not skip %s %s" % [a.info, b.info])
+	check(games.all(func (g): return g.keen[0] and not g.keen[1]), "and both see who asked")
+	cross(b)
+	await wait(30)
+	check(games.all(func (g): return g.rest_ticks > 0 and g.rest_ticks <= g.scenes.GIRL), "both pressed: on to the round card")
+	await wait(40)
+	cross(b)
+	cross(a)
+	await wait(50)
+	check(a.live and b.live and games.all(func (g): return g.rest_ticks == 0 and g.round_no == from + 1), "both pressed again: next round %s" % [a.info])
+	if stand: check(await until(func (): return stand[1].round_no == from + 1 and stand[1].rest_ticks == 0), "whoever watches is there too")
+	await wait(200)
+	check(a.live and b.live, "still in step after the break %s %s" % [a.info, b.info])
+
 func run():
 	var id := OS.get_environment("WHAT")
 	var lib = load("res://Library.tscn").instantiate()
@@ -242,6 +276,7 @@ func run():
 	for g in games + ([three] if info.watch else []):     # start in range, before the first tick
 		g.a.position.x = -0.42
 		g.b.position.x = 0.42
+		g.frame = g.E.ROUND - (900 if info.watch else 500)      # late in round one
 	await fight(a, b, games, 200 if info.watch else 300)
 	check(one.circuit.thrown[0] > 1 and one.circuit.thrown[1] > 1, "punches thrown %s" % [one.circuit.thrown])
 	if info.watch:
@@ -262,6 +297,7 @@ func run():
 		await wait(240)
 		await same_fight(a, rell, "after a hiccup")
 		rell.leave_game()
+	await breather(a, b, games, [tay, three] if info.watch else [])
 	# Stopped halfway.
 	a.stop_match("You stopped the fight.", "one stopped the fight.")
 	await wait(8)
