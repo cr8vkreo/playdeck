@@ -210,11 +210,14 @@ func stand() -> void:
 			for s: Array in head.info.solids[what]:
 				var b := BoxShape3D.new(); b.size = Vector3(s[3], s[4], s[5]); solid({sofa = "bag", armchair = "bag", bed = "bag", hedge = "bag", picnic = "wood", shelf = "wood", table = "wood", lowtable = "wood", tree = "wood", telly = "wood", counter = "wood", letterbox = "wood"}.get(what, "steel"), b, where * Transform3D(Basis(), Vector3(s[0], s[1], s[2])))
 				if where.origin.y < 0.2 and s[1] - s[4] * 0.5 < 0.3: var o: Vector3 = where * Vector3(s[0], 0, s[2]); shade(Vector2(o.x, o.z), Vector2(s[3], s[5]) * 0.46, where.basis.get_euler().y, 0.32)
+	things.clear()
 	for part: String in tools: var m := MeshInstance3D.new(); m.mesh = (tools[part] as SurfaceTool).commit(); var k := ShaderMaterial.new(); k.shader = preload("shaders/prop.gdshader"); k.set_shader_parameter("grain", Kit.picture("grain")); k.set_shader_parameter("rust", 0.6 if part.ends_with("r") else 0.15); m.material_override = k; add_child(m)
 # Where feet can go. Worked out once by check_town.gd and kept in ways.json.
+var ways_ := "res://town/ways.json"
+func spare() -> Array: return ELSE
 func find_ways() -> void:
-	if not FileAccess.file_exists("res://town/ways.json"): return
-	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://town/ways.json")); var n := NavigationMesh.new(); var v := PackedVector3Array(); for i in range(0, d.v.size(), 3): v.append(Vector3(d.v[i], d.v[i + 1], d.v[i + 2]))
+	if not FileAccess.file_exists(ways_): return
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ways_)); var n := NavigationMesh.new(); var v := PackedVector3Array(); for i in range(0, d.v.size(), 3): v.append(Vector3(d.v[i], d.v[i + 1], d.v[i + 2]))
 	settings(n); n.vertices = v; for p: Array in d.p: n.add_polygon(PackedInt32Array(p))
 	map = NavigationServer3D.map_create(); NavigationServer3D.map_set_cell_size(map, 0.10); NavigationServer3D.map_set_cell_height(map, 0.05); NavigationServer3D.map_set_active(map, true); region = NavigationServer3D.region_create(); NavigationServer3D.region_set_map(region, map); NavigationServer3D.region_set_navigation_mesh(region, n)
 func _notification(what: int) -> void:

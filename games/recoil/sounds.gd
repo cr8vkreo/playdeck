@@ -33,12 +33,27 @@ func play(key: String, db := 0.0, pitch := 1.0, spread := 0.04) -> void:
 func soon(wait: float, key: String, db := 0.0, pitch := 1.0) -> void: later.append([wait, key, db, pitch, null])
 func at(key: String, where: Vector3, from: Vector3, db := 0.0, pitch := 1.0) -> void: later.append([where.distance_to(from) / 340.0, key, db, pitch, where])
 func step(dt: float) -> void:
+	_keep(dt)
 	for q: Array in later:
 		q[0] -= dt
 		if q[0] <= 0.0:
 			if q[4] == null: play(q[1], q[2], q[3])
 			elif loud > 0.0: var s := one(q[1]); if s: spot = (spot + 1) % places.size(); var p: AudioStreamPlayer3D = places[spot]; p.global_position = q[4]; p.stream = s; p.volume_db = q[2] + linear_to_db(loud); p.pitch_scale = q[3] * luck.randf_range(0.95, 1.05); p.play()
 	later = later.filter(func (q: Array) -> bool: return q[0] > 0.0)
+# things that go on: rain, the train, a siren, the music of a story. keep() says how loud each should be from now on.
+var kept := {}; var held := false
+func keep(key: String, db: float) -> void:
+	var p: AudioStreamPlayer = kept.get(key)
+	if p == null:
+		if db < -60.0 or not clips.has(key): return
+		var s: AudioStreamOggVorbis = clips[key]; s.loop = true; p = AudioStreamPlayer.new(); add_child(p); p.stream = s; p.volume_db = -50.0; kept[key] = p
+	p.set_meta("to", db)
+func tune(key: String) -> void: for k: String in ["quiet", "loud"]: keep(k, -8.0 if k == key else -80.0)
+func _keep(dt: float) -> void:
+	for k: String in kept:
+		var p: AudioStreamPlayer = kept[k]; var part: float = song if k in ["quiet", "loud"] else loud; var to: float = p.get_meta("to"); to = -80.0 if part <= 0.0 else to + linear_to_db(part); p.volume_db = move_toward(p.volume_db, maxf(to, -60.0), dt * (22.0 if k in ["quiet", "loud"] else 60.0)); p.stream_paused = held
+		if p.volume_db <= -59.0: if p.playing: p.stop()
+		elif not p.playing and not held: p.play()
 func pick(yes := false) -> void: play("yes" if yes else "pick", -8.0, 1.0, 0.0)
 const HANDS := {knife_out = -7.0, knife_pull = -5.0, mag_out = -5.0, mag_in = -2.0, mag_touch = -8.0, bolt_back = -4.0, bolt_home = -2.0, slide_back = -5.0, slide_home = -2.0, pump_back = -2.0, pump_home = -1.0, shell_in = -4.0, shell_touch = -11.0, bolt_up = -4.0, bolt_down = -3.0, cloth = -15.0, draw = -10.0, grab = -10.0, swing = -4.0}
 func hand(key: String) -> void: play(key, HANDS.get(key, -6.0), 1.0, 0.03)

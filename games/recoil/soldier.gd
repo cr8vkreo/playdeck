@@ -293,9 +293,9 @@ func _fov(a: float) -> float:            # the setting is the width of a 16:9 pi
 	var v := tan(deg_to_rad(float(set_.fov)) * 0.5) * 9.0 / 16.0; var it := gun(); var z: float = it.zoom; if it.get("scope", false): z = float(it.zoom) if scoped > 0.5 else 1.0 + 0.25 * a
 	elif a <= 0.0: z = 1.0
 	return rad_to_deg(2.0 * atan(v / (lerpf(1.0, z, a) if not it.get("scope", false) else z)))
-var _nod := Vector3.ZERO
+var _nod := Vector3.ZERO; var jolt := Vector3.ZERO      # jolt: what the ground does to the picture, degrees
 func _see() -> void:                     # before the trigger too: a shot goes where the picture of this very moment points
-	cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch + deg_to_rad(_nod.x), yaw + deg_to_rad(_nod.y), deg_to_rad(_nod.z))), position + Vector3(0, eye - absf(sin(stride * PI)) * 0.028 * bound * float(set_.bob) * 0.1 * lerpf(1.0, 0.3, ads), 0))
+	cam.global_transform = Transform3D(Basis.from_euler(Vector3(pitch + deg_to_rad(_nod.x + jolt.x), yaw + deg_to_rad(_nod.y + jolt.y), deg_to_rad(_nod.z + jolt.z))), position + Vector3(0, eye - absf(sin(stride * PI)) * 0.028 * bound * float(set_.bob) * 0.1 * lerpf(1.0, 0.3, ads), 0))
 func show_(dt: float) -> void:
 	var it := gun(); var goal := EYE_SLIDE if slide > 0.0 else clampf(climb.edge.y + 0.40 - position.y, 0.86, EYE) if not climb.is_empty() else EYE_LOW if low else EYE; eye = lerpf(eye, goal, 1.0 - exp(-(16.0 if slide > 0.0 or not climb.is_empty() else 12.0) * dt)); var v := flat(); var side := v.dot(aside()) / WALK; lean = lerpf(lean, clampf(side, -1, 1), 1.0 - exp(-8.0 * dt)); if it.get("scope", false): scoped = 1.0 if ads > 0.93 else 0.0
 	else: scoped = 0.0

@@ -98,7 +98,7 @@ func step(dt: float) -> void:
 		if q.age >= q.life: continue
 		q.age += dt; q.v.y -= q.fall * dt; q.v *= exp(-q.drag * dt); q.p += q.v * dt; if q.p.y < 0.01 and q.kind > 0.5: q.p.y = 0.01; q.v *= 0.3
 		if not show: continue
-		var t := clampf(q.age / q.life, 0, 1); var s := lerpf(q.a, q.b, sqrt(t) if q.kind < 0.5 else t); var b := face.scaled_local(Vector3.ONE * s)
+		var t := clampf(q.age / q.life, 0, 1); var s := lerpf(q.a, q.b, sqrt(t) if q.kind < 0.5 or q.kind > 3.5 else t); var b := face.scaled_local(Vector3.ONE * s)
 		if q.kind > 0.5 and q.kind < 1.5: var d := q.v.normalized(); var w := d.cross(eye - q.p).normalized(); b = Basis(w * s, d * s * q.long, (eye - q.p).normalized() * s)
 		crowd.set_instance_transform(n, Transform3D(b, q.p)); crowd.set_instance_color(n, q.c); crowd.set_instance_custom_data(n, Color(t, q.kind, q.seed, q.turn + q.spin * q.age)); n += 1
 	crowd.visible_instance_count = n

@@ -8,34 +8,39 @@ var ring: Node
 var trail: Array = ["main"]
 var rows: Array = []
 var at := 0
+var after := -1                # the class page was opened on the way into the story, at this beat
 func name() -> String: return trail[-1]
-func open(p: String) -> void: trail = [p]; at = 0; fill()
+func open(p: String) -> void: after = -1; trail = [p]; at = 0; fill()
 func go(p: String) -> void:
 	trail.append(p); at = 0; fill()
 	if p == "role": at = maxi(0, Roles.ORDER.find(ring.set_.role))
 	if p == "guns": at = maxi(0, Arsenal.ORDER.find(ring.man.id()))
 func back() -> void:
+	if name() == "role": after = -1
 	if trail.size() > 1: trail.pop_back(); at = 0; fill(); ring.sounds.pick()
 	elif ring.mode == "pause": ring.resume()
-	elif ring.mode == "over" and ring.fight: ring.to_menu()
+	elif ring.mode == "over" and (ring.fight or ring.tale.on): ring.to_menu()
 	elif ring.mode == "over": ring.to_line()
 	elif ring.mode == "menu": go("leave")
-func title() -> Array: return {main = ["", ""], pause = ["PAUSED", ""], role = ["CLASS", "Two weapons, and one thing you do better than the rest"], guns = ["YOUR OWN TWO", "Goes into your hand in place of the " + Arsenal.ALL[ring.man.id()].name], guide = ["GUIDE", ""], settings = ["SETTINGS", ""], leave = ["LEAVE THE GAME?", ""], set = ["THE FIGHT", "Halcyon Lane"], training = ["TRAINING", "Nobody shoots back out here"], over = ["", ""]}[name()]
+func title() -> Array: return {main = ["", ""], pause = ["PAUSED", ""], role = ["CLASS", "Two weapons, and one thing you do better than the rest" if after < 0 else "Who goes in tonight? You can change it from the pause menu"], tale = ["NIGHT FREIGHT", ""], guns = ["YOUR OWN TWO", "Goes into your hand in place of the " + Arsenal.ALL[ring.man.id()].name], guide = ["GUIDE", ""], settings = ["SETTINGS", ""], leave = ["LEAVE THE GAME?", ""], set = ["THE FIGHT", "Halcyon Lane"], training = ["TRAINING", "Nobody shoots back out here"], over = ["", ""]}[name()]
 static func onoff(v: bool) -> String: return "ON" if v else "OFF"
 func fill() -> void:
 	var s: Dictionary = ring.set_; rows = []
 	match name():
-		"main": rows = [r("fight", "FIGHT", "%s  ·  %s  ·  first to %d" % [ring.sides(), ring.War.LEVELS[s.level].to_lower(), ring.GOALS[s.teams][s.goal]]), r("set", "SET UP", "Sides, how many, how good"), r("training", "TRAINING", "The range and the course"), r("role", "CLASS", carried()), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("leave", "LEAVE")]
+		"main": rows = [r("tale", "NIGHT FREIGHT", "The story, first night" if s.tale == 0 else "Go on: " + ring.Mission.BEATS[s.tale].to_lower()), r("fight", "FIGHT", "%s  ·  %s  ·  first to %d" % [ring.sides(), ring.War.LEVELS[s.level].to_lower(), ring.GOALS[s.teams][s.goal]]), r("set", "SET UP", "Sides and numbers"), r("training", "TRAINING", "Range and course"), r("role", "CLASS", Roles.ALL[s.role].name.capitalize()), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("leave", "LEAVE")]
 		"set": rows = [few("teams", "SIDES", ["TWO TEAMS", "EVERYBODY ALONE"], 0 if s.teams else 1), few("many", "HOW MANY", range(2, 7).map(func (n: int) -> String: return "%d V %d" % [n, n] if s.teams else str(n * 2)), s.many - 2, "You are one of them"), few("level", "HOW GOOD", ring.War.LEVELS, s.level, ["They take their time and miss a lot", "They hit what stands still", "Quick, and they use their ears", "As good as it gets. Bring cover"][s.level]), few("goal", "FIRST TO", ring.GOALS[s.teams].map(func (n: int) -> String: return str(n)), s.goal), much("minutes", "MINUTES", s.minutes, 3, 15, 1, str(s.minutes)), r("role", "CLASS", carried()), r("fight", "START")]
+		"tale":
+			rows = [r("go_in", "START", "")] if s.tale == 0 else [r("go_on", "GO ON", "From where you were: " + ring.Mission.BEATS[s.tale].to_lower()), r("go_in", "FROM THE BEGINNING", "")]
+			rows.append(few("level", "HOW GOOD THEY ARE", ring.War.LEVELS, s.level, "")); rows.append(r("stay", "BACK"))
 		"training": rows = [r("line", "THE RANGE", "Targets from ten to a hundred meters, and nobody in a hurry"), r("gate", "THE COURSE", "Rooms, corners and a clock.  " + ring.best_text()), r("role", "CLASS", "Take what you want to try")]
-		"pause": rows = [r("resume", "GO ON"), r("role", "CLASS"), r("fight", "START AGAIN"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "END IT")] if ring.fight else [r("resume", "GO ON"), r("role", "CLASS"), r("gate", "THE COURSE" if ring.run.state != "on" else "START AGAIN"), r("line", "FIRING LINE"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "END IT")]; tell(rows)
+		"pause": rows = [r("resume", "GO ON"), r("role", "CLASS"), r("fight", "START AGAIN"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "END IT")] if ring.fight else [r("resume", "GO ON"), r("role", "CLASS"), r("again", "LAST CHECKPOINT"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "END IT")] if ring.tale.on else [r("resume", "GO ON"), r("role", "CLASS"), r("gate", "THE COURSE" if ring.run.state != "on" else "START AGAIN"), r("line", "FIRING LINE"), r("guide", "GUIDE"), r("settings", "SETTINGS"), r("quit", "END IT")]; tell(rows)
 		"role": for g: String in Roles.ORDER: rows.append({key = g, name = Roles.ALL[g].name})
 		"guns": for g: String in Arsenal.ORDER: rows.append({key = g, name = Arsenal.ALL[g].name})
 		"settings": rows = [much("stick", "STICK SPEED", s.stick, 1, 20, 1, str(s.stick), "How fast the right stick turns you"), much("mouse", "MOUSE SPEED", s.mouse, 1, 20, 1, str(s.mouse)), much("ads", "SPEED WHILE AIMING", s.ads, 30, 150, 5, "%d%%" % s.ads), much("scope", "SPEED IN THE SCOPE", s.scope, 20, 200, 5, "%d%%" % s.scope, "The Longhorn only. Lower is steadier, higher gets there sooner"), few("assist", "AIM ASSIST", ["ON", "OFF"], 0 if s.assist else 1, "Controller only. The crosshair gets heavier near a target"), few("invert", "INVERT LOOK", ["ON", "OFF"], 0 if s.invert else 1), few("auto_run", "RUN BY ITSELF", ["ON", "OFF"], 0 if s.auto_run else 1, "Controller: push the stick all the way. No click needed"), few("stand_up", "AFTER A SLIDE", ["STAND UP", "STAY LOW"], 0 if s.stand_up else 1, "Stand up: on your feet and running again by yourself"), few("hold_low", "CROUCH", ["HOLD", "PRESS"], 0 if s.hold_low else 1), few("toggle_aim", "MOUSE AIM", ["PRESS", "HOLD"], 0 if s.toggle_aim else 1),
 			much("fov", "FIELD OF VIEW", s.fov, 64, 110, 2, "%d°" % s.fov, "Wider shows more and makes everything smaller"), much("sound", "SOUND", s.sound, 0, 100, 10, "%d%%" % s.sound), much("music", "MENU MUSIC", s.music, 0, 100, 10, "%d%%" % s.music), much("bob", "CAMERA MOVEMENT", s.bob, 0, 10, 1, "%d%%" % (s.bob * 10), "Turn it down if moving pictures bother you"), few("rumble", "RUMBLE", ["ON", "OFF"], 0 if s.rumble else 1), few("low", "LIGHTER GRAPHICS", ["ON", "OFF"], 0 if s.low else 1, "For a computer that gets hot. Softer picture, fewer shadows"), few("cross", "CROSSHAIR", ["WHITE", "YELLOW", "GREEN", "PINK"], s.cross), few("words", "WORDS ON HITS", ["ON", "OFF"], 0 if s.words else 1), r("clear", "CLEAR BEST TIMES", "Best run and best plates start over")]
 		"guide": rows = [r("stay", "BACK")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
-		"over": rows = [r("fight", "AGAIN"), r("set", "CHANGE THE FIGHT"), r("role", "CLASS"), r("quit", "BACK TO THE MENU")] if ring.fight else [r("gate", "RUN IT AGAIN"), r("role", "CHANGE CLASS"), r("line", "TO THE RANGE"), r("quit", "BACK TO THE MENU")]
+		"over": rows = [r("fight", "AGAIN"), r("set", "CHANGE THE FIGHT"), r("role", "CLASS"), r("quit", "BACK TO THE MENU")] if ring.fight else [r("go_in", "PLAY IT AGAIN"), r("quit", "BACK TO THE MENU")] if ring.tale.on else [r("gate", "RUN IT AGAIN"), r("role", "CHANGE CLASS"), r("line", "TO THE RANGE"), r("quit", "BACK TO THE MENU")]
 	at = clampi(at, 0, maxi(0, rows.size() - 1))
 static func few(k: String, n: String, all: Array, on: int, hint := "") -> Dictionary: return {key = k, name = n, value = all[on], hint = hint, turns = true, opts = all, on = on}
 static func much(k: String, n: String, v: int, from: int, to: int, step: int, says: String, hint := "") -> Dictionary: return {key = k, name = n, value = says, hint = hint, turns = true, v = v, from = from, to = to, step = step}
@@ -44,9 +49,10 @@ func places(w: float) -> Array:
 	var l: Array = []; var x := 72.0; var W := w - 144.0; var gap := 18.0
 	match name():
 		"main":
-			var u := (W - gap * 3) / 10.0; var X := x; for k in 4: var wide: float = u * [4.0, 2.0, 2.0, 2.0][k]; l.append(Rect2(X, 560, wide, 330)); X += wide + gap
+			var u := (W - gap * 4) / 11.4; var X := x; for k in 5: var wide: float = u * [3.6, 3.0, 1.6, 1.6, 1.6][k]; l.append(Rect2(X, 560, wide, 330)); X += wide + gap
 			for k in 3: l.append(Rect2(x + k * ((W - gap * 2) / 3.0 + gap), 912, (W - gap * 2) / 3.0, 76))
 		"pause": var n := rows.size(); for k in n: l.append(Rect2(x + k * ((W - gap * (n - 1)) / n + gap), 912, (W - gap * (n - 1)) / n, 76))
+		"tale": for k in rows.size(): l.append(Rect2(x, 1080 - 96 - (rows.size() - k) * 92, minf(W, 1120.0), 78))
 		"training": for k in 3: l.append(Rect2(x + k * ((W - gap * 2) / 3.0 + gap), 560, (W - gap * 2) / 3.0, 330))
 		"set": for k in rows.size(): l.append(Rect2(x, 262 + k * 92, minf(W, 1500.0), 78))
 		"settings": for k in rows.size(): l.append(Rect2(x + (0.0 if k < 10 else W / 2 + 14), 236 + (k if k < 10 else k - 10) * 71, W / 2 - 14, 63))
@@ -96,12 +102,16 @@ func press() -> void:
 	ring.sounds.pick(true)
 	if name() == "role":
 		if q.key == "own": ring.take_role("own"); go("guns"); return
-		ring.take_role(q.key); if ring.mode == "pause": ring.into()
+		ring.take_role(q.key); if after >= 0: ring.to_tale(after); return
+		if ring.mode == "pause": ring.into()
 		else: back()
 		return
 	if name() == "guns": ring.choose(q.key); return
 	match q.key:
-		"role", "guns", "guide", "settings", "leave", "set", "training": go(q.key)
+		"role", "guns", "guide", "settings", "leave", "set", "training", "tale": go(q.key)
+		"go_in": after = 0; go("role")
+		"go_on": after = ring.set_.tale; go("role")
+		"again": ring.tale.start(ring.tale.beat); ring.into()
 		"fight": ring.to_fight()
 		"stay": back()
 		"leave_now": ring.leave()

@@ -20,6 +20,7 @@ var ring: Node; var town: Node3D; var man: Node3D; var fx: Node3D; var sounds: N
 var on := false; var show_ := false; var teams := true; var level := 1; var limit := 30; var clock := 0.0; var left := 360.0; var score := [0, 0]; var count_in := 0.0; var over := 0.0; var first := false
 var feed: Array = []; var marks: Array = []; var pops: Array = []; var flash := 0.0; var chain := 0; var chain_t := 0.0; var killer: Object = null; var killer_gun := ""; var doll: Node3D; var dead_t := 0.0; var dead_yaw := 0.0; var medals := {}; var warned := 0; var whip := 0.0; var beat := 0.0; var worst := 100.0; var nemesis: Object = null; var luck := RandomNumberGenerator.new()
 var stats := {}
+var tale: Node               # a story is on: nobody comes back, nobody counts, and the story says who is there
 func build(r: Node, t: Node3D) -> void:
 	ring = r; town = t; man = r.man; fx = r.fx; sounds = r.sounds; me.war = self; me.man = man; luck.randomize(); Folk.load_all()
 func friends(x: Object, y: Object) -> bool: return x == y or (teams and x != null and y != null and x.team == y.team) if not show_ or x != me else false
@@ -36,6 +37,21 @@ func open(how: Dictionary, just_show := false) -> void:
 		var tm := (0 if side[0] < (how.bots + (0 if just_show else 1)) and side[0] <= side[1] or side[1] >= how.bots + (0 if just_show else 1) else 1) if teams else 1; if teams: side[tm] += 1
 		var b := somebody(i); b.team = tm; b.tag = names[i % names.size()]; b.level = clampi(level + ([0, 0, -1, 0, 1, 0, 0, -1][i % 8] if level in [1, 2] else 0), 0, 3); b.L = Bot.LEVELS[b.level]; b.gun = pick(b); b.town = town; b.kills = 0; b.deaths = 0; b.points = 0; b.fig.dress(ORANGE if not teams or tm == 1 else BLUE, field_of(i)); bots.append(b); all.append(b)
 	town.targets.clear(); town.targets.append_array(bots); place_all()
+func raid(story: Node) -> void:
+	close(); tale = story; on = true; show_ = false; teams = true; limit = 9999; left = 9999.0; clock = 0.0; score = [0, 0]; feed.clear(); marks.clear(); pops.clear(); flash = 0.0; first = true; over = 0.0; warned = 9; medals = {}; nemesis = null; count_in = 0.0; me.team = 0; me.live = false; stats = {shots = 0, hits = 0, heads = 0, best = 0, far = 0.0, streak = 0}; chain = 0; killer = null; turns.clear(); level = ring.set_.level; all = [me]; somebody(13)
+# In a story not everybody shoots at once. Two at a time (three when it is hard), and the turn goes round.
+var turns := {}; var mild := 1.0      # mild: how much of it gets through, for a stretch where nobody can stop to shoot back
+func may(b: Object) -> bool:
+	if tale == null or b.team == me.team or b.foe != me: return true
+	if turns.has(b) and clock < turns[b]: return true
+	var n := 0
+	for o: Object in turns: if o != b and o.live and clock < turns[o] + 0.35: n += 1
+	if n >= (2 if level < 2 else 3) or turns.has(b) and clock < turns[b] + 1.1: return false
+	turns[b] = clock + luck.randf_range(0.9, 1.7); return true
+func join(i: int, team: int, how_good: int, gun: String) -> Node3D:
+	var b := somebody(i); b.gone(); b.fig.stand(); b.team = team; b.level = clampi(how_good, 0, 3); b.L = Bot.LEVELS[b.level]; b.gun = gun; b.town = town; b.tag = NAMES[i % NAMES.size()]; b.last_shot = -9.0; b.tagged = -9.0
+	if not bots.has(b): bots.append(b); all.append(b); town.targets.append(b)
+	return b
 func pick(b: Object) -> String:         # one with a long rifle on a side is enough
 	var g: String = KIT[luck.randi() % KIT.size()]; return "rifle" if g == "sniper" and bots.any(func (o: Object) -> bool: return o != b and o.team == b.team and o.gun == "sniper") else g
 func field_of(i: int) -> Color: return [Color(0.60, 0.53, 0.38), Color(0.40, 0.44, 0.30), Color(0.44, 0.45, 0.47), Color(0.55, 0.45, 0.33)][i % 4]
@@ -43,7 +59,7 @@ func somebody(i: int) -> Node3D:
 	while pool.size() <= i: var b := Bot.new(); add_child(b); b.build(self, "trooper" if pool.size() % 2 == 0 else "scout", ORANGE, field_of(pool.size())); pool.append(b)
 	return pool[i]
 func close() -> void:
-	on = false; for b: Node3D in pool: b.gone(); b.fig.stand()
+	on = false; tale = null; for b: Node3D in pool: b.gone(); b.fig.stand()
 	bots.clear(); all.clear(); if town: town.targets.clear()
 	if doll: doll.visible = false
 func place_all() -> void:
@@ -74,7 +90,7 @@ func place_for(x: Object) -> Vector3:      # far from those who would shoot, out
 func heat(b: Object) -> Vector3:       # roughly where the others are; what everybody can guess
 	var sum := Vector3.ZERO; var n := 0
 	for y: Object in against(b): if y.live: sum += y.feet(); n += 1
-	return (sum / n).lerp(Vector3.ZERO, 0.45) if n > 0 else Vector3.ZERO
+	return (sum / n).lerp(Vector3.ZERO, 0.45 if tale == null else 0.0) if n > 0 else Vector3.ZERO
 func taken(b: Object, i: int) -> bool: return bots.any(func (o: Object) -> bool: return o != b and o.live and o.post == i)
 # Two bodies never share a place: whoever overlaps is moved apart, as far as there is floor to stand on.
 func part(dt: float) -> void:
@@ -107,12 +123,14 @@ func shoot(b: Object, from: Vector3, dir: Vector3, gun: String, wide: float) -> 
 			if not e.live: continue
 			var f := mine(from, d, far) if e == me else (e as Bot).fig.find(from, d, far); if not f.is_empty(): got = e; far = f.d; spot = f.spot; h.at = from + d * far; h.normal = f.normal
 		if got:
-			var hurts := worth(gun, far, spot) * (float(b.L.hurts) if got == me else 1.0); got.take(hurts, b, d, spot, gun, far); if got != me: h.kind = "flesh"; fx.struck(h, d)
+			var hurts: float = worth(gun, far, spot) * (float(b.L.hurts) * ([0.6, 0.72, 0.85, 1.0][level] * mild if tale else 1.0) if got == me else float(b.force)); got.take(hurts, b, d, spot, gun, far); if got != me: h.kind = "flesh"; fx.struck(h, d)
 		elif h.kind != "" and h.kind != "none" and cam.distance_to(h.at) < 32.0 and k < 3: fx.struck(h, d); if not show_ and cam.distance_to(h.at) < 12.0 and k == 0: sounds.at({wood = "wood", steel = "steel"}.get(h.kind, "dirt"), h.at, cam, -9.0)
 		if k == 0 and (b.burst % 2 == 0 or not it.auto): fx.streak(tip, h.at if got != me else h.at + d * 6.0)
 		if not show_ and me.live and got != me and k == 0 and whip <= 0.0 and not friends(b, me): var c := me.eyes() - from; var on_ := clampf(c.dot(d), 0.0, far); if on_ > 4.0 and (c - d * on_).length() < 1.3: whip = 0.09; sounds.at("whip", from + d * on_, cam, -1.0)
 	fx.flare(tip, dir, float(it.flash)); if not show_: sounds.at(gun, tip, cam, {rifle = 3.0, smg = 1.0, pistol = 1.5, shotgun = 5.0, sniper = 6.0}[gun]); noise(b, tip, 34.0)
-func noise(who: Object, where: Vector3, loud: float) -> void: for o: Object in bots: if not friends(who, o): o.hear(who, where, loud)
+func noise(who: Object, where: Vector3, loud: float) -> void:
+	if tale: tale.heard(where, loud)
+	for o: Object in bots: if not friends(who, o): o.hear(who, where, loud)
 func mine(from: Vector3, d: Vector3, far: float) -> Dictionary:      # the body behind the screen
 	var p: Vector3 = man.position; var h := Figure.ball(from, d, me.eyes() + Vector3(0, 0.02, 0), 0.125); if h >= 0.0 and h < far: return {d = h, spot = "head", normal = -d}
 	var r := Figure.pill(from, d, p + Vector3(0, 0.28, 0), p + Vector3(0, man.eye - 0.32, 0), 0.23); return {d = r.x, spot = "body" if r.y > 0.45 else "limb", normal = -d} if r.x >= 0.0 and r.x < far else {}
@@ -130,6 +148,9 @@ func lay_down(dir: Vector3, spot: String, much: float) -> void:
 func downed(who: Object, by: Object, gun: String, head: bool, far: float) -> void:
 	who.deaths += 1; who.streak = 0; if by != who: by.kills += 1; by.points += 100; by.streak += 1; score[by.team if teams else 0] += 1
 	if show_: return
+	if tale:
+		if who == me: tale.fell()
+		return
 	feed.push_front({by = by.tag, by_c = tone(by) if by != me else Color.WHITE, who = who.tag, who_c = tone(who) if who != me else Color.WHITE, gun = gun, head = head, age = 0.0, mine = by == me or who == me}); if feed.size() > 5: feed.pop_back()
 	if by == me:
 		var got := 100; var words: Array = []; stats.streak = maxi(stats.streak, me.streak); stats.far = maxf(stats.far, far); chain = chain + 1 if chain_t > 0.0 else 1; chain_t = 4.0
@@ -171,7 +192,8 @@ func step(dt: float) -> void:
 	clock += dt; if not show_ and over <= 0.0: var was := left; left -= dt; if was > 30.0 and left <= 30.0: ring.hud.shout("THIRTY SECONDS", "")
 	if not show_ and over <= 0.0 and left <= 0.0: left = 0.0; finish()
 	for b: Node3D in bots:
-		b.step(dt); if not b.live: b.back_in -= dt; if b.back_in <= 0.0 and over <= 0.0: if luck.randf() < 0.3: b.gun = pick(b)
+		b.step(dt); if tale: continue
+		if not b.live: b.back_in -= dt; if b.back_in <= 0.0 and over <= 0.0: if luck.randf() < 0.3: b.gun = pick(b)
 		if not b.live and b.back_in <= 0.0 and over <= 0.0: enter(b, place_for(b))
 	part(dt)
 	if show_: return
@@ -180,6 +202,7 @@ func step(dt: float) -> void:
 		beat -= dt; if me.hp < 34.0 and beat <= 0.0: beat = 0.86; sounds.play("heart", -5.0, 1.0, 0.0)
 	else:
 		dead_t += dt; if doll: doll.fall(dt)
+		if tale: return
 		me.back_in -= dt; if me.back_in <= 0.0 and over <= 0.0: enter(me, place_for(me))
 func hurry() -> void: if not me.live and dead_t > 1.1: me.back_in = minf(me.back_in, 0.0)
 func watch(cam: Camera3D, dt: float) -> void:      # what you see while you lie there: yourself, then whoever it was

@@ -64,10 +64,6 @@ func tufts() -> void:
 		if i > 780: x = luck.randf_range(-15, 50); z = luck.randf_range(9, 26)
 		var s := luck.randf_range(0.6, 1.7); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, luck.randf() * TAU).scaled(Vector3(s, s * luck.randf_range(0.7, 1.2), s)), Vector3(x, 0, z))); mm.set_instance_color(i, Color(1, 1, 1) * luck.randf_range(0.75, 1.15))
 	var q := MultiMeshInstance3D.new(); q.multimesh = mm; var k := StandardMaterial3D.new(); k.vertex_color_use_as_albedo = true; k.cull_mode = BaseMaterial3D.CULL_DISABLED; k.roughness = 0.9; k.metallic_specular = 0.2; q.material_override = k; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(q)
-func sign_(text: String, at: Vector3, yaw: float, size := 0.36, tone := Color("17181c"), board := Color.TRANSPARENT) -> void:
-	var b := Basis(Vector3.UP, yaw)
-	if board.a > 0: box("paint", at, Vector3(text.length() * size * 0.52 + 0.22, size * 1.25, 0.03), board, {yaw = yaw, low = false, skirt = false})
-	var l := Label3D.new(); l.text = text; l.font = Kit.bold(); l.font_size = 96; l.pixel_size = size / 96.0; l.modulate = tone; l.outline_size = 0; l.shaded = true; l.double_sided = false; l.position = at + b * Vector3(0, 0, 0.018); l.rotation.y = yaw; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; add_child(l)
 func line() -> void:
 	var grey := Color(1.06, 1.03, 0.98); var wood := Color(0.86, 0.82, 0.76); var post := Color(0.20, 0.22, 0.24)
 	box("concrete", Vector3(9, 0.0, 2.9), Vector3(44, 0.05, 9.0), grey, {solid = false, low = false, skirt = false}); box("concrete", Vector3(9, 1.5, 7.6), Vector3(44.4, 3.0, 0.30), grey * 0.96)

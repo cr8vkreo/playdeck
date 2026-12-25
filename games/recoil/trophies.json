@@ -17,5 +17,8 @@
   {"id": "five_alive", "name": "Still Standing", "how": "Five down without falling once.", "tier": "silver"},
   {"id": "hundred", "name": "Neighborhood Watch", "how": "Bring down 100 in the town.", "tier": "silver"},
   {"id": "brutal", "name": "No Mercy Asked", "how": "Win a fight against BRUTAL ones.", "tier": "gold"},
+  {"id": "night_freight", "name": "Night Freight", "how": "Finish the first night of the story.", "tier": "bronze"},
+  {"id": "no_sound", "name": "Not a Sound", "how": "Reach the yard before anybody hears you.", "tier": "silver"},
+  {"id": "one_ticket", "name": "One Way Ticket", "how": "Finish the first night without going down.", "tier": "gold"},
   {"id": "everything", "name": "Master of the Lane", "how": "Win every other trophy.", "tier": "crown"}
 ]
