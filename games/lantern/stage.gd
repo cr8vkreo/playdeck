@@ -94,7 +94,7 @@ func _read(path: String) -> void:
 	for m: String in info.mats:
 		var d: Dictionary = info.mats[m]
 		var q := ShaderMaterial.new()
-		q.shader = _both() if d.get("two", false) else SHOW
+		q.shader = _thin(d.get("two", false)) if d.get("two", false) or m in ["iron", "black"] else SHOW
 		q.set_shader_parameter("lit", lit)
 		q.set_shader_parameter("scale", info.scale)
 		for k: String in ["rough", "metal", "wet", "dull"]: if d.has(k): q.set_shader_parameter(k, float(d[k]))
@@ -175,12 +175,13 @@ func _read(path: String) -> void:
 		env.fog_sky_affect = 0.0
 	if info.has("rain"): _rain()
 # Cloth is seen from both sides, and the light behind it shines through.
-static var both_: Shader = null
-static func _both() -> Shader:
-	if both_ == null:
-		both_ = Shader.new()
-		both_.code = SHOW.code.replace("cull_back", "cull_disabled")
-	return both_
+static var thin := {}
+# Cloth, poles and wires. Where they hang right in front of the camera you see through them.
+static func _thin(two: bool) -> Shader:
+	if not thin.has(two):
+		thin[two] = Shader.new()
+		thin[two].code = SHOW.code.replace("cull_back", "cull_disabled" if two else "cull_back").replace("void fragment() {", "void fragment() {\n\tif (smoothstep(2.1, 1.3, length(VERTEX)) * 1.01 > fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.0671, 0.00584))))) discard;")
+	return thin[two]
 func _rain() -> void:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D

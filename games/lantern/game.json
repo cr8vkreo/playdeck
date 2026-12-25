@@ -1,10 +1,10 @@
 {
   "id": "lantern",
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.1.1",
+  "build": 2,
   "title": "Lantern Row",
   "genre": "MARTIAL ARTS",
   "players": "1 PLAYER",
-  "notes": "The first night on the Row. Five lanterns hung in the street, one for each family. Tonight somebody took them. Three chapters of hand to hand fighting: turn blows aside, break their balance, throw them into the furniture, and use whatever lies near your hand. Then The Long Night, wave after wave for as long as you can stand.",
+  "notes": "New in 0.1.1: a shop awning or a pole in front of the camera no longer covers the fight, you see through it. The first night on the Row. Five lanterns hung in the street, one for each family. Tonight somebody took them. Three chapters of hand to hand fighting: turn blows aside, break their balance, throw them into the furniture, and use whatever lies near your hand. Then The Long Night, wave after wave for as long as you can stand.",
   "controls": "Left stick moves, right stick looks. X quick hit, Y hard hit: mix them. LB covers, pressed just before a blow lands it turns the blow aside. A steps away, also from the red blows no cover stops. B throws somebody who has lost their balance, or pushes them off. RB open palm when a ring is full. RT picks up and throws things, LT keeps your eyes on one of them. On keyboard: WASD and mouse, left button hits, F hits hard, right button covers, Space steps away, C throws, R open palm, E picks up, Q looks at one of them, Esc pauses."
 }
