@@ -13,7 +13,7 @@ const PAGES := [["about", "About"], ["new", "What’s new"], ["keys", "Controls"
 const SIX := 6
 const PITCH := {
 	"runback": "Cass has one night, one sampler and nobody to call. So she does every part herself: record a take, run it back, and work beside your own echoes.",
-	"post": "The sorting hall, a quarter to midnight. Tuck has one parcel left and the machines are still running: climb the shelves, ride the hooks, and post it before the last bell.",
+	"post": "Lights out in a giant bedroom. The cardboard Block wakes up without its song: run, roll and climb Knox to all eight gold records.",
 	"lantern": "Somebody took the five lanterns of the Row. Walk up the street and ask for them back with your hands: turn blows aside, break their balance, throw them through the furniture.",
 	"vigil": "Light the lamp again. A drowned bell town, three weapons, breath that runs out and three great foes who punish every careless swing.",
 	"wheelies": "Whoever wins the Cup holds the keys to every road on the Block. Knox wants to throw them away. Slick has had them four years running.",

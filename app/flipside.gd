@@ -6,7 +6,7 @@ const Look = preload("look.gd")
 const SIZE := Vector2(360, 500)
 const TOLD := {
 	"runback": ["BETA", ["Record yourself, then work beside yourself", "Four tracks, four of you, one heist", "Everything lands on the beat of one song", "Throw the guard, kill the lasers, turn two wheels at once", "Watch the whole job back, cut like a film"]],
-	"post": ["BETA", ["Run, long jump, roll and wall jump", "Hang on, pull up, climb and swing", "Carry the parcel, throw it, stand on it", "Mind the presses", "Three lost letters are hidden"]],
+	"post": ["BETA", ["Go anywhere, any order you like", "Triple jump, roll, long jump, wall kick", "Climb drawers, quilts and curtains", "Ride the train, bowl with your horns", "Every record adds to the music"]],
 	"lantern": ["BETA", ["Stick fighting: flick at whoever you want to hit", "Cover late and turn the blow aside", "Break their balance, then throw them", "Pipes, bats, stools: whatever lies near", "Three chapters, then the night that does not end"]],
 	"vigil": ["BETA", ["Sword and shield, greatsword or spear", "Raise the shield late and throw the blow back", "Roll through a swing, mind your breath", "Three great foes, each with a second half", "Gentle, steady or cruel"]],
 	"wheelies": ["BETA", ["Eight drivers, each with a story and a rival", "One to four on the same screen", "Hold a drift: blue, orange, then violet", "Ten things to throw, drop and drink", "Win the Cup and see how their story ends"]],
