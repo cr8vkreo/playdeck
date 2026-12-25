@@ -5,10 +5,11 @@ extends Control
 const Look = preload("look.gd")
 const SIZE := Vector2(360, 500)
 const TOLD := {
+	"lantern": ["BETA", ["Stick fighting: flick at whoever you want to hit", "Cover late and turn the blow aside", "Break their balance, then throw them", "Pipes, bats, stools: whatever lies near", "Three chapters, then the night that does not end"]],
 	"vigil": ["BETA", ["Sword and shield, greatsword or spear", "Raise the shield late and throw the blow back", "Roll through a swing, mind your breath", "Three great foes, each with a second half", "Gentle, steady or cruel"]],
 	"wheelies": ["BETA", ["One to four on the same screen", "Hold a drift: blue, orange, then pink", "Ten things to throw, drop and drink", "Win a cup of four races", "Race your own ghost for a medal"]],
 	"clash": ["BETA", ["Eight heroes, gangsters and warriors, each with their own tricks", "Two stages: a flat one, and one with three ledges", "Dash, wavedash, tech and edge play, no L-cancel to learn", "Up to four, by hand or against the computer", "Training with frames, boxes and what every hit did"]],
-	"redline": ["BETA", ["Three roads, five cars, seven rivals", "Tyres, weight and gears that behave", "Metal that dents, walls that hold", "Police that keep up, box you in and block the road", "A coloured line shows where to brake"]],
+	"redline": ["BETA", ["An endless run that gets harder and harder", "Tyres, weight and gears that behave", "Metal that dents, walls that hold", "Police that keep up, box you in and block the road", "A mountain pass to drift on, alone or in tandem"]],
 	"scraps": ["BETA", ["One to four on the same screen", "Carry your friends, throw your friends", "Build levels and send them as a code", "A board game with six small games", "Four characters, ten colours, twelve hats"]],
 	"recoil": ["BETA", ["A small town to fight over, with bots", "Teams or everybody for themselves", "Five weapons, each with its own kick", "Run, slide and climb over walls", "A range and a course to practise on"]],
 	"hoops": ["BETA", ["17 dribble moves on the right stick", "Let go at the top: a green never misses", "One on one, two on two, three on three", "Fill your bar and turn the lights out", "Camera behind the ball, set your way"]],

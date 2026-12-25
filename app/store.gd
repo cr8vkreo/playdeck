@@ -12,15 +12,17 @@ const SHELVES := [["games", "Games"], ["beta", "Beta"], ["mine", "My library"]]
 const PAGES := [["about", "About"], ["new", "What’s new"], ["keys", "Controls"], ["facts", "Details"]]
 const SIX := 6
 const PITCH := {
+	"lantern": "Somebody took the five lanterns of the Row. Walk up the street and ask for them back with your hands: turn blows aside, break their balance, throw them through the furniture.",
 	"vigil": "Light the lamp again. A drowned bell town, three weapons, breath that runs out and three great foes who punish every careless swing.",
 	"wheelies": "Kart racing through a toy box: eight little drivers and four worlds of felt, cardboard and string lights. Drift for a boost, throw yarn, bring friends.",
-	"redline": "Three roads, five cars and seven rivals. Brake in time, hold the weight through the bend and race them clean, or run with the police close behind.",
+	"redline": "Run until they stop you: close calls pay, roadworks and the police get in your way. Or race seven rivals clean, and drift a mountain pass at night, alone or in tandem.",
 	"scraps": "One to four friends in a world of felt and cardboard. Ten levels, a level maker with stickers and codes to give your levels away, and a board game with six small games in between.",
 	"recoil": "A small desert town, two teams and five weapons with real weight. Fight the bots street by street, then sharpen up on the range and the course.",
 	"ringside": "Boxing with your hands on the stick. Draw the punch, read the other corner, and settle it after dark: gloves or bare knuckle, alone or online.",
 	"clash": "Knock them off the stage. Eight heroes, gangsters and warriors, two stages, and all the movement a platform fighter should have.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
+	"lantern": [preload("shop/lantern_1.jpg"), preload("shop/lantern_2.jpg"), preload("shop/lantern_3.jpg")],
 	"vigil": [preload("shop/vigil_1.jpg"), preload("shop/vigil_2.jpg"), preload("shop/vigil_3.jpg")],
 	"wheelies": [preload("shop/wheelies_1.jpg"), preload("shop/wheelies_2.jpg"), preload("shop/wheelies_3.jpg")],
 	"redline": [preload("shop/redline_1.jpg"), preload("shop/redline_2.jpg"), preload("shop/redline_3.jpg")],
@@ -31,9 +33,9 @@ const SHOTS := {
 	"hoops": [preload("shop/hoops_1.jpg"), preload("shop/hoops_2.jpg"), preload("shop/hoops_3.jpg")]}
 # What came before the version the feed tells about. Later ones are kept as they pass.
 const PAST := {
+	"redline": [["0.6.0", "A mountain pass to drift on, alone or in tandem."], ["0.1.0", "First playable: three roads, race, pursuit and time trial."]],
 	"vigil": [["0.1.0", "First playable: the whole night, three weapons, three great foes and single fights."]],
 	"wheelies": [["0.1.0", "First playable: four tracks, eight drivers, ten items, cup, race and time trial."]],
-	"redline": [["0.1.0", "First playable: three roads, race, pursuit and time trial."]],
 	"scraps": [["0.1.0", "First playable: ten levels, the level maker and the party board."]],
 	"recoil": [["0.1.0", "First playable: the range, the course and five weapons."]],
 	"ringside": [["0.9.17", "Twenty-three trophies, and eleven of them unlock something for your own fighter."], ["0.9.16", "Every fighter has an edge only they can use, and every edge has an answer."], ["0.9.15", "New sound: heavy punches, footsteps, breath, and a voice for every fighter. Quick play and lobbies inside the game."], ["0.9.14", "New look for every fighter: real shoulders, sweat, leather and cloth."], ["0.9.13", "Draw your punches on the right stick, taunts, sore spots, a backyard arena and four new fighters."], ["0.9.12", "Watch your party fight, live."]],
