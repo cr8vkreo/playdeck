@@ -3,6 +3,7 @@ extends Node
 const TAKES := {step = 4, land = 3, box = 3, sack = 3, jump = 2}
 const REST := ["jump2", "whoosh", "skid", "bonk", "bounce", "slam", "flat", "pop", "grab", "cloth", "hook", "take", "throw", "lever", "ding", "press_warn", "press", "chute", "bell", "won", "letter", "pick", "yes", "no", "page", "tick", "belt", "wheels", "chain", "night"]
 const LOOPS := ["night", "belt", "wheels", "chain", "tick"]
+const BUS := "Night Post"
 var clips := {}
 var pool: Array[AudioStreamPlayer] = []
 var places: Array[AudioStreamPlayer3D] = []
@@ -19,28 +20,42 @@ var tune_ := ""
 var hums := {}                       # what goes on: name -> player
 func _ready() -> void:
 	luck.randomize()
+	if AudioServer.get_bus_index(BUS) < 0:           # its own way out, with a ceiling: many thumps at once never crackle
+		var i := AudioServer.bus_count
+		AudioServer.add_bus(i)
+		AudioServer.set_bus_name(i, BUS)
+		AudioServer.set_bus_send(i, "Master")
+		var top := AudioEffectHardLimiter.new()
+		top.ceiling_db = -1.0
+		top.release = 0.12
+		AudioServer.add_bus_effect(i, top)
 	for f: String in REST: take(f)
 	for q: String in TAKES: for i: int in TAKES[q]: take(q + str(i + 1))
 	for i in 18:
 		var p := AudioStreamPlayer.new()
+		p.bus = BUS
 		add_child(p)
 		pool.append(p)
 	for i in 20:
 		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 7.0
-		p.max_db = 4.0
+		p.bus = BUS
+		p.unit_size = 5.0
+		p.max_db = 0.0
 		p.attenuation_filter_cutoff_hz = 7000.0
 		p.panning_strength = 0.7
 		add_child(p)
 		places.append(p)
 	for i in 2:
 		var p := AudioStreamPlayer.new()
+		p.bus = BUS
 		p.volume_db = -60.0
 		add_child(p)
 		band.append(p)
 	for h: String in ["belt", "wheels", "chain"]:
 		var p := AudioStreamPlayer3D.new()
-		p.unit_size = 5.0
+		p.bus = BUS
+		p.unit_size = 4.0
+		p.max_db = -3.0
 		p.stream = clips.get(h)
 		add_child(p)
 		hums[h] = p

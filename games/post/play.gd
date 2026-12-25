@@ -86,7 +86,7 @@ func _he(what: String, more: Variant) -> void:
 			if hard > 5.0: fx.puff(at, 6)
 			if hard > 9.0: ring.buzz(0.25, 0.25, 0.10)
 		"slam":
-			sounds.play("slam", -2.0)
+			sounds.play("slam", -5.0)
 			fx.ring_(at, 1.6)
 			fx.puff(at, 14, 1.5)
 			cam.shake = 0.8
@@ -106,7 +106,7 @@ func _he(what: String, more: Variant) -> void:
 			sounds.play("bounce", -3.0, 1.15 - more * 0.02)
 			fx.puff(at, 10, 1.3)
 		"flat":
-			sounds.play("flat", -1.0)
+			sounds.play("flat", -4.0)
 			fx.ring_(at, 1.3)
 			cam.shake = 0.7
 			ring.buzz(0.8, 0.6, 0.25)
@@ -140,9 +140,9 @@ func _it(what: String, more: Variant) -> void:
 		"head":
 			sounds.at("bonk", hero.feet, -5.0, 1.2)
 			hero.sq = -0.25
-		"press_warn": sounds.at("press_warn", more, -4.0)
+		"press_warn": sounds.at("press_warn", more, -6.0)
 		"press":
-			sounds.at("press", more, 1.0)
+			sounds.at("press", more, -5.0)
 			fx.puff(more + Vector3(0, 0, 0.7), 8, 1.2)
 			if hero.feet.distance_to(more) < 5.0: cam.shake = maxf(cam.shake, 0.45)
 		"stamped":
@@ -160,7 +160,7 @@ func _it(what: String, more: Variant) -> void:
 # ---- the end of the night
 func posted() -> void:
 	end_t = 0.0
-	sounds.play("chute", 0.0)
+	sounds.play("chute", -3.0)
 	var m: Vector3 = room.mouth()
 	fx.spark(m, Color(1.0, 0.85, 0.5), 20)
 	ring.buzz(0.3, 0.5, 0.3)
@@ -175,7 +175,7 @@ func _ending(_dt: float) -> void:
 			hero.actor.then("idle")
 	hero.glance = m + Vector3(0, 1.0, 0)
 	if end_t > 0.55 and end_t - _dt <= 0.55:
-		sounds.play("bell", 0.0)
+		sounds.play("bell", -5.0)
 		sounds.play("won", -4.0)
 		fx.letters(m + Vector3(-0.3, 1.9, 0), Vector3(-2.4, 5.0, -1.0), 34)
 		var from: Vector3 = cam.global_position
