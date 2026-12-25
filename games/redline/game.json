@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.6.0",
-  "build": 10,
+  "version": "0.6.1",
+  "build": 11,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "Cars are solid now. Nothing on the road goes through anything else: rivals, police, vans, wrecks and what has been knocked over all take their real room, in bends and against the wall too. Drive into a wreck or a van lying on its side and you feel its weight, and it moves on from there. Traffic looks before it turns and rivals steer round what is lying in the road. A car that comes back onto the road picks a free place. Police look before they pull out, and when they have gone past you they back up round whoever stands in the way. Still in: the pass at dusk with its lanterns and gates, and the feedback button in the pause menu.",
+  "notes": "The crash is found and fixed. Installed through the launcher, the game could not open three of its own files: the things beside the road, the trees and the garden of the drift map. Maps came up half empty and the game closed as soon as something from those files was needed. All of it is there now, so every map looks fuller than you have seen it, the drift map most of all. If the game had switched itself to the simpler picture because of those crashes, it is back to the full one. Still in: solid cars, police that look before they pull out, and the feedback button in the pause menu.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, Esc pauses."
 }

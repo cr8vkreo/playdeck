@@ -9,7 +9,9 @@ var id := ""; var info := {}; var mat: ShaderMaterial; var body: MeshInstance3D;
 var dents: Array = []; var lost := 0; var glass := 0; var bent: Array = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]; var wheels_off := 0; var damage := 0.0
 static func read(what: String) -> Dictionary:
 	if kept.has(what): return kept[what]
-	var f := FileAccess.open("res://cars/%s.txt" % what, FileAccess.READ); var head: Dictionary = JSON.parse_string(f.get_line()); var size := int(f.get_line()); var b := Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE); var out := {info = head.info}; out.info.name = head.name
+	var f := FileAccess.open(("res://cars/%s.txt" % what).simplify_path(), FileAccess.READ)          # an installed game is one closed file: "cars/../world" is a place only a folder knows
+	if f == null: push_error("Missing in the game: " + what); return {}
+	var head: Dictionary = JSON.parse_string(f.get_line()); var size := int(f.get_line()); var b := Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE); var out := {info = head.info}; out.info.name = head.name
 	for part: String in head.parts:
 		var d: Dictionary = head.parts[part]; var n := int(d.n); var lo := Vector3(d.lo[0], d.lo[1], d.lo[2]); var span := (Vector3(d.hi[0], d.hi[1], d.hi[2]) - lo) / 65535.0; var p := PackedVector3Array(); p.resize(n); var nn := PackedVector3Array(); nn.resize(n); var c := PackedColorArray(); c.resize(n); var a := int(d.p[0]); var q := int(d.nn[0]); var s := int(d.c[0])
 		for k in n:

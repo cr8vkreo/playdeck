@@ -25,6 +25,7 @@ func keep_load() -> void:
 	var f := ConfigFile.new(); if f.load(SAVE) != OK: return
 	for k: String in set_: var v: Variant = f.get_value("set", k, set_[k]); if typeof(v) == typeof(set_[k]): set_[k] = v
 	set_.sound = clampi(set_.sound, 0, 100); set_.music = clampi(set_.music, 0, 100); for k: String in ["line", "assist", "view", "tcs", "safe"]: set_[k] = clampi(set_[k], 0, 2)
+	if f.get_value("play", "build", 0) != Box.BUILD: set_.safe = 0          # the plain picture was for the build that needed it
 	var c: Variant = f.get_value("car", "car", "vesper"); if c is String and c in Car.IDS: look.car = c
 	for q: Array in [["paint", 11], ["livery", 5], ["mark", 11]]: var v: Variant = f.get_value("car", q[0], look[q[0]]); if v is int: look[q[0]] = clampi(v, 0, q[1])
 	var t: Variant = f.get_value("play", "track", "coast"); if t is String and Menu.TRACKS.any(func(q: Array) -> bool: return q[0] == t): track = t
@@ -42,7 +43,7 @@ func keep_save() -> void:
 	for k: String in medals: f.set_value("school", k, medals[k])
 	for k: int in slid: f.set_value("slide", "bend_%d" % k, slid[k])
 	for k: String in beat: f.set_value("slide", "beat_" + k, beat[k])
-	f.set_value("play", "track", track); f.set_value("play", "level", level); f.set_value("play", "wins", wins); f.save(SAVE)
+	f.set_value("play", "track", track); f.set_value("play", "level", level); f.set_value("play", "build", Box.BUILD); f.set_value("play", "wins", wins); f.save(SAVE)
 func apply() -> void:
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low or set_.safe > 1 else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; laggy = 0.0
 	box.safe = set_.safe; Shade.safe = set_.safe
