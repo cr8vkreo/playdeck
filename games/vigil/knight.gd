@@ -57,7 +57,11 @@ func equip(a: String) -> void:
 	chain = 0
 func power() -> float: return Moves.ARMS[arm].dmg * (1.0 + 0.10 * level.might) * (1.0 + 0.08 * shards)
 func heal_size() -> float: return 48.0 + 9.0 * level.lamp
-func stance() -> Dictionary: return {idle = "Sword_Idle" if arm != "sword" and (lock or game.danger > 0.0) else "Idle_Loop", go = "Walk_Loop", walk = WALK}
+func stance() -> Dictionary:
+	if arm == "great": return {idle = "great_idle", carry = "great_idle"}
+	return {idle = "cut_idle", carry = "cut_idle"} if lock or game.danger > 0.0 else {idle = "idle"}
+func guard_up() -> bool: return guard
+func gaze() -> Node3D: return lock if lock and is_instance_valid(lock) else null
 func spend(n: float) -> void:
 	wind -= n
 	rest = 0.55 if wind > 0.0 else 1.0
@@ -72,12 +76,15 @@ func take() -> String:
 	want = ""
 	return s
 func tick(dt: float) -> void:
-	st += dt
+	frame = dt
+	for k: String in ["light", "heavy", "roll", "heal", "swap", "use"]: if wish.get(k, false): press(k)      # also while a blow holds its breath
+	if state == "act" and wish.get("heavy", false): held = true
+	if not wish.get("heavy_down", false): held = false
 	if stop > 0.0:
 		stop -= dt
-		fig.step(0.0)
-		show_(dt)
+		draw_(0.0)
 		return
+	st += dt
 	want_t -= dt
 	if want_t <= 0.0: want = ""
 	chain_t -= dt
@@ -85,13 +92,10 @@ func tick(dt: float) -> void:
 	rest -= dt
 	if rest <= 0.0 and state != "act": wind = minf(wind_max, wind + (46.0 if not guard else 16.0) * dt)
 	if spent and wind > wind_max * 0.25: spent = false
-	for k: String in ["light", "heavy", "roll", "heal", "swap", "use"]: if wish.get(k, false): press(k)
 	# A parry is a press at the right moment. The button held down since before a blow only blocks.
 	var g: bool = wish.get("guard", false)
 	guard_age = 0.0 if g and not guard_down else guard_age + dt
 	guard_down = g
-	if state == "act" and wish.get("heavy", false): held = true
-	if not wish.get("heavy_down", false): held = false
 	safe = false
 	fig.aim = move_toward(fig.aim, 0.0, dt * 6.0)
 	match state:
@@ -105,24 +109,28 @@ func tick(dt: float) -> void:
 		"open":
 			slide(vel * dt)
 			vel = vel.move_toward(Vector3.ZERO, 12.0 * dt)
-			if st > 1.15: unbind()
+			if st > 0.95 or (st > 0.6 and want == "roll"): unbind()
 		"down":
 			slide(vel * dt)
 			vel = vel.move_toward(Vector3.ZERO, 9.0 * dt)
 			safe = st > 0.35
-			if fig.clip == "Hit_Knockback" and st > 0.95: fig.play("LayToIdle", 0.0, 0.14, 1.45)
-			if fig.clip == "LayToIdle" and (st > 1.95 or (st > 1.45 and want == "roll")): unbind()
+			if st > 0.5: loose = false
+			if fig.clip == "knock_back" and st > 0.95: fig.play("up_back_fast", 0.0, 0.14, 1.45)
+			if fig.clip == "up_back_fast" and (st > 1.95 or (st > 1.45 and want == "roll")): unbind()
 		"drink":
-			walk(dt, 1.3)
-			if st - dt < 0.62 and st >= 0.62:
+			if want == "roll" and st > 0.12 and wind > 0.0:           # out of it, with or without the gulp
+				take()
+				roll()
+			else: walk(dt, 1.3)
+			if state == "drink" and st - dt < 0.62 and st >= 0.62:
 				hp = minf(hp_max, hp + heal_size())
 				flasks -= 1
 				glowing = 1.0
 				game.healed()
-			if st > 1.10: unbind()
+			if state == "drink" and st > 1.10: unbind()
 		"kneel":
 			safe = true
-			if fig.clip == "Fixing_Kneeling" and fig.time > 2.6: fig.time = 1.4
+			if fig.clip == "fix_kneel" and fig.time > 2.6: fig.time = 1.4
 		"rise":
 			safe = true
 			if st > 0.75: unbind()
@@ -135,9 +143,10 @@ func tick(dt: float) -> void:
 		die("sea")
 	glowing = maxf(0.0, glowing - dt * 1.2)
 	lamp.light_energy = (0.85 + 0.05 * sin(game.fog_clock * 7.0) + glowing * 2.0) * (0.0 if state == "dead" and st > 1.5 else 1.0)
-	fig.step(dt)
-	show_(dt)
+	draw_(dt)
 func unbind() -> void:
+	carried = false
+	fig.both_goal = 1.0
 	to("stand")
 	still()
 	charge = 0.0
@@ -159,9 +168,12 @@ func walk(dt: float, most: float) -> void:
 	slide(vel * dt)
 	if lock and not fast and is_instance_valid(lock): face(lock.position - position, 12.0, dt)
 	elif vel.length() > 0.3: face(vel, 13.0, dt)
-	gait(vel, dt, "Consume" if state == "drink" else ("Idle_Shield_Loop" if Moves.ARMS[arm].left != "" else "Sword_Block") if guard else "")
+	fig.both_goal = 0.0 if state == "drink" else 1.0
+	var up: bool = Moves.ARMS[arm].left != ""
+	if state == "drink": gait(vel, dt, "eat_drink", minf(st * 1.2, 1.3), speed)
+	elif guard: gait(vel, dt, "shield_idle" if up else "great_block", -1.0 if up else 0.27, speed)
+	else: gait(vel, dt, "", -1.0, speed)
 	if state == "drink": fig.over_time = minf(st * 1.2, 1.3)
-	elif guard and Moves.ARMS[arm].left == "": fig.over_time = 0.35
 func stand(dt: float) -> void:
 	var g: bool = wish.get("guard", false) and wind > 0.0
 	guard = g
@@ -186,18 +198,43 @@ func light_blow() -> void:
 	guard = false
 	var f: Node3D = game.opened(self)
 	if f:
-		yaw = turned(f.position - position)
-		position = f.position - (f.position - position).normalized() * (f.wide + 0.95)
-		act("riposte", Moves.YOU.riposte)
+		var d := f.position - position
+		d.y = 0.0
+		var how: String = {great = "riposte_great", spear = "riposte_spear"}.get(arm, "riposte")
+		act(how, Moves.YOU[how])
+		aim_yaw = turned(d)
+		pull = d - d.normalized() * (f.wide + 0.95)
+		fig.tread.go(fig, pull, 0.24)
 		done["prey"] = f
 		f.pierced(self)
+		return
+	f = game.unseen(self)
+	if f:
+		stab(f)
 		return
 	if run_t > 0.35:
 		begin(arm + "_run")
 		return
 	chain = chain % 3 + 1
 	begin("%s_l%d" % [arm, chain])
-func crowds() -> bool: return game.nearest(self, wide + 0.45, 0.9) != null
+var aim_yaw := INF                   # where a blow turns to in its first moments
+var pull := Vector3.ZERO             # and how far it still has to come closer
+# From behind, on one who does not see it coming. Two movements made for each other.
+func stab(f: Node3D) -> void:
+	run_t = 0.0
+	act("stab", Moves.YOU.stab, 0.12)
+	yaw = f.yaw
+	carried = true
+	fig.both_goal = 0.0
+	done["prey"] = f
+	f.stabbed(self)
+	pull = f.position + Basis(Vector3.UP, f.yaw) * Moves.BEHIND - position
+	pull.y = 0.0
+	fig.tread.go(fig, pull, 0.24)
+	game.sounds.at("swing_small", position, -9.0)
+func crowds() -> bool:
+	if move.get("safe", false): return true
+	return game.nearest(self, wide + 0.45, 0.9) != null
 func heavy_blow() -> void:
 	guard = false
 	held = true
@@ -205,11 +242,13 @@ func heavy_blow() -> void:
 func begin(n: String) -> void:
 	still()
 	var h := heading()
-	if lock and is_instance_valid(lock): yaw = turned(lock.position - position)
-	elif h.length() > 0.3: yaw = turned(h)
+	aim_yaw = yaw
+	if lock and is_instance_valid(lock): aim_yaw = turned(lock.position - position)
+	elif h.length() > 0.3: aim_yaw = turned(h)
 	else:
 		var f: Node3D = game.nearest(self, 3.2, 1.1)
-		if f: yaw = turned(f.position - position)
+		if f: aim_yaw = turned(f.position - position)
+	yaw = lerp_angle(yaw, aim_yaw, 0.35)
 	charge = 0.0
 	act(n, Moves.YOU[n])
 	spend(move.cost)
@@ -223,7 +262,16 @@ func strike(dt: float) -> void:
 			charge += dt
 			if charge >= m.hold: game.fx.gleam(fig.blade("r", 0.1, 1.0)[1])
 			dt = 0.0
-	if mt < 0.12 and lock and is_instance_valid(lock): face(lock.position - position, 10.0, dt)
+	if aim_yaw != INF and st < 0.20:
+		if lock and is_instance_valid(lock) and move_name != "stab": aim_yaw = turned(lock.position - position)
+		yaw = rotate_toward(yaw, aim_yaw, 22.0 * dt)
+	elif lock and is_instance_valid(lock) and not m.get("safe", false) and not (m.hits as Array).is_empty() and mt < float(m.hits[0][1]):      # it goes round you while you wind up: you turn with it
+		yaw = rotate_toward(yaw, turned(lock.position - position), 3.2 * maxf(dt, frame if held else 0.0))
+	if pull != Vector3.ZERO:
+		var by := pull * minf(1.0, dt / maxf(dt, 0.24 - st))
+		pull -= by
+		slide(by)
+		if st >= 0.24: pull = Vector3.ZERO
 	var more := follow(dt)
 	cut(Moves.ARMS[arm].low, Moves.ARMS[arm].high, 0.26)
 	if mt >= m.next and want in ["light", "heavy"] and wind > 0.0:
@@ -261,12 +309,14 @@ func does(d: Array) -> void:
 		"pierce":
 			var f: Node3D = done.get("prey")
 			if f and is_instance_valid(f) and f.alive():
-				f.struck(self, power() * 3.4, 0.0, f.chest(), true)
+				f.struck(self, power() * float(move.dmg), 0.0, f.chest(), true)
 				stop = 0.12
 				game.shake(0.3)
 				game.buzz(0.5, 0.9, 0.18)
-				game.cups.count("ripostes", 1, "riposte20", 20)
-				game.cups.win("riposte")
+				if move_name == "stab": game.cups.win("unseen")
+				else:
+					game.cups.count("ripostes", 1, "riposte20", 20)
+					game.cups.win("riposte")
 		"thud":
 			var q: Vector3 = fig.blade("r", 0.1, 1.2)[1]
 			game.thud(q, d[2])
@@ -276,15 +326,19 @@ func roll() -> void:
 	still()
 	dir = h.normalized() if h.length() > 0.2 else -ahead()
 	var backstep := h.length() <= 0.2
-	move = Moves.STEP if backstep else Moves.ROLL
-	if not backstep: yaw = turned(dir)
+	move = (Moves.STEP_BIG if arm == "great" else Moves.STEP) if backstep else Moves.ROLL
+	loose = not backstep
+	fig.both_goal = 1.0 if backstep else 0.0
+	step_to = []
+	if backstep: fig.tread.leap(fig, dir * move.far, move.time * 0.92)
+	else: yaw = turned(dir)
 	mt = 0.0
 	gone = 0.0
 	done = {}
 	spend(20.0 if not backstep else 12.0)
 	to("roll")
 	var c := Moves.at(move, 0.0)
-	fig.play(c[0], c[1], 0.05, 0.0)
+	fig.play(c[0], c[1], 0.06, c[2])
 	fig.layer("", false)
 	game.sounds.at("roll", position, -10.0)
 	game.dust(position, 0.5)
@@ -292,7 +346,9 @@ func rolling(dt: float) -> void:
 	mt += dt
 	safe = mt >= move.safe[0] and mt <= move.safe[1] + 0.06 * (1.0 - help)
 	var c := Moves.at(move, mt)
-	fig.time = c[1]
+	if c[0] != fig.clip: fig.play(c[0], c[1] - c[2] * dt, 0.07, c[2])
+	else: fig.seek(c[1], c[2], dt)
+	loose = move == Moves.ROLL and mt < move.time * 0.85
 	var g := clampf(mt / (move.time * 0.92), 0.0, 1.0)
 	var far: float = (1.0 - pow(1.0 - g, 1.7)) * move.far
 	slide(dir * (far - gone))
@@ -325,7 +381,9 @@ func struck(by: Node3D, dmg: float, _shake: float, p: Vector3, m := {}) -> Strin
 			by.thrown()
 			stop = 0.10
 			rest = 0.0
-			fig.play("Shield_OneShot" if Moves.ARMS[arm].left != "" else "Sword_Block", 0.0, 0.03, 1.2)
+			taken = 0.42
+			taken_as = "shield_bash" if Moves.ARMS[arm].left != "" else "cut_parry"
+			fig.actor.over(taken_as, {again = true, from = 0.18 if Moves.ARMS[arm].left != "" else 0.0, rate = 1.2, join = 0.08})
 			return "parry"
 		var kept: float = Moves.ARMS[arm].guard
 		spend(dmg * (1.15 - kept * 0.5) + float(m.get("drain", 0.0)))
@@ -333,6 +391,7 @@ func struck(by: Node3D, dmg: float, _shake: float, p: Vector3, m := {}) -> Strin
 		game.blocked(p)
 		vel = -from.normalized() * (3.0 + dmg * 0.04)
 		slide(vel * 0.03)
+		jolted(from, 2.0 + dmg * 0.05)
 		if hp <= 0.0:
 			die("blow")
 			return "hit"
@@ -341,14 +400,19 @@ func struck(by: Node3D, dmg: float, _shake: float, p: Vector3, m := {}) -> Strin
 			to("open")
 			still()
 			fig.layer("", false)
-			fig.play("Idle_Shield_Break", 0.0, 0.05, 0.95)
+			fig.play("shield_break", 0.0, 0.05, 0.95)
 			game.sounds.at("break", position, -2.0)
 			game.shake(0.3)
-		else: fig.play("Shield_OneShot", 0.0, 0.04, 1.3)
+		else:
+			taken = 0.38
+			taken_as = "shield_take" if Moves.ARMS[arm].left != "" else ""
+			if taken_as != "": fig.actor.over(taken_as, {again = true, rate = 1.3, join = 0.06})
 		return "block"
 	hp -= dmg
 	game.hurt(dmg, p)
 	flash = 0.6
+	jolted(from, 3.5 + minf(4.0, dmg * 0.12))
+	hit_from = from
 	if hp <= 0.0:
 		die("blow")
 		return "hit"
@@ -357,30 +421,38 @@ func struck(by: Node3D, dmg: float, _shake: float, p: Vector3, m := {}) -> Strin
 	guard = false
 	still()
 	fig.layer("", false)
-	vel = -from.normalized() * (3.2 if knock < 2 else 7.0)
+	if knock < 2: shoved(-from.normalized() * 3.4, 16.0)
+	else:
+		fig.tread.stop(fig)
+		vel = -from.normalized() * 7.0
+		loose = true
 	if knock >= 2:
 		yaw = turned(from)
 		to("down")
-		fig.play("Hit_Knockback", 0.0, 0.05, 1.0)
+		fig.play("knock_back", 0.0, 0.05, 1.0)
 	elif knock == 1 and dmg > 24.0:
 		to("open")
 		st = 0.45
-		fig.play("Idle_Shield_Break", 0.0, 0.05, 1.3)
+		fig.play("shield_break", 0.0, 0.05, 1.3)
 	else:
 		to("hurt")
-		fig.play("Hit_Chest" if game.luck.randf() < 0.6 else "Hit_Head", 0.0, 0.04, 0.95)
+		fig.play("hurt_chest" if game.luck.randf() < 0.6 else "hurt_head", 0.0, 0.04, 0.95)
 	return "hit"
+var hit_from := Vector3.FORWARD
 func die(how: String) -> void:
 	hp = 0.0
 	guard = false
 	still()
 	fig.layer("", false)
 	to("dead")
-	fig.play("Death01", 0.0, 0.08, 1.15)
+	loose = how == "sea"
+	fig.tread.stop(fig)
+	fig.both_goal = 0.0
+	fig.play("fall_face" if how == "blow" and absf(wrapf(turned(hit_from) - yaw, -PI, PI)) > 1.8 else "die_back", 0.0, 0.10, 1.15)
 	game.fell(how)
 func kneel(down: bool) -> void:
 	still()
 	guard = false
 	fig.layer("", false)
 	to("kneel" if down else "rise")
-	fig.play("Fixing_Kneeling", 0.0 if down else 4.4, 0.18, 1.2)
+	fig.play("fix_kneel", 0.0 if down else 4.4, 0.18, 1.2)

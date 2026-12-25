@@ -100,7 +100,7 @@ func air() -> void:
 	env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("5f7fa6")
-	env.ambient_light_energy = 0.95
+	env.ambient_light_energy = 1.1
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.25

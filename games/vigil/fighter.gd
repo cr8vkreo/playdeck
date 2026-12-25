@@ -21,8 +21,12 @@ var done := {}                       # who this blow has already touched, and wh
 var gone := 0.0                      # how much of the way forward is made
 var was: Array[Vector3] = []         # the blade a moment ago
 var wet := false
-var foot := 0.0
-var legs := 0.0                      # how far the legs are turned from the chest
+var back := false                    # goes backwards
+var frame := 1.0 / 60.0              # how long this step is
+var loose := false                   # a roll, a leap, a rush: the feet are where the movement has them
+var step_to := []                    # how a step of a blow ends: [movement, time]
+var taken := 0.0                     # a blow just met the shield: the arms still show it
+var taken_as := ""
 var flash := 0.0
 var stop := 0.0                      # a held breath when a blow lands
 var fall := 0.0
@@ -32,7 +36,10 @@ func body(who: String, s: float) -> void:
 	size = s
 	wide = (0.36 if s < 1.3 else 0.46) * s
 	fig.setup(who, s)
+	fig.floor_ = under
 	add_child(fig)
+# The ground under a foot, for the feet: near the height the body stands on.
+func under(x: float, z: float, y: float) -> float: return game.land.ground(x, z, y + 0.05) if game else y
 func ahead() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 func chest() -> Vector3: return position + Vector3(0, 1.25 * size, 0)
 # A big one takes up more room while it swings: arms, knees and the turning hip, not only the trunk.
@@ -51,22 +58,37 @@ func act(name: String, m: Dictionary, fade := 0.09) -> void:
 	gone = 0.0
 	done = {}
 	was = []
+	step_to = []
+	loose = false
+	taken = 0.0
 	to("act")
 	var c := Moves.at(m, 0.0)
-	fig.play(c[0], c[1], fade, 0.0)
+	fig.play(c[0], c[1] - c[2] * frame, fade, c[2])
 	fig.layer("", false)
 # Follows a move through its clips. Gives false when it is over.
 func follow(dt: float) -> bool:
 	var before := mt
 	mt += dt
 	var c := Moves.at(move, mt)
-	if c[0] != fig.clip: fig.play(c[0], c[1], 0.07, 0.0)
-	fig.time = c[1]
+	var fast: float = c[2] if dt > 0.0 else 0.0
+	if c[0] != fig.clip: fig.play(c[0], c[1] - fast * frame, 0.07, fast)
+	else: fig.seek(c[1], fast, frame)
 	var want := 0.0
-	for g: Array in move.get("go", []): want += smoothstep(0.0, 1.0, clampf((mt - g[0]) / (g[1] - g[0]), 0.0, 1.0)) * g[2]
-	var step := (want - gone) * (1.0 if team == 0 else size * 0.9)
+	var much := 1.0 if team == 0 else size * 0.9
+	fig.stuck_ = crowds()
+	for g: Array in move.get("go", []):
+		want += smoothstep(0.0, 1.0, clampf((mt - g[0]) / (g[1] - g[0]), 0.0, 1.0)) * g[2]
+		if before <= g[0] and mt > g[0]:
+			loose = absf(g[2]) * much > 2.1 * size and g.size() < 4
+			if not loose:
+				var e := Moves.at(move, g[1])
+				step_to = [e[0], e[1]]
+				if g.size() > 3: fig.tread.leap(fig, ahead() * g[2] * much, g[1] - g[0])
+				else: fig.tread.go(fig, ahead() * (g[2] * much if not fig.stuck_ else 0.0), g[1] - g[0])
+		elif loose and before <= g[1] and mt > g[1]: loose = false
+	var step := (want - gone) * much
 	gone = want
-	if step > 0.0 and crowds(): step = 0.0
+	if step > 0.0 and fig.stuck_: step = 0.0
 	if step != 0.0: slide(ahead() * step)
 	var a: Variant = move.get("aim")
 	fig.aim = clampf(minf((mt - a[0]) / 0.10, (a[1] - mt) / 0.12), 0.0, 1.0) if a != null else 0.0
@@ -116,7 +138,7 @@ func slide(d: Vector3) -> void:
 		p.y = sole
 		p = land.push(p, wide * 0.9, tall() * 0.8)
 		var g: float = land.ground(p.x, p.z, sole)
-		if team != 0 and g < sole - 1.2: return         # they know where the edge is
+		if g < sole - 1.2 and (team != 0 or state in ["act", "hurt", "open", "down"] or guard_up()): return         # they know where the edge is; and no blow, given or taken, carries you over it
 		position = Vector3(p.x, position.y, p.z)
 		if g > sole - 0.5 and fall <= 0.0: sole = g
 func settle(dt: float) -> void:
@@ -129,52 +151,71 @@ func settle(dt: float) -> void:
 		fall += 18.0 * dt
 		position.y = maxf(position.y - fall * dt, g)
 	wet = game.wet(position)
-# Legs go where the body goes; the chest looks where it wants to.
-func gait(speed: Vector3, dt: float, guard := "") -> void:
-	var v := speed.length()
-	var side := 0.0
-	var back := false
-	if v > 0.15:
-		var a := wrapf(turned(speed) - yaw, -PI, PI)
-		if absf(a) > 1.75:
-			back = true
-			a = wrapf(a + PI, -PI, PI)
-		side = clampf(a, -1.25, 1.25)
-	legs = lerp_angle(legs, side, minf(1.0, dt * 9.0))
-	fig.rotation.y = legs
-	fig.twist = -legs
+func guard_up() -> bool: return false
+# Legs go where the body goes; the chest looks where it wants to. `goal`: how fast it means to be.
+const WALKS := ["walk_slow", "walk", "walk_brisk", "jog", "jog_soft", "sprint"]
+func gait(speed: Vector3, _dt: float, guard := "", still := -1.0, goal := 0.0) -> void:
+	var v := speed.length() / size
 	var k: Dictionary = stance()
-	var c: String = k.idle
-	var rate := 1.0
+	loose = false
 	if v > 0.15:
-		if v < k.walk * 1.45:
-			c = k.go
-			rate = v / (1.35 * size) if c == "Walk_Loop" else v / (0.95 * size)
-		elif v < 5.4 * size:
-			c = "Jog_Fwd_Loop"
-			rate = v / (3.7 * size)
-		else:
-			c = "Sprint_Loop"
-			rate = v / (6.0 * size)
-		if back: rate = -rate
-	if fig.clip != c:
-		var keep := fposmod(fig.time / fig.Rig.length(fig.clip), 1.0) if fig.Rig.loops(fig.clip) and v > 0.15 else 0.0
-		fig.play(c, keep * fig.Rig.length(c), 0.16, rate)
-	fig.rate = rate
-	fig.layer(guard, guard != "")
-	if v > 0.4:
-		foot += dt * absf(rate) / fig.Rig.length(c) * 2.0
-		if foot >= 1.0:
-			foot -= 1.0
-			step_sound(v)
+		var l := speed.rotated(Vector3.UP, -yaw)
+		var a := atan2(-l.x, -l.z)                  # to the left of straight ahead
+		back = absf(a) > (1.45 if back else 1.8)
+		if back: a = wrapf(a + PI, -PI, PI)
+		a = clampf(a, -1.3, 1.3)
+		var meant := maxf(v, goal / size)
+		fig.tread.stop(fig)
+		fig.actor.roam(Vector3(sin(a), 0, cos(a)) * meant, k.idle, k.get("walks", WALKS))
+		fig.actor.rate = maxf(0.45, fig.actor.rate * v / meant) * (-1.0 if back else 1.0)
+	else:
+		back = false
+		fig.actor.roam(Vector3.ZERO, k.idle, WALKS)
+		fig.tread.stand(fig, frame)
+	if taken > 0.0 and taken_as != "": fig.layer(taken_as, true)
+	elif guard != "": fig.layer(guard, true, still)
+	elif v > 0.15 and k.get("carry", "") != "" and v < 5.0: fig.layer(k.carry, true)
+	else: fig.layer("", false)
+	for f: String in fig.actor.fell: if v > 0.4: step_sound(speed.length())
 func step_sound(v: float) -> void: game.footstep(self, v)
-func stance() -> Dictionary: return {idle = "Idle_Loop", go = "Walk_Loop", walk = 1.5}
+func stance() -> Dictionary: return {idle = "idle", walk = 1.5}
 func still() -> void:
-	legs = 0.0
-	fig.twist = 0.0
-	fig.rotation.y = lerp_angle(fig.rotation.y, 0.0, 0.3)
-func show_(dt: float) -> void:
+	fig.actor.side_goal = 0.0
+	loose = false
+# A shove: the body goes back and the feet catch it. `v`: how fast it starts, `slow`: how quickly that is over.
+func shoved(v: Vector3, slow: float) -> void:
+	vel = v
+	var t := v.length() / slow
+	step_to = []
+	if t > 0.02: fig.tread.go(fig, v * t * 0.5, t, true)
+func jolted(from: Vector3, much: float) -> void:       # `from`: where it came from, in the world
+	if from.length_squared() > 0.0001: fig.jolt(from.normalized().rotated(Vector3.UP, -yaw), much)
+# The eyes stay on whom it is about.
+var carried := false                 # the movement itself takes the body along
+func gaze() -> Node3D: return null
+func look_(_dt: float) -> void:
+	var o := gaze() if state in ["stand", "drink"] else null
+	fig.look = Vector2.ZERO
+	if o == null: return
+	var d := o.position - position
+	var a := wrapf(turned(d) - yaw, -PI, PI)
+	if absf(a) < 2.0: fig.look = Vector2(clampf(a, -0.85, 0.85), clampf(atan2(o.position.y + 1.5 * o.size - position.y - 1.6 * size, maxf(0.8, Vector2(d.x, d.z).length())), -0.4, 0.5))
+# Moves the skeleton on and turns the body.
+func draw_(dt: float) -> void:
 	rotation.y = yaw
+	taken -= dt
+	if dt > 0.0:
+		fig.actor.firm = not loose
+		if loose or off_ground or fall > 0.0: fig.tread.stop(fig)
+		elif fig.tread.on: fig.tread.step(fig, dt, step_to[0] if step_to else fig.clip, step_to[1] if step_to else fig.time)
+		elif state == "act": fig.tread.stand(fig, dt)
+		elif state != "stand" and state != "drink": fig.tread.stop(fig)
+		look_(dt)
+		fig.step(dt)
+		if carried: slide(Basis(Vector3.UP, yaw) * (fig.Body.ROUND * fig.actor.moved) * size)
+		if fig.trod:
+			fig.trod = false
+			if state != "dead": game.footstep(self, 0.8)
 	if flash > 0.0:
 		flash = maxf(0.0, flash - dt * 6.0)
 		fig.mat.set_shader_parameter("flash", flash)

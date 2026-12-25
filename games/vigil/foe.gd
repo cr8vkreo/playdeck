@@ -68,10 +68,13 @@ func back_home() -> void:
 	fig.shine("fade", 0.0)
 	fig.shine("heat", 0.0)
 	fig.layer("", false)
-	fig.play("Crouch_Idle_Loop" if sit else k.idle, game.luck.randf() * 2.0, 0.0)
-	fig.step(0.0)
-	show_(0.0)
-func stance() -> Dictionary: return {idle = k.idle, go = k.go, walk = k.walk}
+	fig.play("crouch_idle" if sit else k.idle, game.luck.randf() * 2.0, 0.0)
+	fig.tread.stop(fig)
+	carried = false
+	fig.both_goal = 1.0
+	draw_(1.0 / 60.0)
+func stance() -> Dictionary: return {idle = k.idle, carry = k.get("carry", ""), walks = k.get("walks", WALKS)}
+func gaze() -> Node3D: return you() if awake else null
 func you() -> Node3D: return game.you
 func far() -> float:
 	var d: Vector3 = you().position - position
@@ -84,20 +87,25 @@ func wake(loud := true) -> void:
 	if loud: game.sounds.at({husk = "husk_wake", soldier = "sold_wake", knight = "knight_wake"}.get(kind, "boss_" + kind), chest(), -4.0)
 	for f: Node3D in game.folk: if f != self and f.team == 1 and not f.boss and f.position.distance_to(position) < 5.0 and f.alive(): f.awake = true
 func tick(dt: float) -> void:
+	frame = dt
 	fig.visible = position.distance_squared_to(game.cam.position) < 3000.0
 	if state == "dead":
 		st += dt
-		if st > 0.9 and st < 3.4: fig.shine("fade", clampf((st - 0.9) / 2.0, 0.0, 1.0))
-		if st - dt < 1.2 and st >= 1.2: game.fx.souls(chest() - Vector3(0, 0.8 * size, 0), 26 if not boss else 90)
-		if st >= 3.0 and visible: visible = false
-		if visible: fig.step(dt)
+		if vel.length_squared() > 0.01:
+			slide(vel * dt)
+			vel = vel.move_toward(Vector3.ZERO, 9.0 * dt)
+		loose = st < 0.4 and not carried
+		if st > 2.6: fig.shine("fade", clampf((st - 2.6) / 1.8, 0.0, 1.0))
+		if st - dt < 2.7 and st >= 2.7: game.fx.souls(chest() - Vector3(0, 0.8 * size, 0), 26 if not boss else 90)
+		if st >= 4.4 and visible: visible = false
+		if visible: draw_(dt)
 		return
 	ghost = move_toward(ghost, hp / hp_max, dt * 0.35) if poise_t > -0.6 else ghost
 	bar -= dt
 	st += dt
 	if stop > 0.0:
 		stop -= dt
-		show_(dt)
+		draw_(0.0)
 		return
 	poise_t -= dt
 	if poise_t < -3.5 and not opened: poise = minf(k.poise, poise + k.poise * 0.35 * dt)
@@ -116,11 +124,26 @@ func tick(dt: float) -> void:
 			slide(vel * dt)
 			vel = vel.move_toward(Vector3.ZERO, 12.0 * dt)
 			if st > (2.1 if not boss else 2.6): ready_()
-		"pierced": if st > 1.35: ready_()
+		"pierced":                                     # sinks round the blade, goes down when it leaves, gets up again
+			if boss:
+				if st > 1.35: ready_()
+			elif fig.clip == "hurt_chest" and st > 0.80:
+				loose = true
+				fig.play("knock_back", 0.0, 0.10, 1.0)
+			elif fig.clip == "knock_back" and st > 2.2:
+				loose = false
+				fig.play("up_back_fast", 0.0, 0.14, 1.2)
+			elif fig.clip == "up_back_fast" and st > 3.4: ready_()
+		"stabbed":                                     # from behind: falls on his face; a strong one gets up
+			if fig.clip == "stab_back_b" and st > 1.95:
+				carried = false
+				fig.play("up_face", 0.0, 0.14, 1.5)
+			elif fig.clip == "up_face" and st > 3.8: ready_()
 	settle(dt)
-	fig.step(dt)
-	show_(dt)
+	draw_(dt)
 func ready_() -> void:
+	carried = false
+	fig.both_goal = 1.0
 	opened = false
 	poise = k.poise
 	still()
@@ -129,11 +152,10 @@ func ready_() -> void:
 func asleep(dt: float) -> void:
 	var d := far()
 	var y: Node3D = you()
-	if y.alive() and not boss and d < close and absf(y.position.y - position.y) < 3.0 and (d < 3.5 or absf(wrapf(turned(y.position - position) - yaw, -PI, PI)) < 1.5):
+	if y.alive() and not boss and d < close and absf(y.position.y - position.y) < 3.0 and (d < 1.0 + maxf(0.0, y.vel.length() - 2.4) * 1.6 and y.vel.length() > 2.4 or absf(wrapf(turned(y.position - position) - yaw, -PI, PI)) < 1.5):          # it hears you run, not walk
 		if game.land.ray(chest(), y.chest(), 0.4) > 0.97: wake()
 	if d < 40.0:
-		fig.step(dt)
-		show_(dt)
+		draw_(dt)
 func crowds() -> bool: return far() < 0.75 * size
 func think(dt: float) -> void:
 	var y: Node3D = you()
@@ -144,7 +166,7 @@ func think(dt: float) -> void:
 	plan_t -= dt
 	if not y.alive():
 		vel = vel.move_toward(Vector3.ZERO, 10.0 * dt)
-		gait(vel, dt)
+		gait(vel, dt, "", -1.0, k.walk)
 		return
 	if not boss:                                       # they give up when you are far from where they stood
 		lost = lost + dt if d > 16.0 or home.distance_to(position) > 26.0 else 0.0
@@ -192,7 +214,7 @@ func think(dt: float) -> void:
 	slide(vel * dt)
 	if dt > 0.0: vel = vel.limit_length(position.distance_to(before) / dt + 1.0)
 	face(to_you, 5.0 if not boss else 4.2, dt)
-	gait(vel, dt, "Idle_Shield_Loop" if guard else "")
+	gait(vel, dt, "shield_idle" if guard else "", -1.0, want.length())
 func go_back(dt: float) -> void:
 	var h := home - position
 	h.y = 0.0
@@ -308,7 +330,7 @@ func does(d: Array) -> void:
 			game.fx.mist(position, 30)
 # A blow from you.
 func struck(by: Node3D, dmg: float, shake: float, p: Vector3, deep := false) -> String:
-	if not alive() or hidden > 0.0 or state == "pierced" and not deep: return "miss"
+	if not alive() or hidden > 0.0 or state in ["pierced", "stabbed"] and not deep: return "miss"
 	bar = 5.0
 	var from := by.position - position
 	from.y = 0.0
@@ -323,7 +345,10 @@ func struck(by: Node3D, dmg: float, shake: float, p: Vector3, deep := false) -> 
 		hp -= dmg * 0.12
 		game.blocked(p)
 		vel = -from.normalized() * 2.2
-		fig.play("Shield_OneShot", 0.0, 0.04, 1.4)
+		jolted(from, 2.5)
+		taken = 0.4
+		taken_as = "shield_take"
+		fig.actor.over("shield_take", {again = true, rate = 1.3, join = 0.06})
 		if poise <= 0.0: break_()
 		elif hp <= 0.0: fall_()
 		return "block"
@@ -331,6 +356,8 @@ func struck(by: Node3D, dmg: float, shake: float, p: Vector3, deep := false) -> 
 	hp -= dmg
 	poise_t = 0.5
 	flash = 1.0
+	hit_from = from
+	jolted(from, (5.0 if not k.get("tough", false) else 2.4) + shake * 0.05)
 	stop = 0.05 if not deep else 0.12
 	game.cut_(p, (p - by.chest()).normalized(), dmg, deep, kind)
 	if hp <= 0.0:
@@ -348,9 +375,9 @@ func struck(by: Node3D, dmg: float, shake: float, p: Vector3, deep := false) -> 
 		still()
 		fig.layer("", false)
 		fig.aim = 0.0
-		vel = -from.normalized() * (2.4 + shake * 0.03)
 		to("hurt")
-		fig.play("Hit_Head" if game.luck.randf() < 0.5 else "Hit_Chest", 0.0, 0.04, 0.8)
+		fig.play("hurt_head" if game.luck.randf() < 0.5 else "hurt_chest", 0.0, 0.04, 0.8)
+		shoved(-from.normalized() * (2.4 + shake * 0.03), 14.0)
 		guard = false
 	return "hit"
 # Out of balance: for a while anything goes in.
@@ -364,9 +391,9 @@ func break_() -> void:
 		position.y = game.land.ground(position.x, position.z, position.y)
 	still()
 	fig.layer("", false)
-	vel = -ahead() * 1.6
 	to("open")
-	fig.play("Idle_Shield_Break", 0.0, 0.06, 0.55 if not boss else 0.42)
+	shoved(-ahead() * 2.4, 12.0)
+	fig.play("shield_break", 0.0, 0.06, 0.55 if not boss else 0.42)
 	game.staggered(self)
 func thrown() -> void:                                 # your shield sent it back
 	poise -= 45.0 if boss else 200.0
@@ -375,16 +402,36 @@ func thrown() -> void:                                 # your shield sent it bac
 	elif boss: mt = minf(mt, 99.0)
 func pierced(_by: Node3D) -> void:
 	yaw = turned(_by.position - position)
+	fig.tread.stop(fig)
 	to("pierced")
-	fig.play("Hit_Chest", 0.0, 0.10, 0.22)
+	fig.play("hurt_chest", 0.0, 0.10, 0.22)
+# Somebody has come up behind. The two movements belong together: he may not turn away any more.
+func stabbed(_by: Node3D) -> void:
+	awake = true
+	still()
+	fig.layer("", false)
+	fig.tread.stop(fig)
+	vel = Vector3.ZERO
+	fig.both_goal = 0.0
+	carried = true
+	to("stabbed")
+	fig.play("stab_back_b", 0.0, 0.12, 1.086)
+var hit_from := Vector3.FORWARD
 func fall_() -> void:
 	hp = 0.0
 	opened = false
 	fig.aim = 0.0
 	still()
 	fig.layer("", false)
+	var by := state
 	to("dead")
-	fig.play("Death01" if boss or game.luck.randf() < 0.6 else "Hit_Knockback", 0.0, 0.08, 1.0 if not boss else 0.75)
+	fig.both_goal = 0.0
+	if by != "stabbed":                                # which already falls
+		fig.tread.stop(fig)
+		loose = true
+		var behind := absf(wrapf(turned(hit_from) - yaw, -PI, PI)) > 1.8
+		vel = -hit_from.normalized() * (2.6 if not boss else 0.0)
+		fig.play("fall_face" if behind and not boss else "die_back" if boss or game.luck.randf() < 0.55 else ["knock_back", "fall_back"][game.luck.randi() % 2], 0.0, 0.10, 1.0 if not boss else 0.75)
 	if off_ground: position.y = game.land.ground(position.x, position.z, position.y)
 	off_ground = false
 	game.slain(self)

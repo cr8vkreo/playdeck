@@ -222,4 +222,84 @@ class Town:
         for f in (1, -1): s.grid(P + V(0, 0, .004 * f), CLOTH, col, N=V(0, 0, f), U=np.stack([U * w / 2, VV * h], -1))
         s.tube([(x - w * .6, y + .02, z + .10), (x + w * .6, y + .02, z + .10)], .03, IRON, n=5)
     def bell(s, x, y, z, k=1.0, up=(0, 1, 0), solid=True): s.lathe((x, y, z), np.array([[.0, 1.02], [.12, 1.05], [.30, 1.0], [.42, .86], [.47, .60], [.55, .34], [.70, .12], [.80, .0], [.74, -.02], [.60, .10], [.40, .5], [0, .8]]) * k, IRON, (.95, .72, .38), n=20, up=up); s.post(x, z, .75 * k, y - k, y + k, low=k < 1.4) if solid else None
+    # ---- what people left behind. Each stands at its own place, turned by yaw, and is solid where a body would meet it.
+    def put(s, x, y, z, yaw, build):
+        keep = s.T, s.yaw; o = s.go(V(x, y, z)); s.at(*o, s.yaw + yaw); build(); s.T, s.yaw = keep
+    def wheel(s, c, r, col=(.52, .42, .34), up=(1, 0, 0), spokes=8):
+        s.lathe(c, [[r, -.035], [r, .035], [r - .07, .035], [r - .07, -.035], [r, -.035]], WOOD, col, n=16, up=up); s.lathe(c, [[0, -.09], [.09, -.09], [.09, .09], [0, .09]], WOOD, col, n=8, up=up)
+        q = V(0, 1, 0) if abs(up[1]) < .8 else V(1, 0, 0); w = np.cross(unit(V(*up)), q)
+        for i in range(spokes): a = i * 2 * np.pi / spokes; d = q * np.cos(a) + w * np.sin(a); s.tube([V(*c) + d * .07, V(*c) + d * (r - .05)], .022, WOOD, col, n=4)
+    def cart(s, x, y, z, yaw=0.0, load=True):
+        def b():
+            c = (.62, .50, .40); d = (.48, .38, .30); s.box((0, .62, 0), (1.15, .07, 1.9), WOOD, c, bottom=True)
+            for a in (-1, 1): s.box((a * .56, .82, 0), (.06, .36, 1.9), WOOD, d, bottom=True); s.wheel((a * .70, .48, .1), .48); s.tube([(a * .45, .60, .9), (a * .42, .50, 1.6), (a * .40, .34, 2.25)], .035, WOOD, d, n=5)
+            s.box((0, .82, -.93), (1.1, .36, .06), WOOD, d, bottom=True); s.tube([(-.75, .48, .1), (.75, .48, .1)], .04, IRON, n=6); s.tube([(-.40, .34, 2.2), (.40, .34, 2.2)], .03, WOOD, d, n=5)
+            if load: s.sack(-.25, .65, -.5, .9, 1); s.sack(.25, .65, -.45, .95, 2); s.sack(.02, .65, .1, .9, 3); s.crate(.05, .98, -.52, .42, .3, solid=False)
+            s.solid(0, .0, .78, 1.0, 0, 1.2, low=True)
+        s.put(x, y, z, yaw, b)
+    def sack(s, x, y, z, k=1.0, seed=0):
+        g = np.random.default_rng(seed); c = tuple(np.array([.62, .54, .40]) * g.uniform(.75, 1.05)); s.lathe((x, y, z), np.array([[0, .02], [.20, 0], [.27, .10], [.27, .26], [.20, .42], [.07, .50], [.06, .53], [.12, .60], [0, .57]]) * k, CLOTH, c, n=9, turn=seed)
+    def firewood(s, x, y, z, yaw=0.0, w=1.5, rows=5):
+        def b():
+            g = np.random.default_rng(int(abs(x * 7 + z * 3))); r = .085
+            for j in range(rows):
+                for i in range(int(w / (2 * r)) - j % 2): s.lathe((-w / 2 + r + i * 2 * r + (j % 2) * r, r + j * r * 1.75, g.uniform(-.04, .04)), [[0, -.26], [r * .97, -.26], [r, .26], [0, .26]], WOOD, tuple(np.array([.62, .48, .36]) * g.uniform(.7, 1.15)), n=6, up=(0, 0, 1), turn=g.random())
+            for a in (-1, 1): s.box((a * (w / 2 + .05), .5, 0), (.07, 1.0, .5), WOOD, (.42, .34, .28))
+            s.solid(0, 0, w / 2 + .08, .28, 0, .9, low=True)
+        s.put(x, y, z, yaw, b)
+    def bench(s, x, y, z, yaw=0.0, w=1.5, back=True):
+        def b():
+            c = (.55, .44, .36); s.box((0, .44, 0), (w, .06, .38), WOOD, c, bottom=True); [s.box((a * (w / 2 - .12), .21, 0), (.09, .42, .34), WOOD, c, top=False) for a in (-1, 1)]
+            if back: s.box((0, .80, -.19), (w, .22, .05), WOOD, c, bottom=True); [s.box((a * (w / 2 - .12), .66, -.19), (.07, .5, .06), WOOD, c) for a in (-1, 1)]
+            s.solid(0, 0, w / 2, .2, 0, .5, low=True)
+        s.put(x, y, z, yaw, b)
+    def bucket(s, x, y, z, k=1.0, fill=None): s.lathe((x, y, z), np.array([[0, .02], [.13, 0], [.17, .30], [.15, .30], [.13, .24], [0, .24]]) * k, WOOD, (.60, .48, .38), n=9); s.lathe((x, y, z), np.array([[.165, .22], [.178, .22], [.178, .26], [.165, .26]]) * k, IRON, n=9)
+    def coil(s, x, y, z, r=.30): a = np.linspace(0, 8 * np.pi, 49); q = r - .02 * np.sin(a * .7); s.tube(np.stack([x + np.cos(a) * q, y + .04 + a / (2 * np.pi) * .055, z + np.sin(a) * q], -1), .030, CLOTH, (.70, .58, .40), n=5)
+    def sign(s, x, y, z, yaw=0.0, what='cup', col=(.40, .28, .22)):
+        """On a wall that looks to +z: an iron arm and a painted board that hangs from it."""
+        def b():
+            s.tube([(0, .62, 0), (0, .62, 1.0)], .025, IRON, n=5); s.tube([(0, .15, 0), (0, .40, .22), (0, .60, .62)], .018, IRON, n=5); [s.tube([(0, .62, q), (0, .50, q)], .010, IRON, n=4) for q in (.32, .82)]
+            s.box((0, .14, .57), (.05, .72, .74), WOOD, col, bottom=True); gold = (1.0, .78, .40)
+            for a in (-1, 1):
+                X = a * .035; up = (1, 0, 0)
+                if what == 'cup': s.lathe((X, .06, .57), [[0, -.012], [.13, -.012], [.13, .012], [0, .012]], IRON, gold, n=10, up=up); s.box((X, .24, .57), (.02, .20, .28), IRON, gold); s.box((X, -.10, .57), (.02, .05, .24), IRON, gold)
+                elif what == 'fish': s.lathe((X, .14, .57), [[0, -.24], [.05, -.18], [.10, -.02], [.05, .14], [.02, .18], [.09, .26], [0, .24]], IRON, gold, n=6, up=(0, 0, 1))
+                elif what == 'key': s.wheel((X, .30, .57), .12, gold, spokes=0); s.box((X, .05, .57), (.02, .34, .05), IRON, gold); s.box((X, -.06, .63), (.02, .05, .12), IRON, gold); s.box((X, .03, .63), (.02, .05, .09), IRON, gold)
+                else: s.lathe((X, .14, .57), [[.14, -.012], [.17, -.012], [.17, .012], [.14, .012], [.14, -.012]], IRON, gold, n=14, up=up); s.tube([(X, .14, .57), (X, .25, .57)], .012, IRON, gold, n=4); s.tube([(X, .14, .57), (X, .14, .66)], .012, IRON, gold, n=4)
+        s.put(x, y, z, yaw, b)
+    def washing(s, a, b, sag=.45, seed=0):
+        """A line from wall to wall with what was never taken in."""
+        g = np.random.default_rng(seed); a, b = V(*a), V(*b); L = np.linalg.norm(b - a); f = lambda q: a + (b - a) * q - V(0, 1, 0) * sag * 4 * q * (1 - q); s.tube([f(q) for q in np.linspace(0, 1, 13)], .012, CLOTH, (.7, .6, .45), n=4); n = unit(np.cross(b - a, V(0, 1, 0))); q = .10
+        while q < .84:
+            w = g.uniform(.55, 1.1) / L; h = g.uniform(.7, 1.25); c = tuple(np.array([[.78, .76, .70], [.52, .30, .28], [.36, .46, .56], [.66, .58, .42], [.80, .78, .74]][g.integers(5)])); u = np.linspace(0, 1, 5); v = np.linspace(0, 1, 5); rag = g.uniform(0, .18, 5)
+            P = np.array([[f(q + w * i) - V(0, 1, 0) * (j * h * (1 - rag[k] * (j > .8))) + n * .10 * np.sin(j * 3 + i * 5 + seed) * j for k, i in enumerate(u)] for j in v]); [s.grid(P + n * .004 * e, CLOTH, c, N=n * e) for e in (1, -1)]; q += w + g.uniform(.03, .10)
+    def net(s, x, y, z, yaw=0.0, w=2.4, h=1.9):
+        """A fishing net hung out to dry on two poles."""
+        def b():
+            for a in (-1, 1): s.tube([(a * w / 2, 0, 0), (a * w / 2, h + .15, 0)], .05, WOOD, (.48, .40, .34), n=6); s.post(a * w / 2, 0, .10, 0, h, low=True)
+            s.tube([(-w / 2 - .1, h, 0), (w / 2 + .1, h, 0)], .035, WOOD, (.48, .40, .34), n=5); H = lambda i, j: V(-w / 2 + i * w, h - j * (h - .35) - (.55 * np.sin(np.pi * i) + .16 * np.sin(np.pi * i * 5)) * j ** .7, .22 * np.sin(np.pi * j) * (1 - .4 * i)); rope = (.60, .54, .42); k = 6
+            for d in (1, -1):
+                for i in range(-k, k + 1):
+                    q = [(i / k + d * j * .8, j) for j in np.linspace(0, 1, 7)]; q = [p for p in q if -1e-6 <= p[0] <= 1.000001]
+                    if len(q) > 1: s.tube([H(*p) for p in q], .009, CLOTH, rope, n=3)
+            for i in np.linspace(.08, .92, 6): s.lathe(H(i, 1.0) - V(0, .05, 0), [[0, 0], [.05, .03], [.05, .09], [0, .12]], WOOD, (.75, .55, .35), n=6)
+            s.solid(0, .06, w / 2, .10, 0, h, low=True)
+        s.put(x, y, z, yaw, b)
+    def fishrack(s, x, y, z, yaw=0.0, w=1.9):
+        def b():
+            c = (.46, .38, .32)
+            for a in (-1, 1): s.tube([(a * w / 2, 0, -.35), (a * w / 2, 1.75, 0)], .04, WOOD, c, n=5); s.tube([(a * w / 2, 0, .35), (a * w / 2, 1.75, 0)], .04, WOOD, c, n=5)
+            s.tube([(-w / 2 - .15, 1.7, 0), (w / 2 + .15, 1.7, 0)], .035, WOOD, c, n=5)
+            for i in np.linspace(-w / 2 + .2, w / 2 - .2, 7): s.lathe((i, 1.22, 0), [[.075, 0], [.02, .07], [.055, .17], [.065, .28], [.04, .40], [0, .46]], IRON, (.62, .66, .70), n=6, sq=.4)
+            s.solid(0, 0, w / 2, .25, 0, 1.7, low=True)
+        s.put(x, y, z, yaw, b)
+    def grave(s, x, y, z, yaw=0.0, kind=0, lean=0.0):
+        def b():
+            c = (.80, .82, .84)
+            if kind == 0: s.box((0, .42, 0), (.72, .84, .16), STONE, c); u = np.linspace(0, np.pi, 9); P = np.array([[V(np.cos(a) * .36 * r, .84 + np.sin(a) * .30 * r, .08) for a in u] for r in (0, 1)]); s.grid(P, STONE, c, N=V(0, 0, 1)); s.grid(P - V(0, 0, .16), STONE, c, N=V(0, 0, -1)); E = np.array([[V(np.cos(a) * .36, .84 + np.sin(a) * .30, q) for a in u] for q in (-.08, .08)]); s.grid(E, STONE, c, N=np.array([[V(np.cos(a), np.sin(a), 0) for a in u]] * 2))
+            elif kind == 1: s.box((0, .10, 0), (.7, .2, .5), STONE, c); s.box((0, .75, 0), (.18, 1.2, .16), STONE, c); s.box((0, .98, 0), (.66, .17, .15), STONE, c, bottom=True)
+            else: s.box((0, .22, 0), (.95, .44, 2.0), STONE, c); s.box((0, .48, 0), (1.08, .10, 2.14), STONE, c, bottom=True)
+            s.solid(0, 0, .5 if kind == 2 else .36, 1.0 if kind == 2 else .14, 0, .5 if kind == 2 else 1.2, low=True)
+        s.put(x, y, z, yaw, b)
+    def bowl(s, x, y, z, seed=0): s.lathe((x, y, z), [[0, .02], [.10, 0], [.22, .10], [.20, .11], [.10, .05], [0, .05]], IRON, (.8, .62, .45), n=10); s.candles(x, y + .04, z, 4, .11, seed, .40)
     def done(s): return np.concatenate(s.P), np.concatenate(s.N), np.concatenate(s.U), np.concatenate(s.C), np.concatenate(s.F), np.concatenate(s.M)

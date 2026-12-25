@@ -1,36 +1,47 @@
 extends Node3D
 # Somebody in Vigil: a skeleton, what they wear, and what is in their hands.
 const Rig := preload("res://rig.gd")
+const Body := preload("res://motion/body.gd")
+const Tread := preload("res://tread.gd")
+const Clips := preload("res://motion/moves.gd")
 const SHADE := preload("res://figure.gdshader")
 const ARMING := preload("res://arming.gdshader")
 const Kit := preload("res://kit.gd")
-const UPPER := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+# Where the left hand goes on what is held with both.
+const BOTH := {great = -0.13, bell = -0.24, ember = -0.16}
 const GRIP := Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(0.0, 0.085, 0.02))
 static var grain: ImageTexture
 var bones: Skeleton3D
 var skin: MeshInstance3D
 var mat: ShaderMaterial
 var hands := {}                 # "r", "l" -> [Node3D, MeshInstance3D]
-var q: Array[Quaternion] = []   # the pose now
-var hips := Vector3.ZERO
-var from: Array[Quaternion] = []
-var from_hips := Vector3.ZERO
-var ease_t := 1.0
-var ease_len := 0.12
-var clip := "Idle_Loop"
-var time := 0.0
-var rate := 1.0
-var over := ""                  # a second clip, on the upper body only
-var over_time := 0.0
-var over_by := 0.0
-var over_goal := 0.0
-var lean := Vector2.ZERO        # forward, sideways
-var twist := 0.0                # of the trunk
-var look := 0.0                 # of the head
-var sink := 0.0                 # hips lower
+var body := Body.new()          # motion/: the skeleton moves as the library's player says
+var actor: RefCounted = body.actor
+var tread := Tread.new()        # and its feet go where the game takes it
+var big := 1.0
+var floor_ := Callable()        # x, z, y -> the ground there
+var clip: String:
+	get: return actor.clip
+var time: float:
+	get: return actor.time
+	set(v):
+		actor.time = v
+		actor.ended = false
+var rate: float:
+	get: return actor.rate
+	set(v): actor.rate = v
+var over_time: float:
+	get: return actor.top_time
+	set(v): actor.top_time = v
+var look := Vector2.ZERO        # where the head wants to look: to the left, up
+var bend := Vector3.ZERO        # what a blow did to the trunk: back, sideways, round
+var bend_v := Vector3.ZERO
 var aim := 0.0                  # the right hand's weapon points straight ahead
-var world: Array[Transform3D] = []
-var spare: Array[Quaternion] = []
+var both := 0.0                 # how firmly the left hand holds on as well
+var both_goal := 1.0
+var stuck_ := false             # somebody is in the way
+var dip := 0.0                  # the hips go down before and after a hop
+var trod := false               # a foot came down
 static func noise() -> ImageTexture:
 	if grain: return grain
 	var im := Image.create_empty(256, 256, false, Image.FORMAT_RGB8)
@@ -55,13 +66,11 @@ static func paint(thing := "") -> ShaderMaterial:
 	return m
 func setup(who: String, size := 1.0) -> void:
 	Rig.load_all()
-	for i in 22:
-		q.append(Quaternion())
-		from.append(Quaternion())
-		spare.append(Quaternion())
-		world.append(Transform3D())
+	big = size
 	bones = Skeleton3D.new()
-	add_child(bones)
+	body.add_child(bones)
+	body.scale = Vector3.ONE * size
+	add_child(body)
 	for i in 22: bones.add_bone(Rig.bones[i])
 	var sk := Skin.new()
 	for i in 22:
@@ -78,9 +87,8 @@ func setup(who: String, size := 1.0) -> void:
 	bones.add_child(skin)
 	skin.skeleton = NodePath("..")
 	skin.extra_cull_margin = 1.0
-	bones.scale = Vector3.ONE * size
-	hips = Rig.sample(clip, 0.0, q)
-	apply()
+	body.setup(bones)
+	actor.play("idle")
 func hold(side: String, thing: String) -> void:
 	if hands.has(side):
 		hands[side][0].queue_free()
@@ -95,46 +103,63 @@ func hold(side: String, thing: String) -> void:
 	h.add_child(m)
 	hands[side] = [h, m, p, thing]
 	place()
+# From this moment of a movement, joined to whatever it was doing. No fade: at once.
 func play(c: String, at := 0.0, fade := 0.12, speed := 1.0) -> void:
-	for i in 22: from[i] = q[i]
-	from_hips = hips
-	ease_t = 0.0 if fade > 0.0 else 1.0
-	ease_len = maxf(fade, 0.001)
-	clip = c
-	time = at
+	actor.play(c, {from = at, rate = speed, again = true, join = 0.0001 if fade <= 0.0 else fade * 1.7})
+# The same movement at another moment: joined if that is a jump.
+func seek(at: float, speed: float, dt: float) -> void:
+	if absf(at - speed * dt - actor.time) > 0.07: play(actor.clip, at - speed * dt, 0.08, speed)
+	else: time = at - speed * dt
 	rate = speed
-func layer(c: String, on: bool) -> void:
-	if on and c != over:
-		over = c
-		over_time = 0.0
-	over_goal = 1.0 if on else 0.0
+func layer(c: String, on: bool, still := -1.0) -> void:
+	actor.over(c if on else "", {from = maxf(still, 0.0), rate = 0.0 if still >= 0.0 else 1.0})
+# Pushes the trunk: from where (seen from the body), how hard.
+func jolt(way: Vector3, much: float) -> void:
+	bend_v += Vector3(way.z, way.x, -way.x * 0.6) * much
+# Where the feet stand in a movement, in the world, if the body stands as it does now.
+func ideal(c: String, t: float) -> Array[Vector3]:
+	var n := int(Clips.info(c).n) - 1
+	var i := int(roundf(t * 30.0))
+	var f := Clips.feet(c, posmod(i, maxi(1, n)) if Clips.info(c).loop else clampi(i, 0, n), false)
+	var p := global_transform * Transform3D(Basis(Body.ROUND).scaled(Vector3.ONE * big), Vector3.ZERO)
+	return [p * ((f[0] as Vector3) * actor.leg / 0.9), p * ((f[1] as Vector3) * actor.leg / 0.9)]
+func on_ground(p: Vector3, up: float) -> Vector3:
+	var y := global_position.y
+	if floor_.is_valid():
+		var g: float = floor_.call(p.x, p.z, y)
+		if g > y - 0.6 and g < y + 0.6: y = g
+	return Vector3(p.x, y + (0.077 + actor.raise) * actor.leg / 0.9 * big + up, p.z)
 func step(dt: float) -> void:
-	time += dt * rate
-	over_time += dt
-	ease_t = minf(1.0, ease_t + dt / ease_len)
-	over_by = move_toward(over_by, over_goal, dt * 9.0)
-	hips = Rig.sample(clip, time, q)
-	if over_by > 0.0 and over != "":
-		Rig.sample(over, over_time, spare)
-		var g := smoothstep(0.0, 1.0, over_by)
-		for i: int in UPPER: q[i] = q[i].slerp(spare[i], g * (0.5 if i <= 2 else 1.0))
-	if ease_t < 1.0:
-		var g := smoothstep(0.0, 1.0, ease_t)
-		for i in 22: q[i] = from[i].slerp(q[i], g)
-		hips = from_hips.lerp(hips, g)
-	apply()
-func apply() -> void:
-	bones.set_bone_pose_position(0, hips - Vector3(0, sink, 0))
-	for i in 22: bones.set_bone_pose_rotation(i, q[i])
-	if twist != 0.0 or lean != Vector2.ZERO:
-		var t := Quaternion(Vector3.UP, twist / 3.0) * Quaternion(Vector3.RIGHT, -lean.x / 3.0) * Quaternion(Vector3.BACK, -lean.y / 3.0)
-		var w := Quaternion()
-		for i in 4:
-			var before := w
-			w = w * q[i]
-			if i > 0: bones.set_bone_pose_rotation(i, (before.inverse() * t * before * q[i]).normalized())
-	if look != 0.0: bones.set_bone_pose_rotation(5, (q[5] * Quaternion(Vector3.UP, look)).normalized())
+	if dt <= 0.0: return
+	bend_v += (-bend * 210.0 - bend_v * 17.0) * dt
+	bend = (bend + bend_v * dt).clamp(Vector3(-0.55, -0.45, -0.6), Vector3(0.6, 0.45, 0.6))
+	actor.lean = Vector2(bend.x, bend.y)
+	actor.twist = bend.z
+	actor.look = actor.look.lerp(look, minf(1.0, dt * 8.0))
+	body.position.y = dip
+	actor.place = body.global_transform * Transform3D(Basis(Body.ROUND), Vector3.ZERO)
+	actor.step(dt)
+	two_hands(dt)
+	body.show_pose()
 	place()
+# The left hand on the hilt too, as far as the arm reaches.
+func two_hands(dt: float) -> void:
+	if not hands.has("r") or not BOTH.has(hands.r[3]): return
+	both = move_toward(both, both_goal, dt * 7.0)
+	if both <= 0.0: return
+	var way: Vector3 = actor.turn[13] * Vector3(-sin(actor.tilt), 0, cos(actor.tilt))
+	var hilt: Vector3 = actor.at[13] + actor.turn[13] * Vector3(-0.085, -0.022, 0.0) + way * float(BOTH[hands.r[3]])
+	var t: Quaternion = (Quaternion((actor.turn[9] * Vector3.BACK).normalized(), way.normalized()) * actor.turn[9]).normalized()
+	var goal: Vector3 = hilt - t * Vector3(0.085, -0.022, 0.0)
+	var far: float = (goal - actor.at[7]).length()
+	var w := both * smoothstep(0.66, 0.54, far)
+	if w <= 0.0: return
+	actor.reach = {l = [actor.place * goal, w]}
+	var r: Array = actor.reach.l
+	actor.reach = {}
+	actor._hand("l", r)
+	actor.q[9] = (actor.turn[8].inverse() * actor.turn[9].slerp(t, w)).normalized()
+	actor.turn[9] = (actor.turn[8] * actor.q[9]).normalized()
 func place() -> void:
 	for side: String in hands:
 		var i := 13 if side == "r" else 9
@@ -145,6 +170,7 @@ func place() -> void:
 		elif side == "l": h.transform = bones.get_bone_global_pose(i) * Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)), Vector3(0, 0.085, 0.0)) if thing != "lamp" else Transform3D(Basis(), bones.get_bone_global_pose(i) * Vector3(0, 0.10, 0) - Vector3(0, 0.17, 0))
 		else:
 			h.transform = bones.get_bone_global_pose(i) * GRIP
+			if actor.tilt > 0.001: h.transform = Transform3D(Basis(h.transform.basis.x.cross(h.transform.basis.y).normalized(), -actor.tilt) * h.transform.basis, h.transform.origin)
 			if aim > 0.0:
 				var t := h.transform.basis.orthonormalized().get_rotation_quaternion().slerp(Quaternion(Vector3.RIGHT, -PI * 0.5 + 0.06), smoothstep(0.0, 1.0, aim))
 				h.transform = Transform3D(Basis(t), h.transform.origin)

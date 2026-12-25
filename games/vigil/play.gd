@@ -15,6 +15,7 @@ const NOTES := {
 	camera = ["Kneel at a lantern with [USE]. It heals you, fills your flask, and is where you wake if you fall"],
 	attack = ["[LIGHT] for a quick cut, three in a row. [HEAVY] for a heavy one: hold it to put more in. [LOCK] keeps your eyes on one foe"],
 	guard = ["Hold [GUARD] to stand behind your shield. Raise it just as a blow lands and you throw it back, then [LIGHT] goes deep"],
+	behind = ["This one has its back to you. Go softly, or with [GUARD] held, and [LIGHT] close behind it goes deep"],
 	roll = ["[ROLL] rolls through a blow. Everything costs breath, the green bar: let it come back"],
 	heal = ["[HEAL] drinks from the flask"],
 }
@@ -116,8 +117,8 @@ func build() -> void:
 	add_child(shrine)
 	shrine.setup("keeper", 1.35)
 	shrine.hold("l", "lamp")
-	shrine.play("Idle_Torch_Loop", 0.3, 0.0)
-	shrine.step(0.0)
+	shrine.play("torch_idle", 0.3, 0.0)
+	shrine.step(1.0 / 60.0)
 	shrine.position = v(m.statue)
 	var stone := ShaderMaterial.new()
 	stone.shader = preload("res://stone.gdshader")
@@ -331,7 +332,7 @@ func arrive() -> void:
 		you.yaw = 0.0
 	you.position.y = land.ground(you.position.x, you.position.z, you.position.y + 0.5)
 	you.unbind()
-	you.fig.play("Idle_Loop", 0.0, 0.0)
+	you.fig.play("idle", 0.0, 0.0)
 	cam.snap()
 func put(f: Node3D) -> void:
 	f.back_home()
@@ -379,7 +380,7 @@ func enter(id: String) -> void:
 	you.yaw = 0.0
 	if boss.position.z < you.position.z - 13.0: boss.position = Vector3(boss.position.x, land.ground(boss.position.x, you.position.z - 13.0, you.position.y + 0.6), you.position.z - 13.0)
 	you.unbind()
-	you.fig.play("Idle_Loop", 0.0, 0.0)
+	you.fig.play("idle", 0.0, 0.0)
 	cam.snap()
 	fog_set(id, true)
 	trial_t = 0.0
@@ -619,6 +620,13 @@ func opened(f: Node3D) -> Node3D:
 		if o.alive() and o.opened and o.state == "open":
 			var e: Vector3 = o.position - f.position
 			if absf(e.y) < 1.5 and e.length() < 1.75 + o.wide * 1.3 and absf(wrapf(f.turned(e) - f.yaw, -PI, PI)) < 1.4: return o
+	return null
+# Somebody close ahead who shows you his back and has not noticed you.
+func unseen(f: Node3D) -> Node3D:
+	for o: Node3D in foes:
+		if o.awake or o.boss or o.sit or not o.alive() or o.state != "stand" or not o.visible: continue
+		var e: Vector3 = o.position - f.position
+		if absf(e.y) < 0.6 and e.length() < 1.75 and absf(wrapf(f.turned(e) - f.yaw, -PI, PI)) < 0.9 and absf(wrapf(f.turned(e) - o.yaw, -PI, PI)) < 1.0: return o
 	return null
 func seen() -> Array:                                  # whom you could keep your eyes on
 	var o: Array = []

@@ -49,7 +49,7 @@ t.slab(-10, -28.8, 12, 4.4, 3.0, edge=False); t.slab(-19, -28.8, 9, 11, 3.0, edg
 t.lathe((-19.5, 3, -29), [[1.1, 0], [1.1, .8], [1.25, .86], [1.25, 1.0], [.95, 1.0], [.95, .5], [0, .5]], STONE, n=14); t.post(-19.5, -29, 1.2, 3, 4, low=True); t.tree(-21.6, 3, -25.4, 5.0, 9); L(-16.4, 3, -33.0, 1.1); t.barrel(-22.4, 3, -32.8); t.barrel(-21.6, 3, -33.3); t.crate(-16.2, 3, -24.6, .9, .2)
 marks['items'].append(dict(at=[-22.2, 3, -29], what='oil')); marks['foes'] += [dict(kind='husk', at=[-19.8, 3, -26.2], yaw=-1.6, near=6), dict(kind='husk', at=[-20.6, 3, -32.0], yaw=-1.6, near=5)]
 for x, y, z in ((-3.2, 1, -19.2), (3.3, 3, -25.4), (-3.3, 3, -33.6), (3.3, 5, -43.4)): L(x, y, z, 1.0) if x < 0 else (t.at(x, y, z, PI), t.lamp(0, 0, 0, 1.0), t.at())
-marks['foes'] += [dict(kind='husk', at=[.6, 1, -18.6], yaw=PI), dict(kind='husk', at=[-1.6, 3, -27.4], yaw=2.4), dict(kind='husk', at=[2.3, 3, -31.8], yaw=1.2, sit=True), dict(kind='soldier', at=[0, 3, -36.0], yaw=PI), dict(kind='husk', at=[-2.0, 5, -44.4], yaw=PI)]
+marks['notes'].append(dict(at=[0, 3, -24.8], text='behind')); marks['foes'] += [dict(kind='husk', at=[.6, 1, -18.6], yaw=PI), dict(kind='husk', at=[-1.2, 3, -28.4], yaw=.15), dict(kind='husk', at=[2.3, 3, -31.8], yaw=1.2, sit=True), dict(kind='soldier', at=[0, 3, -36.0], yaw=PI), dict(kind='husk', at=[-2.0, 5, -44.4], yaw=PI)]
 t.crate(2.9, 3, -33.0, .8, .4); t.barrel(-3.0, 3, -25.0); t.crate(-3.0, 1, -16.0, .8, .1); t.rubble(2.6, -44.6, 5, 1.0, 9, .5, 3); t.rubble(-2.8, -30.9, 3, .8, 7, .4, 4)
 t.wall((-4.2, -50), (4.2, -50), 8.5, 1.4, BRICK, [(4.2, 1.9, 0, 3.2, 'gothic')], y=5, cornice=.3)
 for x in (-3.6, 3.6): t.buttress(x, -49.3, 7.5, .9, 1.0, y=5)
@@ -72,7 +72,7 @@ for x, z, yw in ((-13.5, -80.2, .15), (-9.0, -81.6, -.1), (10.8, -79.2, .1)):
     t.at(x, 5, z, yw); t.box((0, .85, 0), (2.8, .08, 1.1), WOOD, (.6, .5, .42), bottom=True); [t.box((a * 1.3, .42, b * .45), (.09, .84, .09), WOOD, (.5, .42, .36), top=False) for a in (-1, 1) for b in (-1, 1)]; [t.box((a * 1.35, 1.35 + (b < 0) * .15, b * .6), (.08, 2.7 + (b < 0) * .3, .08), WOOD, (.5, .42, .36)) for a in (-1, 1) for b in (-1, 1)]; u = np.linspace(-1, 1, 9); v = np.linspace(0, 1, 6); U, W = np.meshgrid(u, v); P = np.stack([U * 1.6, 3.05 - W * .4 - .16 * (1 - U ** 2) * np.sin(W * PI), -.75 + W * 1.7], -1); c = tuple(np.array([[.50, .22, .20], [.24, .36, .46], [.52, .42, .24]][int(abs(x)) % 3])); t.grid(P, CLOTH, c, flip=True); t.grid(P - V(0, .02, 0), CLOTH, c); t.crate(.6, 0, .1, .6, .2, solid=False); t.barrel(-.7, 0, .2, .8, solid=False); t.solid(0, 0, 1.5, .7, 0, 2.6, low=True); t.at()
 t.tree(12.6, 5, -57.6, 6.5, 12); t.tree(-13.0, 5, -70.0, 6.0, 13); t.barrel(16.8, 5, -72.6); t.crate(16.4, 5, -71.4, .9, .3); t.rubble(9, -73, 5, 1.4, 10, .5, 8)
 for x, z, r in ((-6.2, -60.5, 0), (6.8, -60.5, PI), (-7.0, -75.5, 0), (7.2, -75.5, PI)): t.at(x, 5, z, r); t.lamp(0, 0, 0, 1.25); t.at()
-marks['foes'] += [dict(kind='soldier', at=[5.0, 5, -64.0], yaw=1.0), dict(kind='husk', at=[-11.8, 5, -65.5], yaw=2.0), dict(kind='husk', at=[11.5, 5, -69.0], yaw=.5, sit=True), dict(kind='husk', at=[-10.6, 5, -78.6], yaw=2.8), dict(kind='knight', at=[0, 5, -78.0], yaw=PI)]
+marks['foes'] += [dict(kind='soldier', at=[6.2, 5, -65.0], yaw=.2), dict(kind='husk', at=[-11.8, 5, -65.5], yaw=2.0), dict(kind='husk', at=[11.5, 5, -69.0], yaw=.5, sit=True), dict(kind='husk', at=[-10.6, 5, -78.6], yaw=2.8), dict(kind='knight', at=[0, 5, -78.0], yaw=PI)]
 marks['items'] += [dict(at=[15.6, 5, -82.0], what='shard'), dict(at=[15.8, 5, -57.4], what='light')]; marks['notes'].append(dict(at=[-2.2, 5, -57.0], text='roll'))
 # North: grand steps to the Bell Court, y 7
 t.wall((-18.6, -85), (-5.2, -85), 8.5, 1.0, BRICK, [(3.6, .8, 1.6, 4.0, 'gothic', (DARK, (.1, .13, .17))), (8.6, .8, 1.6, 4.0, 'gothic', (GLOW, (.9, .5, .2)))], y=5, plinth=.6, cornice=.3); t.wall((5.2, -85), (18.6, -85), 8.5, 1.0, BRICK, [(4.8, .8, 1.6, 4.0, 'gothic', (GLOW, (.9, .5, .2))), (9.8, .8, 1.6, 4.0, 'gothic', (DARK, (.1, .13, .17)))], y=5, plinth=.6, cornice=.3)
@@ -118,13 +118,13 @@ for z0, sg in ((-158.4, 1), (-190, -1)): P = np.stack(np.meshgrid(np.linspace(-1
 marks['water'].append([0, 3.13, -174.1, 20.8, 24.6]); t.tree(0, 3, -174, 8.5, 31, (.62, .58, .55)); t.rubble(-6.4, -181, 3, 1.6, 9, .6, 33); t.rubble(6.8, -167, 3, 1.4, 8, .5, 34)
 for x, z in ((-5.5, -168.0), (5.2, -180.4), (-6.2, -176)): t.box((x, 3.5, z), (.9, 1.3, .22), STONE); t.prism((x, 4.15, z), [[.45, 0], [0, .35]], STONE); t.solid(x, z, .5, .2, 3, 4.3, low=True)
 for x, z in ((-13.6, -158.4), (13.6, -158.4), (13.6, -189.9), (-13.6, -189.9), (0, -190.2)): t.candles(x + 1.8, 3, z - 1.2, 8, .45, int(abs(x + z)), .9)
-marks['foes'] += [dict(kind='soldier', at=[-13.4, 3, -165], yaw=PI), dict(kind='husk', at=[4.2, 3, -169.5], yaw=2.2), dict(kind='husk', at=[-4.0, 3, -178.6], yaw=3.6), dict(kind='husk', at=[6.0, 3, -183.0], yaw=3.0, sit=True), dict(kind='soldier', at=[13.4, 3, -178], yaw=PI), dict(kind='knight', at=[0, 3, -189.6], yaw=PI)]
+marks['foes'] += [dict(kind='soldier', at=[-13.4, 3, -167], yaw=0.0), dict(kind='husk', at=[4.2, 3, -169.5], yaw=2.2), dict(kind='husk', at=[-4.0, 3, -178.6], yaw=3.6), dict(kind='husk', at=[6.0, 3, -183.0], yaw=3.0, sit=True), dict(kind='soldier', at=[13.4, 3, -178], yaw=PI), dict(kind='knight', at=[0, 3, -189.6], yaw=PI)]
 marks['items'] += [dict(at=[13.8, 3, -191.2], what='oil'), dict(at=[0, 3.0, -171.2], what='light')]
 # G: the back lane to the square.
 t.slab(-20.4, -178.6, 8, 4, 3.0, edge=False); t.slab(-22.4, -150, 4, 62, 3.0, edge=False); t.steps(-22.4, -119, -115, 4, 3, 5, side=False); t.slab(-22.4, -94, 4, 42, 5.0, edge=False); t.slab(-20, -74.2, 4, 4, 5.0, edge=False)
 t.wall((-24.6, -181), (-24.6, -71.6), 7, .7, BRICK, y=3, plinth=.4); t.wall((-20.2, -86), (-20.2, -176.4), 7, .7, BRICK, y=3, plinth=.4); t.wall((-24.6, -71.6), (-18.6, -71.6), 7, .7, BRICK, y=3); t.wall((-16.9, -181), (-24.6, -181), 7, .7, BRICK, y=3); t.wall((-17, -176.4), (-20.4, -176.4), 7, .7, BRICK, y=3); t.wall((-20.2, -76.8), (-20.2, -86), 7, .7, BRICK, y=3); t.wall((-18.6, -76.8), (-20.4, -76.8), 6, .7, BRICK, y=5)
 for z in (-88, -104, -125, -142, -160): t.at(-24.2, 5.4 if z < -118 else 7.4, z, PI / 2); t.lamp(0, 0, 0, .9, kind='wall'); t.at()
-marks['foes'] += [dict(kind='husk', at=[-22.4, 3, -160], yaw=PI), dict(kind='husk', at=[-22.0, 3, -134], yaw=PI)]; marks['items'].append(dict(at=[-22.4, 5, -100], what='shard')); t.barrel(-23.6, 3, -148); t.crate(-23.4, 5, -96, .9, .2)
+marks['foes'] += [dict(kind='husk', at=[-22.4, 3, -160], yaw=PI), dict(kind='husk', at=[-22.0, 3, -134], yaw=0.0)]; marks['items'].append(dict(at=[-22.4, 5, -100], what='shard')); t.barrel(-23.6, 3, -148); t.crate(-23.4, 5, -96, .9, .2)
 
 # ---- H: the Drowned Nave, y 3
 t.slab(0, -196, 9, 5, 3.0, edge=False); [t.wall((x, -193.6), (x, -199), 9, .8, BRICK, y=3) for x in (-4.6, 4.6)]; marks['fogs'].append(dict(at=[0, 3, -199.2], w=4.6, h=5.8, id='maren'))
@@ -191,6 +191,38 @@ for i in range(26):
 # Land under and behind the houses.
 for x, zz, w, d, yy in ((0, -9, 40, 19, .6), (-17, -34, 26, 34, 2.5), (17, -34, 26, 34, 2.5), (-29, -67, 20, 40, 4.4), (31, -62, 24, 26, 4.4), (24, -108, 14, 48, 5.5), (-32, -130, 14, 104, 2.6), (22, -174, 14, 44, 2.4)): t.quad((x - w / 2, yy, zz + d / 2), (w, 0, 0), (0, 0, -d), EARTH, (.6, .6, .62), 5); [t.quad(o, u, (0, yy + 3, 0), BRICK, (.55, .55, .6), 5) for o, u in (((x - w / 2, -3, zz + d / 2), (w, 0, 0)), ((x + w / 2, -3, zz + d / 2), (0, 0, -d)), ((x - w / 2, -3, zz - d / 2), (0, 0, d)))]
 for i in range(26): z_ = g.uniform(-190, -10); sg = g.choice([-1, 1]); x = sg * g.uniform(27, 38); H(x, z_, 'w' if sg > 0 else 'e', g.uniform(6, 8), 7, g.uniform(8, 13), 2.4 if z_ > -50 or z_ < -86 else 4.4, 200 + i, door=False, solid=False, lit=.25)
+
+# ---- what people left behind
+# The landing: nets out to dry, the catch, ropes.
+t.net(-7.0, 1, -3.4, .35); t.fishrack(-9.6, 1, -4.6, 1.2); t.coil(4.1, 1, -1.3); t.coil(-2.0, 1.0, 10.4, .26); t.bucket(-6.0, 1, -4.6); t.bucket(-5.65, 1, -4.25, .9); t.sack(5.6, 1, -2.9, 1, 4); t.sack(6.1, 1, -3.2, .9, 5); t.bench(8.8, 1, -7.4, -PI / 2, 1.7); t.cart(7.2, 1, -10.6, 2.5); t.crate(1.75, 1, 12.9, .6, .2); t.bucket(-1.8, 1, 5.4)
+# Ferry Street: signs over the doors, washing from wall to wall, wood for a winter that did not end.
+for x, y, z, w, c in ((-3.8, 4.0, -19.0, 'fish', (.24, .34, .42)), (3.8, 6.0, -29.2, 'cup', (.42, .24, .20)), (-3.8, 6.4, -37.4, 'key', (.30, .34, .24)), (3.8, 8.2, -44.2, 'ring', (.40, .30, .20))): t.sign(x, y, z, PI / 2 if x < 0 else -PI / 2, w, c)
+for y0, y1, z0, z1, k in ((6.6, 6.9, -21.4, -22.6, 1), (8.4, 8.0, -30.2, -29.0, 2), (8.8, 9.2, -34.8, -35.6, 3), (10.4, 10.2, -44.6, -43.4, 4)): t.washing((-3.75, y0, z0), (3.75, y1, z1), .5, k)
+t.firewood(-3.55, 3, -36.2, PI / 2, 1.6); t.firewood(3.55, 1, -15.6, PI / 2, 1.3, 4); t.bench(3.5, 3, -29.4, -PI / 2, 1.4); t.sack(3.3, 3, -34.0, 1, 6); t.sack(3.0, 3, -34.5, .85, 7); t.bucket(-3.4, 3, -26.0); t.cart(-2.9, 5, -47.0, .12, False); t.bowl(-3.25, 3, -31.9, 41); t.bowl(3.3, 5, -48.6, 42); t.crate(3.35, 5, -46.5, .7, .3)
+# The yard, where somebody did the washing.
+t.washing((-22.9, 6.2, -26.5), (-15.4, 6.0, -27.2), .5, 5); t.bucket(-18.2, 3, -28.0); t.bucket(-18.0, 3, -30.2, .9); t.firewood(-19.0, 3, -24.1, 0, 1.8, 6); t.bench(-17.6, 3, -33.6, PI, 1.5)
+# Tidewell Square: what is left of a market.
+def stall(x, z, yaw, c, goods):
+    def b():
+        t.box((0, .85, 0), (2.6, .08, 1.0), WOOD, (.6, .5, .42), bottom=True); t.box((0, .42, .46), (2.6, .78, .05), WOOD, (.46, .38, .32)); [t.box((a * 1.25, 1.3 + (e < 0) * .15, e * .55), (.08, 2.6 + (e < 0) * .3, .08), WOOD, (.5, .42, .36)) for a in (-1, 1) for e in (-1, 1)]; v = np.linspace(0, 1, 5)
+        for i in range(8):
+            u = np.linspace(-1.5 + i * .375, -1.5 + (i + 1) * .375, 3); U_, W = np.meshgrid(u, v); P_ = np.stack([U_, 2.98 - W * .42 - .14 * (1 - (U_ / 1.5) ** 2) * np.sin(W * PI), -.72 + W * 1.6], -1); k = c if i % 2 else (.74, .70, .60); t.grid(P_, CLOTH, k, flip=True); t.grid(P_ - V(0, .015, 0), CLOTH, k); hang = np.stack([P_[-1], P_[-1] - np.array([[0, .16 + .06 * (j == 1), 0] for j in range(3)])]); t.grid(hang, CLOTH, k, N=V(0, 0, 1)); t.grid(hang - V(0, 0, .01), CLOTH, k, N=V(0, 0, -1))
+        if goods == 'fish': [t.lathe((-1.0 + i * .28, .93, .05 + .12 * (i % 2)), [[0, -.22], [.045, -.12], [.06, .02], [.03, .16], [.06, .22], [0, .2]], IRON, (.60, .66, .70), n=6, up=(.2, 0, 1)) for i in range(8)]
+        elif goods == 'pots': [t.lathe((-1.0 + i * .4, .89, .05 * (i % 3)), np.array([[0, 0], [.09, 0], [.15, .14], [.12, .26], [.07, .30], [.09, .34], [.06, .33], [0, .1]]) * (.8 + .12 * (i % 3)), TILE, (.85, .55, .42), n=9) for i in range(6)]
+        else: [t.sack(-.95 + i * .48, .89, 0, .62, 20 + i) for i in range(5)]
+        t.solid(0, 0, 1.35, .6, 0, 2.6, low=True)
+    t.put(x, 5, z, yaw, b)
+stall(-15.6, -58.4, PI / 2 - .1, (.52, .22, .20), 'fish'); stall(15.4, -66.2, -PI / 2 + .12, (.22, .36, .46), 'pots'); stall(-4.2, -82.6, 0, (.50, .38, .20), 'grain')
+t.cart(9.8, 5, -55.6, 1.9); t.cart(-14.6, 5, -77.0, .5, False); t.bench(-4.6, 5, -67.0, PI / 2, 1.7); t.bench(4.6, 5, -68.6, -PI / 2, 1.7); t.sack(14.0, 5, -64.0, 1, 8); t.sack(14.2, 5, -68.2, 1, 9); t.sack(13.8, 5, -68.6, .8, 10); t.crate(-14.0, 5, -60.6, .8, .5); t.crate(-14.3, 5, -61.6, .6, .1); t.bucket(3.0, 5, -64.6); t.bucket(-3.3, 5, -69.4, .9); t.firewood(14.0, 5, -55.0, 0, 1.6); t.net(16.6, 5, -76.4, -1.2)
+for x, y, z, yw, w, c in ((-14.8, 8.2, -57.6, PI / 2, 'fish', (.24, .34, .42)), (14.8, 8.2, -59.6, -PI / 2, 'cup', (.42, .24, .20)), (8.8, 8.2, -54.3, PI, 'ring', (.40, .30, .20)), (-9.4, 8.2, -54.3, PI, 'key', (.30, .34, .24))): t.sign(x, y, z, yw, w, c)
+for a in range(5): q = a * 1.2 + .3; t.bowl(np.cos(q) * 3.2, 5.28, -67 + np.sin(q) * 3.2, 50 + a)
+# The cloister: the ones who kept the lamp before you.
+for i, (x, z, yw, k) in enumerate(((-7.4, -165.4, .1, 0), (-8.0, -171.6, -.1, 1), (-7.8, -182.4, .2, 0), (7.6, -164.8, -.1, 1), (8.0, -171.4, .1, 0), (7.6, -177.4, 0, 2), (3.4, -164.6, .1, 0), (-3.2, -184.0, .1, 1), (3.0, -183.6, -.1, 0))): t.grave(x, 3, z, yw, k)
+t.bench(-15.6, 3, -171.0, PI / 2, 1.7, False); t.bench(-15.6, 3, -182.0, PI / 2, 1.7, False); t.bench(15.6, 3, -169.0, -PI / 2, 1.7, False); [t.bowl(x, 3, z, 60 + i) for i, (x, z) in enumerate(((-12.0, -163.0), (12.0, -174.0), (-12.0, -186.0), (12.0, -187.0)))]
+# Hall of Ropes and the back lane.
+[t.coil(x, 7, z, r) for x, z, r in ((-5.4, -141.8, .34), (-4.9, -142.6, .28), (5.5, -141.6, .32))]; t.bench(5.9, 7, -135.6, -PI / 2, 1.4); t.firewood(-23.9, 3, -152.0, PI / 2, 1.6); t.cart(-23.4, 5, -106.0, .06); t.sack(-23.8, 3, -130.0, 1, 11); t.sack(-23.9, 3, -130.6, .9, 12); t.bucket(-21.2, 3, -141.0); t.bowl(-23.9, 3, -169.0, 70)
+# Sea door and bridge.
+t.coil(-4.9, 3, -256.0); t.crate(4.9, 3, -255.8, .8, .3); t.bucket(4.2, 3, -256.4); t.bowl(2.2, 4.5, -274.6, 71); t.bowl(-2.2, 7.5, -297.4, 72)
 
 # ---- light
 P, N, U, C, F, M = t.done(); lamps = np.array(t.lamps); print('points', len(P), 'faces', len(F), 'solids', len(t.boxes), 'lamps', len(lamps), flush=True)

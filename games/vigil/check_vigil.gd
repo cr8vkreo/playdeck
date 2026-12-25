@@ -227,6 +227,51 @@ func rules() -> void:
 	script_hands.heal = true
 	await steps(1.3)
 	ok(y.hp > 60.0 and y.flasks == n - 1, "a drink helps")
+	# out of a drink, away from a blow: a roll comes when it is asked for
+	y.hp = 20.0
+	script_hands.heal = true
+	await steps(0.3)
+	script_hands.move = Vector2(0, 1)
+	script_hands.roll = true
+	await steps(0.1)
+	ok(y.state == "roll", "a roll out of a drink")
+	script_hands.move = Vector2.ZERO
+	await steps(1.0)
+	y.hp = y.hp_max
+	# a hop back stays on its feet
+	var low := 9.0
+	var was: Vector3 = y.position
+	script_hands.roll = true
+	for i in 30:
+		await steps(1.0 / 60.0)
+		low = minf(low, y.fig.spot("Head").y - y.position.y)
+	ok(low > 1.2 and y.position.distance_to(was) > 1.4, "a hop back stays on its feet: %.2f m, head %.2f m" % [y.position.distance_to(was), low])
+	# from behind: softly it does not hear, and the stab goes deep; at a run it turns round
+	for soft: bool in [true, false]:
+		y.position = Vector3(-2.0, 5, -53.0)
+		y.yaw = 0.0
+		y.vel = Vector3.ZERO
+		f = put("soldier", 5.0)
+		f.awake = false
+		f.yaw = y.yaw
+		p.cam.yaw = y.yaw
+		y.lock = null
+		script_hands.guard = soft
+		script_hands.move = Vector2(0, 1)
+		await until(func () -> bool: return f.awake or y.position.distance_to(f.position) < 1.35, 4.0)
+		script_hands.move = Vector2.ZERO
+		script_hands.guard = false
+		ok(f.awake != soft, "it hears you run, not walk: " + str(soft))
+		if soft:
+			var whole: float = f.hp
+			await steps(0.05)
+			script_hands.light = true
+			await steps(0.1)
+			ok(y.move_name == "stab" and f.state == "stabbed", "the blow from behind: %s %s" % [y.move_name, f.state])
+			await steps(1.2)
+			ok(f.hp < whole * 0.5, "and it goes deep: %.0f of %.0f" % [f.hp, whole])
+			await steps(1.2)
+	alone()
 	# falling, the light left behind, fetching it
 	y.light = 500
 	y.position = Vector3(3, 5, -56)

@@ -1,49 +1,22 @@
 extends RefCounted
-# The moves (motion.txt: Quaternius, Universal Animation Library, CC0) and the
+# The movements (motion/moves.txt: from our library, see CREDITS.txt) and the
 # figures and weapons (folk.txt, arms.txt: made by tools/vigil/smith.py).
-const FPS := 30.0
-static var head := {}
-static var raw: PackedByteArray
+const Clips := preload("res://motion/moves.gd")
 static var bones: Array
 static var parent: PackedInt32Array
 static var rest: Array[Transform3D] = []
 static var folk := {}
 static var arms := {}
-static var FULL := 3 + 22 * 3
 static func load_all() -> void:
-	if not raw.is_empty(): return
-	var f := FileAccess.open("res://motion.txt", FileAccess.READ)
-	head = JSON.parse_string(f.get_line())
-	raw = Marshalls.base64_to_raw(f.get_line()).decompress(int(head.size), FileAccess.COMPRESSION_DEFLATE)
+	if not rest.is_empty(): return
+	var head: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://motion/bones.txt"))
 	bones = head.bones
 	for p in head.parent: parent.append(int(p))
 	for r: Array in head.rest: rest.append(Transform3D(Basis(Quaternion(r[3], r[4], r[5], r[6]).normalized()), Vector3(r[0], r[1], r[2])))
-static func length(clip: String) -> float: return (float(head.clips[clip][1]) - 1.0) / FPS
-static func loops(clip: String) -> bool: return int(head.clips[clip][2]) == 1
+	Clips.open("res://motion/moves.txt")
+static func length(clip: String) -> float: return Clips.length(clip)
+static func loops(clip: String) -> bool: return Clips.info(clip).loop
 static func bone(n: String) -> int: return bones.find(n)
-# The pose of a clip at a time: the hips' place, then a turn for every bone.
-static func sample(clip: String, t: float, q: Array[Quaternion]) -> Vector3:
-	var c: Array = head.clips[clip]
-	var many := int(c[1])
-	var at := t * FPS
-	if int(c[2]) == 1: at = fposmod(at, many - 1.0)
-	at = clampf(at, 0.0, many - 1.0)
-	var i := int(at)
-	var g := at - i
-	var a := (int(c[0]) + i) * FULL * 2
-	var b := (int(c[0]) + mini(i + 1, many - 1)) * FULL * 2
-	for k in 22:
-		var o := a + 6 + k * 6
-		var x := raw.decode_s16(o) / 32767.0
-		var y := raw.decode_s16(o + 2) / 32767.0
-		var z := raw.decode_s16(o + 4) / 32767.0
-		var u := Quaternion(x, y, z, sqrt(maxf(0.0, 1.0 - x * x - y * y - z * z))).normalized()
-		o = b + 6 + k * 6
-		x = raw.decode_s16(o) / 32767.0
-		y = raw.decode_s16(o + 2) / 32767.0
-		z = raw.decode_s16(o + 4) / 32767.0
-		q[k] = u.slerp(Quaternion(x, y, z, sqrt(maxf(0.0, 1.0 - x * x - y * y - z * z))).normalized(), g)
-	return Vector3(raw.decode_s16(a), raw.decode_s16(a + 2), raw.decode_s16(a + 4)).lerp(Vector3(raw.decode_s16(b), raw.decode_s16(b + 2), raw.decode_s16(b + 4)), g) / 8000.0
 static func things(file: String) -> Dictionary:
 	var out := {}
 	var f := FileAccess.open(file, FileAccess.READ)

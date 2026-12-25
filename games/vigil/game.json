@@ -1,10 +1,10 @@
 {
   "id": "vigil",
-  "version": "0.3.0",
-  "build": 4,
+  "version": "0.4.0",
+  "build": 5,
   "title": "Vigil",
   "genre": "SOULS-LIKE",
   "players": "1 PLAYER",
-  "notes": "A new sword in the keeper's hand: a real arming sword of steel with a leather grip. Your blows are meant now: the shield no longer turns the end of a swing into a parry, a parry is a press at the right moment, and holding the shield down simply blocks. When a blow is done you can walk on or raise the shield at once, so nobody stands frozen after a kill. Nobody stands inside anybody any more: foes keep apart, and a roll goes past an enemy, not through them.",
-  "controls": "Left stick moves, right stick looks. RB quick cut, RT heavy blow (hold for more), LB shield: raise it late to throw a blow back, then RB goes deep. LT keeps your eyes on one foe, flick the right stick for the next. B rolls, hold it to run. X drinks, Y changes weapon, A rests, takes and opens. On keyboard: WASD and mouse, left button cuts, F heavy, right button shield, Q looks at a foe, Space rolls, Shift runs, R drinks, Tab weapon, E uses, Esc pauses."
+  "notes": "Every movement is new. Feet stand on the stones and step for real, two-handed weapons are held in two hands, and each weapon has its own cuts, thrusts and finishing blow. A foe falls the way you hit it. New: a stab from behind. Some of them have their backs to you: come up softly, or with the shield raised, and a quick cut goes deep. If you run, they hear you. You can roll out of a drink, and presses you make while a blow lands are no longer lost. The town has been lived in: market stalls, washing between the houses, signs, carts, nets and the keepers' graves.",
+  "controls": "Left stick moves, right stick looks. RB quick cut, RT heavy blow (hold for more), LB shield: raise it late to throw a blow back, then RB goes deep. Come up behind one softly and RB goes deep too. LT keeps your eyes on one foe, flick the right stick for the next. B rolls, hold it to run. X drinks, Y changes weapon, A rests, takes and opens. On keyboard: WASD and mouse, left button cuts, F heavy, right button shield, Q looks at a foe, Space rolls, Shift runs, R drinks, Tab weapon, E uses, Esc pauses."
 }
