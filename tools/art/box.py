@@ -299,30 +299,25 @@ def ring_two():
     im = title(im, 'RINGSIDE', 'b900i', 420, W / 2, 1360, rimc='bff0ff', edge=(('070214', 26), ('2a5ae0', 13)), side='0c1640', turn=.06, bevel=12, glow=('3a7aff', .5))
     im = words(im, 'AFTER DARK', 'disp', 92, 470, 1620, 'ffd0f0', 14, '070214'); print_(maker(im), 'two', con=1.15)
 
-def letter(w, turn, face='fff3d6', seal='c8302a'):
-    """An envelope with its flap and a drop of wax."""
-    h = int(w * .64); k = 3; im = Image.new('RGBA', (w * k, h * k)); d = ImageDraw.Draw(im); c = tuple(int(v * 255) for v in hx(face)); s = tuple(int(v * .82) for v in c)
-    d.rounded_rectangle([0, 0, w * k - 1, h * k - 1], 10 * k, fill=c + (255,)); q = [(0, 0), (w * k, 0), (w * k / 2, h * k * .58)]; d.polygon(q, fill=s + (255,)); d.line([q[0], q[2], q[1]], fill=(150, 112, 74, 255), width=int(3 * k))
-    r = w * k * .085; x, y = w * k / 2, h * k * .56; d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v * 255) for v in hx(seal)) + (255,))
-    im = im.convert('RGBa').rotate(turn, Image.BICUBIC, expand=True); im = im.resize((im.width // k, im.height // k), Image.LANCZOS)
-    return np.asarray(im.convert('RGBA')).astype(np.float32) / 255
+def gold(im, cx, cy, r, turn, soft=0.0):
+    """A gold record, seen a little from the side."""
+    n = int(r * 2.2); yy_, xx_ = np.mgrid[0:n, 0:n].astype(np.float32) - n / 2; t = np.radians(turn); u = xx_ * np.cos(t) + yy_ * np.sin(t); v = (-xx_ * np.sin(t) + yy_ * np.cos(t)) / .72; d = np.hypot(u, v); a = np.arctan2(v, u)
+    sheen = sum(np.abs(np.cos((a - q) / 2)) ** k * w for q, k, w in ((-.7, 26, 1.0), (2.45, 26, .9), (.9, 70, .45))); c = ramp([(0, '6a3404'), (.35, 'c8820e'), (.65, 'f6bc28'), (.88, 'ffe27a'), (1, 'fffbe0')], np.clip(.36 + .6 * sheen, 0, 1)) * (.86 + .14 * np.sin(d * 6.283 / (r * .035)))[..., None]
+    lab = ss(r * .36 + 1, r * .36 - 1, d); c = mix(c, np.broadcast_to(hx('5a22e0'), c.shape), lab); hole = ss(r * .05 + 1, r * .05 - 1, d); m = ss(r + 1, r - 1, d) * (1 - hole); cut = np.dstack([np.clip(c, 0, 1), m]).astype(np.float32)
+    if soft: cut = nd.gaussian_filter(cut, (soft, soft, 0))
+    return stand(im, cut, cx, cy, 'fff0b0', '7a50ff', (1, -1), max(3, r * .05), .5, .5)
 
 def post():
-    vx, vy = 640, 640; bg = np.asarray(Image.open(f'{cuts}/hall0.png').convert('RGB').resize((W, int(W * 1130 / 900)), Image.LANCZOS)).astype(np.float32) / 255; im = np.zeros((H, W, 3), np.float32); im[:min(H, bg.shape[0])] = bg[:H]
-    im = zoom(im, vx, vy, .13, 20); g = im @ np.array([.3, .59, .11], np.float32)
-    im = mix(im, ramp([(0, '07102e'), (.40, '123a80'), (.72, 'd07a3a'), (1, 'ffe8a8')], np.clip(g * 1.25, 0, 1)), .66) * .80
-    im += (rays(vx, vy, 28, 11) * ss(160, 1000, np.hypot(xx - vx, yy - vy)) * .16)[..., None] * hx('ffd080') + (halo(vx, vy, 520, 1.7) * .20)[..., None] * hx('ffb050')
-    g = np.random.default_rng(23)
-    for x, y, w, t in ((150, 250, 210, 24), (1180, 200, 250, -18), (1010, 90, 120, 30), (420, 110, 130, -26), (90, 610, 170, -14), (1290, 560, 190, 22), (1180, 850, 150, -34), (150, 930, 200, 32)):
-        c = letter(w, t); h = 5 if w < 160 else 3                             # the far ones a little soft
-        im = stand(im, nd.gaussian_filter(c, (h * .4, h * .4, 0)), x, y, 'ffd890', '5aa0ff', (1, -1), 6, .5, .45)
-    im = sparks(im, 170, 'ffd070', 8, (16, 120), area=(0, 0, W, 1250), cx=vx, cy=vy)
-    im = stand(im, load('top5', h=1120, turn=5), 690, 640, 'ffd890', '5ab0ff', (1, -.8), 8, .42, .75, curve=1.02, rich=1.12)
-    for x, y, w, t in ((250, 1130, 330, -16), (1160, 1110, 300, 20)): im = stand(im, letter(w, t), x, y, 'ffe2a0', '5ab0ff', (1, -1), 8, .6, .7)
-    im = floor_dark(im, 1130, 1400, '07102e', .9)
-    im = title(im, 'NIGHT', 'bowlby-one', 270, W / 2 - 60, 1232, body=[(0, 'ffffff'), (.4, 'fff0b0'), (.75, 'ffc23a'), (1, 'e8871a')], rimc='ffffff', edge=(('07102e', 28), ('0f7a5a', 14)), side='7a3a0a', turn=-.05, bevel=16, shine=.5, wide=880)
-    im = title(im, 'POST', 'bowlby-one', 320, W / 2 - 130, 1460, body=[(0, 'ffffff'), (.4, 'fff0b0'), (.75, 'ffc23a'), (1, 'e8871a')], rimc='ffffff', edge=(('07102e', 28), ('0f7a5a', 14)), side='7a3a0a', turn=-.05, bevel=18, shine=.5, wide=930)
-    print_(maker(im), 'post', con=1.10, vig=.35)
+    vx, vy = 700, 620; bg = np.asarray(Image.open(f'{cuts}/room.jpg').convert('RGB').resize((W, H), Image.LANCZOS)).astype(np.float32) / 255; im = zoom(bg, vx, vy, .022, 12) * 1.25
+    im += (rays(vx, vy, 30, 11) * ss(200, 1000, np.hypot(xx - vx, yy - vy)) * .15)[..., None] * hx('ffc860') + (halo(vx, vy, 620, 1.7) * .42)[..., None] * hx('ff9a30')
+    for x, y, r, t, s in ((190, 330, 120, -24, 1.6), (1210, 230, 100, 28, 1.8), (1255, 800, 150, -32, .6)): im = gold(im, x, y, r, t, s)
+    im = sparks(im, 170, 'ffd060', 8, (16, 120), area=(0, 0, W, 1250), cx=vx, cy=vy)
+    im = stand(im, load('knox', h=1230, turn=4), 670, 635, 'ffc850', '58c8ff', (1, -.8), 9, .5, .8, curve=.90, rich=1.14)
+    im = gold(im, 185, 960, 215, 22); im = floor_dark(im, 1120, 1400, '0d0620', .93)
+    body = [(0, 'fff8c0'), (.28, 'ffd22a'), (.50, 'ff9a14'), (.53, 'f0641a'), (.80, 'ff8a14'), (1, 'ffd24a')]
+    im = title(im, 'OFF THE', 'bowlby-one', 165, W / 2 - 190, 1172, body=[(0, 'ffffff'), (.6, 'e8e0ff'), (1, 'b8a0ff')], rimc='ffffff', edge=(('0d0620', 26), ('5a22e0', 13)), side='2a0a60', turn=-.05, bevel=11, shine=.4, wide=700)
+    im = title(im, 'BLOCK', 'bowlby-one', 340, W / 2 - 70, 1385, body=body, rimc='ffffff', edge=(('0d0620', 34), ('7a22e0', 17)), side='4a0a10', turn=-.05, bevel=19, shine=.6, wide=1130)
+    print_(maker(im), 'post', con=1.10, vig=.32)
 
 def runback():
     """She works with herself: the last three takes run beside her, out of the grooves of a gold record."""
