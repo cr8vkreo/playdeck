@@ -1,0 +1,21 @@
+[
+  {"id": "first", "name": "Rolling", "how": "Record your first take.", "tier": "bronze"},
+  {"id": "cut", "name": "Cut!", "how": "Get caught.", "tier": "bronze"},
+  {"id": "duet", "name": "Duet", "how": "Have two of you at work at once.", "tier": "bronze"},
+  {"id": "tap", "name": "Tap on the Shoulder", "how": "Throw the night watch.", "tier": "bronze"},
+  {"id": "lure", "name": "Requests?", "how": "Send the night watch to the studio with the big tape machine.", "tier": "bronze"},
+  {"id": "vault", "name": "In Unison", "how": "Turn both wheels on the same beat.", "tier": "bronze"},
+  {"id": "skip", "name": "It Skips", "how": "Spoil one of your own takes.", "tier": "bronze"},
+  {"id": "dance", "name": "Nobody Is Watching", "how": "Dance inside the building.", "tier": "bronze"},
+  {"id": "gold", "name": "Off the Wall", "how": "Get a gold record into the van.", "tier": "bronze"},
+  {"id": "master", "name": "Mine Again", "how": "Get the master tape into the van.", "tier": "silver"},
+  {"id": "one", "name": "On the One", "how": "Do 8 things on the beat in one job.", "tier": "silver"},
+  {"id": "golds", "name": "Three Records", "how": "Finish a job with all three gold records.", "tier": "silver"},
+  {"id": "ghost", "name": "Never Here", "how": "Finish a job without touching the night watch.", "tier": "silver"},
+  {"id": "early", "name": "Radio Edit", "how": "Have the tape in the van by bar 9.", "tier": "silver"},
+  {"id": "takes", "name": "Studio Rat", "how": "Record 50 takes.", "tier": "silver"},
+  {"id": "platinum", "name": "Platinum", "how": "Go platinum.", "tier": "gold"},
+  {"id": "three", "name": "Power Trio", "how": "Finish the job with only three takes.", "tier": "gold"},
+  {"id": "diamond", "name": "Diamond", "how": "Go diamond.", "tier": "gold"},
+  {"id": "everything", "name": "Discography", "how": "Win every other trophy.", "tier": "platinum"}
+]

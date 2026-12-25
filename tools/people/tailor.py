@@ -3,7 +3,7 @@
 #   ASSETS=.../assets [GOWN=gown.npz] tailor.py CAST.py OUT_DIR [name ...]
 # CAST.py holds CAST = {name: {...}}, see games/lantern (tools/lantern/cast.py).
 # OUT_DIR gets NAME.txt for everybody and the pictures they need.
-import sys, os, json, base64, zlib, runpy, numpy as np
+import sys, os, math, json, base64, zlib, runpy, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + "/../hoops")
 import human as H, cloth as C, packfile as pack
 from scipy.spatial import cKDTree
@@ -102,6 +102,43 @@ def gown(P, BF, look):
     for dx, L in ((-.010, .20), (.018, .26)): path = [k + [dx * t_ * 2 + .006 * np.sin(t_ * 5), -L * t_, .012 - .012 * t_ + .004 * np.sin(t_ * 7 + dx * 90)] for t_ in np.linspace(0, 1, 9)]; bits(*tube(path, .014, 8, .35), 3.0 / 4)
     bits(*tube([k + [x, .002, .014] for x in (-.018, -.010, 0, .010, .018)], .013, 8, .9), 3.0 / 4)
     V = np.concatenate(V); F = np.concatenate(F); return V, F, np.concatenate(W), np.concatenate(E), out
+# ---- socks stay inside the trousers: above the shoe they are drawn in to the leg
+def tuck(X, P, y0):
+    X = X.copy(); g = X[:, 1] - P[:NB, 1].min()
+    for s in (-1, 1): m = (X[:, 0] * s > 0) & (g > y0 - .02); q = P[:NB][(P[:NB, 0] * s > 0) & (P[:NB, 1] - P[:NB, 1].min() > y0) & (P[:NB, 1] - P[:NB, 1].min() < y0 + .08)].mean(0); k = (C.smooth(y0 - .02, y0 + .02, g) * .55)[m, None]; X[m] = X[m] * (1 - k * [1, 0, 1]) + q * (k * [1, 0, 1])
+    return X
+# ---- a puffer vest over the shirt: the shirt's own trunk, blown up between its seams, open in front
+def puffer(P, X, F, W, J, o):
+    key, inv = np.unique(np.round(X, 4), axis=0, return_inverse=True)[0:2]; inv = inv.ravel(); n = len(key); w = np.zeros((n, W.shape[1])); w[inv] = W; f = inv[F]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+    at = dict(zip(NAMES, J)); arm = sum(w[:, i] for i, q in enumerate(NAMES) if q[:-2] in ("upperarm", "lowerarm", "lowtwist", "hand")); lo = at["pelvis"][1] + o.get("low", .015); hi = at["neck_01"][1] - .005
+    for _ in range(o.get("fine", 1)):              # finer, so that the quilting has something to bend
+        e = {}; nv = [key]; nw = [w]; c = len(key); g = []
+        def mid(a, b):
+            nonlocal c
+            k_ = (min(a, b), max(a, b))
+            if k_ not in e: e[k_] = c; c += 1; nv.append(((key[a] + key[b]) / 2)[None]); nw.append(((w[a] + w[b]) / 2)[None])
+            return e[k_]
+        ok = (key[f][:, :, 1] > lo - .06).any(1) & (key[f][:, :, 1] < hi + .06).any(1) & (arm[f].min(1) < .8)
+        for a, b, d in f[ok]: x, y, z = mid(a, b), mid(b, d), mid(d, a); g += [[a, x, z], [x, b, y], [z, y, d], [x, y, z]]
+        key = np.vstack(nv); w = np.vstack(nw); f = np.array(g); arm = sum(w[:, i] for i, q in enumerate(NAMES) if q[:-2] in ("upperarm", "lowerarm", "lowtwist", "hand"))
+    N = C.normals(key, f); cz = at["spine_02"][2]; gap = o.get("gap", .045) + .03 * np.clip((key[:, 1] - lo) / (hi - lo), 0, 1); front = (key[:, 2] > cz) & (np.abs(key[:, 0]) < gap); inside = (key[:, 1] > lo) & (key[:, 1] < hi) & (arm < .34) & ~front
+    keep = inside[f].all(1); f = f[keep]; use = np.unique(f); m = -np.ones(len(key), int); m[use] = np.arange(len(use)); key, w, N, f = key[use], w[use], N[use], m[f]; R = C.ring(len(key), f)
+    for _ in range(10): N = R @ N
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); edge = cKDTree(border(key, f)).query(key)[0]; q = (key[:, 1] - lo) / o.get("row", .062); puff = np.abs(np.sin(np.pi * q)) ** .55; soft = np.clip(edge / .03, 0, 1) ** .5
+    for _ in range(6): key[:] = key * .6 + (R @ key) * .4
+    V = key + N * ((.010 + .030 * puff * soft)[:, None]); a = np.arctan2(V[:, 0], V[:, 2] - cz); arms = [i for i, q_ in enumerate(NAMES) if q_[:-2] in ("upperarm", "lowerarm", "lowtwist", "hand")]
+    for s in "lr": w[:, NAMES.index("clavicle_" + s)] += sum(w[:, i] for i in arms if NAMES[i].endswith(s)) * .7
+    w[:, arms] *= .3; strap = C.smooth(.030, .022, np.abs(np.abs(V[:, 0]) - .100)) * np.maximum(C.smooth(.01, -.02, V[:, 2] - cz), C.smooth(-.07, -.04, V[:, 1] - hi)); V -= N * (strap * .030 * puff * soft)[:, None]      # the straps of what is on the back press it in
+    return V, np.stack([a * .16, V[:, 1]], 1) * 2.2, f, w / w.sum(1, keepdims=True), strap
+# ---- a big round head of curls, grown from short hair
+def curls(P, BF, big=.06, lays=3, nu=56, nv=34):   # a big round head of curls that grows out of the scalp: thick on top, thin at the hairline
+    ear = H.joint(P, "jaw"); crown = P[:NB, 1].max(); zf = P[:NB][P[:NB, 1] > crown - .09, 2].max(); zb = P[:NB][P[:NB, 1] > crown - .09, 2].min(); c = np.array([0, crown - .088, (zf + zb) / 2]); tree = BVHTree.FromPolygons([Vector(q) for q in P], [tuple(map(int, f)) for f in BF])
+    th = np.linspace(0, math.pi * .86, nv); ph = np.arange(nu) / nu * 2 * math.pi; D = np.array([[math.sin(a) * math.sin(b), math.cos(a), math.sin(a) * math.cos(b)] for a in th for b in ph]); hit = np.array([list(tree.ray_cast(Vector(c + d * .5), Vector(-d))[0] or Vector(c + d * .08)) for d in D])
+    dp = (hit[:, 2] - ear[2]) / (zf - ear[2]); line = np.interp(dp, [-1.2, -.35, -.10, .10, .26, .45, .75, 1.1], [ear[1] - .045, ear[1] - .035, ear[1] + .012, ear[1] + .004, ear[1] + .040, crown - .066, crown - .050, crown - .045]); far = np.clip((hit[:, 1] - line) / .042, 0, 1); cap = np.sqrt(1 - (1 - far) ** 2) * (np.linalg.norm(hit - c, axis=1) < .15)
+    r0 = np.minimum(np.linalg.norm(hit - c, axis=1), .15); E = np.array([.088 + big * .92, .098 + big, .100 + big]); r1 = 1 / np.sqrt(((D / E) ** 2).sum(1)) - big * .30 * np.clip(D[:, 2], 0, 1) ** 1.5; rng = np.random.default_rng(5); q = np.arange(nu * nv).reshape(nv, nu); F = np.concatenate([np.stack([q[:-1], q[1:], np.roll(q, -1, 1)[1:]], -1).reshape(-1, 3), np.stack([q[:-1], np.roll(q, -1, 1)[1:], np.roll(q, -1, 1)[:-1]], -1).reshape(-1, 3)]); F = F[(cap[F].max(1) > 0) & (np.linalg.norm(hit - c, axis=1)[F].max(1) < .16)]; out = []; at = 0
+    for lay in range(lays):
+        lump = ND.gaussian_filter(rng.normal(size=(nv, nu)), .8, mode=("nearest", "wrap")); lump[0] = lump[0].mean(); r = r0 - .010 + (np.maximum(r1, r0 + .006) - r0 + .010) * cap + cap * (lump.ravel() * .006 + (lay - lays + 1) * .0065 + .002); V = c + D * r[:, None]; out.append((V, F + at, np.full(len(V), float(lay > 0)))); at += len(V)
+    V, f, L = (np.concatenate(o) for o in zip(*out)); return V, f, np.tile(np.eye(len(NAMES))[NAMES.index("Head")], (len(V), 1)), L
 # ---- pictures
 def region_paint(im, spec):                        # [[x0, y0, x1, y1] in 0..1, "rrggbb" or None, strength]: a cloth of another colour, its creases kept, prints gone
     a = np.asarray(im.convert("RGB")).astype(float) / 255; n = a.shape[0]
@@ -126,8 +163,9 @@ def make(who, k, out):
         V, F, W, E, cl = gown(P, BF, look); q = np.concatenate([c[1] for c in cl]); d = cKDTree(q).query(P[:NB])[0]; b = np.concatenate([border(c[1], c[2]) for c in cl]); e = cKDTree(b).query(P[:NB])[0]; hide |= (d < .055) & (e > .045) & (P[:NB, 1] < J[4][1] - .01); uv = np.stack([V[:, 0] * np.where(V[:, 2] > J[1][2], 1, -1), V[:, 1]], 1); w = J[NAMES.index("spine_01")][1] + .035
         hide |= (np.abs(P[:NB, 1] - w) < .12) & (np.abs(P[:NB, 0]) < .25); todo.append(("gown", V, uv, F, W, E, None, None)); solid.append((V, F))
     else:
-        for o in k["wear"].split("+"): X, v, t, f, W, dele, m = proxy("outfit_" + o, P); hide[dele[dele < NB]] = True; todo.append(("cloth", X[v], t * [1, -1] + [0, 1], f, W[v], None, o, (X, v))); solid.append((X[v], f))
-    if k.get("shoes"): X, v, t, f, W, dele, m = proxy("shoes_shoes" + k["shoes"], P); hide[dele[dele < NB]] = True; todo.append(("shoes", X[v], t * [1, -1] + [0, 1], f, W[v], None, "shoes" + k["shoes"], (X, v))); solid.append((X[v], f))
+        for o in k["wear"].split("+"): X, v, t, f, W, dele, m = proxy("outfit_" + o, P); hide[dele[dele < NB]] = True; X_, f_, W__ = X[v], f, W[v]; todo.append(("cloth", X[v], t * [1, -1] + [0, 1], f, W[v], None, o, (X, v))); solid.append((X[v], f))
+    if k.get("shoes"): X, v, t, f, W, dele, m = proxy("shoes_shoes" + k["shoes"], P); X = tuck(X, P, k["tuck"]) if k.get("tuck") else X; hide[dele[dele < NB]] = True; todo.append(("shoes", X[v], t * [1, -1] + [0, 1], f, W[v], None, "shoes" + k["shoes"], (X, v))); solid.append((X[v], f))
+    if k.get("puffer"): V_, uv_, F_, W_, S_ = puffer(P, X_, f_, W__, J, k["puffer"]); todo.append(("vest", V_, uv_, F_, W_, np.stack([S_, S_], 1), None, None)); solid.append((V_, F_))
     if k.get("hat"): X, v, t, f, W, dele, m = proxy("hat_" + k["hat"], P); todo.append(("hat", X[v], t * [1, -1] + [0, 1], f, np.eye(len(NAMES))[[NAMES.index("Head")] * len(v)], None, k["hat"], (X, v)))
     quads = [f for f in H.body_faces() if not all(hide[c[0]] for c in f)]; bv, bt, bf = quads_to(quads, H.UV); at = 0; vs, fs = [], []
     for v, f in solid: vs.append(v); fs.append(f + at); at += len(v)
@@ -142,6 +180,7 @@ def make(who, k, out):
     head = np.eye(len(NAMES))[NAMES.index("Head")]
     for kind, name in (("eyes", "eyes_low-poly"), ("brows", "eyebrows_" + k.get("brows", "eyebrow001"))):
         X, v, t, f, W, _, _ = proxy(name, P); parts.append((kind, surface(sh, X[v], C.normals(X, v[f])[v], t * [1, -1] + [0, 1], f, np.tile(head, (len(v), 1)), np.ones((len(v), 4))), {}))
+    if k.get("afro"): V, F, w, L = curls(P, BF, k["afro"]); parts.append(("curls", surface(sh, V, C.normals(V, F), V[:, :2] * 4, F, w, np.stack([shade(V, C.normals(V, F), tree, 14), L, L, np.ones(len(V))], 1)), {}))
     if k.get("hair"): X, v, t, f, W, _, m = proxy("hair_" + k["hair"], P); n = C.normals(X, v[f])[v]; parts.append(("hair", surface(sh, X[v], n, t * [1, -1] + [0, 1], f, W[v], np.stack([shade(X[v], n, tree, 14)] * 4, 1)), {"tex": k["hair"]}))
     data = b"".join(sh.b); sole = min(p_["lo"][1] for _, p_, _ in parts); tips = {f"f{f}3_{s}": H.joint(P, f"finger{f}-3.{t}", "tail").round(4).tolist() for f in "12345" for s, t in (("l", "L"), ("r", "R"))}
     head_ = {"bones": [[n, NAMES.index(B[n][0]) if B[n][0] else -1] for n in NAMES], "joints": J.round(5).tolist(), "tips": tips, "ground": round(float(sole), 4), "tall": k["tall"], "look": {a: k[a] for a in ("tone", "beard", "dye", "stubble", "eyes", "grey", "scalp", "tint") if a in k}, "parts": [{"kind": a, **b, **c} for a, b, c in parts]}

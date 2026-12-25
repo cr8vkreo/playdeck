@@ -135,7 +135,25 @@ class Place:
     def aircon(s, side, x, y, z): o = -side; s.box("paint", [x, y, z - .38], [x + o * .32, y + .52, z + .38], tint=(.55, .56, .54)); s.lathe("black", [x + o * .325, y + .26, z + .05], [[0, 0], [.19, 0]], 16, axis="x"); s.tube("black", [[x + o * .1, y, z - .3], [x + o * .1, y - .5, z - .32], [x + o * .04, y - 1.6, z - .32]], .02); s.box("iron", [x, y - .04, z - .34], [x + o * .34, y, z - .28]); s.box("iron", [x, y - .04, z + .28], [x + o * .34, y, z + .34])
     def rail(s, a, b, h=1.0, y=0., n=None, mat="iron"): a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); n = n or max(2, int(L / .14)); [s.tube(mat, [[*(a + (b - a) * g)[:1], y, (a + (b - a) * g)[1]], [(a + (b - a) * g)[0], y + h, (a + (b - a) * g)[1]]], .009, 4) for g in np.linspace(0, 1, n)]; [s.tube(mat, [[a[0], y + q, a[1]], [b[0], y + q, b[1]]], .02, 6) for q in (.08, h)]
     # ---- working out the light, and writing it down
-    def finish(s, name, out, mats, pics, size=2048, samples=48, sky=(.010, .016, .032), probe_step=1.0, scale=6.0, extra=None, power=6.0):
+    # What no lamp reaches (the outsides of walls, the backs of things) gets next to no room in the picture of the light, so that the rooms get more.
+    def tighten(s, bpy, sc, ob, me, im, bk, samples):
+        n = 1024; q = bpy.data.images.new("quick", n, n, float_buffer=True); T = [next(t for t in m.node_tree.nodes if t.type == "TEX_IMAGE") for m in me.materials]
+        for t in T: t.image = q
+        sc.cycles.samples = 6; bpy.ops.object.bake(**bk); sc.cycles.samples = samples; L = np.empty(n * n * 4, np.float32); q.pixels.foreach_get(L); L = L.reshape(n, n, 4)[..., :3].max(2)
+        for t in T: t.image = im
+        lay = me.uv_layers["lm"]; F = len(me.polygons); uv = np.empty(F * 6, np.float32); lay.data.foreach_get("uv", uv); uv = uv.reshape(F, 3, 2); vi = np.empty(F * 3, np.int64); me.loops.foreach_get("vertex_index", vi)
+        # islands: corners that share a point and a place in the picture hang together
+        key = np.column_stack([vi, np.round(uv.reshape(-1, 2) * 65536).astype(np.int64)]); _, c = np.unique(key, axis=0, return_inverse=True); c = c.reshape(F, 3); up = np.arange(c.max() + 1)
+        while True:
+            m = up[c].min(1); new = up.copy(); np.minimum.at(new, c.ravel(), np.repeat(m, 3)); new = new[new]
+            if (new == up).all(): break
+            up = new
+        isl = np.unique(up[c[:, 0]], return_inverse=True)[1]; I = isl.max() + 1; lit_ = np.zeros(I); W = [(1/3, 1/3, 1/3), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.5, .4, .1), (.1, .45, .45), (.4, .15, .45)]
+        for w in W: p = (uv * np.array(w)[None, :, None]).sum(1); np.add.at(lit_, isl, L[np.clip((p[:, 1] * n).astype(int), 0, n - 1), np.clip((p[:, 0] * n).astype(int), 0, n - 1)] > .05)
+        lit_ /= np.bincount(isl) * len(W); mid = np.zeros((I, 2)); np.add.at(mid, isl, uv.mean(1)); mid /= np.bincount(isl)[:, None]; lo = np.full((I, 2), 9.); hi = -lo; np.minimum.at(lo, isl, uv.min(1)); np.maximum.at(hi, isl, uv.max(1)); size = (hi - lo).max(1)
+        k = np.where(lit_ < .08, .10, np.where(lit_ < .40, .45, 1.0)); k = np.where(size < .012, np.minimum(k, .35), k); uv = mid[isl][:, None] + (uv - mid[isl][:, None]) * k[isl][:, None, None]; lay.data.foreach_set("uv", uv.astype(np.float32).ravel())
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(rotate=False, scale=True, margin_method="FRACTION", margin=.0008); bpy.ops.object.mode_set(mode="OBJECT"); print("pieces", I, "dark", int((lit_ < .08).sum()), "small", int((size < .012).sum()), flush=True)
+    def finish(s, name, out, mats, pics, size=2048, samples=48, sky=(.010, .016, .032), probe_step=1.0, scale=6.0, extra=None, power=6.0, tight=False):
         import bpy
         bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; conv = lambda V: np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1)
         surf = []; V, F, M = [], [], []; at = 0; names = sorted({m for _, m in s.parts}); 
@@ -163,6 +181,7 @@ class Place:
         pm = bpy.data.meshes.new("net"); pm.from_pydata(conv(np.array(pv)).tolist(), [], pf); po = bpy.data.objects.new("net", pm); sc.collection.objects.link(po); pl = pm.uv_layers.new(name="u"); pl.data.foreach_set("uv", np.array(puv).ravel()); pi = bpy.data.images.new("net", P, P, float_buffer=True); q = bpy.data.materials.new("net"); q.use_nodes = True; t = q.node_tree.nodes.new("ShaderNodeTexImage"); t.image = pi; q.node_tree.nodes.active = t; pm.materials.append(q); po.visible_shadow = po.visible_diffuse = po.visible_camera = False
         for p in pm.polygons: p.normal
         sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = samples; sc.cycles.max_bounces = 4; sc.cycles.diffuse_bounces = 3; sc.cycles.use_adaptive_sampling = False; sc.cycles.sample_clamp_indirect = 4; sc.render.threads_mode = "FIXED"; sc.render.threads = 2; bk = dict(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=6, use_clear=True)
+        if tight: s.tighten(bpy, sc, ob, me, im, bk, samples)
         bpy.ops.object.bake(**bk); ob.select_set(False); po.select_set(True); bpy.context.view_layer.objects.active = po; sc.cycles.samples = 128; bpy.ops.object.bake(**bk); print("lit", flush=True)
         L = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(L); L = L.reshape(size, size, 4)[::-1, :, :3]; N = np.empty(P * P * 4, np.float32); pi.pixels.foreach_get(N); N = N.reshape(P, P, 4)[..., :3]; cube = np.array([N[(c // cols) * px + 1:(c // cols) * px + 3, (c % cols) * px + 1:(c % cols) * px + 3].mean((0, 1)) for c in range(cells)]).reshape(len(ys), nz, nx, 6, 3)
         # grains out, edges kept: a small bilateral filter in the root of the light
