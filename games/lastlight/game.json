@@ -1,0 +1,11 @@
+{
+  "id": "lastlight",
+  "version": "0.1.0",
+  "build": 1,
+  "title": "CR8V Last Light",
+  "genre": "SNIPER DUEL",
+  "players": "1 – 2 PLAYERS",
+  "seats": {"least": 2, "most": 2, "watch": false},
+  "notes": "Two shores, 27 windows each. Find your rival before the light gives you away. Leave a false reflection behind as you move. First to three rounds wins. Play a friend online or practice against the computer.",
+  "controls": "Right stick aims. D-pad or left stick moves between windows. Hold LT to scope, RT to shoot, LB to steady. X arms a decoy at your next move. Keyboard and mouse: WASD, right click, left click, Shift and E. Esc for the field guide."
+}
