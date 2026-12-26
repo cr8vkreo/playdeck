@@ -1,5 +1,10 @@
 # Ringside release notes
 
+## 0.9.21 (build 57)
+
+- Every prompt and the controls page name the buttons of the controller pressed last: Sony, Xbox or Nintendo names (`signs.gd`).
+- PERFORMANCE and the two lowest AUTO steps draw the same number of lines on a very sharp screen as on an 800 line one.
+
 ## 0.9.20 (build 56)
 
 - Online, skipping the scenes between rounds moved the clock on one side only, and the match was stopped. The press now goes out with the punches: when both have asked, both skip on the same tick.

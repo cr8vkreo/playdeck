@@ -7,6 +7,7 @@ extends Control
 # the party, clips, friends, updates, Wi-Fi and settings; confirm opens;
 # Triangle / Y (or Tab) shows options. Fills any screen shape.
 # The library fills `tiles` and answers the signals.
+const Signs := preload("signs.gd")
 const Look = preload("look.gd")
 const Picture = preload("picture.gd")
 signal activated(cat_key, item_key)
@@ -614,7 +615,7 @@ func draw_buttons():
 		if calm > 0.5: hits.append([r, "button", buttons.size()])
 
 func hint() -> String:
-	return "✕ Select     △ Options     ▲ Menu bar     Share  Friends     ○ Exit"
+	return Signs.word("Cross  Select     Triangle  ", true) + "Options     " + Signs.word("▲ Menu bar     Share  Friends     Circle  Exit", true)
 
 # A news line that keeps rolling along the bottom.
 func draw_ticker():

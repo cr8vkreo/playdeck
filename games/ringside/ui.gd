@@ -1,4 +1,5 @@
 extends RefCounted
+const Signs := preload("signs.gd")
 # The look every screen shares: one type family, one palette, and the pieces
 # menus are made of. Drawn, not textured, so it stays sharp at any size and
 # costs almost nothing.
@@ -99,14 +100,16 @@ static func prompt(on:CanvasItem,x:float,y:float,button:String,words:String,c:=P
 			"ok","back","alt","top":
 				on.draw_circle(m,13,Color(1,1,1,0.14))
 				on.draw_arc(m,13,0,TAU,28,Color(1,1,1,0.55),1.5,true)
-				if button=="ok":
+				Signs.look()
+				if Signs.maker!="sony": text(on,m.x-13,m.y+6,Signs.b({"ok":"A","back":"B","alt":"X","top":"Y"}[button]),16,ink,bold(),HORIZONTAL_ALIGNMENT_CENTER,26)
+				elif button=="ok":
 					on.draw_line(m-Vector2(5,5),m+Vector2(5,5),ink,2.4,true)
 					on.draw_line(m+Vector2(-5,5),m+Vector2(5,-5),ink,2.4,true)
 				elif button=="back": on.draw_arc(m,5.6,0,TAU,22,ink,2.4,true)
 				elif button=="alt": on.draw_rect(Rect2(m-Vector2(5,5),Vector2(10,10)),ink,false,2.4)
 				else: on.draw_polyline(PackedVector2Array([m+Vector2(0,-6.5),m+Vector2(6,4.5),m+Vector2(-6,4.5),m+Vector2(0,-6.5)]),ink,2.4,true)
 				x+=32
-			_: x=key_cap(on,x,y,{"move":"D-PAD","tabs":"L1  R1","turn":"R STICK","pause":"OPTIONS","share":"SHARE"}.get(button,button.to_upper()))
+			_: x=key_cap(on,x,y,{"move":"D-PAD","tabs":Signs.word("L1  R1"),"turn":"R STICK","pause":Signs.word("Options").to_upper(),"share":Signs.word("Share").to_upper()}.get(button,button.to_upper()))
 	else:
 		x=key_cap(on,x,y,{"ok":"ENTER","back":"ESC","alt":"X","top":"Y","move":"ARROWS","tabs":"Q  E","turn":"DRAG","pause":"ESC","share":"R"}.get(button,button.to_upper()))
 	text(on,x,y,words,18,c,medium())

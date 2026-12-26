@@ -1,1 +1,1 @@
-Redline has five roads now, a garage, rivals whose cars you can win, and a mode where you are the police. Its page in the store shows all of it: a new film, new pictures and new texts.
+The launcher shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The games do the same with their newest versions.

@@ -1,11 +1,11 @@
 {
   "id": "ringside",
-  "version": "0.9.20",
-  "build": 56,
+  "version": "0.9.21",
+  "build": 57,
   "title": "Ringside II",
   "genre": "3D BOXING",
   "players": "1 – 2 PLAYERS",
   "seats": {"least": 2, "most": 2, "watch": true},
-  "notes": "Skipping the scenes between rounds online no longer stops the match. Both of you press X (or J) to skip, and the screen says who is waiting for whom. Both players need this version online. New in 0.9.19: there is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the fight.",
+  "notes": "The game shows the buttons of the controller you hold: Cross, Circle, Square and Triangle, or A B X Y, or the ones of a Switch controller. It changes by itself when you pick up another. PERFORMANCE quality costs a very sharp screen no more than an ordinary one. Skipping the scenes between rounds online no longer stops the match. Both of you press X (or J) to skip, and the screen says who is waiting for whom. Both players need this version online. New in 0.9.19: there is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the fight.",
   "controls": "Right stick: flick up for a straight, half circle from the side to the top for a hook, half circle from the bottom round the side for an uppercut. The side you draw on is the hand. Hold half way to load, let go to feint. R1 covers head and body, L1 leans, R2 adds power, D-pad taunts. On keyboard, WASD moves, Space guards, J/K throw straights, U/I hooks, N/M uppercuts and 1/2/3 taunt."
 }

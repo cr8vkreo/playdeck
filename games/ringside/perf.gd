@@ -61,7 +61,10 @@ func apply():
 		PERFORMANCE: scene.set_reduced(true)
 		AUTO:
 			scene.set_reduced(LADDER[level][1])
-			get_viewport().scaling_3d_scale = LADDER[level][0]
+			get_viewport().scaling_3d_scale = lines(LADDER[level][0]) if LADDER[level][1] else LADDER[level][0]
+
+# The lighter picture has as many lines on a very sharp screen as on an ordinary one.
+func lines(scale:float) -> float: return minf(scale,maxf(0.25,scale*800.0/maxf(800.0,get_window().size.y)))
 
 func step(delta:int):
 	var next := clampi(level+delta, ceiling, LADDER.size()-1)

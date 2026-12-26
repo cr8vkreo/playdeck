@@ -1,6 +1,7 @@
 extends Control
 # CR8V Station: a side-scrolling console home screen and its pages. How it
 # looks (theme, colours, background) is in look.gd.
+const Signs := preload("signs.gd")
 const Keep = preload("keep.gd")
 const Rows = preload("rows.gd")
 const Look = preload("look.gd")
@@ -726,6 +727,7 @@ static func mic_button(device: int) -> bool:
 	return "DualSense" in pad_name or "PS5" in pad_name
 
 func _input(e):
+	Signs.meet(e)
 	if not e is InputEventJoypadMotion or absf(e.axis_value) > 0.3: touched_at = Time.get_ticks_msec()
 	if lock.visible: return
 	if chat.showing:
@@ -1045,7 +1047,7 @@ func library():
 		panel(223, 146, 834, 510, Color(Look.deep.lightened(0.06), 0.98), 24)
 		label(266, 176, 734, 64, d.title + "   /   Controls", 31, TEXT, true)
 		label(266, 244, 740, 192, d.controls, 21, TEXT, false, true)
-		label(266, 439, 734, 89, "To come back here, pause and choose Back to CR8V Station, or press F10. On a controller, holding Options / Start works too. Tab, or Share / Back, opens the quick bar for your party; F9 mutes your microphone. Touch controls appear during fights on mobile without a controller.", 17, MUTED, false, true)
+		label(266, 439, 734, 89, Signs.word("To come back here, pause and choose Back to CR8V Station, or press F10. On a controller, holding Options works too. Tab, or Share, opens the quick bar for your party; F9 mutes your microphone. Touch controls appear during fights on mobile without a controller."), 17, MUTED, false, true)
 		focus_target = button(266, 553, 174, 58, "Done", show_info, true)
 
 func settings_buttons():
@@ -1392,7 +1394,7 @@ func call_to_game():
 		straight = true
 		seats_ready()
 		show_waiting()
-	elif playing: chat.toast(from + " takes the party to " + party.table.title, "Press %s to go along." % ("Tab" if Input.get_connected_joypads().is_empty() else "Share / Back"))
+	elif playing: chat.toast(from + " takes the party to " + party.table.title, "Press %s to go along." % ("Tab" if Input.get_connected_joypads().is_empty() else Signs.word("Share")))
 	elif not invite.visible and not chat.showing:
 		ask("table", party.table.title, from + " takes everybody in   ·   " + seat_word().replace("You ", "you "), 10.0, ["Go now", "Stay here"], true)
 	else: chat.toast(from + " takes the party to " + party.table.title, "Open the Party page to go along.")
@@ -1430,7 +1432,7 @@ func ask(kind, who, line, seconds := 30.0, names := ["Accept", "Decline"], by_it
 	sound(go)
 	get_window().request_attention()
 
-func quick_key() -> String: return "Press Tab to answer." if Input.get_connected_joypads().is_empty() else "Press Share / Back to answer."
+func quick_key() -> String: return "Press Tab to answer." if Input.get_connected_joypads().is_empty() else Signs.word("Press Share to answer.")
 
 func party_asked(v):
 	# During a game nothing covers the picture: a notice, and the quick bar.
@@ -3241,7 +3243,7 @@ func clips_page():
 	if clip_out != "" and FileAccess.file_exists(clip_out): return clip_export_page()
 	clip_out = ""
 	heading(45, 94, 640, 65, "CLIPS", 42)
-	label(46, 158, 1190, 42, "Something good just happen? Hold Share / Back on the pad, or press F8, and the last %s are saved." % span(clips.seconds), 18, MUTED)
+	label(46, 158, 1190, 42, Signs.word("Something good just happen? Hold Share on the pad, or press F8, and the last %s are saved.") % span(clips.seconds), 18, MUTED)
 	panel(45, 216, 760, 542, PANEL, 10)
 	var all = clips.list()
 	var pages = maxi(1, ceili(all.size() / 4.0))

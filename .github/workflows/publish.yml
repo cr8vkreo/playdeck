@@ -72,13 +72,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" updates
-          cd updates
-          if git ls-remote --exit-code --heads origin updates >/dev/null; then
-            git checkout updates
+          # Only the newest state: the whole history is gigabytes of old packages.
+          from="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$from" updates >/dev/null; then
+            for try in 1 2 3; do
+              rm -rf updates
+              timeout 240 git clone -q --depth 1 --single-branch --branch updates "$from" updates && break
+              [ "$try" = 3 ] && { echo "::error::The updates branch could not be fetched."; exit 1; }
+              sleep 10
+            done
+            cd updates
           else
-            git checkout --orphan updates
-            git rm -rfq . 2>/dev/null || true
+            git ls-remote --heads "$from" >/dev/null || { echo "::error::The repository could not be reached."; exit 1; }
+            git init -q -b updates updates
+            cd updates
+            git remote add origin "$from"
           fi
           git remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git config user.name "Playdeck publisher"

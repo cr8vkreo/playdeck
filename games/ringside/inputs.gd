@@ -3,6 +3,7 @@ extends Control
 # down the left with the newest input on top, each line the stick direction,
 # the buttons held with it and how many frames it lasted. The punches it
 # turned into run along the bottom. Watches input, never uses it.
+const U_ := preload("signs.gd")
 const U=preload("ui.gd")
 const GOLD:=U.GOLD
 const PALE:=U.PALE
@@ -142,7 +143,7 @@ func flick(at:Vector2,way:int):
 func button(at:Vector2,i:int) -> float:
 	var ink:Color=INKS[i]
 	if keys or i<CROSS or i>CIRCLE:
-		var s:String=KEY_NAMES[i] if keys else NAMES[i]
+		var s:String=KEY_NAMES[i] if keys else U_.word(NAMES[i])
 		var w:=maxf(28,bold.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+14)
 		draw_style_box(plate(ink),Rect2(at.x,at.y-13,w,26))
 		draw_string(bold,Vector2(at.x,at.y+5),s,HORIZONTAL_ALIGNMENT_CENTER,w,14,Color("0c1322"))
@@ -151,6 +152,9 @@ func button(at:Vector2,i:int) -> float:
 	draw_circle(c,15,Color(0,0,0,0.8))
 	draw_circle(c,13,Color("131c30"))
 	draw_arc(c,13,0,TAU,32,Color(ink,0.55),1.5,true)
+	if U_.maker!="sony":
+		draw_string(bold,c+Vector2(-13,6),U_.b({CROSS:"A",CIRCLE:"B",SQUARE:"X",TRIANGLE:"Y"}[i]),HORIZONTAL_ALIGNMENT_CENTER,26,17,ink)
+		return 33.0
 	match i:
 		CROSS:
 			draw_line(c-Vector2(5,5),c+Vector2(5,5),ink,2.6,true)
@@ -231,7 +235,7 @@ func measure(line:Dictionary) -> float:
 	if line.punch: w+=35
 	for i in PADS.size():
 		if line.buttons&(1<<i):
-			w+=(maxf(28,bold.get_string_size(KEY_NAMES[i] if keys else NAMES[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+14)+5) if keys or i<CROSS or i>CIRCLE else 33.0
+			w+=(maxf(28,bold.get_string_size(KEY_NAMES[i] if keys else U_.word(NAMES[i]),HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+14)+5) if keys or i<CROSS or i>CIRCLE else 33.0
 	return w
 
 # The launcher's touch buttons cover the right side of the screen.

@@ -1,4 +1,5 @@
 extends Node3D
+const Signs := preload("signs.gd")
 const Fighter = preload("fighter.gd")
 const Model = preload("model.gd")
 const BLUE = Color("1976ee")
@@ -263,7 +264,7 @@ func set_look():
 
 func set_reduced(value:bool):
 	reduced=value
-	get_viewport().scaling_3d_scale=0.74 if reduced else 1.0
+	get_viewport().scaling_3d_scale=minf(0.74,maxf(0.25,592.0/maxf(800.0,get_window().size.y))) if reduced else 1.0          # as many lines on a very sharp screen as on an ordinary one
 	for lamp in lamps: lamp.visible=not reduced
 	grade.visible=not reduced
 	for soft in venue.haze: soft.visible=not reduced
@@ -528,6 +529,7 @@ func reset_sticks():
 	mouse_stick=Vector2.ZERO
 
 func _input(e):
+	Signs.meet(e)
 	if opening.showing:
 		opening.handle(e)
 		if e.is_pressed(): get_viewport().set_input_as_handled()

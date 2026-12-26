@@ -1119,8 +1119,8 @@ func draw_record():
 	footer([["ok","Main menu"]])
 
 func controls():
-	var power:="R2"
-	var push:="L2"
+	var power:=U.Signs.word("R2")
+	var push:=U.Signs.word("L2")
 	draw_rect(Rect2(0,0,1280,800),Color(NIGHT,0.96))
 	heading(56,112,"RINGSIDE","CONTROLS",60)
 	U.text(self,620,70,power+"  POWER      "+push+"  PUSH",22,GOLD,U.bold(),HORIZONTAL_ALIGNMENT_RIGHT,604)
@@ -1133,8 +1133,9 @@ func controls():
 			var item:String=ROWS[i][j]
 			if j==1 and i==4: item=item%[power,power]
 			if j==1 and i==13: item=item%push
+			if j==1: item=U.Signs.word(item)
 			U.text(self,cols[j],y,item,20,Color.WHITE if j<2 else PALE,U.bold() if j==0 else U.medium())
-	U.text(self,58,706,"While holding R1, punch with the right stick or face buttons. Release R1 between shots to reset your block.",19,GOLD)
-	U.text(self,58,734,"One controller plays Red in Versus, two play both corners. On Xbox use LB / RB for L1 / R1 and LT / RT for L2 / R2.",18,PALE)
+	U.text(self,58,706,U.Signs.word("While holding R1, punch with the right stick or face buttons. Release R1 between shots to reset your block."),19,GOLD)
+	U.text(self,58,734,"One controller plays Red in Versus, two play both corners. The names follow the controller you pressed last.",18,PALE)
 	spot(Rect2(0,740,400,60),choose)
 	footer([["back","Back"]])

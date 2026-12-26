@@ -142,7 +142,7 @@ func draw_rest(pad:bool):
 		U.text(self,120 if i==0 else 760,506,said,U.fit(said,400,17,U.medium()),U.PALE,U.medium(),HORIZONTAL_ALIGNMENT_CENTER,400)
 	U.text(self,0,424,"VS",30,U.PALE,U.display(),HORIZONTAL_ALIGNMENT_CENTER,1280)
 	U.text(self,0,524,"TOTAL   %d – %d"%scene.cards,22,Color.WHITE,U.wide(),HORIZONTAL_ALIGNMENT_CENTER,1280)
-	var how:String="" if scene.watched else (scene.scenes.asking() if scene.online_side>=0 else "%s to continue"%("Cross" if pad else "Enter"))
+	var how:String="" if scene.watched else (scene.scenes.asking() if scene.online_side>=0 else "%s to continue"%(U.Signs.word("Cross") if pad else "Enter"))
 	U.text(self,0,560,"Next bell in %d     %s"%[ceili(scene.rest_ticks/60.0),how],19,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
 
 # After Dark keeps everything along the bottom: a box for each corner and the
@@ -360,7 +360,7 @@ func draw_stun(k:float):
 	U.slab(self,Rect2(62+slide,184,320*k,6),Color(c,k),0.4)
 	var pad:bool=scene.pads.size()>0
 	var say:String=scene.corner_name(i)+" is hurt. Pick your shot now."
-	if mine: say="Hold %s now, then move."%("R1" if pad else "Space")
+	if mine: say="Hold %s now, then move."%(U.Signs.word("R1") if pad else "Space")
 	elif scene.mode==2: say=scene.corner_name(i)+" is hurt. "+scene.corner_name(1-i)+", pick your shot."
 	U.text(self,64+slide,222,say,26,Color(1,1,1,k),U.bold())
 	U.text(self,64,775,"COVER UP" if mine else "GET READY",25,Color(c,k),U.display())
@@ -378,11 +378,12 @@ func draw_controls(pad:bool,k:float):
 	draw_rect(Rect2(0,764,1280,36),Color(U.NIGHT,0.86*k))
 	var controls := "WASD  Move     J K  Straight     U I  Hook     N M  Upper     Shift  Lean / Body     Space  Guard     Space + Q/E  Side guard     Q E  Weave     Ctrl  Power     1 2 3  Taunt     Esc  Menu"
 	if pad: controls="LS  Move / Flick step     RS  Draw punches     D-pad  Taunt     L1  Lean / Body     R1  Block     L1 + R1  Low / Lean     R2  Power     L2  Push     L2 + R2  Clinch     Options  Pause"
+	if pad: controls=U.Signs.word(controls)
 	controls=controls.replace("Low / Lean","Cover + Lean").replace("Space + Q/E  Side guard","Tap Space  Pump")
 	if scene.mode==scene.DRILL:
-		controls="D-pad right   Hooks     /     D-pad left   Uppercuts     /     R1 + RS left, right or up     /     Counter with a face button" if pad else "G   Hooks     /     B   Uppercuts     /     Space + Q or E   Side guard     /     Space + X   Chin guard     /     Punch from guard"
-		controls="Tap R1 in time with each punch     /     L1 + LS to slip     /     Punch with RS from guard" if pad else "Tap Space before each impact     /     Shift + WASD to slip     /     Q or E to roll"
-	if scene.mode==1: controls="Your inputs run down the left, newest on top     /     Your combination runs along the bottom     /     "+("Options   Pause" if pad else "Esc   Pause")
+		controls=U.Signs.word("D-pad right   Hooks     /     D-pad left   Uppercuts     /     R1 + RS left, right or up     /     Counter with a face button") if pad else "G   Hooks     /     B   Uppercuts     /     Space + Q or E   Side guard     /     Space + X   Chin guard     /     Punch from guard"
+		controls=U.Signs.word("Tap R1 in time with each punch     /     L1 + LS to slip     /     Punch with RS from guard") if pad else "Tap Space before each impact     /     Shift + WASD to slip     /     Q or E to roll"
+	if scene.mode==1: controls="Your inputs run down the left, newest on top     /     Your combination runs along the bottom     /     "+(U.Signs.word("Options   Pause") if pad else "Esc   Pause")
 	if scene.ending>=22:
 		controls="RINGSIDE"
 		if scene.bare:
@@ -411,7 +412,8 @@ func draw_words(pad:bool):
 		var beat:int=scene.frame%scene.LESSON_TIME
 		var prompts := ["HIGH GUARD     Space","LOW GUARD     Shift + Space","SLIP     Shift + W or S","WEAVE     Q or E","RIGHT GUARD     Space + E","LEFT GUARD     Space + Q","CHIN GUARD     Space + X","CHIN GUARD     Space + X"]
 		if pad: prompts = ["HIGH GUARD     R1","LOW GUARD     R1 + RS down","SLIP     L1 + stick up or down","WEAVE     Quarter turn toward rival","RIGHT GUARD     R1 + RS right","LEFT GUARD     R1 + RS left","HIGH CATCH     R1 + RS up","HIGH CATCH     R1 + RS up"]
-		var button:="R1" if pad else "Space"
+		if pad: for i in prompts.size(): prompts[i]=U.Signs.word(prompts[i])
+		var button:String=U.Signs.word("R1") if pad else "Space"
 		for i in [0,1,4,5,6,7]:
 			prompts[i]=["JAB","BODY","", "", "LEAD HOOK","REAR HOOK","LEFT UPPER","RIGHT UPPER"][i]+"     /     TAP "+button
 		msg=prompts[step]
@@ -441,7 +443,7 @@ func draw_words(pad:bool):
 			elif scene.a.finish!="": result=blue+" WINS     /     "+scene.a.finish
 			else: result=red+" WINS     /     "+scene.b.finish
 		msg=result
-		U.text(self,0,196,"Cross  Scorecard        Share  Rematch" if pad else "Enter  Scorecard        R  Rematch",18,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+		U.text(self,0,196,U.Signs.word("Cross  Scorecard        Share  Rematch") if pad else "Enter  Scorecard        R  Rematch",18,U.PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
 	if msg!="":
 		msg=msg.replace("     /     ","   /   ")
 		var px:=U.fit(msg,700,25,U.display())

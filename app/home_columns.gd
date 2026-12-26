@@ -173,7 +173,7 @@ func draw_chosen(c: Vector2, s: float, a: float):
 	hits.append([Rect2(c - CARD*s/2.0, CARD*s), "play", 0])
 
 func hint() -> String:
-	return "✕ Select     △ Options     ◀ ▶ Sections     ▲ ▼ List     Share  Friends     ○ Exit"
+	return Signs.word("Cross  Select     Triangle  ", true) + "Options     " + Signs.word("◀ ▶ Sections     ▲ ▼ List     Share  Friends     Circle  Exit", true)
 
 func count_of(key: String) -> int:
 	return int(badges.get(key, 0))

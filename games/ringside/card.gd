@@ -45,7 +45,7 @@ func open(a:String,b:String,title:String,a_color:Color,b_color:Color):
 	heading=title
 	colors=[a_color,b_color]
 	tip_index=(tip_index+1)%TIPS.size()
-	tip=TIPS[tip_index]
+	tip=U.Signs.word(TIPS[tip_index])
 	t=0.0
 	shown=true
 	modulate.a=1.0

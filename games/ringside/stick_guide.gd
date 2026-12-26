@@ -109,7 +109,7 @@ func label(x,y,t,sz,c=Color.WHITE,strong=false):
 func _draw():
 	draw_rect(Rect2(0,0,1280,800),INK)
 	draw_string(U.display(),Vector2(58,88),"HOW TO PUNCH",HORIZONTAL_ALIGNMENT_LEFT,-1,55,Color.WHITE)
-	label(1055,74,"Circle / Esc  Back",18,GOLD,true)
+	label(1055,74,U.Signs.word("Circle / Esc  Back"),18,GOLD,true)
 	for i in 2:
 		var x:=56+i*592
 		var color:=Color("62bbff") if i==0 else Color("ff716a")
@@ -125,7 +125,7 @@ func _draw():
 	draw_circle(CENTER+pos*RADIUS,16,Color.WHITE)
 	draw_string(U.bold(),Vector2(60,642),result.to_upper(),HORIZONTAL_ALIGNMENT_CENTER,540,24,GOLD)
 	label(620,606,"FROM GUARD",17,GOLD,true)
-	label(620,638,"Hold R1 and fire any punch with the stick.",20,LIGHT)
+	label(620,638,U.Signs.word("Hold R1 and fire any punch with the stick."),20,LIGHT)
 	draw_line(Vector2(58,681),Vector2(1220,681),U.LINE,1)
-	label(59,730,"Up / Down   Player         Cross / Enter   Done",19,Color.WHITE,true)
+	label(59,730,U.Signs.word("Up / Down   Player         Cross / Enter   Done"),19,Color.WHITE,true)
 	label(59,766,"Roll straight from one shape into the next for combinations. Face buttons always work too.",17,LIGHT)

@@ -2,6 +2,7 @@ extends Control
 # Letters for a controller: opens over a text field when it is pressed with a
 # pad, and types into it. With a keyboard or on a phone nobody needs it.
 signal closed
+const Signs := preload("signs.gd")
 const Look = preload("look.gd")
 const PAGES := ["1234567890qwertyuiopasdfghjkl@zxcvbnm._-", "1234567890QWERTYUIOPASDFGHJKL@ZXCVBNM._-", "!?#$%&*+=/\\|()[]{}<>;:'\",~^`€£§°´¨¤¿¡±_-"]
 const LAST := ["Shift", "?!#", "Space", "Delete", "Done"]
@@ -134,4 +135,4 @@ func _draw():
 		var px := 27 if i < 40 else 20
 		draw_string(bold, Vector2(r.position.x, r.position.y + 30 + px * 0.36), key, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, px, Look.ink if on else Color.WHITE)
 		hits.append(r)
-	draw_string(ThemeDB.fallback_font, Vector2(x, y + 428), "□ / X  delete      △ / Y  space      L1  shift      Options / Start  done      ○ / B  close", HORIZONTAL_ALIGNMENT_CENTER, 900, 15, Look.muted)
+	draw_string(ThemeDB.fallback_font, Vector2(x, y + 428), Signs.word("Square  delete      Triangle  space      L1  shift      Options  done      Circle  close", true), HORIZONTAL_ALIGNMENT_CENTER, 900, 15, Look.muted)

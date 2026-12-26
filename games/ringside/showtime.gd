@@ -434,7 +434,7 @@ func bars(k:int):
 
 # Online both have to press. Who already did?
 func asking() -> String:
-	var key:="Cross" if U.on_pad() else "J"
+	var key:String=U.Signs.word("Cross") if U.on_pad() else "J"
 	if scene.keen[scene.online_side]: return "Waiting for the other corner to skip"
 	if scene.keen[1-scene.online_side]: return "The other corner wants to skip. Press %s"%key
 	return "%s to skip, when both of you press it"%key
@@ -520,7 +520,7 @@ func board_words(on:CanvasItem,big:String,small:String,k:int,long:int):
 	banner(big,small,k,long,on)
 	var pad:=U.on_pad()
 	on.draw_rect(Rect2(0,746,1280,54),Color.BLACK)
-	U.text(on,0,779,"%s to continue"%("Cross" if pad else "Enter"),17,PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
+	U.text(on,0,779,"%s to continue"%(U.Signs.word("Cross") if pad else "Enter"),17,PALE,null,HORIZONTAL_ALIGNMENT_CENTER,1280)
 
 func banner(big:String,small:String,k:int,long:int,on:CanvasItem=self):
 	var a:=smoothstep(10,34,k)*(1.0-smoothstep(long-22,long,k))
