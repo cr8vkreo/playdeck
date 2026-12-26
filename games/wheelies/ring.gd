@@ -436,13 +436,27 @@ func play(dt: float) -> void:
 	if set_.auto and show_.race.time < -0.5: for i: int in wish: wish[i].gas = 0.0
 	show_.step(dt, wish)
 	show_.draw(dt, looks)
-	for i in show_.seen.size(): sounds.drive(i, show_.seen[i], dt, show_.seen.size())
+	for i in show_.seen.size():
+		sounds.drive(i, show_.seen[i], dt, show_.seen.size())
+		buzz(show_.seen[i], dt)
 	chat = maxf(0.0, chat - dt)
 	if not greeted and show_.race.time > -2.9:
 		greeted = true
 		if seats.size() == 1: greet()
 	if job == "trial": show_.record(show_.seen[0])
 	if show_.race.ended and since > 2.8 and not then.is_valid(): finish()
+# You feel the tyres slide, more as the boost grows, and the rough beside the road.
+var buzzed := 0.0
+func pad_of(c: RefCounted) -> int:
+	var d: int = seats[c.seat].dev if c.seat >= 0 and c.seat < seats.size() else -1
+	return last if c.seat == 0 and d < 0 and last >= 0 and seat_of(last) < 0 else d
+func buzz(c: RefCounted, dt: float) -> void:
+	if c == show_.seen[0]: buzzed = fmod(buzzed + dt, 0.12)
+	if buzzed >= dt or not set_.rumble or c.done > 0.0 or show_.race.time < 0.0: return
+	var d := pad_of(c)
+	if d < 0: return
+	if c.off and not c.air and c.v > 5.0: pads.rumble(d, 0.22, 0.10, 0.14)
+	elif c.drift != 0 and not c.air: pads.rumble(d, 0.10 + 0.05 * c.tier(), 0.04 * c.tier(), 0.14)
 # Before the start: whoever cannot stand you says so, or you say it to them.
 func greet() -> void:
 	var me: int = seats[0].look.kind
@@ -506,11 +520,11 @@ func heard(c: Variant, what_: String, more: Variant) -> void:
 		"finish":
 			sounds.duck = 2.6
 			sounds.play("finish" if c.place <= 3 or job == "trial" else "lose", 0.0, 1.0, 0.0)
-	var d: int = seats[c.seat].dev if c.seat < seats.size() else -1
-	if c.seat == 0 and d < 0 and last >= 0 and seat_of(last) < 0: d = last
+	var d := pad_of(c)
 	if set_.rumble and d >= 0:
 		match what_:
 			"hurt": pads.rumble(d, 0.6, 1.0, 0.35)
+			"land": if more > 5.0: pads.rumble(d, 0.35, 0.15, 0.10)
 			"wall", "knock": pads.rumble(d, 0.3, 0.3, 0.10)
 			"drift1", "drift2", "drift3", "fizz", "pad", "started", "tricked": pads.rumble(d, 0.5, 0.2, 0.18)
 	if job in ["cup", "race", "trial"]: trophies(c, what_, more)

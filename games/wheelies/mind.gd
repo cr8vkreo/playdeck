@@ -42,10 +42,10 @@ func think(dt: float) -> Dictionary:
 	var aim: Vector3 = road.at(c.s + far, wish)
 	var rel := wrapf(atan2(aim.z - c.p.z, aim.x - c.p.x) - c.yaw, -PI, PI)
 	var need := 2.0 * maxf(c.v, 6.0) * sin(rel) / maxf(4.0, Vector2(aim.x - c.p.x, aim.z - c.p.z).length())
-	var o := {steer = clampf(need / 1.15, -1.0, 1.0), gas = 1.0, brake = 0.0, hop = false, hopped = false, use = false, behind = false}
+	var o := {steer = clampf(need / (c.nimble(c.v) * 0.88), -1.0, 1.0), gas = 1.0, brake = 0.0, hop = false, hopped = false, use = false, behind = false}
 	var near: float = road.bend(c.s + 2.0, 15.0)
 	if c.drift != 0:
-		o.steer = clampf((need * c.drift - 0.98) / 0.66, -1.0, 1.0) * c.drift
+		o.steer = clampf((need * c.drift - c.ROUND) / c.BEND, -1.0, 1.0) * c.drift
 		o.hop = near * c.drift > 0.010 or (c.charge > 0.55 and c.tier() == 0 and near * c.drift > -0.004)
 		if absf(rel) > 0.75 and rel * c.drift < 0.0: o.hop = false
 	elif held > 0.0:

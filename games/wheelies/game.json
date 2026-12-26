@@ -1,10 +1,10 @@
 {
   "id": "wheelies",
-  "version": "0.4.3",
-  "build": 10,
+  "version": "0.5.0",
+  "build": 11,
   "title": "Wheelies",
   "genre": "KART RACER",
   "players": "1-4 PLAYERS",
-  "notes": "The game pauses by itself when your controller drops out or its battery dies. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. Lighter graphics are a good deal lighter, also on very sharp screens and with two to four players.\nTyre marks now run unbroken up the hills and over the ramps, and a kart that has just been hit goes see-through for a moment instead of blinking away. From 0.4.0: a whole new crew. Knox, Slick, Diesel, Drip, Rook, Nova, Della and Fuse: eight original drivers with their own story, their own rival and something to say about it on the radio. Meet them on the new page The Crew, and win the Cup to see how each story ends. New places: Sundown Park, Della's All-Nighter and Firecracker Canyon, with bolder colours all the way through. Lantern Loop stays just the way it was.",
+  "notes": "THE DRIVING IS NEW. Karts have weight now: the nose turns in at once, the kart follows and slides a little, and it comes round tighter when you are slow.\nDrifts swing out, hold their angle and pull you out of the bend when you let go. Steer in to tighten them, out to widen them. A drift also starts when you steer just after the hop, and a press that comes a moment early still counts for hops and ramp tricks.\nTriggers are gradual: half pressed is half the gas or half the brake. Brake a little in a bend to turn tighter.\nWalls no longer twist you round: you slide along them and lose less speed. Bumps knock your nose aside and it swings back.\nThe body sits on springs: it squats, dives, leans and lands. Front wheels steer against the slide. The camera looks into bends, leans with you and feels a landing.\nSoft tyre smoke and dust, streaking sparks, tyres you hear when they slide, and rumble that grows with your boost.",
   "controls": "Left stick steers. Right trigger or A is the gas, left trigger or B brakes. Right bumper hops: hold it in a corner to drift, let go for a boost, press it off a ramp for a trick. Left bumper or X uses your item, stick down throws a eight ball behind you. Y looks back, Start pauses. On keyboard: WASD or arrows, Space hops and drifts, F or J uses an item, Q looks back, Esc pauses. Friends join under Who is driving."
 }

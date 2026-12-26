@@ -11,6 +11,12 @@ var shell: MeshInstance3D        # bubble wrap
 var helm: Node3D                 # the steering wheel
 var spokes := 0.0
 var bank := 0.0
+# The body rides on springs: how far from rest and how fast, for up and down, front to back, side to side.
+var ride := Vector3.ZERO
+var ride_v := Vector3.ZERO
+var drop := 0.0                  # how far the wheels hang down
+var fell := 0.0                  # how fast it came down, a moment ago
+var flew := false
 var nose := 0.0
 var kind := 0
 var size := 1.0
@@ -127,23 +133,48 @@ func follow(c: RefCounted, dt: float, t: float) -> void:
 	var side := Vector3.UP.cross(fwd)
 	bank = lerpf(bank, atan(c.road.slant(c.s, 1.0)) if not c.air else 0.0, 1.0 - exp(-12.0 * dt))
 	var b := Basis(side, Vector3.UP, fwd).rotated(side, -nose * cos(c.lean)).rotated(c.road.vec(c.road.T, c.s).normalized(), bank)
-	global_transform = Transform3D(b.orthonormalized().scaled(Vector3.ONE * size), c.p + Vector3(0, sin(t * 40.0) * 0.012 if not c.air and c.v > 3.0 else 0.0, 0))
+	global_transform = Transform3D(b.orthonormalized().scaled(Vector3.ONE * size), c.p)
 	var g: float = c.road.ground(c.s, c.d)
 	blob.visible = g > -900.0 and c.rescue <= 0.0
 	if blob.visible:
 		var up: Vector3 = (Vector3.UP - c.road.vec(c.road.R, c.s) * c.road.slant(c.s, 1.0)).normalized()
 		var bb := Basis(up.cross(fwd).normalized(), up, fwd).orthonormalized()
 		blob.global_transform = Transform3D(bb.scaled(Vector3.ONE * size * clampf(1.0 - (c.p.y - g) * 0.12, 0.4, 1.0)), c.p + Vector3.UP * (g - c.p.y + 0.05))
-	frame.rotation.z = lerpf(frame.rotation.z, clampf(c.steer * 0.05 + c.drift * 0.10, -0.2, 0.2), 1.0 - exp(-10.0 * dt))
-	frame.rotation.x = lerpf(frame.rotation.x, -0.12 if c.boost > 0.0 else 0.0, 1.0 - exp(-8.0 * dt))
-	spokes += c.v * dt
+	springs(c, dt, t)
+	spokes += (c.v + (9.0 if c.gas > 0.0 and c.v < 9.0 and not c.air else 0.0)) * dt      # they spin a little when it pulls away
 	helm.rotation = (Basis(Vector3.RIGHT, -TILT) * Basis(Vector3.UP, -doll.body.turn * 1.1)).get_euler()
 	for w: Array in wheels:
 		w[1].rotation.x = fposmod(spokes / w[5], TAU)
-		w[0].rotation.y = -c.steer * 0.42 if w[3] else 0.0
-		w[0].position.y = w[4] - (0.08 if c.air else 0.0)
+		# In a slide the front wheels point where it goes, not where it looks.
+		w[0].rotation.y = lerpf(w[0].rotation.y, clampf(c.lean * (0.72 if c.drift != 0 else 0.4) - c.steer * 0.40, -0.55, 0.55), 1.0 - exp(-22.0 * dt)) if w[3] else 0.0
+		w[0].position.y = w[4] - drop
 	shell.visible = c.wrap > 0.0 and (c.wrap > 2.5 or fmod(t, 0.3) < 0.18)
 	doll.ride(c, dt, 1.0 if c.done > 0.0 and c.place <= 3 else -1.0 if c.done > 0.0 else 0.0)
 	var glow := Color.from_hsv(fmod(t * 1.4, 1.0), 0.45, 1.0, 0.45) if c.gold > 0.0 and (c.gold > 1.5 or fmod(t, 0.2) < 0.1) else Color(1, 1, 1, 0)
 	mat.set_shader_parameter("flash", glow)
 	doll.flash(glow)
+# What the road and the turning do to the body, on springs that give a little too much and settle.
+func springs(c: RefCounted, dt: float, t: float) -> void:
+	if dt <= 0.0: return
+	if c.air: fell = minf(c.vy, 0.0)
+	elif flew: ride_v.y += clampf(fell * 0.26, -2.6, 0.0)      # it lands: down it goes
+	if c.air and not flew and c.vy > 0.5: ride_v.y -= 0.7       # and sits down for a moment as it jumps
+	flew = c.air
+	var fast := clampf(absf(c.v) / 24.0, 0.0, 1.3)
+	var rough := (0.030 if c.off else 0.0045) * fast if not c.air and c.rescue <= 0.0 else 0.0
+	var bump := (sin(t * 31.0 + kind) + sin(t * 47.3 + kind * 2.0)) * rough
+	var tip := clampf(-c.pull * 0.0052, -0.12, 0.13) - (0.05 if c.boost > 0.0 else 0.0)
+	var roll := clampf(-c.cr * c.v * 0.0036, -0.15, 0.15) if not c.air else 0.0
+	if c.spin > 0.0: roll = sin(t * 21.0) * 0.10
+	var to := Vector3(tip, bump, roll)
+	var n := maxi(1, ceili(dt / 0.012))
+	var h := dt / n
+	for i in n:
+		ride_v += ((to - ride) * Vector3(150.0, 230.0, 130.0) - ride_v * Vector3(13.0, 13.5, 11.5)) * h
+		ride += ride_v * h
+	ride = ride.clamp(Vector3(-0.2, -0.13, -0.2), Vector3(0.2, 0.10, 0.2))
+	drop = lerpf(drop, 0.10 if c.air else 0.0, 1.0 - exp(-(16.0 if c.air else 34.0) * dt))
+	frame.rotation = Vector3(ride.x, 0.0, ride.z)
+	frame.position.y = maxf(ride.y, -0.07)
+	var flat := clampf(ride.y * 0.45, -0.05, 0.04)
+	frame.scale = Vector3(1.0 - flat * 0.5, 1.0 + flat, 1.0 - flat * 0.5)

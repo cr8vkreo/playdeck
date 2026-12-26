@@ -3,6 +3,10 @@ extends RefCounted
 const PULL := 27.0
 const TIERS := [0.85, 1.9, 3.1]
 const KICK := [0.75, 1.25, 1.95]
+# A drift turns this fast by itself, and the stick adds or takes this much.
+const ROUND := 1.04
+const BEND := 0.80
+const LEDGE := 0.35             # so high up a ramp a press is for the trick, not for a hop
 signal said(what, more)
 var road: RefCounted
 var name := ""
@@ -52,7 +56,15 @@ var done := 0.0                # when it crossed the line for the last time
 var off := false
 var back := 0.0                # driving the wrong way for this long
 var asked := {}
-var lean := 0.0
+var lean := 0.0                # how far the nose looks away from the way it goes
+var sway := 0.0                # and how fast that changes
+var cr := 0.0                  # how fast the way it goes comes round
+var pull := 0.0                # speeding up or slowing down, smoothed: the body dives and squats with it
+var ready_ := false            # the hop is still held: the next bit of steering starts the drift
+var eager := 0.0               # pressed a moment too early: it still counts
+var hook := 0.0                # just out of a drift: the tyres bite and pull it where the nose looks
+var shaken := 0.0              # just hit something: the nose takes its time to come back
+var scrape := 0.0
 var early := -1.0              # when the gas went down before the start
 var burnt := 0.0
 var helped := false            # somebody who is still learning: the kart keeps itself on the road
@@ -72,6 +84,23 @@ func put(s_: float, d_: float) -> void:
 	air = false
 	drift = 0
 	charge = 0.0
+	settle()
+func settle() -> void:
+	lean = 0.0
+	sway = 0.0
+	cr = 0.0
+	pull = 0.0
+	hook = 0.0
+	shaken = 0.0
+	eager = 0.0
+	ready_ = false
+# Are the tyres sliding, so that you hear it and see it on the road?
+func slides() -> float:
+	if air or absf(v) < 6.0: return 0.0
+	if drift != 0: return 1.0
+	return clampf((absf(lean) - 0.24) * 4.0, 0.0, 1.0)
+# How fast it comes round with the stick all the way over: tight when slow, calmer when fast.
+func nimble(v_: float) -> float: return lerpf(2.35, 1.46, clampf(v_ / 23.0, 0.0, 1.0)) - 0.16 * clampf((v_ - 24.0) / 8.0, 0.0, 1.0)
 func push(t: float, loud := "boost") -> void:
 	boost = maxf(boost, t)
 	said.emit(loud, t)
@@ -84,6 +113,7 @@ func hurt(how: String, long := 1.1) -> bool:
 		return false
 	spin = long
 	spin_all = long
+	settle()
 	safe = long + 1.6
 	v *= 0.35
 	drift = 0
@@ -96,7 +126,7 @@ func hurt(how: String, long := 1.1) -> bool:
 
 func step(dt: float, w: Dictionary) -> void:
 	asked = w
-	for q: String in ["boost", "safe", "gold", "small", "wrap", "burnt"]: set(q, maxf(0.0, get(q) - dt))
+	for q: String in ["boost", "safe", "gold", "small", "wrap", "burnt", "eager", "hook", "shaken", "scrape"]: set(q, maxf(0.0, get(q) - dt))
 	size = lerpf(size, 0.55 if small > 0.0 else 1.0, 1.0 - exp(-9.0 * dt))
 	if rescue > 0.0:
 		rescue -= dt
@@ -108,7 +138,8 @@ func step(dt: float, w: Dictionary) -> void:
 	var out := spin > 0.0
 	if out: spin = maxf(0.0, spin - dt)
 	var turn: float = 0.0 if out or burnt > 0.0 else w.steer
-	steer = lerpf(steer, turn, 1.0 - exp(-13.0 * dt))
+	steer = lerpf(steer, turn, 1.0 - exp(-17.0 * dt))
+	var had := v
 	gas = 0.0 if out or burnt > 0.0 else w.gas
 	off = absf(d) > road.num(road.half, s) and not air
 	# How fast.
@@ -116,48 +147,93 @@ func step(dt: float, w: Dictionary) -> void:
 	if small > 0.0: top *= 0.74
 	if gold > 0.0: top *= 1.16
 	if off and gold <= 0.0 and boost <= 0.0: top *= 0.56
+	# Uphill it works, downhill it runs. Tyres that turn hard cost a little.
+	if not air: top *= 1.0 - clampf(road.vec(road.T, s).y * 0.30, -0.07, 0.07)
+	if drift == 0: top *= 1.0 - 0.035 * steer * steer
 	if boost > 0.0:
 		top = fast * 1.34
 		v = move_toward(v, top, (62.0 if v < top else 12.0) * dt)
 	elif gas > 0.0:
+		top *= lerpf(0.35, 1.0, minf(1.0, gas))
 		if v < top: v = move_toward(v, top, (4.5 + 21.0 * keen * (1.0 - clampf(v / top, 0.0, 1.0))) * dt)
-		else: v = move_toward(v, top, (34.0 if off else 9.0) * dt)
-	elif w.brake > 0.0 and not out: v = move_toward(v, -8.0, (40.0 if v > 0.0 else 14.0) * dt)
+		else: v = move_toward(v, top, (26.0 if off else 9.0) * dt)
+	elif w.brake > 0.0 and not out: v = move_toward(v, -8.0, (40.0 if v > 0.0 else 14.0) * w.brake * dt)
 	else: v = move_toward(v, 0.0, (16.0 if out else 9.0) * dt)
-	# Which way.
-	var grip := clampf(absf(v) / 8.0, 0.0, 1.0) * (1.0 if v >= 0.0 else -1.0)
-	var rate := steer * 1.30 * agile * grip
+	pull = lerpf(pull, (v - had) / maxf(dt, 0.0001), 1.0 - exp(-10.0 * dt))
+	# Which way. The hands turn the nose; the kart itself follows a moment later, and slides that much.
+	var grip := clampf(absf(v) / 7.0, 0.0, 1.0) * (1.0 if v >= 0.0 else -1.0)
+	var u := clampf(absf(v) / 24.0, 0.0, 1.0)
+	var rate := steer * nimble(absf(v)) * agile * grip
+	if w.brake > 0.0 and gas > 0.0 and v > 8.0: rate *= 1.0 + 0.30 * w.brake
+	var bite := 11.0               # how soon it goes where the nose looks
+	var stiff := 17.0              # how soon the nose looks where the hands want it
+	var loose := 0.80              # under 1 it swings past a little before it settles
+	var want := steer * (0.07 + 0.10 * u) * grip
 	if drift != 0:
-		rate = drift * (0.98 + 0.66 * steer * drift) * (0.94 + 0.06 * agile) * grip
-		charge += dt * (0.72 + 0.62 * maxf(0.0, steer * drift)) * (0.0 if air else 1.0)
-	if air: rate *= 0.45
-	yaw += rate * dt
+		var into := steer * drift
+		rate = drift * (ROUND + BEND * into) * (0.94 + 0.06 * agile) * grip
+		want = drift * (0.47 + 0.15 * into) * clampf(v / 14.0, 0.5, 1.0)
+		bite = 6.5
+		stiff = 9.5
+		loose = 0.66
+		charge += dt * (0.72 + 0.62 * maxf(0.0, into)) * (0.0 if air else 1.0)
+	elif ready_ and air and absf(steer) > 0.2 and v > 9.0:
+		want = signf(steer) * 0.36 # already coming round while it is in the air
+		loose = 0.75
+	elif hook > 0.0:
+		stiff = 8.0
+		rate += (lean - want) * 1.7 # what the nose had more, the kart now gets: it drives out of the bend
+	if shaken > 0.0:
+		stiff = 7.5
+		loose = 0.55
+	if air:
+		rate *= 0.45
+		bite = 5.0
+	if out:
+		want = 0.0
+		bite = 6.0
+	cr = lerpf(cr, rate, 1.0 - exp(-bite * dt))
+	yaw += cr * dt
+	sway += ((want - lean) * stiff * stiff - sway * 2.0 * stiff * loose) * dt
+	lean = clampf(lean + sway * dt, -1.05, 1.05)
 	if helped and not out and v > 4.0:
 		# Close to the edge and pointing over it: the nose comes round, more so where there is nothing to land on.
 		var edge: float = road.num(road.half, s)
 		var near := clampf((absf(d) - edge * 0.55) / (edge * 0.45), 0.0, 1.0)
 		var turned := wrapf(yaw - road.heading(s + v * 0.12), -PI, PI)
 		if near > 0.0 and turned * signf(d) > 0.0: yaw -= turned * near * (6.5 if road.open(s) else 3.0) * dt
-	lean = lerpf(lean, drift * 0.42 + steer * 0.10 * grip if drift != 0 else steer * 0.12 * grip, 1.0 - exp(-10.0 * dt))
-	# Hop, drift, trick.
-	if w.hopped and not out and burnt <= 0.0:
+	# Hop, drift, trick. A press that comes a moment early waits for its turn.
+	if w.hopped: eager = 0.16
+	if not w.hop: ready_ = false
+	if eager > 0.0 and not out and burnt <= 0.0:
 		if not air and v > 4.0:
-			vy = 4.6
-			air = true
-			hop = true
-			air_t = 0.0
-			p.y += 0.03
-			said.emit("hop", 0)
+			if road.ramp(s, d) > LEDGE: eager = maxf(eager, dt * 1.5) # wait for the edge
+			else:
+				eager = 0.0
+				vy = maxf(vy, 0.0) + 3.9
+				air = true
+				hop = true
+				ready_ = true
+				air_t = 0.0
+				p.y += 0.03
+				said.emit("hop", 0)
 		elif air and not hop and not trick and air_t < 0.55:
+			eager = 0.0
 			trick = true
 			said.emit("trick", 0)
+	if ready_ and drift == 0 and not air and absf(w.steer) > 0.22 and v > 9.0 and not out:
+		drift = 1 if w.steer > 0.0 else -1
+		charge = 0.0
+		said.emit("drift", drift)
 	if drift != 0 and (not w.hop or v < 7.0 or out):
 		var q := tier()
 		drift = 0
+		ready_ = false
+		hook = 0.55
 		charge = 0.0
 		if q > 0 and not out and v >= 7.0: push(KICK[q - 1], "drift%d" % q)
 	# Move.
-	lat *= exp(-5.0 * dt)
+	lat *= exp(-4.2 * dt)
 	var was_y := p.y
 	p += ahead() * v * dt + road.vec(road.R, s) * lat * dt
 	var q: Vector2 = road.find(p, s)
@@ -173,15 +249,26 @@ func step(dt: float, w: Dictionary) -> void:
 		d = signf(d) * side
 		var rel := wrapf(yaw - road.heading(s), -PI, PI)
 		if rel * signf(d) > 0.0 and cos(rel) > 0.0:
-			var hard := absf(sin(rel))
-			if hard * v > 5.0: said.emit("wall", hard * v)
-			v *= 1.0 - hard * 0.75
-			yaw -= rel * 0.55
-			lat = -signf(d) * (2.0 + hard * 5.0)
-			if hard > 0.55 and drift != 0:
+			# Along the wall it goes on. The nose stays where it was and comes back by itself.
+			var into := absf(sin(rel))
+			var hard := into * v
+			if hard > 4.0 and scrape <= 0.0:
+				said.emit("wall", hard)
+				shaken = 0.35
+				lat = -signf(d) * minf(6.5, 1.2 + hard * 0.30)
+				sway -= signf(d) * minf(5.0, hard * 0.35)
+				cr *= 0.3
+				v *= 1.0 - 0.60 * pow(into, 1.2)
+				scrape = 0.22
+			v *= 1.0 - (0.25 + into) * dt
+			var give := clampf(lean + rel, -1.05, 1.05) - lean # straight into it: what the tyres cannot give, it turns in the next moments
+			yaw -= give
+			lean += give
+			if into > 0.55 and drift != 0:
 				drift = 0
+				ready_ = false
 				charge = 0.0
-		elif cos(rel) <= 0.0: v *= 0.96
+		elif cos(rel) <= 0.0: v *= exp(-2.4 * dt)
 	elif helped and road.open(s):
 		var rim: float = road.num(road.half, s) - 0.55
 		if absf(d) > rim:
@@ -201,11 +288,7 @@ func step(dt: float, w: Dictionary) -> void:
 			vy = 0.0
 			if trick: push(0.85, "tricked")
 			trick = false
-			if hop or w.hop:
-				if w.hop and absf(w.steer) > 0.22 and v > 9.0 and not out:
-					drift = 1 if w.steer > 0.0 else -1
-					charge = 0.0
-					said.emit("drift", drift)
+			if w.hop: ready_ = true
 			hop = false
 		elif p.y < road.vec(road.P, s).y - 9.0: fall()
 	else:
@@ -214,6 +297,7 @@ func step(dt: float, w: Dictionary) -> void:
 			air = true
 			hop = false
 			trick = false
+			ready_ = false
 			air_t = 0.0
 			vy = clampf(vy, -4.0, 14.0)
 			p.y = was_y + vy * dt

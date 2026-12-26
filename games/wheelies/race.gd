@@ -266,7 +266,7 @@ func box(c: RefCounted) -> Array:
 	if c.spin > 0.0: way += (1.0 - c.spin / c.spin_all) * TAU * 2.0
 	if c.trick: way += clampf(c.air_t * 2.4, 0.0, 1.0) * TAU
 	var on := Vector2(cos(way), sin(way))
-	var room := 0.12 if c.air else 0.0                      # in the air they tip and roll, and need more of it
+	var room := 0.17 if c.air else 0.07 if c.spin > 0.0 else 0.0                      # in the air they tip and roll, and need more of it
 	return [Vector2(c.p.x, c.p.z) + on * (f[0] - f[1]) * 0.5 * k, way, (f[0] + f[1]) * 0.5 * k + room, f[2] * k + room]
 # Two boxes: the shortest way out of each other, seen from the first, and how deep. Empty when there is air between them.
 static func meet(a: Array, b: Array) -> Array:
@@ -284,7 +284,7 @@ static func meet(a: Array, b: Array) -> Array:
 			way = n if q >= 0.0 else -n
 	return [way, best]
 func close(a: RefCounted, b: RefCounted) -> Array:
-	if a.rescue > 0.0 or b.rescue > 0.0 or absf(a.p.y - b.p.y) > 1.3 or absf(a.p.x - b.p.x) > 3.2 or absf(a.p.z - b.p.z) > 3.2: return []
+	if a.rescue > 0.0 or b.rescue > 0.0 or absf(a.p.y - b.p.y) > (1.75 if minf(a.vy, b.vy) < -6.0 else 1.3) or absf(a.p.x - b.p.x) > 3.2 or absf(a.p.z - b.p.z) > 3.2: return []
 	return meet(box(a), box(b))
 # Moved by somebody else: still on this side of the wall, and it knows where it is.
 func moved(c: RefCounted, by: Vector2) -> void:
@@ -324,6 +324,12 @@ func bumps(_dt: float) -> void:
 			a.lat -= side * kick * 2.0 * wa
 			b.lat += side * kick * 2.0 * (1.0 - wa)
 			a.lat = clampf(a.lat, -9.0, 9.0)
+			# The nose is knocked aside too, and swings back.
+			if hard > 1.5:
+				a.sway = clampf(a.sway - side * hard * wa * 0.7, -4.0, 4.0)
+				b.sway = clampf(b.sway + side * hard * (1.0 - wa) * 0.7, -4.0, 4.0)
+				a.shaken = 0.3
+				b.shaken = 0.3
 			b.lat = clampf(b.lat, -9.0, 9.0)
 			var along := Vector2(cos(a.yaw), sin(a.yaw)).dot(u)
 			if hard > 0.5 and absf(along) > 0.6:

@@ -78,7 +78,8 @@ func drive(i: int, c: RefCounted, dt: float, many: int) -> void:
 	var u: float = clampf(absf(c.v) / 24.0, 0.0, 1.4)
 	a.pitch_scale = lerpf(a.pitch_scale, 0.62 + u * 0.95 + (0.18 if c.boost > 0.0 else 0.0) + (0.12 if c.air else 0.0) + (0.10 if c.gas > 0.0 else 0.0), 1.0 - exp(-9.0 * dt))
 	a.volume_db = linear_to_db(loud) - 21.0 + 4.0 * minf(1.0, u) + (2.0 if c.gas > 0.0 else 0.0) - 3.0 * (many - 1)
-	var kind := "skid" if c.drift != 0 and not c.air else "grass" if c.off and c.v > 4.0 else ""
+	var slid: float = c.slides()
+	var kind := "skid" if slid > 0.15 else "grass" if c.off and c.v > 4.0 else ""
 	if kind == "":
 		b.volume_db = maxf(-60.0, b.volume_db - dt * 160.0)
 		if b.volume_db < -50.0: b.stop()
@@ -86,4 +87,4 @@ func drive(i: int, c: RefCounted, dt: float, many: int) -> void:
 		if b.stream != clip(kind): b.stream = clip(kind)
 		if not b.playing: b.play()
 		b.pitch_scale = 0.9 + 0.12 * c.tier() + 0.1 * u
-		b.volume_db = linear_to_db(loud) - 19.0 - 3.0 * (many - 1)
+		b.volume_db = linear_to_db(loud) - 19.0 - 3.0 * (many - 1) + (linear_to_db(slid) if kind == "skid" else 0.0)

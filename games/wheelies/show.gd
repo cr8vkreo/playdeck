@@ -174,7 +174,7 @@ func hear(c: Variant, what: String, more: Variant) -> void:
 		"box": fx.puff(race.road.at(more.s, more.d, 1.1), 14, Color("ffb21a"), 0.3, 5.0, 0.6, 4.0, 9.0)
 		"coin": fx.puff(race.road.at(more.s, more.d, 0.8), 6, Color("ffb21a"), 0.14, 2.5, 0.4, 3.0, 4.0, true)
 		"hurt":
-			fx.puff(c.p + Vector3.UP * 0.6, 18, Color("cfc6d8"), 0.32, 5.0, 0.7, 4.5, 8.0)
+			fx.cloud(c.p + Vector3.UP * 0.5, 12, Color("d6cddf"), 0.8, 0.9, 0.5, 3.0)
 			for i in more.lost: fx.puff(c.p + Vector3.UP, 2, Color("ffb21a"), 0.22, 4.0, 0.9, 6.0, 14.0, true)
 			if cam: cam.shake(1.0)
 		"burst":
@@ -184,7 +184,7 @@ func hear(c: Variant, what: String, more: Variant) -> void:
 		"broke": fx.puff(race.road.at(more.s, more.d, 0.6), 16, {yarn = Color("2a2438"), plane = Color("ff5a14"), marbles = Color("cfd6e6")}.get(more.kind, Color("ffb21a")), 0.24, 5.0, 0.6, 4.0, 9.0)
 		"popped": fx.puff(c.p + Vector3.UP * 0.6, 20, Color("f4f7ff"), 0.20, 5.0, 0.4, 2.5, 2.0, true)
 		"land":
-			if more > 5.0: fx.puff(c.p, 8, Color("a99fb4"), 0.28, 3.2, 0.4, 0.8, 1.0)
+			if more > 4.5: fx.cloud(c.p + Vector3.UP * 0.12, 7, Color("c9c0d2"), 0.55, 0.6, 0.36, 2.4, c.ahead() * c.v * 0.45)
 		"wall":
 			fx.puff(c.p + Vector3.UP * 0.4, 7, Color("ffe08a"), 0.2, 3.5, 0.4, 2.0, 5.0)
 			if cam: cam.shake(clampf(more / 24.0, 0.2, 0.8))

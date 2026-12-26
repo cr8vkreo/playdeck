@@ -1,10 +1,12 @@
 extends RefCounted
 # Who holds what. A device is a controller (0 and up) or the keyboard: -1 all of it, -2 its left half, -3 its right half.
-const DEAD := 0.16
+const DEAD := 0.12
 var was := {}
 var easy := {}                  # device -> the gas stays down by itself
 func forget() -> void: was.clear()
 static func bend(v: float) -> float: return 0.0 if absf(v) < DEAD else signf(v) * pow(clampf(remap(absf(v), DEAD, 0.94, 0.0, 1.0), 0.0, 1.0), 1.25)
+# A trigger: half pressed is half the gas, and the last bit counts as all of it.
+static func pull(v: float) -> float: return clampf(remap(v, 0.10, 0.80, 0.0, 1.0), 0.0, 1.0)
 static func k(n: int) -> bool: return Input.is_physical_key_pressed(n)
 static func on(d: int, b: int) -> bool: return Input.is_joy_button_pressed(d, b)
 static func named(d: int) -> String: return "Controller %d" % (d + 1) if d >= 0 else ["Keyboard", "Keyboard left", "Keyboard right"][-1 - d]
@@ -28,8 +30,8 @@ func raw(d: int) -> Dictionary:
 	if d >= 0:
 		o.steer = clampf(bend(Input.get_joy_axis(d, JOY_AXIS_LEFT_X)) + float(on(d, JOY_BUTTON_DPAD_RIGHT)) - float(on(d, JOY_BUTTON_DPAD_LEFT)), -1.0, 1.0)
 		o.up = clampf(-bend(Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)) + float(on(d, JOY_BUTTON_DPAD_UP)) - float(on(d, JOY_BUTTON_DPAD_DOWN)), -1.0, 1.0)
-		o.gas = 1.0 if on(d, JOY_BUTTON_A) or Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > 0.25 else 0.0
-		o.brake = 1.0 if on(d, JOY_BUTTON_B) or Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.25 else 0.0
+		o.gas = 1.0 if on(d, JOY_BUTTON_A) else pull(Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT))
+		o.brake = 1.0 if on(d, JOY_BUTTON_B) else pull(Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT))
 		o.hop = on(d, JOY_BUTTON_RIGHT_SHOULDER)
 		o.use = on(d, JOY_BUTTON_LEFT_SHOULDER) or on(d, JOY_BUTTON_X)
 		o.look = on(d, JOY_BUTTON_Y)

@@ -49,6 +49,7 @@ func go() -> void:
 		"trial": await trial()
 		"rules": await rules()
 		"pages": await pages()
+		"feel": await feel()
 	print("WHEELIES %s ALL GOOD" % part if bad == 0 else "WHEELIES %s HAS %d WRONG" % [part, bad])
 	quit()
 func cup() -> void:
@@ -218,6 +219,85 @@ func rules() -> void:
 	g.pause()
 	pick("quit")
 	ok(g.mode == "menu", "quit")
+# How it answers the hands: at once, with weight, and nothing ever jumps.
+func feel() -> void:
+	g.job = "race"
+	g.set_.help = false
+	for id: String in g.Road.ORDER:
+		g.track = id
+		g.start_race()
+		if g.then.is_valid():
+			var f: Callable = g.then
+			g.then = Callable()
+			f.call()
+		var r: Node = g.show_.race
+		var me: RefCounted = g.show_.seen[0]
+		r.time = 1.0
+		for c: RefCounted in r.racers: if c != me: r.minds.erase(c)
+		var free := {steer = 0.0, gas = 1.0, brake = 0.0, hop = false, hopped = false, use = false, behind = false}
+		var go_ := func (w: Dictionary) -> float:
+			# One picture. Gives back how far the nose jumped in it.
+			for c: RefCounted in r.racers: if c != me: c.rescue = 9.0
+			var a: float = me.yaw + me.lean
+			g.show_.step(1.0 / 60, {0: w})
+			g.show_.draw(1.0 / 60)
+			return absf(wrapf(me.yaw + me.lean - a, -PI, PI))
+		me.put(20.0, 0.0)
+		me.v = 22.0
+		# The nose leads, the kart follows.
+		var w := free.duplicate()
+		w.steer = 1.0
+		for i in 6: go_.call(w)
+		ok(me.lean > 0.045 and me.cr > 0.4 and me.cr < 1.45, "%s: the nose leads: %.2f %.2f" % [id, me.lean, me.cr])
+		# Steering a little after the hop still catches the drift.
+		me.put(20.0, 0.0)
+		me.v = 22.0
+		w.hop = true
+		for i in 40:
+			w.hopped = i == 0
+			w.steer = 1.0 if i > 22 else 0.0
+			go_.call(w)
+		ok(me.drift == 1, id + ": a drift caught late")
+		w.hop = false
+		w.steer = 0.0
+		go_.call(w)
+		ok(me.drift == 0, id + ": let go")
+		# Half a trigger is not a whole one.
+		me.put(20.0, 0.0)
+		var half := free.duplicate()
+		half.gas = 0.5
+		for i in 150: go_.call(half)
+		ok(me.v > 8.0 and me.v < 20.0, "%s: half the gas: %.1f" % [id, me.v])
+		# Bad hands for half a minute: into the walls, hopping, letting go. Never stuck, never a jump, always numbers.
+		var luck := RandomNumberGenerator.new()
+		luck.seed = 7
+		me.put(20.0, 0.0)
+		me.v = 20.0
+		var most := 0.0
+		var slow := 0.0
+		var worst := 0.0
+		w = free.duplicate()
+		for i in 1800:
+			if i % 24 == 0:
+				w.steer = clampf(luck.randf_range(-1.4, 1.4), -1.0, 1.0)
+				w.hop = luck.randf() < 0.5
+				w.hopped = w.hop
+			else: w.hopped = false
+			if me.back > 0.5 or cos(me.yaw - r.road.heading(me.s)) < 0.2:
+				me.yaw = r.road.heading(me.s)
+				me.settle()
+				go_.call(w)
+				continue
+			var down: bool = me.rescue > 0.0
+			var jump: float = go_.call(w)
+			if not down and me.rescue <= 0.0 and me.spin <= 0.0: most = maxf(most, jump)
+			slow = slow + 1.0 / 60 if me.v < 5.0 and me.spin <= 0.0 and me.rescue <= 0.0 else 0.0
+			worst = maxf(worst, slow)
+			if not me.p.is_finite() or not is_finite(me.lean + me.sway + me.cr + me.v): return ok(false, id + ": not a number any more")
+		ok(most < 0.14, "%s: the nose jumped %.2f in one picture" % [id, most])
+		ok(worst < 2.0, "%s: stuck for %.1f s" % [id, worst])
+		print("feel %s: biggest step of the nose %.3f, slowest stretch %.1f s" % [id, most, worst])
+	await process_frame
 func pages() -> void:
 	g.set_process(true)
 	await process_frame
