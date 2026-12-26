@@ -394,3 +394,26 @@ func matches():
 			g.step(list)
 		prints.append(g.print_of())
 	ok("the same buttons, the same fight (four players)", prints[0] == prints[1])
+	early()
+# A press that comes a moment too soon is what it was meant to be, even when the thumb is long back in the middle.
+func early():
+	for q in [["fsmash", 1.0, 0.0, F.A], ["dtilt", 0.0, -0.6, F.A], ["utilt", 0.0, 0.6, F.A], ["jab1", 0.0, 0.0, F.A], ["sb", 1.0, 0.0, F.B], ["db", 0.0, -1.0, F.B], ["nb", 0.0, 0.0, F.B]]:
+		for soon in [2, 5, 8]:
+			fresh(); a.buffer = 8; go(3); a.enter(F.LAND, 14)
+			while a.t < 14 - soon: go(1)
+			go(2, q[1], q[2], q[3]); var got := ""
+			for i in 14:
+				go(1)
+				if a.state == F.ATTACK: got = a.key; break
+			ok("%s, asked for %d frames early" % [q[0], soon], got == q[0], got)
+	fresh(); a.buffer = 8; go(3); a.enter(F.LAND, 24); go(2, 1.0, 0.0, F.A); go(26); ok("much too early does nothing", a.state != F.ATTACK, a.key)
+	fresh(); a.buffer = 8; go(3); a.enter(F.LAND, 6); a.hitlag = 14; go(2, 1.0, 0.0, F.A); var got := ""
+	for i in 24:
+		go(1)
+		if a.state == F.ATTACK: got = a.key; break
+	ok("the freeze of a blow does not eat a press", got == "fsmash", got)
+	fresh(); a.buffer = 8; go(3); go(2, 0, 0, F.JUMP); go(2, 0, 0, F.JUMP | F.A); var air := ""
+	for i in 12:
+		go(1)
+		if a.state == F.ATTACK: air = a.key; break
+	ok("jump and at once A: a blow in the air", air == "nair", air)

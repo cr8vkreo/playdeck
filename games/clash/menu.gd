@@ -13,7 +13,7 @@ const OPT := {
 	boxes = ["SHOW BOXES", ["OFF", "ON"], [false, true], "Yellow can be hit, blue cannot, red hits."],
 	level = ["COMPUTER LEVEL", ["1", "2", "3", "4", "5", "6", "7", "8", "9"], [1, 2, 3, 4, 5, 6, 7, 8, 9], "For the other one when they fight."],
 	tap = ["JUMP WITH THE STICK", ["OFF", "ON"], [false, true], "Up on the stick jumps, as well as the buttons."],
-	buffer = ["INPUT BUFFER", ["NONE", "1", "2", "3", "4", "5", "6"], [0, 1, 2, 3, 4, 5, 6], "How many frames early a press may come and still count. None is how the old games were."],
+	early = ["EARLY PRESSES", ["NONE", "2", "5", "8", "12"], [0, 2, 5, 8, 12], "How many frames early a press may come and still count. None is how the old games were."],
 	callouts = ["NAME TECHNIQUES", ["OFF", "ON"], [false, true], "Says WAVEDASH, TECH and so on over whoever did it."],
 	shake = ["SCREEN SHAKE", ["OFF", "ON"], [false, true], ""],
 	rumble = ["RUMBLE", ["OFF", "ON"], [false, true], ""],
@@ -64,10 +64,10 @@ func fill():
 	match name():
 		"main":
 			rows = [r("versus", "VERSUS", "Two to four fighters. Stocks and a clock."), r("train", "TRAINING", "A dummy that does what you ask, and the numbers of every hit."),
-				r("guide", "GUIDE", "Controls, techniques and every move."), r("options", "SETTINGS", "Sound, buffer, rumble, effects."), r("leave", "LEAVE", "Back to CR8V Station." if ring.launcher else "Close the game.")]
+				r("guide", "GUIDE", "Controls, techniques and every move."), r("options", "SETTINGS", "Sound, rumble, effects, early presses."), r("leave", "LEAVE", "Back to CR8V Station." if ring.launcher else "Close the game.")]
 		"pause": rows = [r("resume", "GO ON"), r("guide", "GUIDE"), r("options", "SETTINGS"), r("again", "START OVER"), r("setup", "OTHER FIGHTERS"), home]
 		"lab": rows = [o("dummy"), o("percent"), o("di"), o("techs"), o("level"), o("boxes"), r("resume", "GO ON"), r("again", "START OVER"), r("setup", "FIGHTERS"), r("guide", "GUIDE"), r("options", "SETTINGS"), home]
-		"options": rows = [o("tap"), o("buffer"), o("callouts"), o("shake"), o("rumble"), o("sound"), o("music"), o("low")]
+		"options": rows = [o("tap"), o("early"), o("callouts"), o("shake"), o("rumble"), o("sound"), o("music"), o("low")]
 		"guide":
 			match tab:
 				0: for q in Guide.CONTROLS: rows.append({key = "", name = q[0], pad = q[1], keys = q[2]})

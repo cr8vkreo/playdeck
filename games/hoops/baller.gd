@@ -293,8 +293,8 @@ func read_stick():
 		if n < 0.3: g.on = false
 		return
 	if absf(g.sweep) > 3.6: g.used = true; ask(g.dir, g.sweep); return
-	if n < 0.35:
-		g.on = false
+	if n < (0.35 if absf(g.sweep) > 0.8 else maxf(0.35, g.most * 0.6)):          # the thumb is on its way back: that was the flick
+		g.on = n >= 0.3; g.used = true
 		if g.age <= FLICK + (10 if absf(g.sweep) > 1.2 else 0): ask(g.dir, g.sweep)
 		return
 	if g.age >= (HOLD if vel.dot(to_hoop()) < 1.8 or dist() > 5.6 else 9) and absf(g.sweep) < 1.0 and world.phase == "live" and state in ["move", "dribble"] and (state == "move" or t >= 8):

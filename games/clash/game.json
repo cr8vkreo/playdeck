@@ -1,10 +1,10 @@
 {
   "id": "clash",
-  "version": "0.6.3",
-  "build": 12,
+  "version": "0.7.0",
+  "build": 13,
   "title": "Clash",
   "genre": "PLATFORM FIGHTER",
   "players": "1 – 4 PLAYERS",
-  "notes": "The game pauses by itself when your controller drops out or its battery dies, and when you click away from it. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. LIGHT graphics are a good deal lighter, also on very sharp screens.\nThere is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the game. A menu of its own: the screen is cut into slanted pieces, with your fighters standing in them. Controls, techniques and moves are now one guide with three pages. Settings and training show every answer at once. The pause has its own look. While a menu is open nothing is drawn behind it, so the computer stays cooler. Controllers that only show up once a button is pressed are found.",
+  "notes": "Your presses count. A button pressed a moment early, while the last move is still ending or a hit is still freezing, now comes out as soon as it can, and as what you meant: a smash stays a smash and a direction stays that direction even when your thumb is already back in the middle. You choose how early under SETTINGS, EARLY PRESSES (NONE is how the old games were).\nThe game pauses by itself when your controller drops out or its battery dies, and when you click away from it. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. LIGHT graphics are a good deal lighter, also on very sharp screens.\nThere is a feedback button in the pause menu: tell us what is broken or what you wish for without leaving the game.",
   "controls": "Left stick moves, A attacks, B specials, X or Y jumps, L1 or the triggers shield, R1 grabs, the right stick smashes. On keyboard: WASD, J attack, K special, Space jump, L shield, U grab, arrows smash. Esc pauses."
 }

@@ -76,7 +76,11 @@ var side := 0
 var up := 0
 var tech_at := 999
 var tech_lock := 0
-var buffer := 2
+var buffer := 8
+# What a press meant is read when it is pressed: a smash or a direction asked for a moment early comes out as that, not as whatever the
+# stick does later.
+var meant := {}              # button -> [the stick, was it a smash]
+var c_meant := Vector2.ZERO
 var tap_jump := true
 
 func setup(w, n: int, id: String):
@@ -113,11 +117,22 @@ func read(p: Dictionary):
 	else: tap_y = mini(tap_y + 1, 99)
 	var had := c.length() >= 0.6
 	c = p.c
-	tap_c = 0 if c.length() >= 0.6 and not had else mini(tap_c + 1, 99)
+	if c.length() >= 0.6 and not had:
+		tap_c = 0
+		c_meant = c
+	else:
+		if tap_c < 3 and c.length() >= 0.6: c_meant = c          # the thumb is still on its way out
+		tap_c = mini(maxi(tap_c + int(hitlag == 0), 1), 99)
 	before = held
 	held = p.held
 	hard = clampf(p.get("hard", 1.0), 0.3, 1.0)
-	for b in since: since[b] = 0 if held & b and not before & b else mini(since[b] + 1, 99)
+	# The freeze of a blow does not eat the press that is waiting behind it.
+	var on := int(hitlag == 0)
+	for b in since:
+		if held & b and not before & b:
+			since[b] = 0
+			meant[b] = [stick, smashed_x() or absf(stick.y) >= SMASH and tap_y <= 2]
+		else: since[b] = mini(maxi(since[b] + on, 1), 99)
 	if since[GUARD] == 0 or since[Z] == 0:
 		guard_at = 0
 	elif hitlag == 0: guard_at = mini(guard_at + 1, 99)
@@ -139,6 +154,8 @@ func flick_c() -> bool:
 		tap_c = 99
 		return true
 	return false
+# Where the stick pointed when the button went down; the stick as it is now once the press is old.
+func way_of(b: int) -> Vector2: return meant[b][0] if meant.has(b) and since[b] <= buffer else stick
 func smashed_x() -> bool: return absf(stick.x) >= SMASH and tap_x <= 2
 func tapped_up() -> bool: return tap_jump and stick.y >= 0.66 and tap_y <= 3
 func tapped_down() -> bool: return stick.y <= -0.66 and tap_y <= 3
@@ -178,11 +195,11 @@ func act():
 			elif t >= (10 if state == BRAKE else 14): running(false)
 		SQUAT:
 			if hit(Z): attack("grab")
-			elif (since[A] <= buffer and stick.y >= 0.5) or (tap_c <= buffer and c.y > 0.6):
+			elif (since[A] <= buffer and (stick.y >= 0.5 or way_of(A).y >= 0.5)) or (tap_c <= buffer and c_meant.y > 0.6):
 				since[A] = 99
 				tap_c = 99
 				attack("usmash")
-			elif since[B] <= buffer and stick.y >= 0.5: special()
+			elif since[B] <= buffer and (stick.y >= 0.5 or way_of(B).y >= 0.5): special()
 		LAND:
 			if t >= lag: grounded()
 		AIR: airborne()
@@ -209,14 +226,15 @@ func act():
 func grounded() -> bool:
 	if since[B] <= buffer: return special()
 	if hit(Z) or held & GUARD and hit(A): return attack("grab")
-	if flick_c(): return attack(smash_of(c))
+	if flick_c(): return attack(smash_of(c_meant))
 	if since[A] <= buffer:
+		var way := way_of(A)
 		since[A] = 99
-		if smashed_x() or absf(stick.y) >= SMASH and tap_y <= 2: return attack(smash_of(stick))
-		if stick.y <= -0.5: return attack("dtilt")
-		if stick.y >= 0.5: return attack("utilt")
-		if absf(stick.x) >= TILT:
-			face = int(signf(stick.x))
+		if meant.has(A) and meant[A][1]: return attack(smash_of(way))
+		if way.y <= -0.5: return attack("dtilt")
+		if way.y >= 0.5: return attack("utilt")
+		if absf(way.x) >= TILT:
+			face = int(signf(way.x))
 			return attack("ftilt")
 		return attack("jab1")
 	if held & GUARD: return guard()
@@ -262,7 +280,7 @@ func running(early: bool) -> bool:
 	if since[B] <= buffer: return special()
 	if hit(Z) or held & GUARD and hit(A): return attack("dgrab")
 	if tap_c <= buffer or since[A] <= buffer:
-		var way := c if tap_c <= buffer else stick
+		var way := c_meant if tap_c <= buffer else way_of(A)
 		tap_c = 99
 		since[A] = 99
 		return attack("fsmash" if early and absf(way.x) > 0.6 else "dash")
@@ -300,7 +318,7 @@ func pass_through():
 
 func airborne() -> bool:
 	if since[B] <= buffer: return special()
-	if since[GUARD] <= buffer and state != TUMBLE:
+	if since[GUARD] <= mini(buffer, 2) and state != TUMBLE:
 		since[GUARD] = 99
 		return dodge()
 	if aerial() or double() or wall_jump(): return true
@@ -313,11 +331,11 @@ func airborne() -> bool:
 
 func aerial() -> bool:
 	var way := Vector2.ZERO
-	if flick_c(): way = c
+	if flick_c(): way = c_meant
 	elif since[A] <= buffer or since[Z] <= buffer:
+		way = way_of(A) if since[A] <= since[Z] else way_of(Z)
 		since[A] = 99
 		since[Z] = 99
-		way = stick
 	else: return false
 	if way.length() < TILT + 0.05: return attack("nair")
 	if absf(way.x) >= absf(way.y): return attack("fair" if way.x * face > 0 else "bair")
@@ -411,6 +429,7 @@ func attack(name: String) -> bool:
 	return true
 
 func special() -> bool:
+	var stick := way_of(B)
 	since[B] = 99
 	var name := "nb"
 	if stick.y >= 0.55 and stick.y >= absf(stick.x): name = "ub"

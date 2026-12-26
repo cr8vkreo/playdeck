@@ -21,7 +21,7 @@ const FACES := 112           # of which the last ones are the count
 const SAVE := "user://clash.cfg"
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
 var set_ := {seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}], stage = "terrace", stocks = 4, minutes = 8, level = 4,
-	dummy = 0, percent = -1, di = 0, techs = 0, boxes = false, tap = true, buffer = 2, callouts = true, shake = true, rumble = true, sound = 80, music = 40, low = false}
+	dummy = 0, percent = -1, di = 0, techs = 0, boxes = false, tap = true, early = 8, callouts = true, shake = true, rumble = true, sound = 80, music = 40, low = false}
 var mode := "menu"           # title, menu, select, fight, pause, over
 var world
 var bodies: Array = []
@@ -105,7 +105,7 @@ func keep_load():
 	if set_.seats.size() != 4 or set_.seats.any(func (q): return not q is Dictionary or not q.get("who") in Body.COATS or not q.get("type") in [0, 1, 2] or not q.get("coat", 0) is int or not q.get("level", 1) is int): set_.seats = [{who = "kite", type = 0}, {who = "brick", type = 1}, {who = "sable", type = 2}, {who = "juno", type = 2}]
 	for q in set_.seats: q.level = clampi(q.get("level", set_.level), 1, 9)
 	if not World.STAGES.has(set_.stage): set_.stage = "terrace"
-	for r in [["stocks", 1, 10], ["minutes", 0, 10], ["level", 1, 9], ["dummy", 0, 5], ["di", 0, 3], ["techs", 0, 3], ["buffer", 0, 6], ["sound", 0, 100], ["music", 0, 100]]: set_[r[0]] = clampi(set_[r[0]], r[1], r[2])
+	for r in [["stocks", 1, 10], ["minutes", 0, 10], ["level", 1, 9], ["dummy", 0, 5], ["di", 0, 3], ["techs", 0, 3], ["early", 0, 12], ["sound", 0, 100], ["music", 0, 100]]: set_[r[0]] = clampi(set_[r[0]], r[1], r[2])
 
 func keep_save():
 	var c := ConfigFile.new()
@@ -119,7 +119,7 @@ func apply():
 	if fx: fx.low = set_.low
 	if world and mode != "menu":
 		for f in world.fighters:
-			f.buffer = set_.buffer
+			f.buffer = set_.early
 			f.tap_jump = set_.tap
 
 func changed(key: String):
@@ -175,7 +175,7 @@ func build(who: Array, stage: String, training: bool, stocks: int, minutes: int)
 		var q := Brain.new()
 		q.setup(int(who[i].get("level", set_.level)), luck.randi())
 		brains.append(q)
-		world.fighters[i].buffer = set_.buffer
+		world.fighters[i].buffer = set_.early
 		world.fighters[i].tap_jump = set_.tap
 
 func seats() -> Array:

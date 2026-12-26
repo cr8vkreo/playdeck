@@ -15,6 +15,8 @@ var mouse := Vector2.ZERO
 var by_pad := false
 var was := {}
 var roll_t := 0.0
+var near := false                  # somebody means harm: a roll cannot wait for the thumb to come up
+var rolled := false                # this press has had its roll
 var flick := 0.0
 var hands := Callable()             # somebody else at the controls: checks and the film
 func words(t: String) -> String:
@@ -48,11 +50,16 @@ func read(dt: float) -> Dictionary:
 				by_pad = true
 		if l != Vector2.ZERO or r != Vector2.ZERO or pad_roll: by_pad = true
 	o.look += arrows
-	# On a controller one button rolls when tapped and runs when held.
+	# On a controller one button rolls and runs. In peace a tap rolls and holding runs. With a foe about it rolls the moment
+	# it goes down, and whoever keeps holding comes out of the roll running.
 	var tapped := false
-	if pad_roll: roll_t += dt
+	if pad_roll:
+		if roll_t <= 0.0:
+			rolled = near
+			tapped = near
+		roll_t += maxf(dt, 0.0001)
 	else:
-		if roll_t > 0.0 and roll_t < 0.24: tapped = true
+		if roll_t > 0.0 and roll_t < 0.24 and not rolled: tapped = true
 		roll_t = 0.0
 	o.run = run or roll_t >= 0.24
 	for q: String in ["light", "heavy", "lock", "heal", "swap", "use", "roll"]: o[q] = h[q] and not was.get(q, false)
@@ -69,4 +76,5 @@ func read(dt: float) -> Dictionary:
 func forget() -> void:
 	was = {light = true, heavy = true, lock = true, heal = true, swap = true, use = true, roll = true}
 	mouse = Vector2.ZERO
-	roll_t = 0.0
+	roll_t = 0.0001                       # a button still down from the menu is not a roll
+	rolled = true

@@ -11,6 +11,7 @@ const TOGETHER := 24              # ticks between the two wheels, at most
 const OPEN := 640                 # the vault stays open for four bars
 const LURE := 720
 const NEAR_BEAT := 6
+const SOON := 12                   # ticks a press waits for something to use
 signal told(what: String, more: Variant)
 var stage := Stage.new()
 var props := Props.new()
@@ -36,6 +37,7 @@ var watch: Tape = null            # the guard, kept for the rewind
 var logs := {}                    # what the place looked like at every tick
 var score := {}
 var seen_by := ""
+var soon_ := 0
 var near_ := {}                   # what the live one could use now
 func build() -> void:
 	stage.game = self
@@ -72,6 +74,7 @@ func reset(arm: int) -> void:
 	dark = 99
 	eye_yaw = 0.0
 	near_ = {}
+	soon_ = 0
 	gone = [99999, 99999, 99999, 99999]
 	watch = Tape.new()
 	logs = {gate = PackedFloat32Array(), lever = PackedFloat32Array(), eye = PackedFloat32Array(), things = PackedVector3Array(), wheel = PackedVector2Array()}
@@ -130,8 +133,14 @@ func step(w: Dictionary) -> void:
 	if you and you.there():
 		near_ = use_near(you) if you.state in ["free", "dance"] else {}
 		var p := you.position
-		if w.get("use", false): _use()
-		elif w.get("dance", false) and you.state == "free" and you.carry_ < 0:
+		# A press a moment too soon (a step before the desk, the last bit of putting something down) is kept until it fits.
+		if w.get("use", false): soon_ = SOON
+		if soon_ > 0:
+			soon_ -= 1
+			if you.state == "hold" or not near_.is_empty() or soon_ == 0:
+				soon_ = 0
+				_use()
+		if w.get("dance", false) and not w.get("use", false) and you.state == "free" and you.carry_ < 0:
 			_do_live("dance", (tick / Tape.BEAT) % 3)
 		you.tick(w, dt)
 		var f := 0

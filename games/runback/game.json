@@ -1,11 +1,11 @@
 {
   "id": "runback",
-  "version": "0.1.2",
-  "build": 3,
+  "version": "0.1.3",
+  "build": 4,
   "entry": "Runback.tscn",
   "title": "Run It Back",
   "genre": "HEIST",
   "players": "1 PLAYER",
-  "notes": "The game pauses by itself when your controller drops out or its battery dies. The vault door is solid steel from both sides, and the plant by the stage door stays out of the wall. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens, and no lamp glares off the wet ground.\nA four track heist. Goldtooth Records has your master tape in its vault, and you have a tape machine that records you. You get sixteen bars. Do one part of the job, run it back to the first beat, and do the next part while the take before plays beside you. Hold the power down for yourself, turn both vault wheels with yourself, walk out past yourself. Up to four of you, one building, one song that fills up as your crew does.",
+  "notes": "Pressing the button a step before a desk, a door or a guard counts now: Cass does it as soon as she gets there.\nThe game pauses by itself when your controller drops out or its battery dies. The vault door is solid steel from both sides, and the plant by the stage door stays out of the wall. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens, and no lamp glares off the wet ground.\nA four track heist. Goldtooth Records has your master tape in its vault, and you have a tape machine that records you. You get sixteen bars. Do one part of the job, run it back to the first beat, and do the next part while the take before plays beside you.",
   "controls": "Left stick walks, right stick looks. A does what is in front of you: tap the guard on the shoulder, hold the power, turn a wheel, take a record. RB runs, B goes low, X dances. Y runs it back: your take is kept and you start the next one from the first beat. Hold RT to let time go faster while you wait. Start pauses. On the tracks page, A records and X empties a track or brings the last take back. On keyboard: WASD and mouse, E or left button to use, Shift runs, C goes low, F dances, R runs it back, Tab lets time go faster, Esc pauses."
 }

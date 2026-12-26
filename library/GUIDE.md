@@ -33,7 +33,7 @@ A blow is the way the blade, fist or shin really takes, frame to frame. `hits.st
 7. **Only what a person can do.** Weight goes over a foot before the other lifts; hips lead, then shoulders, then hands.
 8. **Everything visible at once** in a choice. No arrows left and right to go through characters.
 9. Works from the first press with a controller, a keyboard, and both together; nothing on L3 and R3.
-10. Before publishing: the game's own suite, `check_hands`, `tests/finished_game.sh`, and somebody looks at pictures of every movement.
+10. Before publishing: the game's own suite, `check_hands`, `tests/mash.sh GAME` (random hands through every mode, then: does the player still listen, does the pause open, does the way home work), `tests/feel.sh GAME` (how many pictures until a press shows), `tests/finished_game.sh`, and somebody looks at pictures of every movement.
 
 ## Check the library itself
 `godot --headless --path library -s view/check.gd` (feet, joins, ways between postures, every blow lands).

@@ -239,6 +239,7 @@ func _process(dt: float) -> void:
 	else: curtain = move_toward(curtain, 0.0, dt * 1.6)
 	match mode:
 		"game", "over", "end", "rest":
+			pads.near = play.danger > 0.0 or play.you.gaze() != null
 			var w := pads.read(dt) if mode == "game" and not then.is_valid() else {}
 			var turn := Vector2.ZERO
 			if mode == "game" and not w.is_empty():

@@ -30,6 +30,7 @@ var ease_len := 0.13
 var state := ""
 var hip := Vector3.ZERO
 var lean := Vector2.ZERO
+var tell := Vector2.ZERO          # the weight goes where the right stick goes, before the move itself comes
 var last_v := Vector2.ZERO
 var feet := [{on = false, at = Vector3.ZERO, off = Vector3.ZERO}, {on = false, at = Vector3.ZERO, off = Vector3.ZERO}]
 var hands := [Vector3.ZERO, Vector3.ZERO] # smoothed, relative to him
@@ -180,6 +181,8 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 	drop = lerpf(drop, low, damp(20.0, dt)); hip = Vector3(base[0].x * leg, base[0].y * leg + person.joints[ix.toeL].y - ground, base[0].z * leg - 0.06)
 	# leaning into starts, stops and turns
 	var acc := (v - last_v) / maxf(dt, 0.001); last_v = v; var want := Vector2(acc.x * cf - acc.y * sf, acc.x * sf + acc.y * cf) * 0.0165; want = want.limit_length(0.30); lean = lean.lerp(want if b.air <= 0.0 else Vector2.ZERO, damp(8.0, dt))
+	var ask: Vector2 = b.gest.last.limit_length(1.0) if own and b.gest.on and not b.gest.used and st in ["move", "dribble"] else Vector2.ZERO
+	tell = tell.lerp(Vector2(ask.x * cf - ask.y * sf, ask.x * sf + ask.y * cf) * 0.15, damp(30.0 if ask != Vector2.ZERO else 12.0, dt)); drop += 0.0 if ask == Vector2.ZERO else 0.004
 	walk_tree()
 	# where the feet are before the trunk is moved about
 	var foot := [P[ix.footL], P[ix.footR]]; var touch := [base[1], base[2]]; var split: float = 1.0 if st == "dribble" and H.ALL[b.move].get("split", false) else 0.0
@@ -194,9 +197,9 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 	if st == "shot" and shown_air > 0.0 and b.shot.has("at"): in_the_air(foot, touch, t)
 	if st == "fall": var u := clampf(drop / (0.62 * leg), 0, 1); foot[0] += Vector3(0.10, 0.02, 0.62) * u; foot[1] += Vector3(-0.10, 0.10, 0.48) * u; hip.z -= 0.22 * u
 	var give := meet(dt, sp, own); side += give.x; bow += give.y; tw += give.z
-	var tilt := Quaternion(Vector3(0, 0, 1), -side - lean.x) * Quaternion(Vector3(1, 0, 0), lean.y)
+	var tilt := Quaternion(Vector3(0, 0, 1), -side - lean.x - tell.x) * Quaternion(Vector3(1, 0, 0), lean.y + tell.y)
 	var body_turn := Quaternion(UP, tw * 0.35) * tilt
-	hip += Vector3(side * 0.30 + lean.x * 0.55, -drop, lean.y * 0.4)
+	hip += Vector3(side * 0.30 + lean.x * 0.55 + tell.x * 0.30, -drop, lean.y * 0.4 + tell.y * 0.25)
 	G[ix.hips] = body_turn.slerp(Quaternion.IDENTITY, 0.35) * Quaternion(Vector3(1, 0, 0), bow * 0.35) * G[ix.hips]
 	var chest := Quaternion(UP, tw) * tilt * Quaternion(Vector3(1, 0, 0), bow); G[ix.spine] = body_turn.slerp(chest, 0.5) * G[ix.spine]; G[ix.chest] = chest * G[ix.chest]
 	for s: String in ["L", "R"]:
