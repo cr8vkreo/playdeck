@@ -1,7 +1,7 @@
 extends RefCounted
 # The pages: what stands on them, where, and what a press does. hud.gd draws them.
 const Shop := preload("shop.gd"); const Hunt := preload("hunt.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const School := preload("school.gd"); const Tandem := preload("tandem.gd")
-const TRACKS := [["coast", "CAPE SOLANO", "Sunset on the island road. One long tunnel, open bends"], ["canyon", "RED MESA RUN", "Midday heat. Arches, long bends, falling rock"], ["neon", "NEON QUAY", "Night rain in the harbour. Tight corners, wet road"], ["hollow", "WHITE HOLLOW", "First light over the snow. A frozen lake, long bends, avalanches"]]
+const TRACKS := [["coast", "CAPE SOLANO", "Sunset on the island road. One long tunnel, open bends"], ["canyon", "RED MESA RUN", "Midday heat. Arches, long bends, falling rock"], ["neon", "NEON QUAY", "Night rain in the harbour. Tight corners, wet road"], ["hollow", "WHITE HOLLOW", "First light over the snow. A frozen lake, long bends, avalanches"], ["works", "IRONWORKS", "Night shift. Long straights, square corners, liquid steel beside the road"]]
 const LEVELS := [["ROOKIE", "They wait for you when you fall back"], ["STREET", "A fair fight to the line"], ["OUTLAW", "Quick, rude, and they lean on you"]]
 const NAMES := {vesper = "VESPER", mako = "MAKO", bruiser = "BRUISER", wasp = "WASP", halo = "HALO", comet = "COMET", rogue = "ROGUE", baron = "BARON", onyx = "ONYX"}
 const DEN := ["garage", "cars", "parts", "colours", "rivals"]          # the pages that stand in the garage

@@ -2,8 +2,8 @@ extends Node3D
 # What moves beside the road by itself: rocks that come down, a sea that breaks over the wall, a crane at work, a train, a burst pipe, a dust devil. Nobody
 # sets it off. Sometimes it happens just before you get there, sometimes not. Two lamps blink a good while before; whoever watches the road gets through.
 const Shade := preload("shade.gd")
-const WHY := {rocks = "Into a rock", swing = "Under a crane", train = "Hit by a train", tram = "Hit by a tram", slide = "Into an avalanche"}
-const NEED := {rocks = 3.4, wave = 1.6, swing = 4.2, train = 3.9, tram = 3.7, burst = 2.4, twister = 5.0, slide = 3.6}          # how long before you are there it has to begin
+const WHY := {rocks = "Into a rock", swing = "Under a crane", train = "Hit by a train", tram = "Hit by a tram", slide = "Into an avalanche", spill = "Into liquid slag"}
+const NEED := {rocks = 3.4, wave = 1.6, swing = 4.2, train = 3.9, tram = 3.7, burst = 2.4, twister = 5.0, slide = 3.6, spill = 3.6}          # how long before you are there it has to begin
 var race: Node3D; var road: RefCounted; var spots: Array = []; var mat: ShaderMaterial; var odds := 0.55; var clock := 0.0; var last := -20.0
 func piece(what: String, t: Transform3D, m: ShaderMaterial = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = race.world.props[what]; i.material_override = mat if m == null else m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.transform = t; add_child(i); return i
 func tinted(what: String, c: Color) -> MeshInstance3D: return piece(what, Transform3D(), race.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3, tint = Vector4(c.r, c.g, c.b, c.a)}))
@@ -22,6 +22,7 @@ func build(r: Node3D) -> void:
 				for p: Node3D in o.parts: p.visible = false
 			"rocks": for i in 3: var n := tinted("rock" if i < 2 else "rock2", {coast = Color("9a8468"), canyon = Color("b0643c"), hollow = Color("747c8a")}.get(road.id, Color.GRAY)); n.visible = false; o.parts.append(n)
 			"slide": var n := piece("slide", Transform3D()); n.visible = false; o.parts = [n]
+			"spill": o.slag = r.world.shade.mat(Shade.SLAG, ", cull_disabled", {ground = Shade.pic("art/ground")}); var n := piece("spill", Transform3D(), o.slag); n.visible = false; o.parts = [n]
 		spots.append(o)
 func rope() -> MeshInstance3D: var i := MeshInstance3D.new(); var c := BoxMesh.new(); c.size = Vector3(0.07, 1.0, 0.07); i.mesh = c; i.material_override = race.world.shade.mat(Shade.SHADOW + "", ", cull_disabled", {}); var m := StandardMaterial3D.new(); m.albedo_color = Color("16181c"); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; i.material_override = m; add_child(i); return i
 func busy_at(s: float) -> bool: return spots.any(func(o: Dictionary) -> bool: return absf(road.gap(o.s, s)) < 60.0)
@@ -48,7 +49,7 @@ func start(o: Dictionary) -> void:
 		"rocks":
 			var stop := [o.side * (H - 0.6), o.side * H * 0.42, -o.side * H * 0.10]; o.rock = []; for i in 3: o.rock.append({d = o.side * (H + 9.0 + i * 2.0), y = 9.0 + i * 2.5, v = randf_range(5.6, 7.0) + i * 1.4, vy = 0.0, to = stop[i] + randf_range(-0.4, 0.4), at = randf_range(-5.0, 5.0), r = [1.3, 1.1, 1.0][i], roll = randf() * 6.0, wait = i * 0.28, h = null, slid = 0.0}); o.parts[i].visible = true
 			race.told.emit("rumble", road.at(o.s, o.side * H, 3.0))
-		"slide": o.parts[0].visible = true; race.told.emit("rumble", road.at(o.s, o.side * H, 3.0)); race.told.emit("swell", road.at(o.s, o.side * H, 3.0))
+		"slide", "spill": o.parts[0].visible = true; race.told.emit("rumble", road.at(o.s, o.side * H, 3.0)); race.told.emit("swell", road.at(o.s, o.side * H, 3.0))
 		"train", "tram": race.told.emit("horn", [road.at(o.s, 0.0, 2.0), o.kind == "tram"]); for p: Node3D in o.parts: p.visible = true
 		"swing": race.told.emit("creak", road.at(o.s, 0.0, 4.0))
 		"wave": race.told.emit("swell", road.at(o.s, o.side * H, 1.0))
@@ -72,6 +73,14 @@ func run(o: Dictionary, dt: float) -> void:
 				elif r.h: r.h.v = 0.0
 				node.transform = Transform3D(f * Basis(Vector3(0, 0, 1), -r.roll * -o.side * -1.0) * Basis.from_scale(Vector3.ONE * r.r * (0.62 if i < 2 else 0.46)), road.at(o.s + r.at, clampf(r.d, -H - 2.0, H + 2.0), r.y + r.r * 0.75) + R * (r.d - clampf(r.d, -H - 2.0, H + 2.0)))
 			if not busy: o.state = "over"
+		"spill":          # a slag bank gives way behind the wall: fire first, then the glowing mass crawls over most of one side, crusts over and lies there
+			var u := clampf((t - 0.35) / 1.9, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var front: float = lerpf(H + 9.0, H * 0.10, u); var wide := H + 4.0; var low_y: float = -0.5 * (1.0 - u)
+			o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, 0.0 if o.side < 0.0 else PI) * Basis.from_scale(Vector3(wide / 13.0, lerpf(1.5, 1.0, u), 1.0)), road.at(o.s, o.side * minf(H, front)) + R * o.side * (front + wide * 0.5 - minf(H, front)) + Vector3.UP * low_y); o.slag.set_shader_parameter("heat", clampf(1.25 - t * 0.16, 0.18, 1.1))
+			if t < 2.8:
+				var a_: Vector3 = road.at(o.s + randf_range(-11.0, 11.0), o.side * minf(front + 0.6, H + 1.5)) + Vector3.UP * 0.5; if randf() < dt * 26.0: fx.sparks(a_, -R * o.side * randf_range(1.0, 6.0) + Vector3.UP * randf_range(1.0, 5.0), 3, 3.0)
+				if randf() < dt * 30.0: fx.puff(a_, Vector3(randf_range(-1, 1), randf_range(2.5, 6.0), randf_range(-1, 1)), 1.6, 5.0, randf_range(0.8, 1.5), Color(0.34, 0.17, 0.09), 0.42)
+			if front < H + 1.5: (hazard(o, 20.0, 0.0, 0.0, 0.0, 1.0) if o.hz.is_empty() else null); var h: Dictionary = o.hz[0]; h.d0 = minf(o.side * front, o.side * (H + 2.0)); h.d1 = maxf(o.side * front, o.side * (H + 2.0)); h.v = -o.side * 7.0 * (1.0 - u) if u < 1.0 else 0.0
+			if t > 7.0: o.state = "over"
 		"slide":          # the slope lets go: a white cloud first, then the snow itself pushes over most of one side and stays there
 			var u := clampf((t - 0.45) / 1.75, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var from := H + 26.0; var front: float = lerpf(from, H * 0.08, u); var wide := H + 5.0; var grow := lerpf(0.55, 1.0, u); var low_y: float = maxf(0.0, front + wide * 0.5 - H - 3.0) * 0.45 * (1.0 - u)
 			o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, 0.0 if o.side < 0.0 else PI) * Basis.from_scale(Vector3(wide / 13.0, grow * 1.05, 1.0)), road.at(o.s, o.side * minf(H, front)) + R * o.side * (front + wide * 0.5 - minf(H, front)) + Vector3.UP * low_y)
@@ -105,5 +114,5 @@ func crane(o: Dictionary, a: float) -> void:          # a = 0: the arm is square
 	var low := lerpf(0.75, 6.0, smoothstep(0.75, 1.35, a)); var p: Vector3 = o.foot + arm * reach; p.y = road.at(road.lap(o.s + o.z), clampf(o.x, -road.half, road.half)).y + low; o.parts[1].transform = Transform3D(f, p); var up: float = top.y + 1.5 - p.y - 1.0; o.parts[2].transform = Transform3D(Basis.from_scale(Vector3(1, up, 1)), p + Vector3(0, 1.0 + up * 0.5, 0))
 func rest(o: Dictionary) -> void:
 	clear(o); o.state = "quiet"; o.t = 0.0
-	if o.kind in ["rocks", "slide"]: for p: Node3D in o.parts: p.visible = false
+	if o.kind in ["rocks", "slide", "spill"]: for p: Node3D in o.parts: p.visible = false
 	if o.kind == "swing": crane(o, 1.45)

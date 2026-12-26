@@ -76,7 +76,7 @@ func hits() -> void:
 	ok(a.u > 2.0 and a.gear > 0, "it does not go forward again: %.1f" % a.u); a.put(r.road, 60.0, 0.0, 0.0); for i in 200: a.step(1.0 / 60.0, NONE)
 	ok(a.v < 0.05 and absf(a.d) < 0.05, "it does not stand still: %.2f" % a.v); a.back(); ok(a.v > 5.0, "not back on the road")
 	# flat roads: nothing to jump from, on any of them
-	for t: String in ["coast", "canyon", "neon", "hollow"]:
+	for t: String in ["coast", "canyon", "neon", "hollow", "works"]:
 		r.track = t; r.begin("race"); g = r.race; g.go = 1.0; for c: RefCounted in g.racers: if c != g.me: c.ghost = 99.0
 		g.brain(g.me, 1.0); g.auto = true; var up := 0.0; for i in 5400: g.step(1.0 / 60.0, NONE); up = maxf(up, g.me.airtime if g.me.air else 0.0)
 		ok(up < 0.5, "%s: %.2f s in the air" % [t, up]); print("race %s: longest in the air %.2f s, %.0f m" % [t, up, g.me.total])
@@ -286,7 +286,7 @@ func close() -> void:
 # What the street puts in the way of a run: cones pay, concrete stops you, there is always a way past, and the others drive round it.
 func street() -> void:
 	fresh(); var heard := {}; var still := {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0}
-	for track: String in ["coast", "canyon", "neon", "hollow"]:
+	for track: String in ["coast", "canyon", "neon", "hollow", "works"]:
 		r.track = track; r.begin("run"); r.set_process(false); var g: Node3D = r.race; var w: Node3D = g.way; g.go = 1.0; g.events.odds = 0.0; g.told.connect(func(k: String, _m: Variant) -> void: heard[k] = heard.get(k, 0) + 1); w.load_wait = 1e9; w.front = 1e9; w.next_eye = 1e9; g.me.total = 100.0; g.me.put(r.road, 100.0, 0.0, 44.0)
 		for t: Dictionary in g.others.all: t.s = r.road.lap(1600.0 + t.s * 0.2)
 		heard.clear(); w.lines = 1; for i in 9: w.put_cone(160.0 + i * 8.0, 2.0, 1, 9)

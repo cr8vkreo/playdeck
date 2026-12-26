@@ -23,7 +23,7 @@ func read(what: String) -> RefCounted:
 		lanes.append(e)
 	var c := int(head.land[1]); var a := int(head.land[0]); land.resize(c); for i in c: land[i] = lerpf(info.hlo, info.hhi, b.decode_u16(a + i * 2) / 65535.0)
 	shade = b.slice(int(head.shade[0]), int(head.shade[0]) + int(head.shade[1])); hole = b.slice(int(head.hole[0]), int(head.hole[0]) + int(head.hole[1])); kind = b.slice(int(head.kind[0]), int(head.kind[0]) + n)
-	slick = {neon = 0.86, snow = 0.96}.get(info.theme, 1.0); think(1.30 * 0.95 * slick, 0.00011, 9.0 * slick, 84.0)
+	slick = {neon = 0.86, snow = 0.96, works = 0.94}.get(info.theme, 1.0); think(1.30 * 0.95 * slick, 0.00011, 9.0 * slick, 84.0)
 	lit = Image.new(); lit.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://world/%s_light.jpg" % what)); return self
 # How fast each place can be taken with tyres like these, braking for what comes: the colours on the road and everybody's plan come from here.
 func think(grip: float, press: float, slow: float, top: float) -> void:
