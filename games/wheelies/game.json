@@ -1,10 +1,10 @@
 {
   "id": "wheelies",
-  "version": "0.5.0",
-  "build": 11,
+  "version": "0.6.0",
+  "build": 12,
   "title": "Wheelies",
   "genre": "KART RACER",
   "players": "1-4 PLAYERS",
-  "notes": "THE DRIVING IS NEW. Karts have weight now: the nose turns in at once, the kart follows and slides a little, and it comes round tighter when you are slow.\nDrifts swing out, hold their angle and pull you out of the bend when you let go. Steer in to tighten them, out to widen them. A drift also starts when you steer just after the hop, and a press that comes a moment early still counts for hops and ramp tricks.\nTriggers are gradual: half pressed is half the gas or half the brake. Brake a little in a bend to turn tighter.\nWalls no longer twist you round: you slide along them and lose less speed. Bumps knock your nose aside and it swings back.\nThe body sits on springs: it squats, dives, leans and lands. Front wheels steer against the slide. The camera looks into bends, leans with you and feels a landing.\nSoft tyre smoke and dust, streaking sparks, tyres you hear when they slide, and rumble that grows with your boost.",
+  "notes": "NEW: PICK YOUR DRIVER. After Cup, Single Race or Time Trial you choose who drives, from light, medium and heavy, all on one page. Whoever you point at steps into the picture at once. Then the kart and your colour, with speed, pick-up, steering and weight that change as you look. Up to four people pick at the same time, each with a pointer of their own. Cannot decide? Take the question mark.\nTHE DRIVING IS NEW TOO (0.5.0). Karts have weight: the nose turns in at once, the kart follows and slides a little. Drifts swing out, hold their angle and pull you out of the bend when you let go. A drift also starts when you steer just after the hop.\nTriggers are gradual, and a little brake in a bend turns you tighter. You slide along walls instead of being twisted round.\nThe body rides on springs, the camera looks into bends, and tyres smoke, screech and rumble.",
   "controls": "Left stick steers. Right trigger or A is the gas, left trigger or B brakes. Right bumper hops: hold it in a corner to drift, let go for a boost, press it off a ramp for a trick. Left bumper or X uses your item, stick down throws a eight ball behind you. Y looks back, Start pauses. On keyboard: WASD or arrows, Space hops and drifts, F or J uses an item, Q looks back, Esc pauses. Friends join under Who is driving."
 }

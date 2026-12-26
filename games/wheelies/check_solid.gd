@@ -6,6 +6,7 @@ func go() -> void:
 	await open_()
 	g.set_process(false)
 	pick("cup")
+	choose_()
 	pick("pace_", 2)
 	if OS.has_environment("TRACK") and OS.get_environment("TRACK") != g.track:
 		g.track = OS.get_environment("TRACK")

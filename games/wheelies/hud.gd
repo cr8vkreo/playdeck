@@ -460,7 +460,6 @@ func mark(key: String, c: Vector2, s: float) -> void:
 			for i in 12: draw_line(c + Vector2(0, s * 0.05) + Vector2.from_angle(i * TAU / 12.0) * s * 0.22, c + Vector2(0, s * 0.05) + Vector2.from_angle(i * TAU / 12.0) * s * 0.27, Color(d, 0.6), 2.5)
 			draw_line(c + Vector2(0, s * 0.05), c + Vector2(0, s * 0.05) + Vector2.from_angle(floorf(clock * 4.0) * TAU / 40.0 - PI * 0.5) * s * 0.23, d, s * 0.055)
 			disc(c + Vector2(0, s * 0.05), s * 0.045, d)
-		"who": icon("seat0", c - Vector2(0, s * 0.02), s * 1.05)
 		"crew":
 			for i in 3: icon("who%d" % [1, 6, 0][i], c + Vector2(s * [-0.24, 0.24, 0.0][i], s * [-0.10, -0.10, 0.10][i]), s * 0.66)
 		"guide":
@@ -476,7 +475,7 @@ func mark(key: String, c: Vector2, s: float) -> void:
 			var x := s * 0.04 * sin(clock * 4.0)
 			draw_line(c + Vector2(-s * 0.10 + x, 0), c + Vector2(s * 0.24 + x, 0), HOT, s * 0.12)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.18 + x, -s * 0.20), c + Vector2(s * 0.43 + x, 0), c + Vector2(s * 0.18 + x, s * 0.20)]), HOT)
-const HUB := {cup = "ff9a14", race = "e8252f", trial = "8a3cff", who = "17c3b2", crew = "ff5a14", guide = "2f7bff", options = "35c94a", leave = "5a5278"}
+const HUB := {cup = "ff9a14", race = "e8252f", trial = "8a3cff", crew = "ff5a14", guide = "2f7bff", options = "35c94a", leave = "5a5278"}
 func wheels() -> void:
 	var m: Variant = ring.menu
 	var high := size.y / k
@@ -586,29 +585,98 @@ func page() -> void:
 	if p == "main":
 		wheels()
 		return
-	if ring.mode == "menu" and not p in ["who", "crew"]: draw_rect(Rect2(0, 0, w, 1600), Color(INK, 0.66))
-	if p in ["who", "crew"]: fade_top()
+	if ring.mode == "menu" and not p in ["drivers", "karts", "crew"]: draw_rect(Rect2(0, 0, w, 1600), Color(INK, 0.66))
+	if p in ["drivers", "karts", "crew"]: fade_top()
 	if p == "crew": story()
 	out(t[0], Vector2(w * 0.5, 110), fit(t[0], w - 200, 104), GOLD, 1, 18)
 	if t[1] != "": txt(t[1], Vector2(w * 0.5, 158), 30, Color(PAPER, 0.92), 1, Kit.plain())
-	if p == "who":
-		crowd()
-		strip()
+	if m.picks():
+		choosing(p)
+		return
 	if p in ["pause", "leave"]:
 		signs()
 		return
 	rows_()
 	if p == "options" and m.rows[m.at].get("hint", "") != "": txt(m.rows[m.at].hint, Vector2(w * 0.5, 1030), 30, PAPER, 1, Kit.plain())
-# Whoever somebody points at: who that is, in a few lines.
-func strip() -> void:
-	var q: Dictionary = Crew.of(ring.pointed)
-	var r := Rect2(w * 0.5 - 700, 870, 1400, 116)
-	var t := Color(Doll.TONES[q.tone])
-	patch(r, Color(PLATE, 0.95), Color(1, 1, 1, 0))
-	draw_line(Vector2(r.position.x + 3, r.end.y - 3), Vector2(r.end.x - 18, r.end.y - 3), t, 6.0)
-	txt(str(q.name).to_upper(), r.position + Vector2(36, 60), 62, ink(t, 0.25))
-	draw_multiline_string(Kit.firm(), r.position + Vector2(36, 84), q.what, HORIZONTAL_ALIGNMENT_LEFT, 330, 17, 2, Color(PAPER, 0.75))
-	draw_multiline_string(Kit.plain(), r.position + Vector2(396, 36), q.tale, HORIZONTAL_ALIGNMENT_LEFT, 980, 23, 3, PAPER)
+# ---- who drives, and in what. On the left everybody as they are, on the right all there is to choose from.
+const STATS := ["SPEED", "PICK-UP", "STEERING", "WEIGHT"]
+const SPANS := [[0.975, 1.04], [0.72, 1.30], [0.83, 1.15], [0.6, 1.55]]
+func stat(s: Dictionary, i: int, karts: bool) -> float:
+	var v: float = Race.FEEL[s.look.kind][i] + (Race.KARTS[s.kart][2][i] if karts else 0.0)
+	return clampf(remap(v, SPANS[i][0], SPANS[i][1], 0.12, 1.0), 0.06, 1.0)
+func bars(j: int, r: Rect2, cols: int, karts: bool) -> void:
+	var s: Dictionary = ring.seats[j]
+	var t := Color(Doll.TONES[s.look.tone])
+	if t.v < 0.45: t = GOLD
+	var lines_ := 4 / cols
+	var each := Vector2(r.size.x / cols, r.size.y / lines_)
+	for i in 4:
+		var at := r.position + Vector2((i % cols) * each.x, (i / cols) * each.y)
+		var key := "bar%d%d" % [j, i]
+		turned[key] = lerpf(turned.get(key, 0.0), stat(s, i, karts), 0.16)
+		var small := each.x < 300.0
+		var from := 104.0 if small else 148.0
+		txt(STATS[i], at + Vector2(0, each.y * 0.5 + (8 if small else 11)), 22 if small else 31, PAPER)
+		var b := Rect2(at.x + from, at.y + each.y * 0.5 - (7 if small else 11), each.x - from - (8 if small else 34), 14 if small else 22)
+		draw_style_box(skin(Color("0a0616"), 7), b)
+		draw_style_box(skin(t, 7), Rect2(b.position + Vector2(2, 2), Vector2(maxf(10.0, (b.size.x - 4) * turned[key]), b.size.y - 4)))
+func choosing(p: String) -> void:
+	var m: Variant = ring.menu
+	var all: Array = m.rects(w)
+	var mid := w * 0.5
+	var high := size.y / k
+	# A darker half for the choices, cut at a slant.
+	var in_ := (1.0 - slide) * (1.0 - slide) * 500.0
+	var x0 := mid + 6 + in_
+	draw_colored_polygon(PackedVector2Array([Vector2(x0 + 70, 172), Vector2(w + 10, 172), Vector2(w + 10, high), Vector2(x0 - 40, high)]), Color(INK, 0.72))
+	draw_line(Vector2(x0 + 70, 172), Vector2(x0 - 40, high), GOLD, 7.0, true)
+	if p == "drivers":
+		for i in 3:
+			var y := 196.0 + i * 226.0
+			var tone_: Color = [TEAL, GOLD, HOT][i]
+			draw_set_transform_matrix(Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO) * Transform2D(-PI * 0.5, Vector2(all[0].position.x - 26 + in_, y + 106)))
+			txt(m.HEFT[i], Vector2.ZERO, 44, tone_, 1)
+			level()
+			draw_rect(Rect2(all[0].position.x - 16 + in_, y + 6, 6, 200), tone_)
+	else: txt("YOUR COLOUR", Vector2(all[4].position.x + in_, 760), 34, GOLD)
+	for i in all.size():
+		var r: Rect2 = all[i]
+		r.position.x += (1.0 - slide) * (1.0 - slide) * (500.0 + i * 40.0)
+		person(i, m.rows[i], r)
+	# The people.
+	var n: int = ring.seats.size()
+	var room := 800.0 / n
+	for j in n:
+		var s: Dictionary = ring.seats[j]
+		var q: Dictionary = Crew.of(s.look.kind)
+		var t := Color(Doll.TONES[s.look.tone])
+		var c := mid - 420.0 + (j - (n - 1) * 0.5) * room
+		var in_box := Rect2(c - room * 0.5 + 8, 812, room - 16, 236)
+		patch(in_box, Color(PLATE, 0.94), Color(1, 1, 1, 0))
+		draw_line(Vector2(in_box.position.x + 4, 815), Vector2(in_box.end.x - 4, 815), t, 6.0)
+		var name_ := str(q.name if p == "drivers" else Race.KARTS[s.kart][0]).to_upper()
+		if n == 1:
+			out(name_, Vector2(in_box.position.x + 30, 894), 78, ink(t, 0.22), 0, 16, Kit.big())
+			var past := in_box.position.x + 30 + Kit.big().get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 78).x + 30
+			draw_multiline_string(Kit.firm(), Vector2(past, 864), q.what if p == "drivers" else Race.KARTS[s.kart][1], HORIZONTAL_ALIGNMENT_LEFT, in_box.end.x - past - 24, 23, 2, Color(PAPER, 0.88))
+			bars(j, Rect2(in_box.position.x + 32, 912, in_box.size.x - 50, 124), 2, p == "karts")
+		else:
+			txt("P%d" % (j + 1), Vector2(in_box.position.x + 18, 862), 38, ink(t, 0.22))
+			txt(name_, Vector2(in_box.end.x - 16, 862), fit(name_, in_box.size.x - 86, 42), PAPER, 2)
+			bars(j, Rect2(in_box.position.x + 18, 878, in_box.size.x - 28, 160), 1, p == "karts")
+		if ring.ready_.get(s.dev, false):
+			grow(Vector2(c, 744), 1.0 + 0.04 * sin(clock * 9.0), -0.08)
+			var tag := Rect2(-0, 0, 190, 78)
+			tag.position = Vector2(c - 95, 706)
+			patch(tag, HOT, PAPER, 18, 6.0)
+			txt("READY!", Vector2(c, 764), 56, PAPER, 1)
+			level()
+	var a := Signs.b("A")
+	var b_ := Signs.b("B")
+	txt("%s / Enter  choose     %s / Esc  back" % [a, b_], Vector2(w * 0.5 + 420, 1052), 25, Color(PAPER, 0.8), 1, Kit.plain())
+	if p == "drivers":
+		var at: int = clampi(m.GRID.find(ring.seats[0].look.kind) / 3, 0, 2)
+		txt(m.HEFTS[at], Vector2(w * 0.5 + 482, 912), 30, PAPER, 1, Kit.plain())
 # The page of one: a name as big as a wall, and why they are here.
 func story() -> void:
 	var i: int = ring.menu.at
@@ -637,18 +705,6 @@ func story() -> void:
 	txt(Race.KARTS[q.kart][1], Vector2(x + 128, r.position.y + 774), 24, Color(PAPER, 0.8), 0, Kit.plain())
 	if not ring.hud.radio.is_empty() and radio.who == i and radio.age < 3.6: speech(Rect2(w * 0.5 - 380, 868, 460, 122))
 	txt("%s / Enter  a word from %s" % [Signs.b("A"), q.name], Vector2(w * 0.5 - 150, 1036), 26, Color(PAPER, 0.85), 1, Kit.plain())
-func crowd() -> void:
-	for i in 4:
-		var x := w * 0.5 - 700 + i * 352
-		var r := Rect2(x, 196, 342, 72)
-		if i < ring.seats.size():
-			var s: Dictionary = ring.seats[i]
-			patch(r, Color(Doll.TONES[s.look.tone]))
-			txt("PLAYER %d" % (i + 1), Vector2(x + 171, 233), 38, INK if s.look.tone == 8 else PAPER, 1)
-			txt(Pads.named(s.dev), Vector2(x + 171, 256), 19, INK if s.look.tone == 8 else PAPER, 1, Kit.firm())
-		else:
-			patch(r, Color(INK, 0.60), Color(1, 1, 1, 0), 22, 0.0)
-			txt("PRESS %s TO JOIN" % Signs.b("A"), Vector2(x + 171, 244), 34, Color(PAPER, 0.8), 1)
 func rows_() -> void:
 	var m: Variant = ring.menu
 	var p: String = m.name()
@@ -656,7 +712,7 @@ func rows_() -> void:
 	for i in all.size():
 		var q: Dictionary = m.rows[i]
 		var r: Rect2 = all[i]
-		var on: bool = i == m.at and p != "who"
+		var on: bool = i == m.at
 		r.position.y += (1.0 - slide) * (1.0 - slide) * (30.0 + i * 6.0)
 		if on: r = r.grow(6.0)
 		match p:
@@ -667,7 +723,6 @@ func rows_() -> void:
 				txt(q.name, Vector2(r.get_center().x, r.position.y + 298), 76, GOLD if on else PAPER, 1)
 				flow(q.hint, r.position + Vector2(40, 344), r.size.x - 80, 28, Color(PAPER, 0.85))
 				if ring.job == "cup" and ring.cup_best[i] > 0: txt(["", "BRONZE", "SILVER", "GOLD"][ring.cup_best[i]], Vector2(r.get_center().x, r.position.y + 236), 30, HOT, 1)
-			"who": person(i, q, r)
 			"crew":
 				var t := Color(Doll.TONES[Doll.tone_of(q.n)])
 				patch(r, t if on else PLATE, Color(1, 1, 1, 0) if on else Color(1, 1, 1, 0.8))
@@ -721,25 +776,22 @@ func card(r: Rect2, q: Dictionary, on: bool) -> void:
 func person(i: int, q: Dictionary, r: Rect2) -> void:
 	var who: Array = []
 	for d: int in ring.curs: if ring.curs[d] == i and ring.seat_of(d) >= 0: who.append(ring.seat_of(d))
-	if ring.curs.is_empty() and q.key == "kind" and q.n == ring.seats[0].look.kind: who.append(0)
 	var has: Array = []
-	for j in ring.seats.size(): if q.key != "done" and (ring.seats[j].kart if q.key == "kart" else ring.seats[j].look[q.key]) == q.n: has.append(j)
+	for j in ring.seats.size(): if (ring.seats[j].kart if q.key == "kart" else ring.seats[j].look[q.key]) == q.n: has.append(j)
 	var on := not who.is_empty()
 	if on: r = r.grow(5.0)
 	match q.key:
 		"tone": patch(r, Color(Doll.TONES[q.n]), Color(1, 1, 1, 0), 18, 4.0)
-		"done":
-			patch(r, HOT if on else PLATE, Color(1, 1, 1, 0.8), 22, 4.0)
-			txt(q.name, r.get_center() + Vector2(0, 15), 46, PAPER, 1)
 		"kind":
-			patch(r, Color(Doll.TONES[Doll.tone_of(q.n)]) if on else PLATE, Color(1, 1, 1, 0) if on else Color(1, 1, 1, 0.8), 24, 4.0)
-			icon(q.icon, r.get_center() - Vector2(0, 20), 136)
+			patch(r, (Color(Doll.TONES[Doll.tone_of(q.n)]) if q.n >= 0 else PLUM) if on else PLATE, Color(1, 1, 1, 0) if on else Color(1, 1, 1, 0.8), 24, 4.0)
+			if q.n < 0: txt("?", r.get_center() + Vector2(0, 46), 170, GOLD, 1)
+			else: icon(q.icon, r.get_center() - Vector2(0, 34), 216)
 			txt(str(q.name).to_upper(), Vector2(r.get_center().x, r.end.y - 13), 32, INK if on and q.n == 1 else PAPER, 1)
 		"kart":
 			patch(r, Color("4a24a0") if on else PLATE, Color(1, 1, 1, 0.8), 24, 4.0)
-			icon(q.icon, r.position + Vector2(70, 54), 124)
-			txt(str(q.name).to_upper(), r.position + Vector2(140, 52), 40, GOLD if on else PAPER)
-			txt(q.hint, r.position + Vector2(140, 82), 19, Color(PAPER, 0.85), 0, Kit.plain())
+			icon(q.icon, r.get_center() - Vector2(0, 18), 204)
+			txt(str(q.name).to_upper(), Vector2(r.get_center().x, r.end.y - 42), 46, GOLD if on else PAPER, 1)
+			txt(q.hint, Vector2(r.get_center().x, r.end.y - 15), 22, Color(PAPER, 0.85), 1, Kit.plain())
 	for j in has.size(): flag(r.position + Vector2(20 + j * 28, 18), has[j], 15)
 	for j in who.size():
 		var c := Color(Doll.TONES[ring.seats[who[j]].look.tone]).lerp(PAPER, 0.35)

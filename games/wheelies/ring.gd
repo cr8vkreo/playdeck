@@ -29,7 +29,10 @@ var best := {}                   # track -> {time, lap}
 var cup_best := [0, 0, 0]        # 1 bronze, 2 silver, 3 gold for each speed
 var ghosts := {}                 # track -> {data, look, kart}
 var cups := Cups.new()
-var curs := {}
+var curs := {}                   # device -> what it points at, on the pages where everybody chooses
+var ready_ := {}                 # device -> has chosen
+var all_set := 0.0               # everybody has: a moment to enjoy it, then on
+var scene := "demo"              # what the camera shows behind the pages: demo, stand, crew
 var last := -1                   # the device that was touched last
 var show_ := Show.new()
 var menu := Menu.new()
@@ -42,7 +45,6 @@ var mate: Node3D                 # who stands on the page of the crew
 var mate_joy := 0.0
 var greeted := false             # the rival has had a word
 var chat := 0.0                  # how long the radio stays quiet
-var pointed := 0                 # who somebody points at on the page where you choose
 var stand_cam := Camera3D.new()
 var wipe := 0.0
 var then := Callable()
@@ -168,8 +170,6 @@ static func medal_of(id: String, t: float) -> int:
 	return 3
 static func road_name(id: String) -> String: return Road.data()[id].name
 static func key(c: RefCounted) -> String: return "s%d" % c.seat if c.seat >= 0 else "w%d" % c.who
-func who_text() -> String:
-	return "%s in the %s" % [Crew.of(seats[0].look.kind).name, str(Race.KARTS[seats[0].kart][0]).to_lower()] if seats.size() == 1 else "%d people on one screen" % seats.size()
 func what() -> String: return "%s, race %d of 4" % [road_name(track), leg + 1] if job == "cup" else road_name(track)
 func seat_of(d: int) -> int:
 	for i in seats.size(): if seats[i].dev == d: return i
@@ -190,6 +190,7 @@ func clear_stand() -> void:
 func attract() -> void:
 	clear_stand()
 	job = "demo"
+	scene = "demo"
 	var who: Array = []
 	var order := range(8)
 	order.shuffle()
@@ -209,12 +210,104 @@ func back_home(p: String) -> void:
 	if p != "main":
 		job = was
 		menu.go(p)
-# Everybody in front of the camera, on the road.
-func stand() -> void:
-	job = "stand"
-	show_.open("park", [{who = 0, kart = 0, look = seats[0].look}], {laps = 1}, 0)
-	show_.karts[0].visible = false
-	line_up(seats, "park")
+# ---- choosing: everybody stands on the left, the grid lies on the right.
+func choose() -> void:
+	if menu.name() == "drivers":
+		if job == "trial": while seats.size() > 1: part(seats.size() - 1)
+		if seats.size() == 1 and (seats[0].dev == -1 or last >= 0): seats[0].dev = last
+	curs.clear()
+	ready_.clear()
+	all_set = 0.0
+	for s: Dictionary in seats: curs[s.dev] = home_of(s)
+	if scene != "stand":
+		scene = "stand"
+		show_.open("park", [{who = 0, kart = 0, look = seats[0].look}], {laps = 1}, 0)
+		show_.karts[0].visible = false
+		sounds.hush()
+		sounds.tune("menu")
+	pose()
+# Where a pointer starts: on what that person has.
+func home_of(s: Dictionary) -> int: return menu.GRID.find(s.look.kind) if menu.name() == "drivers" else int(s.kart)
+func model(i: int) -> Node3D:
+	var s: Dictionary = seats[i]
+	if menu.name() == "drivers":
+		var d := Doll.new()
+		add_child(d)
+		d.dress(s.look)
+		return d
+	var k := Kart.new()
+	k.fine = true
+	add_child(k)
+	k.dress(s.look, s.kart)
+	k.shell.visible = false
+	return k
+func pose() -> void:
+	clear_stand()
+	for i in seats.size():
+		icons.seat(i, seats[i].look)
+		stands.append(model(i))
+	choose_step(0.01)
+# Only one of them changed.
+func again(i: int) -> void:
+	if i >= stands.size(): return
+	stands[i].queue_free()
+	stands[i] = model(i)
+	icons.seat(i, seats[i].look)
+	choose_step(0.001)
+var wheel_round := 0.0
+func choose_step(dt: float) -> void:
+	if all_set > 0.0:
+		all_set -= dt
+		if all_set <= 0.0:
+			if menu.name() == "drivers": menu.go("karts")
+			else:
+				keep_save()
+				menu.onward()
+			return
+	var r: RefCounted = show_.race.road
+	var f: Vector3 = r.vec(r.T, 14.0)
+	f = Vector3(f.x, 0, f.z).normalized()
+	var right := f.cross(Vector3.UP)
+	var mid: Vector3 = r.at(14.0, 0.0)
+	var n := stands.size()
+	if n == 0: return
+	var on_foot: bool = not "wheels" in stands[0]          # they stay in the picture behind the pages after this one
+	# How far away the camera stands follows from how much room each of them has.
+	var room: float = 700.0 if n == 1 else 800.0 / n                 # in the measure of the page
+	var tall: float = (1.62 if on_foot else 2.05) if n == 1 else 0.0
+	var lens := tan(deg_to_rad(stand_cam.fov * 0.5))
+	var high: float = hud.size.y / hud.k if hud.size.y > 10.0 else 1080.0
+	var metre: float = 640.0 / tall if n == 1 else room / (0.98 if on_foot else 2.35)       # how big a metre is on the page
+	if not on_foot and n == 1: metre = room / 2.75
+	var away := high * 0.5 / lens / metre
+	var ground := high * 0.5 - 800.0                                    # their feet are this far above the middle of the picture
+	var h := (0.30 if on_foot else 0.44) if n == 1 else 0.34
+	var x := 0.0
+	stand_cam.fov = 34.0
+	# Seen a little from above; shifted, so that they stand on the left without leaning.
+	var eye := mid + f * away * cos(h * 0.5) + Vector3.UP * (away * sin(h * 0.5) + 0.5)
+	stand_cam.position = eye
+	stand_cam.look_at(mid + Vector3.UP * 0.5)
+	var b := stand_cam.global_transform.basis
+	stand_cam.position += b.x * 420.0 / metre - b.y * (ground / metre + 0.5 * cos(h * 0.5))
+	stand_cam.make_current()
+	wheel_round += dt
+	for i in n:
+		var s: Dictionary = seats[i]
+		var it: Node3D = stands[i]
+		var set_go: bool = ready_.get(s.dev, false)
+		x = (i - (n - 1) * 0.5) * room / metre
+		var spot: Vector3 = mid + b.x * x
+		spot.y = r.ground(14.0, 0.0)
+		it.position = spot
+		var front := atan2(f.x, f.z)
+		if on_foot:
+			it.rotation.y = lerp_angle(it.rotation.y, front - 0.12 + (0.16 * sin(clock * 0.6 + i) if not set_go else 0.0), 1.0 - exp(-8.0 * dt)) if dt > 0.005 else front - 0.12
+			it.ride(null, dt, 1.0 if set_go else 0.0)
+		else:
+			it.rotation.y = front - 0.65 + (wheel_round * 0.75 if n == 1 else 0.5 * sin(clock * 0.7 + i))
+			it.doll.ride(null, dt, 1.0 if set_go else 0.0)
+			it.blob.global_transform = Transform3D(it.global_transform.basis, spot + Vector3.UP * 0.05)
 func line_up(list: Array, _where: String) -> void:
 	clear_stand()
 	var r: RefCounted = show_.race.road
@@ -228,15 +321,14 @@ func line_up(list: Array, _where: String) -> void:
 		stands.append(k)
 	var mid: Vector3 = r.at(14.0, 0.0)
 	# The faces have to stay clear of what is written above and below them.
-	var cup := mode == "podium"
-	stand_cam.position = mid + f * (9.5 if cup else 13.0) + Vector3.UP * (1.7 if cup else 2.1)
-	stand_cam.look_at(mid + Vector3.UP * (0.62 if cup else 0.22))
+	stand_cam.position = mid + f * 9.5 + Vector3.UP * 1.7
+	stand_cam.look_at(mid + Vector3.UP * 0.62)
 	stand_cam.make_current()
 	stand_step(0.01, right, f)
 # One of the crew on their feet, their own kart behind them.
 func meet(i: int) -> void:
-	if job != "crew":
-		job = "crew"
+	if scene != "crew":
+		scene = "crew"
 		show_.open("park", [{who = 0, kart = 0, look = seats[0].look}], {laps = 1}, 0)
 		show_.karts[0].visible = false
 	clear_stand()
@@ -290,7 +382,7 @@ func stand_step(dt: float, right := Vector3.ZERO, f := Vector3.ZERO) -> void:
 			side = [0.0, -2.3, 2.3][i]
 			ahead = [0.9, 0.0, -0.4][i]
 		k.position = r.at(14.0 + ahead, side) + Vector3.UP * up
-		k.rotation.y = atan2(f.x, f.z) + 0.42 * sin(clock * 0.7 + i) + (0.0 if mode != "podium" else 0.0)
+		k.rotation.y = atan2(f.x, f.z) + 0.42 * sin(clock * 0.7 + i)
 		k.doll.ride(null, dt, 1.0 if mode == "podium" and i < 3 else 0.0)
 		k.shell.visible = false
 		k.blob.global_transform = Transform3D(k.global_transform.basis, k.position + Vector3.UP * 0.05)
@@ -399,8 +491,8 @@ func _process(dt: float) -> void:
 	show_.fit()
 	match mode:
 		"menu":
-			if job == "stand": stand_step(dt)
-			elif job == "crew": meet_step(dt)
+			if scene == "stand": choose_step(dt)
+			elif scene == "crew": meet_step(dt)
 			else: demo(dt)
 		"podium":
 			stand_step(dt)
@@ -423,7 +515,7 @@ func demo(dt: float) -> void:
 	show_.step(dt, {})
 	look_t += dt
 	show_.draw(dt, [fmod(look_t, 16.0) > 11.0])
-	if show_.race.time > 65.0 and not then.is_valid() and menu.name() == "main": through(attract_again)
+	if show_.race.time > 65.0 and scene == "demo" and not then.is_valid() and menu.name() == "main": through(attract_again)
 func attract_again() -> void: if mode == "menu" and job == "demo" or job in ["cup", "race", "trial"] and mode == "menu": attract()
 func play(dt: float) -> void:
 	var wish := {}
@@ -476,7 +568,7 @@ func near(c: Variant) -> float:
 	for q: RefCounted in show_.seen: far = minf(far, q.p.distance_to(c.p))
 	return -4.0 - far * 0.55
 func heard(c: Variant, what_: String, more: Variant) -> void:
-	if mode == "menu" or job in ["demo", "stand", "crew"]: return
+	if mode == "menu" or job == "demo": return
 	var mine: bool = c is RefCounted and c.seat >= 0
 	var db := near(c)
 	match what_:
@@ -595,102 +687,133 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouse:
 		mouse(e)
 		return
-	if menu.name() == "who":
+	if menu.picks():
 		who_key(e, code, btn)
 		return
 	if mode in ["over", "podium"] and since < 0.7: return
 	if code in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] or btn == JOY_BUTTON_A: menu.press()
 	elif code in [KEY_ESCAPE, KEY_BACKSPACE] or btn == JOY_BUTTON_B or (btn == JOY_BUTTON_START and mode == "pause"): menu.back()
-# Everybody has a pointer of their own on the page where you choose who you are.
-func who_key(e: InputEvent, code: int, btn: int) -> void:
+# Everybody has a pointer of their own on the pages where you choose.
+func who_key(_e: InputEvent, code: int, btn: int) -> void:
 	if btn < 0 and code < 0: return
-	var d := e.device if btn >= 0 else -1
+	var d := _e.device if btn >= 0 else -1
 	var half := -2 if code in [KEY_SPACE, KEY_F, KEY_J] else -3 if code in [KEY_ENTER, KEY_KP_ENTER] else -1
 	if seat_of(-2) >= 0 and btn < 0: d = half if half != -1 else -2
-	var yes := btn == JOY_BUTTON_A or code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]
-	var no := btn == JOY_BUTTON_B or code in [KEY_ESCAPE, KEY_BACKSPACE]
-	if btn == JOY_BUTTON_START:
-		done_who()
-		return
-	if yes:
+	if btn in [JOY_BUTTON_A, JOY_BUTTON_START] or code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
 		# A second pair of hands on the same keyboard: the arrows' own key, with shift held.
-		if d == -1 and code in [KEY_ENTER, KEY_KP_ENTER] and seat_of(-1) >= 0 and seats.size() < 4 and Pads.k(KEY_SHIFT):
+		if d == -1 and code in [KEY_ENTER, KEY_KP_ENTER] and may_join() and seat_of(-1) >= 0 and Pads.k(KEY_SHIFT):
 			seats[seat_of(-1)].dev = -2
 			curs[-2] = curs.get(-1, 0)
 			curs.erase(-1)
+			ready_.erase(-1)
 			d = -3
 		if seat_of(d) < 0: join(d)
-		elif not curs.has(d): curs[d] = seats[seat_of(d)].look.kind
-		else: chosen(d, curs[d])
-	elif no:
-		if seat_of(d) > 0: part(seat_of(d))
-		else: done_who()
-# Alone, you are whatever you hold when you open the page.
-func seat_me() -> void:
-	if seats.size() == 1: seats[0].dev = last
-	pointed = seats[0].look.kind
-func point(i: int) -> void: if i < menu.rows.size() and menu.rows[i].key == "kind": pointed = menu.rows[i].n
-func done_who() -> void:
-	keep_save()
-	menu.back()
+		else: chosen(d)
+	elif btn == JOY_BUTTON_B or code in [KEY_ESCAPE, KEY_BACKSPACE]: no(d)
+# Not yet, not me, or one page back.
+func no(d: int) -> void:
+	if not menu.picks():
+		menu.back()
+		return
+	var j := seat_of(d)
+	if ready_.get(d, false):
+		ready_.erase(d)
+		all_set = 0.0
+		sounds.pick()
+	elif j > 0 and menu.name() == "drivers": part(j)
+	else:
+		keep_save()
+		menu.back()
+func may_join() -> bool: return menu.name() == "drivers" and job != "trial" and seats.size() < 4
 func join(d: int) -> void:
 	# A controller takes over from a keyboard nobody has touched.
-	if seats.size() == 1 and d >= 0 and seats[0].dev == -1 and not curs.has(-1):
+	if seats.size() == 1 and d >= 0 and seats[0].dev == -1 and last == d and (not may_join() or not ready_.get(-1, false)):
+		curs[d] = curs.get(-1, 0)
+		curs.erase(-1)
 		seats[0].dev = d
-		curs[d] = seats[0].look.kind
-		sounds.play("got")
+		chosen(d)
 		return
-	if seats.size() >= 4:
+	if not may_join():
 		sounds.play("no")
 		return
 	var q: Dictionary = spare.pop_front() if not spare.is_empty() else {look = {kind = seats.size(), tone = seats.size()}, kart = 0}
-	while seats.any(func (s: Dictionary) -> bool: return s.look.tone == q.look.tone): q.look.tone = (q.look.tone + 1) % 10
 	seats.append({dev = d, look = q.look, kart = q.kart})
-	curs[d] = q.look.kind
+	own_tone(seats.size() - 1, q.look.tone)
+	curs[d] = home_of(q)
+	all_set = 0.0
 	sounds.play("got")
-	crew()
+	pose()
+# No two people in the same colour.
+func own_tone(j: int, want: int) -> void:
+	var t := want
+	while seats.any(func (s: Dictionary) -> bool: return s != seats[j] and s.look.tone == t): t = (t + 1) % 10
+	seats[j].look.tone = t
 func part(i: int) -> void:
 	if seats.size() < 2: return
 	curs.erase(seats[i].dev)
+	ready_.erase(seats[i].dev)
 	spare.push_front({look = seats[i].look, kart = seats[i].kart})
 	seats.remove_at(i)
 	sounds.play("popped", -4.0)
 	if seat_of(-3) < 0 and seat_of(-2) >= 0:
 		curs[-1] = curs.get(-2, 0)
 		curs.erase(-2)
+		ready_.erase(-2)
 		seats[seat_of(-2)].dev = -1
-	crew()
-func crew() -> void:
-	for i in seats.size(): icons.seat(i, seats[i].look)
-	if menu.name() == "who": line_up(seats, "park")
-func chosen(d: int, i: int) -> void:
-	var q: Dictionary = menu.rows[i]
+	if scene == "stand" and menu.picks(): pose()
+	settle()
+# Pointing at somebody is enough to see them: they step into the picture at once.
+func point(d: int, i: int) -> void:
 	var j := seat_of(d)
-	if j < 0: return
-	if q.key == "done":
-		done_who()
+	if j < 0 or ready_.get(d, false) or curs.get(d, -1) == i or i >= menu.rows.size(): return
+	curs[d] = i
+	sounds.pick()
+	wear(j, menu.rows[i])
+func wear(j: int, q: Dictionary) -> void:
+	var s: Dictionary = seats[j]
+	match q.key:
+		"kind":
+			if q.n < 0 or s.look.kind == q.n: return
+			s.look.kind = q.n
+			own_tone(j, Doll.tone_of(q.n))
+		"kart":
+			if s.kart == q.n: return
+			s.kart = q.n
+		_: return
+	again(j)
+func chosen(d: int) -> void:
+	var j := seat_of(d)
+	if j < 0 or ready_.get(d, false) or not curs.has(d): return
+	var q: Dictionary = menu.rows[curs[d]]
+	if q.key == "tone":
+		# Somebody else has it: they change places.
+		for s: Dictionary in seats: if s != seats[j] and s.look.tone == q.n: s.look.tone = seats[j].look.tone
+		seats[j].look.tone = q.n
+		sounds.play("got", -4.0)
+		pose()
 		return
-	if q.key == "kart": seats[j].kart = q.n
-	else:
-		if q.key == "tone": for s: Dictionary in seats: if s != seats[j] and s.look.tone == q.n: s.look.tone = seats[j].look.tone
-		if q.key == "kind" and seats[j].look.tone == Doll.tone_of(seats[j].look.kind) and not seats.any(func (s: Dictionary) -> bool: return s != seats[j] and s.look.tone == Doll.tone_of(q.n)): seats[j].look.tone = Doll.tone_of(q.n)
-		seats[j].look[q.key] = q.n
-	sounds.play("got", -4.0)
-	crew()
+	if q.key == "kind" and q.n < 0:
+		var free := range(8).filter(func (n: int) -> bool: return not seats.any(func (s: Dictionary) -> bool: return s.look.kind == n))
+		curs[d] = menu.GRID.find(free.pick_random())
+		q = menu.rows[curs[d]]
+	wear(j, q)
+	ready_[d] = true
+	sounds.play("got", -2.0, 1.12)
+	settle()
+func settle() -> void:
+	if menu.picks() and seats.all(func (s: Dictionary) -> bool: return ready_.get(s.dev, false)): all_set = 0.55
 func mouse(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-		if menu.name() == "who": done_who()
-		else: menu.back()
+		no(seats[0].dev)
 		return
 	var p: Vector2 = hud.make_input_local(e).position / hud.k
 	var all: Array = menu.rects(hud.w)
 	for i in all.size():
 		if not all[i].has_point(p): continue
 		var tap: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT
-		if menu.name() == "who":
-			curs[seats[0].dev] = i
-			point(i)
-			if tap: chosen(seats[0].dev, i)
+		if menu.picks():
+			point(seats[0].dev, i)
+			if tap: chosen(seats[0].dev)
 			return
 		if menu.at != i:
 			menu.at = i
@@ -707,7 +830,7 @@ func steer() -> void:
 		nav.clear()
 		return
 	var all: Array = [-1] + Pads.all()
-	if menu.name() == "who" and seat_of(-2) >= 0: all = [-2, -3] + Pads.all()
+	if menu.picks() and seat_of(-2) >= 0: all = [-2, -3] + Pads.all()
 	for d: int in all:
 		var q := pads.raw(d)
 		var v := Vector2i.ZERO
@@ -721,11 +844,8 @@ func steer() -> void:
 		if o.get("v") != v: nav[d] = {v = v, next = now + 330}
 		elif now < o.next: continue
 		else: o.next = now + 95
-		if menu.name() != "who": menu.move(v)
-		elif seat_of(d) >= 0:
-			curs[d] = menu.near(curs[d], v, hud.w) if curs.has(d) else seats[seat_of(d)].look.kind
-			point(curs[d])
-			sounds.pick()
+		if not menu.picks(): menu.move(v)
+		elif seat_of(d) >= 0 and curs.has(d): point(d, menu.near(curs[d], v, hud.w))
 # A computer that cannot keep up gets a softer picture, not a slower game.
 func ease_off(dt: float) -> void:
 	if DisplayServer.get_name() == "headless" or dt > 0.049: return

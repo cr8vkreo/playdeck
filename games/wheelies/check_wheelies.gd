@@ -28,6 +28,12 @@ func pick(k: String, n := -1) -> void:
 	for i in g.menu.rows.size(): if g.menu.rows[i].key == k and (n < 0 or g.menu.rows[i].get("n", -1) == n or g.menu.rows[i].get("id", "") == str(n)): g.menu.at = i
 	ok(g.menu.rows[g.menu.at].key == k, "row %s is there" % k)
 	g.menu.press()
+# Through the pages of drivers and karts, with what is already chosen.
+func choose_() -> void:
+	for p: String in ["drivers", "karts"]:
+		ok(g.menu.name() == p, p)
+		for d: int in g.curs.keys(): g.chosen(d)
+		for i in 60: if g.menu.name() == p: g.choose_step(1.0 / 60)
 # The computer takes the wheel of the people, so that races end by themselves.
 func hands() -> void: for c: RefCounted in g.show_.race.racers: if c.seat >= 0: g.show_.race.brain(c)
 func run(most := 400.0) -> void:
@@ -54,6 +60,7 @@ func go() -> void:
 	quit()
 func cup() -> void:
 	pick("cup")
+	choose_()
 	pick("pace_", 2)
 	ok(g.mode == "race" and g.field.size() == 8, "eight on the grid")
 	for i in 4:
@@ -305,49 +312,90 @@ func pages() -> void:
 	await tap(KEY_RIGHT)
 	ok(g.menu.at == 1, "right")
 	await tap(KEY_ENTER)
-	ok(g.menu.name() == "tracks" and g.menu.rows.size() == 4, "four tracks in a grid")
+	# First who drives, then in what, then where, then how fast.
+	ok(g.menu.name() == "drivers" and g.menu.rows.size() == 9 and g.stands.size() == 1, "the drivers come after the kind of race")
+	ok(g.job == "race" and g.menu.rows[g.curs[-1]].n == 0, "the pointer starts on Knox")
+	await tap(KEY_W)
+	ok(g.seats[0].look.kind == 5 and g.seats[0].look.tone == g.Doll.tone_of(5), "up from Knox stands Nova, in her own colour")
+	await tap(KEY_S)
+	await tap(KEY_S)
+	ok(g.seats[0].look.kind == 2, "and below him Diesel")
+	await tap(KEY_SPACE)
+	ok(g.ready_.get(-1, false) and g.menu.name() == "drivers", "ready")
+	await tap(KEY_ESCAPE)
+	ok(not g.ready_.get(-1, false) and g.menu.name() == "drivers", "not so ready")
+	await tap(KEY_SPACE)
+	for i in 60: await process_frame
+	ok(g.menu.name() == "karts" and g.menu.rows.size() == 14 and "wheels" in g.stands[0], "then the karts")
+	await tap(KEY_D)
+	ok(g.seats[0].kart == 1, "right is the skateboard")
+	g.point(-1, 4 + 7)
+	await tap(KEY_SPACE)
+	ok(g.seats[0].look.tone == 7 and g.menu.name() == "karts" and not g.ready_.get(-1, false), "a colour is picked, the kart not yet")
+	g.point(-1, 2)
+	await tap(KEY_SPACE)
+	for i in 60: await process_frame
+	ok(g.menu.name() == "tracks" and g.menu.rows.size() == 4 and g.seats[0].kart == 2, "four tracks in a grid")
 	await tap(KEY_D)
 	ok(g.menu.at == 1, "right in the grid %d" % g.menu.at)
 	await tap(KEY_S)
 	ok(g.menu.at == 3, "down in the grid %d" % g.menu.at)
 	await tap(KEY_SPACE)
 	ok(g.menu.name() == "pace" and g.track == "lantern", "a track is picked")
-	await tap(KEY_ESCAPE)
-	await tap(KEY_ESCAPE)
-	ok(g.menu.name() == "main", "and back")
-	for p: String in ["guide", "options", "leave", "who"]:
+	for p: String in ["tracks", "karts", "drivers", "main"]:
+		await tap(KEY_ESCAPE)
+		ok(g.menu.name() == p, "back to " + p)
+	ok(g.scene == "demo" and g.seats[0].look.kind == 2, "the race goes on behind the title, and he is still Diesel")
+	for p: String in ["guide", "options", "leave", "drivers", "karts"]:
 		g.menu.go(p)
 		await process_frame
 		var all: Array = g.menu.rects(g.hud.w)
 		ok(all.size() == g.menu.rows.size(), p + " has a place for everything")
 		for i in all.size(): for j in i: ok(not all[i].grow(-2).intersects(all[j]), "%s: %d on %d" % [p, i, j])
 		for r: Rect2 in all: ok(r.position.x >= 0 and r.end.x <= g.hud.w and r.end.y <= 1078, p + " fits")
-		if p != "who": g.menu.back()
-	# Who is driving: choose, join a second, a third, leave.
-	ok(g.stands.size() == 1, "one doll in the picture")
-	await tap(KEY_SPACE)
-	g.curs[-1] = 3
-	await tap(KEY_SPACE)
-	ok(g.seats[0].look.kind == 3 and g.seats[0].look.tone == g.Doll.tone_of(3), "Drip in his own colour")
-	g.curs[-1] = 10
-	await tap(KEY_SPACE)
-	ok(g.seats[0].kart == 2, "in the boombox")
-	g.join(0)
-	g.join(1)
-	g.join(2)
-	g.join(3)
+		if g.menu.picks():
+			# Whatever lies straight that way is where the pointer goes.
+			for i in all.size(): for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var there := range(all.size()).any(func (j: int) -> bool: return j != i and (all[j].get_center() - all[i].get_center()).dot(Vector2(d)) > 20.0 and (minf(all[j].end.y, all[i].end.y) - maxf(all[j].position.y, all[i].position.y) if d.x != 0 else minf(all[j].end.x, all[i].end.x) - maxf(all[j].position.x, all[i].position.x)) > 20.0)
+				var got: int = g.menu.near(i, d, g.hud.w)
+				if there: ok(got != i and (all[got].get_center() - all[i].get_center()).dot(Vector2(d)) > 0.0, "%s: from %d %s goes to %d" % [p, i, d, got])
+		g.menu.back()
+	# Several people on one screen: each with a pointer, nobody in the same colour, on when all are ready.
+	g.job = "race"
+	g.menu.go("drivers")
+	g.last = -1
+	for d in 4: g.join(d)
 	ok(g.seats.size() == 4 and g.stands.size() == 4, "four, and not five")
 	var tones := {}
 	for s: Dictionary in g.seats: tones[s.look.tone] = true
 	ok(tones.size() == 4, "four colours")
-	g.chosen(1, 12 + g.seats[0].look.tone)
+	g.point(0, 8)
+	g.chosen(0)
+	ok(g.ready_.get(0, false) and g.curs[0] != 8, "the dice pick somebody")
+	g.chosen(-1)
+	g.chosen(1)
+	for i in 50: await process_frame
+	ok(g.menu.name() == "drivers", "everybody waits for the last one")
+	g.chosen(2)
+	for i in 60: await process_frame
+	ok(g.menu.name() == "karts" and g.stands.size() == 4, "four karts")
+	g.point(1, 4 + g.seats[0].look.tone)
+	g.chosen(1)
 	tones.clear()
 	for s: Dictionary in g.seats: tones[s.look.tone] = true
 	ok(tones.size() == 4, "colours change places")
-	g.part(3)
-	g.part(2)
-	g.part(1)
-	ok(g.seats.size() == 1, "alone again")
+	g.no(2)
+	ok(g.menu.name() == "drivers", "back to the drivers")
+	g.no(2)
+	g.no(1)
+	g.no(0)
+	ok(g.seats.size() == 1 and g.menu.name() == "drivers", "alone again")
+	g.menu.back()
+	# Against the clock there is only one.
+	g.menu.at = 2
+	g.menu.press()
+	g.join(1)
+	ok(g.seats.size() == 1 and g.job == "trial" and g.menu.name() == "drivers", "one against the clock")
 	# The crew: everybody has a face, a story and something to say to somebody else.
 	g.menu.back()
 	g.menu.go("crew")
@@ -363,7 +411,8 @@ func pages() -> void:
 		for q: String in ["hit", "ouch", "win", "lose"]: ok(c[q].size() >= 1, "%s says %s" % [c.name, q])
 		ok(c.rival != i and c.rival >= 0 and c.rival < 8, c.name + " has a rival")
 	g.menu.back()
-	g.menu.go("who")
+	g.job = "race"
+	g.menu.go("drivers")
 	await process_frame
 	# Two on one keyboard.
 	key(KEY_SHIFT)
@@ -372,8 +421,12 @@ func pages() -> void:
 	key(KEY_SHIFT, false)
 	ok(g.seats.size() == 2 and g.seats[0].dev == -2 and g.seats[1].dev == -3, "two on one keyboard")
 	await process_frame
+	await tap(KEY_ENTER)
+	ok(g.ready_.get(-3, false) and not g.ready_.get(-2, false), "each their own key")
+	g.no(-3)
+	g.no(-3)
 	await tap(KEY_ESCAPE)
-	ok(g.menu.name() == "main", "done")
+	ok(g.menu.name() == "main" and g.seats.size() == 1, "done: %s, %s" % [g.menu.name(), g.seats.map(func (s: Dictionary) -> int: return s.dev)])
 	g.launcher = {home = func () -> void: g.set_meta("left", true)}
 	g.leave()
 	ok(g.get_meta("left", false), "the way out")
