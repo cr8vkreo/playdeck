@@ -26,7 +26,8 @@ suites=("$@")
 [ ${#suites[@]} -eq 0 ] && suites=($(cd "$module" && ls check_*.gd | sed 's/\.gd$//'))
 status=0
 for s in "${suites[@]}"; do
-	out=$(godot --headless --path "$work" -s "$s.gd" 2>&1) || status=1
+	fast=(); [ "$s" = check_mash ] && fast=(--fixed-fps 60)          # minutes of play, not at the speed of life
+	out=$(godot --headless "${fast[@]}" --path "$work" -s "$s.gd" 2>&1) || status=1
 	echo "$out" | grep -E "ailures|SCRIPT ERROR|^ERROR" | grep -v "ALSA" | head -12
 	echo "$out" | grep -q "ailures: 0" || status=1
 done

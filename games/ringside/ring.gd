@@ -598,16 +598,21 @@ func _input(e):
 	if finished() and ending>110 and (k in [KEY_ENTER,KEY_SPACE] or btn==JOY_BUTTON_A):
 		menu.scorecard()
 		return
-	if k==KEY_R or btn==JOY_BUTTON_BACK: reset()
-	if circuit.chapter<0 and (k==KEY_F or btn==JOY_BUTTON_DPAD_UP):
-		start_match(0 if mode==DRILL else DRILL,false)
-	if mode==DRILL and (k in [KEY_G,KEY_B] or btn in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_LEFT]):
+	# Starting over and changing the lesson belong to practice. In a fight these
+	# buttons lie next to the taunts: one slip and the whole match was gone, online
+	# for the other one too. There, starting over is in the pause menu.
+	var practice:bool=mode in [1,DRILL] and online_side<0 and circuit.chapter<0
+	if practice and (k==KEY_R or btn==JOY_BUTTON_BACK):
+		reset()
+		return
+	if practice and (k==KEY_F or btn==JOY_BUTTON_DPAD_UP):
+		start_match(1 if mode==DRILL else DRILL,false)
+		return
+	if practice and mode==DRILL and (k in [KEY_G,KEY_B] or btn in [JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_LEFT]):
 		reset()
 		frame=(6 if k==KEY_B or btn==JOY_BUTTON_DPAD_LEFT else 4)*LESSON_TIME
 		active=true
 		return
-	if k==KEY_T and circuit.chapter<0:
-		start_match((mode+1)%4,false)
 	if k==KEY_ESCAPE or btn==JOY_BUTTON_START:
 		if finished(): main_menu()
 		else: menu.open(true)
