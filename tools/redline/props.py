@@ -221,7 +221,7 @@ def cushion():       # where two ways part: a nose of barrels and an arrow each 
     return f
 @prop(45)
 def way(): f = Form(); [f.tube([[x, 0, 0], [x, 2.7, 0]], 0.07, "6d523c", 6) for x in (-0.9, 0.9)]; f.box((0, 2.2, -0.05), (2.5, 0.8, 0.07), "8a6a4a"); f.solid([[[x, 2.2 + y, z] for x, y in ((-0.85, 0.10), (0.25, 0.10), (0.25, 0.30), (0.95, 0.0), (0.25, -0.30), (0.25, -0.10), (-0.85, -0.10))] for z in (-0.10, -0.12)], "f4e6c4", 0.35); return f
-LETTER = {"P": "111101111100100", "O": "111101101101111", "L": "100100100100111", "I": "111010010010111", "C": "111100100100111", "E": "111100110100111"}
+LETTER = {"F": "111100110100100", "U": "101101101101111", "P": "111101111100100", "O": "111101101101111", "L": "100100100100111", "I": "111010010010111", "C": "111100100100111", "E": "111100110100111"}
 def word(f, s, x, y, z0, k, c, g):          # letters out of small blocks, read from -x; they run towards +z
     n = len(s) * 4 - 1; [slab(f, x - 0.06, x, y + (4 - i // 3) * k, y + (5 - i // 3) * k, z0 - n * k / 2 + (j * 4 + i % 3) * k, z0 - n * k / 2 + (j * 4 + i % 3 + 1) * k, c, g) for j, l in enumerate(s) for i, b in enumerate(LETTER[l]) if b == "1"]
 @prop(45)
@@ -233,6 +233,12 @@ def precinct():      # a small police station: two garage doors, an office, a ma
 @prop(45)
 def beacon():        # a blue lamp on a post with a plate: the police park here
     f = Form(); f.tube([[0, -0.5, 0], [0, 4.3, 0]], 0.08, "3b4048", 7); f.box((0, 4.5, 0), (0.5, 0.42, 0.5), "2f6bff", 1.0); f.box((0, 4.76, 0), (0.62, 0.1, 0.62), "20252c"); slab(f, -0.10, 0.0, 2.9, 3.75, -1.35, 1.35, "1c3f8f"); word(f, "POLICE", -0.10, 3.10, 0.0, 0.098, "eaf2ff", 0.8); return f
+@prop(45)
+def fuel():          # a gas station: a lit roof over three pumps, a shop behind it, a price board at the road; the road lies towards -x
+    f = Form(); slab(f, -6.2, 3.6, 4.7, 5.5, -8.2, 8.2, "e9ecef"); slab(f, -6.3, 3.7, 4.95, 5.25, -8.3, 8.3, "e0451b", 0.55); slab(f, -5.7, 3.1, 4.66, 4.70, -7.7, 7.7, "fff4da", 0.9); word(f, "FUEL", -6.3, 5.62, 0.0, 0.26, "ffd9a0", 1.0)
+    for z in (-5.6, 0.0, 5.6): slab(f, -1.7, -0.3, -0.1, 0.18, z - 1.5, z + 1.5, "b9bec4"); slab(f, -1.15, -0.85, 0.1, 4.7, z - 0.9, z - 0.6, "cfd4d8"); slab(f, -1.35, -0.65, 0.18, 1.85, z + 0.1, z + 1.0, "e0451b"); slab(f, -1.38, -0.62, 1.10, 1.60, z + 0.2, z + 0.9, "dff2ff", 0.7); [f.tube([[x, 1.2, z + 1.02], [x * 1.0, 0.5, z + 1.25], [x, 0.9, z + 0.95]], 0.025, "15181c", 5) for x in (-1.2, -0.8)]
+    slab(f, 8.0, 13.5, -0.2, 3.6, -7.5, 7.5, "d8d3c8"); slab(f, 7.7, 13.8, 3.6, 4.0, -7.8, 7.8, "2b3340"); slab(f, 7.94, 8.0, 0.5, 2.9, -6.8, 1.6, "ffe6b4", 0.75); slab(f, 7.92, 8.0, 0.0, 2.6, 2.4, 3.9, "ffe6b4", 0.6); [slab(f, 7.90, 7.98, 0.5, 2.9, z, z + 0.08, "2b3340") for z in (-6.8, -4.7, -2.6, -0.5, 1.55)]; slab(f, 7.6, 8.0, 3.0, 3.5, -7.5, 7.5, "e0451b", 0.45)
+    [f.box((7.2, 0.6, z), (0.8, 1.2, 0.8), c) for z, c in ((5.0, "3a7bd5"), (6.0, "d5a03a"))]; [slab(f, x, x + 0.25, -0.2, 6.4, -0.12, 0.12, "8f959b") for x in (-9.9, -7.75)]; slab(f, -10.0, -7.4, 3.3, 6.6, -0.2, 0.2, "e0451b"); [slab(f, -9.75, -7.65, y, y + 0.7, -0.24, 0.24, "ffe9bd", 0.8) for y in (3.6, 4.6, 5.6)]; return f
 @prop(45)
 def boom():          # a barrier, hinged at its own origin, reaching towards +z
     f = Form(); slab(f, -0.28, 0.28, -0.9, 0.35, -0.75, -0.2, "e8a21a"); [f.box((0, 0, -0.1 + i * 0.8), (0.09, 0.17, 0.8), "f4efe4" if i % 2 else "d42a1c") for i in range(1, 10)]; [f.box((0, -0.38, -0.1 + i * 0.8), (0.03, 0.62, 0.04), "b9bec4") for i in range(1, 10)]; return f

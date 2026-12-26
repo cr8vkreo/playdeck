@@ -1,6 +1,6 @@
 extends Control
 # Everything flat on the screen: instruments. Dark dials, lit numbers, a red needle. Drawn for a height of 1080 and scaled.
-const Kit := preload("kit.gd"); const ShopHud := preload("shop_hud.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Shop := preload("shop.gd"); const Slide := preload("slide_hud.gd")
+const Kit := preload("kit.gd"); const Signs := preload("signs.gd"); const ShopHud := preload("shop_hud.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Shop := preload("shop.gd"); const Slide := preload("slide_hud.gd")
 const RED := Color("ff2f3a"); const ICE := Color("eef3f8"); const DIM := Color("9aa6b5"); const DARK := Color(0.025, 0.032, 0.048, 0.72); const BLUE := Color("2fb6ff"); const GOLD := Color("ffc02e"); const GREEN := Color("3df08a");
 var ring: Node; var k := 1.0; var w := 1920.0; var clock := 0.0; var calls: Array = []; var big_ := {text = "", sub = "", age = 9.0, c = RED}; var path := PackedVector2Array(); var path_of := ""; var box := Rect2(); var show_nitro := 0.0; var flash_ := 0.0; var needle := 0.0; var count := 0; var count_age := 9.0; var red_ := 0.0; var feed: Array = []; var place_seen := 0; var place_age := 9.0; var split := {text = "", age = 9.0, good = true}; var swing_ := 0.0; var plate_ := StyleBoxFlat.new(); var gone_ := 0.0; var slide := Slide.new()
 var shop_ := ShopHud.new()
@@ -33,10 +33,15 @@ func heard(what: String, more: Variant) -> void:
 		"chain_lost": say("CHAIN LOST", DIM)
 		"cut": if cut_t < clock - 8.0: cut_t = clock; say("SHORT CUT", GREEN)
 		"saved": say("STILL DRIVING", GREEN)
-		"gate": shout("KILOMETRE %d" % (more - 1), "Repaired a little. It gets harder", GOLD)
+		"gate": shout("KILOMETRE %d" % (more - 1), "It gets harder", GOLD)
+		"fix_near": shout("SERVICE ON THE %s" % ("RIGHT" if more > 0.0 else "LEFT"), "Drive slowly under the lamps and they repair you", GREEN)
+		"fix_in": say("REPAIRING", GREEN)
+		"fix_done": shout("REPAIRED", "", GREEN)
+		"fix_fast": say("TOO FAST FOR THE SERVICE LANE", GOLD)
 		"spent": shout("THE CAR IS DONE", "%.1f km" % (me.total * 0.001), RED)
 		"sprint": shout(more.to_upper(), "wants to race you to the next gate", ICE)
 		"sprint_won": say("FIRST TO THE GATE  +3000" if more else "BEATEN TO THE GATE", GOLD if more else DIM)
+		"slag": shout("SPUN OUT", "Slag under the wheels", RED)
 		"spiked": shout("SPIKES", "Hold on until they are out", RED)
 		"wreck": red_ = 0.7; say(String(more[1]).to_upper(), RED)
 		"felled":
@@ -46,9 +51,11 @@ func heard(what: String, more: Variant) -> void:
 			else: feed.append({a = "", b = c.name, age = 0.0, cop = false, me = c == me})
 			while feed.size() > 4: feed.pop_front()
 		"chase": shout("POLICE", "They are pulling out", BLUE)
-		"clear": shout("YOU LOST THEM", "", GREEN)
+		"clear": shout("YOU LOST THEM", "Time to straighten the worst of it" if ring.kind == "run" and me.hurt > 0.05 else "", GREEN)
 		"block": shout("ROADBLOCK AHEAD", "Find the gap", BLUE)
 		"h_call": shout("SPEEDING", "%s, coming up behind you" % more[1], GOLD)
+		"h_rob": shout("GAS STATION ROBBED", "%s at the pumps, straight ahead" % more[1], GOLD)
+		"h_flee": shout("THERE THEY GO", "Foot down. Catch them", BLUE)
 		"h_go": shout("GO GET THEM", "Clocked at %s" % pace_(more[1]), BLUE)
 		"h_got": shout("ARRESTED", "%s   +%d" % [more[1], more[2]], GREEN)
 		"h_gone": shout("GOT AWAY", ("Out of time. " if more[1] else "") + ("%d more and the shift is over" % more[0] if more[0] > 0 else "That was the third"), RED)
@@ -152,6 +159,7 @@ func beat(race: Node3D, me: RefCounted) -> void:
 	var x := w * 0.5; var s: RefCounted = q.sus
 	if q.state == "wait" and q.gone < 3: slab(Rect2(x - 250, 34, 500, 62), DARK); txt("RADAR ON  ·  ROAD CLEAR", Vector2(x, 76), 30, Color(GREEN, 0.6 + 0.4 * sin(clock * 3.0)), 1); return
 	if s == null: return
+	if q.state == "coming" and not q.pump.is_empty(): slab(Rect2(x - 300, 34, 600, 118), DARK); txt("ROBBERY AHEAD" if not q.ride.away else "PULLING OUT", Vector2(x - 270, 74), 24, RED); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 270, 122), 36, ICE); edge("%d m" % int(maxf(0.0, q.gap())), Vector2(x + 272, 122), 62, GOLD if fmod(clock * 3.0, 1.0) < 0.7 else ICE, 2, 0); return
 	if q.state == "coming": slab(Rect2(x - 300, 34, 600, 118), DARK); txt("BEHIND YOU", Vector2(x - 270, 74), 24, RED); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 270, 122), 36, ICE); edge(pace_(s.v), Vector2(x + 272, 122), 62, GOLD if fmod(clock * 3.0, 1.0) < 0.7 else ICE, 2, 0); return
 	if q.state != "chase": return
 	var b := fmod(clock * 2.4, 1.0) < 0.5; slab(Rect2(x - 330, 34, 660, 128), DARK); fade_(Rect2(x - 330, 156, 330, 6), RED if b else Color(RED, 0.2), RED if b else Color(RED, 0.2)); fade_(Rect2(x, 156, 330, 6), BLUE if not b else Color(BLUE, 0.2), BLUE if not b else Color(BLUE, 0.2)); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 304, 78), 34, ICE); var g: float = q.gap(); txt("%d m %s" % [int(absf(g)), "ahead" if g > 0.0 else "behind you"], Vector2(x + 304, 78), 32, RED if g > 280.0 and b else ICE, 2)
@@ -177,15 +185,15 @@ func dial(me: RefCounted) -> void:
 	var y := 990.0; for q: Array in [[me.gas, GREEN, -164.0], [me.stop, RED, 4.0]]: draw_rect(Rect2(c.x + q[2], y + 52, 160, 10), Color(1, 1, 1, 0.14)); draw_rect(Rect2(c.x + q[2], y + 52, 160 * clampf(q[0], 0.0, 1.0), 10), q[1])
 	for q: Array in [["ABS", me.abs_on > 0.0, -116.0], ["TCS", me.tcs_on > 0.0 and not me.slide, 116.0]]: if q[1]: txt(q[0], c + Vector2(q[2], 152), 24, GOLD, 1)
 	if ring.wrong > 1.0 and big_.age > 2.3 and fmod(clock * 2.0, 1.0) < 0.7: edge("WRONG WAY", Vector2(w * 0.5, 330), 80, RED, 1, 12)
-	elif me.lost_for > 2.0: txt("Hold BACK to be put on the road" if ring.lately_pad else "Hold R to be put on the road", Vector2(w * 0.5, 330), 32, ICE, 1)
+	elif me.lost_for > 2.0: txt(Signs.say("Hold BACK to be put on the road") if ring.lately_pad else "Hold R to be put on the road", Vector2(w * 0.5, 330), 32, ICE, 1)
 	if not ring.street: return
 	show_nitro = lerpf(show_nitro, me.nitro, 0.3); var r := Rect2(w - 910, 968, 470, 30); slab(r.grow(5), DARK); var n := BLUE if me.burn != 2 else Color("ff7a2a"); if me.burn > 0: n = n.lerp(Color.WHITE, 0.35 + 0.25 * sin(clock * 40.0))
 	for i in 20: var f := (i + 1) / 20.0; slab(Rect2(r.position.x + i * 23.5, r.position.y, 20.5, 30), n if show_nitro >= f - 0.025 else Color(1, 1, 1, 0.10))
 	txt("NITRO", Vector2(r.position.x - 22, 992), 24, n if me.nitro > 0.05 else DIM, 2)
 func map(race: Node3D, me: RefCounted) -> void:
 	var road: RefCounted = race.road
-	if path_of != road.id:
-		path_of = road.id; path = PackedVector2Array(); var i := 0; while i < road.n: path.append(Vector2(road.P[i].x, road.P[i].z) * Vector2(-1, -1)); i += 4
+	if path_of != road.id + str(road.flip):
+		path_of = road.id + str(road.flip); path = PackedVector2Array(); var i := 0; while i < road.n: path.append(Vector2(road.P[i].x, road.P[i].z) * Vector2(-1, -1)); i += 4
 		path.append(path[0]); box = Rect2(path[0], Vector2.ZERO); for p: Vector2 in path: box = box.expand(p)
 	var s := 230.0 / maxf(box.size.x, box.size.y); var o := Vector2(180, 910) - box.get_center() * s; var t := PackedVector2Array(); for p: Vector2 in path: t.append(p * s + o)
 	for l: Dictionary in road.lanes if ring.street else []:
@@ -258,12 +266,12 @@ func page() -> void:
 # One page for everything somebody has to know: the buttons of whatever is in their hands, and five short notes.
 func guide() -> void:
 	var x := w * 0.5 - 780.0; plate(Rect2(x, 200, 780, 706), false); txt("CONTROLLER" if ring.lately_pad else "KEYBOARD", Vector2(x + 34, 250), 28, RED)
-	for i in Menu.KEYS.size(): var q: Array = Menu.KEYS[i]; var y := 304.0 + i * 54.0; txt(q[0] if ring.lately_pad else q[1], Vector2(x + 34, y), 27, GOLD); txt(q[2], Vector2(x + 262, y), 23, ICE, 0, Kit.plain()); draw_rect(Rect2(x + 34, y + 16, 712, 1), Color(1, 1, 1, 0.10))
+	for i in Menu.KEYS.size(): var q: Array = Menu.KEYS[i]; var y := 304.0 + i * 54.0; txt(Signs.say(q[0]) if ring.lately_pad else q[1], Vector2(x + 34, y), 27, GOLD); txt(q[2], Vector2(x + 262, y), 23, ICE, 0, Kit.plain()); draw_rect(Rect2(x + 34, y + 16, 712, 1), Color(1, 1, 1, 0.10))
 	plate(Rect2(x + 800, 200, 760, 706), false); for i in Menu.TIPS.size(): var y := 244.0 + i * 135.0; txt(Menu.TIPS[i][0], Vector2(x + 832, y), 26, RED); flow(Menu.TIPS[i][1], Vector2(x + 832, y + 31), 704, 23, ICE, 4)
 func notice() -> void:
 	if ring.box.found == "": return
 	var x := w - 798.0; slab(Rect2(w - 830, 846, 760, 156), DARK); draw_rect(Rect2(w - 830, 846, 8, 156), GOLD); txt("The computer closed Redline during your last drive", Vector2(x, 888), 30, ICE); txt("It now draws a simpler picture (see SETTINGS). If it happens again, send this:", Vector2(x, 922), 20, DIM, 0, Kit.plain()); txt(ring.box.found.left(80), Vector2(x, 954), 22, GOLD, 0, Kit.plain()); txt(ring.card.left(80), Vector2(x, 982), 18, DIM, 0, Kit.plain())
-func hint() -> void: var a := ["A", "B"] if ring.lately_pad else ["ENTER", "ESC"]; var y := 1046.0; txt("%s  Choose      %s  Back" % a, Vector2(w - 70, y), 26, DIM, 2, Kit.plain())
+func hint() -> void: var a := [Signs.b("A"), Signs.b("B")] if ring.lately_pad else ["ENTER", "ESC"]; var y := 1046.0; txt("%s  Choose      %s  Back" % a, Vector2(w - 70, y), 26, DIM, 2, Kit.plain())
 func card(r: Rect2, q: Dictionary, on: bool) -> void:
 	var p := Kit.picture("track_" + q.id); plate(r, on); if p: draw_texture_rect(p, Rect2(r.position + Vector2(10, 10), Vector2(r.size.x - 20, 208)), false, Color.WHITE if on else Color(0.62, 0.64, 0.70), false)
 	edge(q.name, r.position + Vector2(26, 270), 42, ICE, 0, 0); flow(q.hint, r.position + Vector2(26, 304), 448, 24, DIM, 2); txt(q.best, r.position + Vector2(474, 268), 25, GOLD, 2)

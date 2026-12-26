@@ -3,10 +3,10 @@ const GRAV := 9.81
 # One course: where it runs, how it leans, the fastest line round it. Places are given as s (metres along) and d (metres to the right of the middle).
 var id := ""; var info := {}; var n := 0; var len := 1.0; var ds := 4.0; var half := 8.0; var lw := 10.0
 var P := PackedVector3Array(); var T := PackedVector3Array(); var R := PackedVector3Array(); var bank := PackedFloat32Array(); var k := PackedFloat32Array(); var best := PackedFloat32Array(); var v := PackedFloat32Array(); var plan := PackedFloat32Array(); var kind := PackedByteArray()
-var land := PackedFloat32Array(); var shade := PackedByteArray(); var hole := PackedByteArray(); var slick := 1.0; var gx := [0.0, 0]; var gz := [0.0, 0]; var cell := 10.0; var objects: Array = []; var lit: Image; var lanes: Array = []; var open := true
+var land := PackedFloat32Array(); var shade := PackedByteArray(); var hole := PackedByteArray(); var slick := 1.0; var gx := [0.0, 0]; var gz := [0.0, 0]; var cell := 10.0; var objects: Array = []; var lit: Image; var lanes: Array = []; var open := true; var flip := false
 const LANE := 1000.0          # a place on a short cut is told as LANE + metres from its middle
-func read(what: String) -> RefCounted:
-	id = what; var f := FileAccess.open("res://world/%s.txt" % what, FileAccess.READ); var head: Dictionary = JSON.parse_string(f.get_line()); var size := int(f.get_line()); var b := Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+func read(what: String, over := false) -> RefCounted:
+	id = what; flip = over; var f := FileAccess.open("res://world/%s.txt" % what, FileAccess.READ); var head: Dictionary = JSON.parse_string(f.get_line()); var size := int(f.get_line()); var b := Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE)
 	info = head.info; objects = head.objects; n = int(info.n); len = info.len; ds = len / n; half = info.half; lw = info.lw; gx = info.gx; gz = info.gz; cell = info.cell; var q := b.slice(int(head.path[0]), int(head.path[0]) + n * 28).to_float32_array()
 	for a: String in ["bank", "k", "best", "v"]:
 		var z := PackedFloat32Array(); z.resize(n); for i in n: z[i] = q[i * 7 + 3 + ["bank", "k", "best", "v"].find(a)]
@@ -23,8 +23,31 @@ func read(what: String) -> RefCounted:
 		lanes.append(e)
 	var c := int(head.land[1]); var a := int(head.land[0]); land.resize(c); for i in c: land[i] = lerpf(info.hlo, info.hhi, b.decode_u16(a + i * 2) / 65535.0)
 	shade = b.slice(int(head.shade[0]), int(head.shade[0]) + int(head.shade[1])); hole = b.slice(int(head.hole[0]), int(head.hole[0]) + int(head.hole[1])); kind = b.slice(int(head.kind[0]), int(head.kind[0]) + n)
+	if flip: mirror()
 	slick = {neon = 0.86, snow = 0.96, works = 0.94}.get(info.theme, 1.0); think(1.30 * 0.95 * slick, 0.00011, 9.0 * slick, 84.0)
-	lit = Image.new(); lit.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://world/%s_light.jpg" % what)); return self
+	lit = Image.new(); lit.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://world/%s_light.jpg" % what)); if flip: lit.flip_y()
+	return self
+# The same road the other way round, as in a mirror: every left is a right, the land, the light and all that stands there with it. Costs nothing to download.
+func mirror() -> void:
+	for i in n: P[i].x = -P[i].x; bank[i] = -bank[i]; k[i] = -k[i]; best[i] = -best[i]
+	for i in n: T[i] = (P[(i + 1) % n] - P[(i - 1 + n) % n]).normalized(); R[i] = Vector3(-T[i].z, 0, T[i].x).normalized()
+	for l: Dictionary in lanes:
+		l.side = -l.side; for i in int(l.n): l.P[i].x = -l.P[i].x; l.k[i] = -l.k[i]
+		for i in int(l.n): var t: Vector3 = (l.P[mini(i + 1, l.n - 1)] - l.P[maxi(i - 1, 0)]).normalized(); l.T[i] = t; l.R[i] = Vector3(-t.z, 0, t.x).normalized()
+	var w := int(gx[1]); var h := int(gz[1]); gx = [-(float(gx[0]) + (w - 1) * cell), w]; var a := land.duplicate(); var b := shade.duplicate(); var c := hole.duplicate()
+	for j in h: for i in w: var o := j * w + i; var q := j * w + w - 1 - i; land[o] = a[q]; for m in 3: shade[o * 3 + m] = b[q * 3 + m]
+	if c.size() == (w - 1) * (h - 1): for j in h - 1: for i in w - 1: hole[j * (w - 1) + i] = c[j * (w - 1) + w - 2 - i]
+	info = info.duplicate(true); info.inside = -float(info.inside); info.sun[0] = -float(info.sun[0])
+	for key: String in ["events", "posts", "fuel"]: for e: Dictionary in info.get(key, []): e.side = -float(e.side)
+	for q: Array in info.get("runners", []): q[2] = -float(q[2])
+	if info.has("mono"): info.mono[2] = -float(info.mono[2])
+	if info.has("lift_yaw"): info.lift_yaw = -float(info.lift_yaw)
+	for key: String in ["signs", "boards", "cranes"]: for q: Array in info.get(key, []): q[0] = -float(q[0]); q[3] = -float(q[3])
+	for key: String in ["flames", "steam", "halos", "lift"]: for q: Array in info.get(key, []): q[0] = -float(q[0])
+	for run: Array in info.wires: for q: Array in run: q[0] = -float(q[0]); q[3] = -float(q[3])
+	var t: Array = []; for o: Array in objects: var q := o.duplicate(); q[1] = -float(o[1]); q[4] = PI - float(o[4]) if o[0] in WORDS else -float(o[4]); t.append(q)
+	objects = t
+const WORDS := ["precinct", "beacon", "fuel"]          # with letters on them: these stay as they are and are only set down on the other side
 # How fast each place can be taken with tyres like these, braking for what comes: the colours on the road and everybody's plan come from here.
 func think(grip: float, press: float, slow: float, top: float) -> void:
 	var q: Array = []; var c := PackedFloat32Array(); c.resize(n); plan.resize(n); for i in n: var p := P[i] + R[i] * best[i]; q.append(Vector2(p.x, p.z))

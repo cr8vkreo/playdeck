@@ -100,7 +100,7 @@ func cop(c: RefCounted, dt: float) -> Dictionary:
 		if absf(off) < PI * 0.5: return {x = clampf(off * 1.6, -1.0, 1.0), gas = 0.5 if c.u < fast else 0.0, stop = 0.4 if c.u > fast + 1.5 else 0.0, brake = false, boost = 0}
 		return {x = clampf(-wrapf(off + PI, -PI, PI) * 1.6, -1.0, 1.0), gas = 0.35 if c.u < -fast - 1.5 else 0.0, stop = 0.7 if c.u > -fast else 0.0, brake = c.u > 0.5, boost = 0}
 	if g < 34.0 and g > -14.0:
-		if plan_t <= 0.0: var angry: bool = plan == "hang" and randf() < 0.45 + 0.17 * race.heat; plan_t = randf_range(2.4, 3.6) if angry else randf_range(3.0, 5.5) - 0.6 * race.heat; plan = ["pit", "ram", "box", "pit"][randi() % 4] if angry else "hang"; angle = 1.0 if c.d > prey.d else -1.0
+		if plan_t <= 0.0: var angry: bool = plan == "hang" and randf() < 0.32 + 0.13 * race.heat; plan_t = randf_range(2.2, 3.2) if angry else randf_range(4.0, 7.0) - 0.7 * race.heat; plan = ["pit", "ram", "box", "pit"][randi() % 4] if angry else "hang"; angle = 1.0 if c.d > prey.d else -1.0
 		match plan:
 			"hang":      # close behind, waiting for a chance
 				vt = prey.v + clampf((g - 9.0) * 0.8, -8.0, 16.0); to = prey.d + angle * 1.0; ahead = 16.0

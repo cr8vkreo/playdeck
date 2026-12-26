@@ -46,7 +46,7 @@ func draw(h: Control, n: String, all: Array) -> void:
 			if q.key == "part":
 				var k: int = s.step(id, q.id); var d: Array = Shop.part(q.id); side(h, Vector2(R, 236), id, s.spec(id), s.spec(id, q.id) if k < 3 else s.spec(id), d[4]); h.plate(Rect2(R, 560, 474, 300), false, false); h.txt(d[1], Vector2(R + 28, 608), 30, RED, 0, Kit.big())
 				for i in 3: var y := 662.0 + i * 50.0; h.draw_circle(Vector2(R + 42, y - 9), 11, GREEN if i < k else Color(1, 1, 1, 0.16)); h.txt(d[2][i], Vector2(R + 68, y), 25, ICE if i <= k else DIM, 0, Kit.plain()); h.txt("" if i < k else Shop.money(d[3][i]), Vector2(R + 446, y), 24, GOLD if i == k else DIM, 2)
-				h.txt("Everything is in" if k >= 3 else ("%s to fit it" % ("A" if h.ring.lately_pad else "ENTER")) if s.cash >= d[3][k] else "%s short. Races, the run and rivals pay" % Shop.money(d[3][k] - s.cash), Vector2(R + 28, 828), 24, GREEN if k >= 3 or s.cash >= d[3][k] else RED, 0, Kit.plain())
+				h.txt("Everything is in" if k >= 3 else ("%s to fit it" % (h.Signs.b("A") if h.ring.lately_pad else "ENTER")) if s.cash >= d[3][k] else "%s short. Races, the run and rivals pay" % Shop.money(d[3][k] - s.cash), Vector2(R + 28, 828), 24, GREEN if k >= 3 or s.cash >= d[3][k] else RED, 0, Kit.plain())
 			else: side(h, Vector2(R, 236), id, s.spec(id), s.spec(id), "")
 		"rivals":
 			if q.key == "rival":

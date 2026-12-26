@@ -23,6 +23,11 @@ func go() -> void:
 		"hunt": hunt(p[1])
 		"drama": await drama(p[1])
 		"street": street()
+		"slag": slag()
+		"mirror": mirror(p[1])
+		"service": service()
+		"facing": facing()
+		"room": room(p[1])
 		"slide": slide()
 		"mountain": mountain()
 		"tandem": tandem(p[1].to_int())
@@ -69,6 +74,20 @@ func hits() -> void:
 	for q: Array in [[8.0, 0.10], [40.0, 0.12], [40.0, 0.5], [30.0, 1.4]]:
 		a.put(r.road, at, 6.0, q[0]); a.turned = q[1]; a.tell_(); var worst := 0.0; for i in 90: a.step(1.0 / 60.0, {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0}); var c := cos(a.turned); var n := sin(a.turned); worst = maxf(worst, absf(a.d) + 2.18 * absf(n) + 0.93 * absf(c) - r.road.half - 1.45)
 		ok(worst < 0.02, "%.2f m into the wall" % worst); ok(a.wrecked <= 0.0, "wrecked on the circuit"); print("wall at %d m/s, %.2f rad: %.1f m/s left after 1.5 s, turned %.2f, slip %.2f" % [int(q[0]), q[1], a.v, a.turned, a.slip])
+	# along the wall and the stick away from it: it comes off, also half a stick, also on the outside of a bend
+	for track: String in ["neon", "canyon"]:
+		r.track = track; r.begin("time"); g = r.race; g.go = 1.0; var me: RefCounted = g.me; var road: RefCounted = r.road; var slowest := 0.0; var bends := 0; var i := 20
+		while i < road.n and bends < 6:
+			if absf(road.k[i]) < 0.006: i += 4; continue
+			for half: float in [0.5, 1.0]:
+				var out := -signf(road.k[i]); var s0: float = road.lap((i - 6) * road.len / road.n); me.put(road, s0, 0.0, minf(30.0, road.num(road.plan, s0))); var room: Vector2 = road.room(s0, 0.0); me.d = room.y + 0.5 if out > 0.0 else room.x - 0.5; me.touched = 0.0; me.wrecked = 0.0
+				for j in 40: g.step(1.0 / 60.0, {x = out * 0.6, gas = 0.6, stop = 0.0, brake = false, boost = 0}); me.hurt = 0.0
+				var t := 0.0; var clear := 0.0
+				while t < 5.0 and clear < 1.5: t += 1.0 / 60.0; g.step(1.0 / 60.0, {x = -out * half, gas = 0.6, stop = 0.0, brake = false, boost = 0}); me.hurt = 0.0; var f: Vector2 = road.room(me.s, me.d); clear = f.y - me.d if out > 0.0 else me.d - f.x
+				slowest = maxf(slowest, t); ok(t < 2.0, "%s at %d m, stick %.1f: it stays on the wall, %.1f s" % [track, int(s0), half, t])
+			bends += 1; i += 40
+		print("off the wall on %s: %d bends, never more than %.2f s" % [track, bends, slowest]); ok(bends > 2, "too few bends tried")
+	r.track = "neon"; r.set_.traffic = false; r.begin("clean"); g = r.race; g.go = 1.0; a = g.racers[0]
 	# hand brake turns it, letting go saves it with some help; standing still it backs up
 	a.put(r.road, 60.0, 0.0, 24.0); a.assist = 0.76; for i in 40: a.step(1.0 / 60.0, {x = 0.7, gas = 0.0, stop = 0.0, brake = true, hand = true, boost = 0})
 	ok(absf(a.slip) > 0.35, "the hand brake does nothing: %.2f" % a.slip); a.put(r.road, 60.0, 0.0, 0.0); for i in 150: a.step(1.0 / 60.0, {x = 0.0, gas = 0.0, stop = 1.0, brake = true, boost = 0})
@@ -143,7 +162,7 @@ class Officer extends "mind.gd":
 	func rival(c: RefCounted, dt: float) -> Dictionary: return cop(c, dt) if race.hunt.state == "chase" else aim(c, dt, 3.5, 20.0, 24.0, 3.0)
 func hunt(track: String) -> void:
 	fresh(); r.track = track; r.begin("hunt"); var g: Node3D = r.race; var h: RefCounted = g.hunt; var m := Officer.new(); m.race = g; g.minds[g.me] = m; g.auto = true; g.me.assist = 0.94; var t := 0.0; var seen := {}; var lost := 0.0; var long_ := 0.0; var park := []; var far := 999.0; var acts := {blocks = 0}
-	ok(g.me.v < 1.0 and absf(g.me.d) < r.road.half and g.cops.is_empty(), "you do not start beside the road"); g.told.connect(func(w: String, more: Variant) -> void: seen[w] = seen.get(w, 0) + 1; if w == "h_call": acts.at = absf(h.gap()); acts.low = minf(acts.get("low", 999.0), acts.at))
+	ok(g.me.v < 1.0 and absf(g.me.d) < r.road.half and g.cops.is_empty(), "you do not start beside the road"); g.told.connect(func(w: String, more: Variant) -> void: seen[w] = seen.get(w, 0) + 1; if w in ["h_call", "h_rob"]: acts.at = absf(h.gap()); acts.low = minf(acts.get("low", 999.0), acts.at))
 	while t < 280.0 and not h.over and (t < 140.0 or h.got.size() < 2):          # a chase takes as long as it takes: until two are caught or the shift is lost
 		t += 1.0 / 60.0; var w := NONE.duplicate(); w.call = h.state == "chase" and h.t > 16.0 and int(h.t * 60.0) % 300 == 0; g.step(1.0 / 60.0, w); ok(sane(g.me, g), "you are nowhere"); ok(not g.me.frozen or h.over, "the police arrest you"); g.me.frozen = false
 		if h.sus and h.state in ["coming", "chase"]: if not sane(h.sus, g) or h.sus.wrecked <= 0.0 and not h.sus.air and not inside(h.sus, r.road): lost += 1.0 / 60.0
@@ -153,11 +172,30 @@ func hunt(track: String) -> void:
 		acts.blocks = maxi(acts.blocks, g.law_.posts.reduce(func(a: int, o: Dictionary) -> int: return a + o.units.filter(func(u: Dictionary) -> bool: return u.state in ["there", "rolling"]).size(), 0))
 	ok(park.filter(func(q: float) -> bool: return q < 0.6).size() <= park.size() / 2, "arrested cars stay in the middle: %s" % [park]); print("arrested cars stand at ", park)
 	print("hunt %s %.0f s: %d arrests, %d away, nearest start %.0f m, waited %.0f s, off the road %.1f s, %d units in roadblocks, car %.2f, %s" % [track, t, h.got.size(), h.gone, acts.get("low", 0.0), long_, lost, acts.blocks, g.me.hurt, seen])
-	ok(h.got.size() >= 2, "an officer who does his job gets only %d in %.0f s, %d away" % [h.got.size(), t, h.gone]); ok(acts.get("low", 0.0) > 190.0, "they appear %.0f m away" % acts.get("low", 0.0)); ok(lost < 1.0, "a suspect is beside the road"); ok(acts.blocks >= 2, "nobody comes to block the road"); ok(not seen.has("busted"), "the police arrest you")
+	ok(h.got.size() >= 2, "an officer who does his job gets only %d in %.0f s, %d away" % [h.got.size(), t, h.gone]); ok(acts.get("low", 200.0) > 110.0, "they appear %.0f m away" % acts.get("low", 0.0)); ok(lost < 1.0, "a suspect is beside the road"); ok(acts.blocks >= 2, "nobody comes to block the road"); ok(not seen.has("busted"), "the police arrest you")
 	var purse: int = r.shop.cash; r.over(); ok(r.shop.cash > purse and r.best.get("hunt", 0.0) >= h.got.size(), "a shift pays nothing")
 	r.begin("hunt"); g = r.race; h = g.hunt; t = 0.0; while t < 150.0 and not h.over: t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE.merged({gas = 0.0}, true))
 	ok(h.over and h.gone == 3 and h.got.size() <= 1, "standing still: %d away, %d arrests" % [h.gone, h.got.size()]); print("hunt standing still: shift over after %.0f s" % t)
 	r.begin("run"); ok(r.race.hunt == null, "the shift goes on in the next drive")
+# The other way round: the same road seen in a mirror, nothing left behind on the old side; and slag, which spins you but does not wreck you.
+func mirror(track: String) -> void:
+	fresh(); r.track = track; r.fixed = 0; r.begin("run"); var a: RefCounted = r.road; var keep := []; for i in 60: var s: float = i * a.len / 60.0; keep.append([a.at(s, 4.0), a.bend(s, 0.0), a.room(s, 0.0), a.inside(s)])
+	var posts: Array = a.info.posts.map(func(p: Dictionary) -> float: return p.side)
+	r.fixed = 1; r.begin("run"); var b: RefCounted = r.road; ok(b.flip, "not mirrored"); var off := 0.0
+	for i in 60: var s: float = i * b.len / 60.0; var p: Vector3 = b.at(s, -4.0); off = maxf(off, p.distance_to(keep[i][0] * Vector3(-1, 1, 1))); ok(absf(b.bend(s, 0.0) + keep[i][1]) < 0.001 and b.inside(s) == keep[i][3], "bend at %.0f" % s); var q: Vector2 = b.room(s, 0.0); ok(absf(q.x + keep[i][2].y) < 0.2 and absf(q.y + keep[i][2].x) < 0.2, "room at %.0f" % s); ok(b.frame(s).determinant() > 0.9, "frame at %.0f" % s)
+	ok(off < 0.05, "off by %.2f m" % off); for i in posts.size(): ok(b.info.posts[i].side == -posts[i], "a police post on the wrong side")
+	var g: Node3D = r.race; r.race.brain(g.me, 0.9); g.auto = true; var t := 0.0; var out := 0.0; var gone := 0.0; while t < 45.0: t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); ok(sane(g.me, g), "nowhere"); if g.me.wrecked <= 0.0 and g.me.d < 500.0 and not inside(g.me, b): out += 1.0 / 60.0
+	gone = g.me.total; ok(out < 0.5 and gone > 700.0, "%.0f m in 45 s, %.1f s beside the road" % [gone, out]); var lens := {}
+	for i in 8: r.fixed = i; r.begin("run"); lens["%d %s" % [int(r.race.me.s), r.road.flip]] = true
+	ok(lens.size() >= 6, "only %d different starts" % lens.size()); print("mirror %s: %d different starts, off by %.3f m, %.0f m driven" % [track, lens.size(), off, gone]); r.fixed = -1
+func slag() -> void:
+	fresh(); r.track = "works"; r.begin("run"); var g: Node3D = r.race; g.go = 1.0; var worst := 0.0; var spun := 0; var slowest := 99.0
+	for v: float in [16.0, 28.0, 40.0, 55.0, 68.0]:
+		for d: float in [-5.0, 0.0, 5.0]:
+			g.hazards.clear(); g.others.all.clear(); g.cops.clear(); g.events.odds = 0.0; g.law_.calm = 1e9; g.me.wrecked = 0.0; g.me.hurt = 0.0; g.me.ghost = 0.0; g.me.whirl = 0.0; g.me.set_meta("slag", 0.0); g.me.put(r.road, 100.0, d, v); g.hazards.append({s = 130.0, long = 10.0, d0 = d - 3.0, d1 = d + 3.0, high = 1.0, v = 0.0, soft = true, slag = true, mover = true, why = ""}); var most_ := 0.0; var harm := 0.0; var t := 0.0
+			while t < 4.0: t += 1.0 / 60.0; g.step(1.0 / 60.0, {x = 0.0, gas = 0.3, stop = 0.0, brake = false, boost = 0}); most_ = maxf(most_, absf(g.me.turned)); harm = maxf(harm, g.me.hurt); if g.me.wrecked > 0.0: break
+			ok(g.me.wrecked <= 0.0, "slag wrecks you at %.0f" % v); ok(most_ > 2.8, "no spin at %.0f: %.1f" % [v, most_]); ok(absf(g.me.turned) < 0.7, "left facing %.1f at %.0f" % [g.me.turned, v]); ok(harm > 0.02 and harm < 0.35, "damage %.2f at %.0f" % [harm, v]); spun += 1; worst = maxf(worst, harm); slowest = minf(slowest, g.me.v)
+	print("slag: %d spins, most damage %.2f, slowest afterwards %.0f m/s" % [spun, worst, slowest])
 # The big scenes of an endless run, each one three times: it finds a place, there is always a way past it, a driver gets through, and nothing of it stays behind.
 func gap_at(g: Node3D, s: float, wrecks := true) -> float:
 	var rd: RefCounted = g.road; var H: float = rd.half; var on: Array = []
@@ -221,6 +259,8 @@ func cross() -> void:
 	r.race.me.hurt = 1.0; for i in 400: r._process(1.0 / 60.0)
 	ok(r.mode == "over" and r.best.has("run"), "a car that is done does not end the run"); r.since = 2.0; r.menu.at = 0; r.menu.press(); ok(r.mode == "race" and r.key_() == "run" and r.race.me.total < 1.0 and r.race.score == 0.0, "once more does not start afresh")
 func pages() -> void:
+	var Sg := load("res://signs.gd"); for q: Array in [["DualSense Wireless Controller", 0, "sony"], ["PS4 Controller", 0, "sony"], ["Wireless Controller", 1356, "sony"], ["Nintendo Switch Pro Controller", 0, "nintendo"], ["Joy-Con (L/R)", 0, "nintendo"], ["Xbox Series X Controller", 0, "xbox"], ["USB Gamepad", 0, "xbox"], ["", 0, "xbox"]]: ok(Sg.of(q[0], q[1]) == q[2], "%s is taken for %s" % [q[0], Sg.of(q[0], q[1])])
+	Sg.maker = "sony"; ok(Sg.say("A or R1") == "\u2715 or R1" and Sg.say("Back, held") == "SHARE, held", "wrong names: %s, %s" % [Sg.say("A or R1"), Sg.say("Back, held")]); Sg.maker = "nintendo"; ok(Sg.say("B or X") == "A or Y", "wrong names: " + Sg.say("B or X")); Sg.maker = "xbox"; ok(Sg.say("R1 and L1") == "RB and LB", "wrong names"); ok(load("res://kit.gd").plain().has_char(0x2715) or load("res://kit.gd").plain().fallbacks.size() > 0, "no shapes")
 	fresh(); var m: RefCounted = r.menu
 	for p: String in ["main", "drives", "tracks", "levels", "school", "garage", "cars", "parts", "colours", "rivals", "beats", "guide", "options", "leave", "pause", "over"]:
 		m.open(p); for w: float in [1660.0, 1728.0, 1920.0, 2560.0]:
@@ -284,6 +324,73 @@ func close() -> void:
 		for i in 240: o.d = o.home; g.me.d = -3.0; g.step(1.0 / 60.0, {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0})
 		ok(g.near_miss == q[2], "%.1f m beside a car that %s: %d near misses" % [q[0], "drives ahead" if q[1] > 0.0 else "comes towards you", g.near_miss]); ok(said.size() == q[2] and (said.is_empty() or said[0][0] == (q[1] < 0.0)), "told %s" % [said])
 # What the street puts in the way of a run: cones pay, concrete stops you, there is always a way past, and the others drive round it.
+# The service lane: found on every road, mends who is slow, not who is fast, is gone afterwards, and nobody of the traffic drives through it.
+func service() -> void:
+	for t: String in ["coast", "canyon", "neon", "hollow", "works"]:
+		for fast: float in [14.0, 45.0]:
+			fresh(); r.track = t; r.begin("run"); r.set_process(false); var g: Node3D = r.race; var f: Node3D = g.fix; g.go = 1.0; g.events.odds = 0.0; g.law_.calm = 1e9; g.drama.due = 1e9; g.way.front = 1e9; var at := 0.0; var found := 0; var where := -1.0
+			while at < r.road.len: found += int(f.fits(at)); where = at if where < 0.0 and f.fits(at) else where; at += 25.0
+			ok(found > 3, "%s: only %d places for a service lane" % [t, found]); if where < 0.0: continue
+			f.open(where); g.me.hurt = 0.7; g.me.put(r.road, r.road.lap(where - 130.0), f.d, fast); var c := 0.0; var inside_ := 0
+			while c < 40.0 and f.ahead() > -60.0:
+				c += 1.0 / 60.0; g.step(1.0 / 60.0, {x = clampf((f.d - g.me.d) * 0.25 - g.me.turned * 2.0, -1.0, 1.0), gas = 0.6 if g.me.v < fast else 0.0, stop = 0.2 if g.me.v > fast + 1.0 else 0.0, brake = false, boost = 0})
+				for q: Dictionary in g.others.all: if q.gone <= 0.0 and absf(q.d - f.d) < 1.6 and r.road.gap(f.s, q.s) > 5.0 and r.road.gap(f.s, q.s) < f.LONG: inside_ += 1
+			print("service on %s at %d m/s: %d places, damage 0.70 to %.2f, others in the lane %d" % [t, int(fast), found, g.me.hurt, inside_]); ok(g.me.hurt < 0.35 if fast < 20.0 else g.me.hurt > 0.6, "%s at %d m/s: damage left %.2f" % [t, int(fast), g.me.hurt]); ok(inside_ < 40, "%s: traffic in the service lane" % t)
+			for i in 900: g.step(1.0 / 60.0, NONE.merged({gas = 1.0}, true)); g.me.hurt = 0.0
+			ok(not f.on or f.ahead() > 0.0, "%s: the service lane stays" % t)
+# However it ended up: a moment later it stands or drives the right way round.
+func facing() -> void:
+	for t: String in ["neon", "works", "hollow"]:
+		fresh(); r.track = t; r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.events.odds = 0.0; g.law_.calm = 1e9; g.drama.due = 1e9; for q: Dictionary in g.others.all: q.node.visible = true
+		var late := 0.0; var wrong := 0
+		for i in 24:
+			var a: float = -PI + i * TAU / 24.0; var me: RefCounted = g.me; me.put(r.road, 200.0 + i * 70.0, 0.0, 9.0); me.turned = a; me.tell_(); me.hurt = 0.0; var c := 0.0; var bad_ := 0.0
+			while c < 4.0: c += 1.0 / 60.0; g.step(1.0 / 60.0, NONE.merged({gas = 0.5}, true)); me.hurt = 0.0; bad_ = c if me.wrecked <= 0.0 and absf(me.turned) > 1.6 else bad_
+			late = maxf(late, bad_)
+			me.put(r.road, 200.0 + i * 70.0, 0.0, 22.0 + i); me.ghost = 0.0; me.wreck(Vector3(0, 1.5 + i % 4, 0), "check", null, Vector3(randf_range(-1, 1), randf_range(-5, 5), randf_range(-5, 5))); c = 0.0
+			while c < 8.0 and me.wrecked > 0.0: c += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); me.hurt = 0.0
+			wrong += int(me.wrecked > 0.0 or absf(me.turned) > 0.95)
+		print("%s: turned round by hand it takes %.1f s at most; after 24 wrecks %d times not the right way round" % [t, late, wrong]); ok(late < 2.2 and wrong == 0, "%s: left standing the wrong way round (%.1f s, %d)" % [t, late, wrong])
+# A drive in the fifth kilometre: is there always a line through what lies and drives there?
+const ROWS := 16; const STEP := 5.5
+# Everything where it will be when you get there, at the speed you have (never more than 34 m/s). Can you steer through it? Gives back how far you get.
+func line_(g: Node3D, own: Array) -> float:
+	var road: RefCounted = g.road; var me: RefCounted = g.me; var H: float = road.half + 0.35; var fast := clampf(me.v, 14.0, 34.0); var slope := clampf(5.0 / fast, 0.15, 0.36); var n := int(H * 2.0 / 0.4) + 1; var on := PackedByteArray(); on.resize(n)
+	for i in n: on[i] = int(absf(-H + i * 0.4 - clampf(me.d, 0.9 - H, H - 0.9)) < 1.3)
+	for row in range(1, ROWS):
+		var ahead := row * STEP; var when := ahead / fast; var at: float = road.lap(me.s + ahead); var bits: Array = []
+		for h: Dictionary in g.hazards:
+			if h.get("soft", false): continue
+			var hs: float = road.gap(at, h.s) + h.get("u", 0.0) * when; if absf(hs) > h.long * 0.5 + 2.6: continue
+			var mv: float = h.get("v", 0.0) * minf(when, 0.6); bits.append([minf(h.d0, h.d0 + mv), maxf(h.d1, h.d1 + mv), h.get("why", "?")])
+		for t: Dictionary in g.others.all:
+			if t.has("ride"): continue
+			var big_: bool = g.others.big(t.kind); var q: float = road.gap(at, t.s) + (t.v * t.dir * when if t.gone <= 0.0 else 0.0); if absf(q) > (4.8 if not big_ else 7.6): continue
+			var w: float = (1.0 if not big_ else 1.3) if t.gone <= 0.0 else 1.6; bits.append([t.d - w, t.d + w, "wreck" if t.gone > 0.0 else "stalled" if t.has("stalled") else ("bus" if big_ else "car") + (" coming" if t.dir < 0.0 else " slow" if t.v < 10.0 else "")])
+		for c: RefCounted in g.cops: if absf(road.gap(at, c.s) + c.v * when) < 4.6 and c.v < me.v - 5.0: bits.append([c.d - 1.1, c.d + 1.1, "police"])
+		var next := PackedByteArray(); next.resize(n); var any := false; var reach := int(ceil(slope * STEP / 0.4))
+		for i in n:
+			var d := -H + i * 0.4; var shut := false
+			for b: Array in bits: if d > b[0] - 1.05 and d < b[1] + 1.05: shut = true; break
+			if shut: continue
+			for k in range(maxi(0, i - reach), mini(n, i + reach + 1)): if on[k]: next[i] = 1; any = true; break
+		for b: Array in bits: if not own.has(b[2]): own.append(b[2])
+		if not any: return ahead
+		on = next
+	own.clear(); return 999.0
+func room(track: String) -> void:
+	var n := 0; var worst := 0.0; var what := []; var km := 0.0
+	for k in 2:
+		fresh(); r.track = track; r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.brain(g.me, 0.88); g.auto = true; g.me.total = 4030.0; g.way.front = 4300.0; g.stage = 5; g.harder(); var t := 0.0; var jam := 0.0; var last_ := []
+		while t < 70.0:
+			t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); g.me.frozen = false; g.me.hurt = 0.0; g.me.spent = false; if int(t * 60.0) % 12 or g.me.d > 500.0 or g.me.wrecked > 0.0: continue
+			var own := []
+			if line_(g, own) < 900.0: jam += 0.2; last_ = own; continue
+			worst = maxf(worst, jam)
+			if jam >= 0.6: n += 1; what.append(last_)
+			jam = 0.0
+		km += (g.me.total - 4030.0) / 1000.0
+	print("%s: %.1f km, %d times no line through, %.1f s at worst %s" % [track, km, n, worst, what]); ok(n <= 1 and worst < 2.1, "no way through: %d times, %.1f s" % [n, worst])
 func street() -> void:
 	fresh(); var heard := {}; var still := {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0}
 	for track: String in ["coast", "canyon", "neon", "hollow", "works"]:

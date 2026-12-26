@@ -1,6 +1,6 @@
 extends Node3D
 # Redline. One endless run over three roads, and races beside it. Nine cars, a garage, rivals, and the police.
-const Road := preload("road.gd"); const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
+const Road := preload("road.gd"); const Signs := preload("signs.gd"); const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
 const Cups := preload("cups.gd"); const School := preload("school.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Box := preload("box.gd"); const Shop := preload("shop.gd"); const Den := preload("den.gd")
 const SAVE := "user://redline.cfg"
 var launcher := {}               # filled by CR8V Station: {home = Callable, ...}
@@ -71,11 +71,11 @@ func through(f: Callable) -> void:
 	if DisplayServer.get_name() == "headless": f.call(); return
 	if not then.is_valid(): then = f; sounds.play("whoosh")
 func clear_race() -> void: shade_car = null; watch = null; slow = 1.0; if race: race.let_go(); race.free(); race = null
-func lay(id: String) -> void:
+func lay(id: String, over := false) -> void:
 	den_out()
-	if world and road.id == id: return
+	if world and road.id == id and road.flip == over: return
 	if world: world.shade.all.clear(); world.free()
-	road = Road.new().read(id); world = World.new(); add_child(world); world.build(road); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
+	road = Road.new().read(id, over); world = World.new(); add_child(world); world.build(road); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
 func show_car() -> void:
 	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.12, hollow = 0.10, works = 0.10}[road.id] * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 func redress() -> void: if stand: stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand.light("gain", world.look.gain); stand.light("lamps", 1.0); stand.pose()
@@ -119,9 +119,9 @@ func begin(k: String, carry := {}, place := "") -> void:
 	else: foe = -1
 	shop.got.clear(); prize_car = ""; paid_medal = School.medal(test, medals.get(School.TESTS[test].id, 0.0)); street = k in ["race", "run", "hunt"]; if carry.is_empty(): hunted = 0.0; record_ = best.get("run", 0.0); moved = false
 	kind = "race" if k == "clean" else k; var slides := kind in ["drift", "tandem"]; var exam: Dictionary = School.TESTS[test] if k == "test" else {}; if k == "test": kind = "time"
-	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
+	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; deal(); lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track, kind in ["run", "hunt"] and route % 2 == 1); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
 	if carry.is_empty(): wrecks = 0
-	downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); var how := {kind = kind, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind in ["run", "hunt"], traffic = (set_.traffic or kind in ["run", "hunt"]) and street, aid = aids(), carry = carry, scores = slid, local = duel.local, first = duel.run == 0}
+	downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); var how := {kind = kind, spot = route / 2, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind in ["run", "hunt"], traffic = (set_.traffic or kind in ["run", "hunt"]) and street, aid = aids(), carry = carry, scores = slid, local = duel.local, first = duel.run == 0}
 	if exam.is_empty(): how.spec = shop.spec(look.car)
 	if kind == "hunt": var s := Race.Hunt.suit(beat_, look, how.spec); how.look = s[0]; how.spec = s[1]
 	if foe >= 0: how.merge({foe = Shop.RIVALS[foe], field = 2, start = 1, level = 1}, true)
@@ -130,6 +130,11 @@ func begin(k: String, carry := {}, place := "") -> void:
 	hud.start(); pads.forget(); sounds.gear = 1; sounds.voice(race.me_car()); sounds.tune("song_race"); cam.reset(); fresh_best = false; if kind == "time" and exam.is_empty(): old_read()
 var scrap_said := 0
 var shown := false          # the pictures of the mountain, once each time the game is opened
+# No two runs in a row are the same road: as it is or as in a mirror, and from one of four places along it. The last three are not dealt again.
+const ROUTES := 8; var route := 0; var dealt: Array = []; var fixed := -1
+func deal() -> void:
+	if fixed >= 0: route = fixed; return
+	var left := range(ROUTES).filter(func(i: int) -> bool: return not i in dealt); route = left.pick_random(); dealt.append(route); if dealt.size() > 3: dealt.pop_front()
 func reach() -> float: return 170.0 if set_.line > 0 and not kind in ["drift", "tandem"] else 0.01
 func next_track() -> void: for i in Menu.TRACKS.size(): if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % Menu.TRACKS.size()][0]; start(key_()); return
 func pause() -> void: mode = "pause"; menu.open("pause"); sounds.pick()
@@ -214,6 +219,8 @@ func heard(what: String, more: Variant) -> void:
 		"pull": loud_at("yelp", more, 8.0)
 		"gate": sounds.play("gate", 3.0)
 		"h_call": sounds.play("radio", 6.0)
+		"h_rob": sounds.play("radio", 6.0)
+		"h_flee": sounds.tune("song_chase"); sounds.play("yelp", 2.0)
 		"h_go": sounds.tune("song_chase"); sounds.play("yelp", 2.0)
 		"h_got": sounds.play("gain", 3.0); sounds.play("radio", 2.0); sounds.tune("song_race"); rumble(0.4, 0.5, 0.25); best.hunt = maxf(best.get("hunt", 0.0), more[0]); cups.win("arrest"); if more[0] >= 10: cups.win("sheriff")
 		"h_gone": sounds.play("no", 2.0); sounds.tune("song_race")
@@ -221,6 +228,9 @@ func heard(what: String, more: Variant) -> void:
 		"h_block": sounds.play("radio", 6.0)
 		"h_no": sounds.play("no", -4.0)
 		"h_over": gone = 0.01
+		"fix_near": sounds.play("radio", 2.0)
+		"fix_work": loud_at("shift", more, 6.0); loud_at("light", more, 2.0)
+		"fix_done": sounds.play("gain")
 		"spent": sounds.play("boom", -4.0); me.frozen = true; me.fuel = false; gone = 0.01
 		"sprint": sounds.play("radio", 4.0)
 		"sprint_won": sounds.play("gain" if more else "no")
@@ -228,6 +238,7 @@ func heard(what: String, more: Variant) -> void:
 			var c: RefCounted = more[0]; var q := far_of(c); if c != me and q < 160.0: sounds.play("smash", -q * 0.15); if q < 60.0: sounds.play("metal", -6.0 - q * 0.15)
 			if more[1] == me and c != me:
 				sounds.play("felled"); rumble(0.6, 0.9, 0.35); if set_.cuts and watched > 7.0 and not me.air and me.wrecked <= 0.0 and q < 90.0 and not me.done: watch = c; watch_t = 1.35; told_first = true; watched = 0.0
+		"slag": sounds.play("splash", -4.0, 0.8); rumble(0.7, 0.9, 0.7)
 		"spiked": sounds.play("pop", 6.0); sounds.play("knock"); rumble(0.8, 0.8, 0.4)
 		"chase": sounds.tune("song_chase"); sounds.play("radio", 6.0); sounds.play("yelp")
 		"clear": sounds.play("gain"); sounds.tune("song_race")
@@ -355,7 +366,7 @@ func wages() -> void:
 	if kind in ["race", "run"]: shop.pay("%d takedowns" % race.felled if race.felled != 1 else "1 takedown", race.felled * 200); shop.pay("%d patrol cars" % race.cop_felled if race.cop_felled != 1 else "1 patrol car", race.cop_felled * 250)
 # ---- pressing things outside play
 func _input(e: InputEvent) -> void:
-	Pads.meet(e); if e is InputEventJoypadButton and e.pressed or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: lately_pad = true
+	Pads.meet(e); Signs.meet(e); if e is InputEventJoypadButton and e.pressed or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: lately_pad = true
 	elif e is InputEventKey or e is InputEventMouseButton: lately_pad = false
 	if then.is_valid() or e is InputEventJoypadMotion or e.is_pressed() and e.is_echo(): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1; var btn: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1

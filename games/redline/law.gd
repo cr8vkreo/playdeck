@@ -38,7 +38,7 @@ func in_the_way(u: Dictionary) -> bool:
 	for o: Dictionary in posts: for v: Dictionary in o.units: if v != u and v.state in ["rolling", "there"] and v.has("at") and v.t > u.t and absf(road.gap(u.at[0], v.at[0]) - nose.x) < 3.6 and absf(v.at[1] - u.at[1] - nose.y) < 2.4: return true
 	return false
 func join(u: Dictionary) -> void:          # from here it is a driver like the others
-	var c := Racer.new(); var heavy: bool = u.heavy; c.who = "cop"; c.name = "Police"; c.spec = Racer.SPECS["bruiser" if heavy else "mako"].duplicate(); c.spec.top = 88.0; c.spec.kg = 2150.0 if heavy else 1550.0; c.spec.hp = 760.0 if heavy else 600.0; c.spec.grip = 1.52; c.spec.front = 0.35; c.tough = 1.4; c.assist = 0.94; c.wet = race.slick; c.nitro = 1.0; var free: Vector2 = road.room(u.at[0], 0.0); c.put(road, u.at[0], clampf(u.at[1], free.x, free.y), u.v); c.turned = u.at[2]; c.tell_(); c.info = u.car.info
+	var c := Racer.new(); var heavy: bool = u.heavy; c.who = "cop"; c.name = "Police"; c.spec = Racer.SPECS["bruiser" if heavy else "mako"].duplicate(); c.spec.top = 88.0; c.spec.kg = 2150.0 if heavy else 1550.0; c.spec.hp = 720.0 if heavy else 560.0; c.spec.grip = 1.46; c.spec.front = 0.35; c.tough = 1.4; c.assist = 0.94; c.wet = race.slick; c.nitro = 1.0; var free: Vector2 = road.room(u.at[0], 0.0); c.put(road, u.at[0], clampf(u.at[1], free.x, free.y), u.v); c.turned = u.at[2]; c.tell_(); c.info = u.car.info
 	race.cops.append(c); var m := Mind.new(); m.race = race; race.minds[c] = m; u.car.get_meta("under").visible = false; race.adopt(c, u.car); c.set_meta("unit", u); u.state = "out"
 func block_here(u: Dictionary) -> void: var x: float = u.at[1]; u.car.get_meta("bar").set_shader_parameter("bright", 6.0); race.hazards.append({s = u.at[0], long = 2.6, d0 = x - 2.3, d1 = x + 2.3, high = 1.3, until = race.clock + 40.0, law = true, why = "Roadblock", unit = u, glow = road.at(u.at[0], x, 1.6)})
 func refill(u: Dictionary) -> void:
@@ -59,17 +59,17 @@ func yard(dt: float) -> void:
 	for o: Dictionary in posts: for u: Dictionary in o.units: if u.state in ["rolling", "there"]: u.car.get_meta("bar").set_shader_parameter("bright", 7.0 if blue else 2.0)
 func after(dt: float) -> void:
 	var me: RefCounted = race.me; if not chase: quiet(dt); return
-	var heat: float = race.heat; var units := live(); var n := mini(most, (1 if race.kind == "race" else 2) + int(heat)); next_unit -= dt; next_block -= dt; var coming := 0; for o: Dictionary in posts: for u: Dictionary in o.units: coming += int(u.state == "rolling" and u.fast >= 1.0)
+	var heat: float = race.heat; var units := live(); var n := mini(most, 1 + int(heat)); next_unit -= dt; next_block -= dt; var coming := 0; for o: Dictionary in posts: for u: Dictionary in o.units: coming += int(u.state == "rolling" and u.fast >= 1.0)
 	if not me.done and me.wrecked <= 0.0:
 		for o: Dictionary in posts:
 			var g: float = road.gap(me.s, o.s)
-			if next_block <= 0.0 and heat > 1.45 and g > 170.0 and g < 330.0 and g > me.v * 3.4 and o.units.all(func(u: Dictionary) -> bool: return u.state == "parked") and absf(road.num(road.k, o.s + 16.0)) < 0.006 and not race.near_end(): block(o); next_block = randf_range(17.0, 26.0) - heat * 2.0; break
-			if units.size() + coming < n and next_unit <= 0.0 and g > -14.0 and g < me.v * randf_range(0.5, 1.9) + 10.0: if call_out(o): next_unit = 1.4; if heat > 1.6 and units.size() + coming + 1 < n: call_out(o, 17.0); break
+			if next_block <= 0.0 and heat > 1.45 and g > 170.0 and g < 330.0 and g > me.v * 3.4 and o.units.all(func(u: Dictionary) -> bool: return u.state == "parked") and absf(road.num(road.k, o.s + 16.0)) < 0.006 and not race.near_end() and open_road(o.s + 16.0): block(o); next_block = randf_range(28.0, 40.0) - heat * 2.0; break
+			if units.size() + coming < n and next_unit <= 0.0 and g > -14.0 and g < me.v * randf_range(0.5, 1.9) + 10.0: if call_out(o): next_unit = 3.5; if heat > 2.0 and units.size() + coming + 1 < n: call_out(o, 17.0); break
 	close = 999.0
 	for c: RefCounted in units:
 		var g: float = road.gap(me.s, c.s); close = minf(close, absf(g)); if absf(g) > 380.0 or me.done and absf(g) > 60.0: race.bye(c)
 	lost = lost + dt if close > 150.0 and coming == 0 else maxf(0.0, lost - dt * 2.0); if units.is_empty() and coming == 0: lost += dt * 0.5
-	if lost > (5.0 if race.kind == "race" else 7.0) or me.done and units.is_empty(): over()
+	if lost > (5.0 if race.kind == "race" else 5.5) or me.done and units.is_empty(): over()
 	if race.kind != "race" and me.wrecked > 0.0 and close < 45.0 and me.crash.t > 1.2: caught = true
 	if caught and me.wrecked <= 0.0: caught = false; busted = maxf(busted, 0.6)
 	busted = busted + dt * (1.0 if me.v < 2.5 else 0.6) * (1.0 if close < 7.0 else 0.6) if me.v < 6.0 and close < 11.0 and me.wrecked <= 0.0 and me.ghost <= 0.0 and not me.done else maxf(0.0, busted - dt * (1.6 if me.v > 6.0 else 0.8))
@@ -81,7 +81,9 @@ func quiet(dt: float) -> void:
 	for o: Dictionary in posts:          # they only see you from where they are
 		var g: float = road.gap(me.s, o.s); if g < -8.0 or g > 26.0 + me.v * 0.7: continue
 		if race.heat >= 1.0 or me.v > 58.0 and race.heat > 0.55: if call_out(o): begin(); if race.heat > 1.6 and most > 1: call_out(o, 17.0); return
-func begin() -> void: chase = true; lost = 0.0; race.heat = maxf(1.0, race.heat); next_unit = 1.6; next_block = randf_range(8.0, 14.0); race.told.emit("chase", int(race.heat))
+# No roadblock where something else already lies on the road.
+func open_road(s: float) -> bool: return not (race.fix and race.fix.near(s, 60.0)) and not (race.drama and not race.drama.o.is_empty() and absf(road.gap(race.drama.o.s, s)) < 260.0) and not race.events.spots.any(func(e: Dictionary) -> bool: return e.state != "quiet" and absf(road.gap(e.s, s)) < 150.0) and not race.hazards.any(func(h: Dictionary) -> bool: return absf(road.gap(h.s, s)) < 70.0)
+func begin() -> void: chase = true; lost = 0.0; race.heat = maxf(1.0, race.heat); next_unit = 1.6; next_block = randf_range(14.0, 22.0); race.told.emit("chase", int(race.heat))
 func call_out(o: Dictionary, more := 0.0) -> bool:
 	for u: Dictionary in o.units: if u.state == "parked": var s: float = o.s + 25.0 + more + randf() * 6.0; roll_out(u, s, o.side * road.half * 0.5, 0.0, 20.0, join); o.used = true; race.told.emit("pull", road.at(o.s, o.side * road.half)); return true
 	return false
@@ -95,6 +97,7 @@ func block(o: Dictionary) -> void:
 	if race.heat > 2.2: race.spikes(road.lap(o.s + 40.0), -open * 0.6 if open != 0.0 else 3.0)
 	race.told.emit("block", 0)
 func over() -> void:
-	chase = false; lost = 0.0; calm = 25.0 if race.kind == "race" else 7.0; race.heat = 0.25 if race.kind == "race" else maxf(0.6, race.heat - 0.5); race.told.emit("clear", 0); race.score += 2000.0
+	chase = false; lost = 0.0; calm = 25.0 if race.kind == "race" else 16.0; if race.kind == "run": race.mend(0.12)
+	race.heat = 0.25 if race.kind == "race" else maxf(0.6, race.heat - 0.5); race.told.emit("clear", 0); race.score += 2000.0
 	for c: RefCounted in race.cops: c.set_meta("tired", true)          # they turn their lamps off and fall back
 func let_go() -> void: for o: Dictionary in posts: for u: Dictionary in o.units: u.then = Callable(); u.post = null

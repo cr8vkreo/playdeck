@@ -26,11 +26,11 @@ var road: RefCounted; var spec: Dictionary; var name := ""; var who := "rival"  
 var s := 0.0; var d := 0.0; var v := 0.0; var psi := 0.0; var slip := 0.0; var y := 0.0; var vy := 0.0; var air := false; var airtime := 0.0
 var turned := 0.0; var u := 0.0; var w := 0.0; var r := 0.0; var said_v := 0.0; var said_p := 0.0; var said_s := 0.0; var fresh_ := true
 var gear := 1; var rpm := 0.2; var shifting := 0.0; var manual := false; var kf := 0.0; var kr := 0.0; var delta := 0.0; var ax := 0.0; var ay := 0.0; var weigh := 1.0; var stop := 0.0; var hand := false; var back_for := 0.0
-var loose := 0.0; var skid := 0.0; var skid_rear := true; var sing := 0.0; var abs_ := true; var abs_on := 0.0; var tcs := 1; var tcs_on := 0.0; var calm_ := 0; var follow := 0.0; var brakes := false; var wet := 1.0; var gutter := 0.0; var want_v := 999.0; var fine := 2; var solid_only := false; var lost_for := 0.0
+var loose := 0.0; var skid := 0.0; var skid_rear := true; var sing := 0.0; var abs_ := true; var abs_on := 0.0; var tcs := 1; var tcs_on := 0.0; var calm_ := 0; var follow := 0.0; var brakes := false; var wet := 1.0; var gutter := 0.0; var want_v := 999.0; var fine := 2; var solid_only := false; var lost_for := 0.0; var wrong := 0.0
 var was_s := 0.0; var x := 0.0; var drifting := 0; var drift_t := 0.0; var nitro := 0.35; var burn := 0; var assist := 0.75; var pace := 1.0; var help := 1.0; var fuel := true
 var spin := 0.0; var spin_to := 0.0; var roll := 0.0; var roll_to := 0.0; var lap := 0; var total := 0.0; var done := false; var time := 0.0; var laps_t: Array = []; var lap_from := 0.0
 var wrecked := 0.0; var ghost := 0.0; var flat := 0.0; var shoved := 0.0; var shover: RefCounted; var crash := {}; var grade := 0.0; var brake := false; var gas := 0.0; var was_hand := false; var frozen := false
-var up := Vector3.UP; var body := Vector3.ZERO; var bodyv := Vector3.ZERO; var bump := 0.0; var news: Array = []; var scrape := 0.0; var gy := 0.0; var vgy := 0.0; var place := 1; var hang := 1.0; var stunts := 0; var tow := 0.0; var tough := 1.0
+var up := Vector3.UP; var body := Vector3.ZERO; var bodyv := Vector3.ZERO; var bump := 0.0; var news: Array = []; var scrape := 0.0; var leave := 0.0; var touched := 0.0; var gy := 0.0; var vgy := 0.0; var place := 1; var hang := 1.0; var stunts := 0; var tow := 0.0; var tough := 1.0
 var slide := false; var hands := 0.0; var way_ := 0; var rate := 0.0; var push_ := 0.0; var clutch := 0.0; var aim_ := 0.0; var glide := 1.0; var short_ := 1.0; var kicked := false          # set up for sliding: how much the hands do by themselves, which way it slides, how fast its path turns, what the back holds
 var shell: RefCounted; var marks: Array = []; var info := {}; var hurt := 0.0; var spent := false          # the wreck it is, what was hit where, its measures, how much of it is broken (1 = finished)
 func put(r_: RefCounted, at: float, side: float, speed := 0.0) -> void:
@@ -51,7 +51,7 @@ static func hold(q: float) -> float: return q * (1.5 - 0.5 * q * q) if q < 1.0 e
 static func unhold(f: float) -> float: return 2.0 * sin(asin(clampf(f, -1.0, 1.0)) / 3.0)
 func step(dt: float, wish: Dictionary) -> void:
 	if wrecked > 0.0: tumble(dt); return
-	hear_(); ghost = maxf(0.0, ghost - dt); flat = maxf(0.0, flat - dt); shoved = maxf(0.0, shoved - dt); scrape = maxf(0.0, scrape - dt * 6.0); var before := was_s
+	hear_(); ghost = maxf(0.0, ghost - dt); flat = maxf(0.0, flat - dt); shoved = maxf(0.0, shoved - dt); scrape = maxf(0.0, scrape - dt * 6.0); touched = maxf(0.0, touched - dt); var before := was_s
 	gas = wish.gas; stop = wish.get("stop", 1.0 if wish.brake else 0.0); hand = wish.get("hand", false); brake = stop > 0.04 or hand; var tapped := (hand or stop > 0.5) and not was_hand; was_hand = hand or stop > 0.5
 	if frozen: gas = 0.0; stop = 1.0
 	var to: float = clampf(wish.x + follow * (road.bend(s + v * 0.25, d) * v * v / most(v) - psi * 1.6) * (1.0 - absf(wish.x)) if follow > 0.0 and v > 8.0 else wish.x, -1.0, 1.0); x = move_toward(x, to, dt * (lerpf(7.0, 3.6, clampf(v / 60.0, 0.0, 1.0)) if absf(to) > absf(x) and to * x >= 0.0 else 9.0))
@@ -62,12 +62,27 @@ func step(dt: float, wish: Dictionary) -> void:
 	if slide: kick(dt, int(wish.boost) > 0)
 	if air:
 		fly(dt, tapped, wish.x); var way: Vector2 = road.flow(s, d); var along := (u * cos(turned) - w * sin(turned)) / maxf(0.35, way.y); s += along * dt; d += (u * sin(turned) + w * cos(turned)) * dt; turned += (r * 0.2 - way.x * along) * dt; hop(); walls()
+	elif whirl > 0.0: whirling(dt)
 	else:
 		var h := dt / fine
 		if slide: feather(dt)
 		for i in fine: roll_on(h)
 	height(dt); turned = wrapf(turned, -PI, PI); tell_(); s = road.lap(s); total += road.gap(before, s); was_s = s; sideways(dt); pose(dt)
+	wrong = wrong + dt if who == "me" and (absf(turned) > 1.75 and v < (45.0 if not slide else 6.0) or absf(turned) > 1.0 and v < 5.0 and gas > 0.2) and not frozen and not air else 0.0
+	if wrong > 1.1: wrong = 0.0; back(); return          # turned round: nobody has to turn the car by hand
 	lost_for = lost_for + dt if (u * cos(turned) < -2.0 or v < 1.5 and gas > 0.3) and not frozen else 0.0
+# Something slippery under all four wheels: once right round, still going where it was going, wheels locked and screaming, and out of it facing the right way.
+var whirl := 0.0; var whirl_from := 0.0; var whirl_way := 1.0
+func whirl_round(way: float) -> void:
+	if whirl > 0.0 or air or wrecked > 0.0: return
+	whirl = 0.0001; whirl_from = turned; whirl_way = way if way != 0.0 else 1.0
+func whirling(dt: float) -> void:
+	var c := cos(turned); var n := sin(turned); var a := u * c - w * n; var o := u * n + w * c; var long_ := clampf(0.95 + v * 0.013, 1.1, 1.75); whirl += dt / long_
+	a = move_toward(a, 9.0 if a > 9.0 else a, dt * 9.5); o *= 1.0 - dt * 1.3; var q := minf(whirl, 1.0); var e := q * (2.0 - q) * 0.6 + smoothstep(0.0, 1.0, q) * 0.4; var was := turned
+	turned = whirl_from + (whirl_way * TAU - whirl_from) * e; r = (turned - was) / dt; if absf(r) > 20.0: r = signf(whirl_way) * 6.0
+	c = cos(turned); n = sin(turned); u = a * c + o * n; w = -a * n + o * c; skid = 1.0; sing = 1.0; skid_rear = true; delta = lerpf(delta, -whirl_way * 0.4, 1.0 - exp(-dt * 6.0)); kr = 0.0
+	s += a / maxf(0.35, road.flow(s, d).y) * dt; d += o * dt; hop(); var spun := turned; walls(); turned = spun if wrecked <= 0.0 else turned
+	if whirl >= 1.0: whirl = 0.0; turned = wrapf(turned, -PI, PI); r = 0.0; u = maxf(u, 0.0)
 # ---- on its tyres
 func roll_on(dt: float) -> void:
 	var fast := maxf(absf(u), 3.5); var heavy := weigh * GRAV; var press: float = spec.press * u * u * GRAV
@@ -115,6 +130,9 @@ func roll_on(dt: float) -> void:
 		var far := smoothstep(0.72, 1.05, absf(slip)) * hands; r = lerpf(r, rate + signf(slip) * -0.9 * far, 1.0 - exp(-dt * 9.0 * far)); kr = lerpf(kr, minf(kr, 0.15), 1.0 - exp(-dt * 8.0 * far))
 	r = clampf(r, -4.5, 4.5); var q := maxf(F.z, K.z); skid_rear = K.z >= F.z; skid = lerpf(skid, clampf((q - 1.25) * 0.9, 0.0, 1.0) * clampf(maxf(v / 7.0, absf(kr) * 1.5), 0.0, 1.0), 1.0 - exp(-dt * 18.0)); sing = lerpf(sing, clampf((q - 0.72) * 1.5, 0.0, 1.0) * clampf(maxf((v - 4.0) / 10.0, kr), 0.0, 1.0), 1.0 - exp(-dt * 14.0))
 	abs_on = maxf(0.0, abs_on - dt); tcs_on = maxf(0.0, tcs_on - dt); var way_: Vector2 = road.flow(s, d); var along := (u * cos(turned) - w * sin(turned)) / maxf(0.35, way_.y); s += along * dt; d += (u * sin(turned) + w * cos(turned)) * dt; turned += (r - way_.x * along) * dt; hop()
+	if touched > 0.0 and not slide and u > 3.0 and x * leave < -0.1 and absf(turned) < 0.6:          # off the wall again: a steady push away from it, the nose comes round, and what is too fast for the bend is rubbed off
+		var side_: Vector2 = road.room(s, d); var ask_ := clampf(-x * leave * 1.9, 0.0, 1.0) * smoothstep(2.6, 1.4, side_.y - d if leave > 0.0 else d - side_.x); var bent: float = road.bend(s + v * 0.1, d); w -= leave * 9.0 * ask_ * dt; r = lerpf(r, bent * u - leave * (0.34 + turned * leave * 1.6) * ask_, 1.0 - exp(-dt * 7.0 * ask_))
+		var over := absf(bent) * u * u / maxf(most(u), 6.0) - 0.45; if over > 0.0: u *= 1.0 - dt * minf(over * 1.4, 0.45) * ask_
 	loose = road.rough(s, d); var free: Vector2 = road.room(s, d); gutter = maxf(loose * 0.45, clampf((maxf(d - free.y, free.x - d) + 1.1) * 2.0, 0.0, 1.0)); walls()
 # The clutch, stamped on: the engine jumps up and throws the back wheels loose, whatever they were doing.
 func kick(dt: float, now: bool) -> void:
@@ -189,7 +207,8 @@ func walls() -> void:
 	for i in 4:
 		var lx := LONG if i < 2 else -LONG; var ly := WIDE if i % 2 == 0 else -WIDE; var at := d + lx * n + ly * c; if at >= lo and at <= hi: continue
 		var out := 1.0 if at > hi else -1.0; var edge := hi if at > hi else -lo; if air and y > gy + 2.2: d -= at - out * edge; w *= 0.5; continue
-		d -= at - out * edge; var had := Vector3(u, w, r); var hit := knock(lx * c - ly * n, -lx * n - ly * c, out, 0.12, 0.30); scrape = 1.0
+		var off_it := clampf(-x * out * 2.5, 0.0, 1.0) if absf(turned) < 0.6 and u > 3.0 else 0.0          # steering away: the wall then moves the whole car over instead of pushing the nose back in
+		d -= at - out * edge; var had := Vector3(u, w, r); var hit := knock((lx * c - ly * n) * (1.0 - 0.9 * off_it if i > 1 else 1.0), -lx * n - ly * c, out, 0.12, 0.30); scrape = 1.0; leave = out; touched = 2.0
 		if hit < 0.8: continue
 		var hard := hit > 15.5 * tough or not solid_only and shoved > 0.0 and shover != null and hit > (6.0 if who != "rival" or shover.who != "rival" else 12.0) * tough
 		if hard and ghost <= 0.0:
@@ -213,11 +232,14 @@ func tumble(dt: float) -> void:
 	shell.news.clear(); var gone: float = road.gap(was_s, road.lap(shell.s)); if absf(gone) < 60.0: total += gone
 	s = road.lap(shell.s); was_s = s; d = shell.d; v = shell.v.length(); u = shell.v.dot(shell.b.z); w = -shell.v.dot(shell.b.x); y = shell.p.y - 0.5; said_v = v
 	if who == "cop": return          # stays where it ends up
-	if who == "me" and crash.t > 0.5 and shell.rolling >= 3 and shell.upright > 0.93 and absf(shell.w.dot(shell.b.y)) < 2.6 and hurt < 1.0 and not spent:
+	if who == "me" and crash.t > 0.5 and shell.rolling >= 3 and shell.upright > 0.93 and absf(shell.w.dot(shell.b.y)) < 2.6 and hurt < 1.0 and not spent and absf(faces()) > 0.85:          # on its wheels, but looking somewhere else: put back the right way round
+		if crash.t > 0.9 and v < 12.0: back(); return
+	elif who == "me" and crash.t > 0.5 and shell.rolling >= 3 and shell.upright > 0.93 and absf(shell.w.dot(shell.b.y)) < 2.6 and hurt < 1.0 and not spent:
 		if crash.get("over", false): say("rolled")
 		drive_on(); return
 	if spent: return
 	if shell.still > 0.45 or crash.t > (4.6 if who == "me" else 4.0): back()
+func faces() -> float: return atan2(shell.b.z.dot(road.across(s, d)), shell.b.z.dot(road.along(s, d)))
 func drive_on() -> void:          # it landed on its wheels: yours again
 	var a: Vector3 = road.along(s, d); var c: Vector3 = road.across(s, d); var free: Vector2 = road.room(s, d); d = clampf(d, free.x, free.y); turned = atan2(shell.b.z.dot(c), shell.b.z.dot(a)); r = clampf(-shell.w.dot(shell.b.y), -3.0, 3.0); gy = floor_(); y = gy; vy = 0.0; vgy = 0.0; up = shell.b.y; body = Vector3(0, clampf(shell.p.y - 0.5 - gy, -0.1, 0.2), 0); bodyv = Vector3.ZERO; wrecked = 0.0; ghost = 0.0; shoved = 0.0; gear = 1; while gear < 6 and absf(u) > GEARS[gear - 1] * spec.top * 0.92: gear += 1
 	shell = null; kf = 0.0; kr = 0.0; x = 0.0; delta = 0.0; tell_(); walls(); say("saved")

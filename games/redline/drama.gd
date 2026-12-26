@@ -47,9 +47,10 @@ func bent(s0: float, s1: float) -> float:
 func free_(s0: float, s1: float) -> bool:
 	var m: float = road.lap((s0 + s1) * 0.5); var half := (s1 - s0) * 0.5
 	for e: Dictionary in race.events.spots: if absf(road.gap(m, e.s)) < half + (60.0 if e.state != "quiet" else 12.0 if e.kind in ["train", "tram", "swing"] else -999.0): return false
+	if race.fix and race.fix.near(m, half + 30.0): return false
 	return not race.law_.posts.any(func(p: Dictionary) -> bool: return absf(road.gap(m, p.s)) < half + 14.0)
 # What else could happen on that piece of road waits until this is over.
-func holds(s: float) -> bool: return not o.is_empty() and (o.state != "way" or o.kind in ["poles", "pile", "plane"]) and road.gap(o.s, s) > -90.0 and road.gap(o.s, s) < 330.0
+func holds(s: float) -> bool: return not o.is_empty() and road.gap(o.s, s) > -90.0 and road.gap(o.s, s) < (330.0 if o.state != "way" or o.kind in ["poles", "pile", "plane"] else 170.0)
 func spare(t: Dictionary, g: float) -> bool: return not (race.others.big(t.kind) or t.has("stalled") or t.gone > 0.0 or g > -45.0 and g < 290.0)          # out of sight
 func begin(k: String) -> bool:
 	var me: RefCounted = race.me; var ahead := 460.0 if k in ["poles", "pile"] else 380.0; var side := 1.0 if luck.randf() < 0.5 else -1.0; var H: float = road.half
@@ -88,7 +89,7 @@ func roll(dt: float) -> void:
 	o.v = move_toward(o.v, v0, dt * 5.0); o.s = road.lap(o.s + o.v * dt / maxf(0.5, 1.0 - road.num(road.k, o.s) * o.d))
 func ready_() -> bool:
 	var g := ahead_(); var eta: float = g / maxf(6.0, race.me.v - o.v); if g > 190.0 or g < 40.0 or eta > 6.5 and g > 120.0 or tunnel(o.s - 40.0, o.s + 60.0): return false
-	if o.kind == "tanker": return free_(o.s - 15.0, o.s + 60.0)
+	if o.kind == "tanker": return free_(o.s - 15.0, o.s + 60.0) and not race.events.spots.any(func(e: Dictionary) -> bool: return e.kind in ["train", "tram", "swing"] and road.gap(o.s, e.s) > -40.0 and road.gap(o.s, e.s) < 130.0)
 	return not race.events.spots.any(func(e: Dictionary) -> bool: var q: float = road.gap(o.s, e.s); return q > -50.0 and q < 110.0 and (e.state != "quiet" or e.kind in ["train", "tram", "swing"]))
 # ---- logs
 func set_logs() -> void:

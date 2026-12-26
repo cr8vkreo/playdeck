@@ -28,7 +28,7 @@ vec3 mirror(vec3 r, float lod, vec2 at) {     // where the look, thrown back by 
 void fragment() {
 	vec3 cam = CAMERA_POSITION_WORLD; vec3 V = normalize(cam - wp); float dist = length(cam - wp); vec3 g = texture(grain, UV * 0.21).rgb; vec3 big = texture(grain, UV * vec2(0.013, 0.031)).rgb; float d = UV.y; float a = abs(d); float crisp = exp(-dist * 0.02);
 	vec3 base = tone * (0.66 + 0.5 * mix(0.5, g.r, crisp) + 0.42 * (big.g - 0.5)); float worn = exp(-pow((abs(UV2.x) - 0.85) / 0.42, 2.0)) * UV2.y; base *= 1.0 - 0.42 * worn * (0.7 + 0.6 * big.g); base = mix(base, base * 0.55, step(0.965, fract(UV.x / 37.0 + 0.3 * floor(d / 4.0))) * 0.5);
-	float aa = max(fwidth(d), 0.01); float line = smoothstep(0.09 + aa, 0.09, abs(a - half_ + 0.45)); line = max(line, smoothstep(0.07 + aa, 0.07, abs(d)) * step(fract(UV.x / 12.0), 0.42) * (1.0 - COLOR.r)); base = mix(base, vec3(0.55, 0.54, 0.50) * (0.75 + 0.4 * g.r), line * (0.72 + 0.3 * big.b)); float smooth_ = line * 0.3;
+	float aa = max(fwidth(d), 0.01); float line = smoothstep(0.09 + aa, 0.09, abs(a - half_ + 0.45)); float lw_ = (half_ - 0.45) / 3.0; float near_ = abs(a - floor(a / lw_ + 0.5) * lw_) + 9.0 * step(2.5, a / lw_); line = max(line, smoothstep(0.07 + aa, 0.07, near_) * step(fract(UV.x / 12.0), 0.42) * (1.0 - COLOR.r)); base = mix(base, vec3(0.55, 0.54, 0.50) * (0.75 + 0.4 * g.r), line * (0.72 + 0.3 * big.b)); float smooth_ = line * 0.3;
 	if (a > half_ - 0.05) { float k = step(0.5, fract(UV.x / 3.0)); vec3 kc = mix(vec3(0.62), kerb, k) * (0.8 + 0.3 * g.r); base = mix(base * 0.9, kc, COLOR.r * smoothstep(half_ - 0.05, half_, a) * step(a, half_ + 0.95)); }
 	if (snow > 0.0) { float q = smoothstep(half_ - 1.7, half_ + 0.15, a + 2.2 * (big.r - 0.5) + 1.2 * (g.r - 0.5)); q = max(q, smoothstep(0.52, 0.74, big.b + 0.30 * (g.g - 0.5)) * 0.42 * (1.0 - 0.85 * worn)); q = max(q, 0.10 * (1.0 - worn)); q *= 1.0 - COLOR.g; base = mix(base, vec3(0.60, 0.65, 0.74) * (0.9 + 0.2 * g.g), q * snow); }
 	vec3 N = normalize(wn); vec3 n2 = (texture(relief, UV * 0.33).rgb + texture(relief, UV.yx * 0.91).rgb) - 1.0; float puddle = wet * smoothstep(0.44, 0.60, big.b + 0.10 * (texture(grain, UV * 0.05).b - 0.5) - 0.16 * worn); vec3 Nb = normalize(N + (tf * n2.x + tr * n2.y) * mix(0.17, 0.10, max(puddle, wet * 0.62)) * crisp);
@@ -275,10 +275,14 @@ void fragment() {
 """
 static var made := {}; static var reach := 1.0; static var safe := 0
 var all: Array[ShaderMaterial] = []; var set_ := {}
-static func pic(file: String, mip := true) -> Texture2D:
-	if made.has(file): return made[file]
-	var im := Image.new(); im.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".jpg")); if mip: im.generate_mipmaps()
-	var t := ImageTexture.create_from_image(im); made[file] = t; return t
+static func pic(file: String, mip := true, over := 0) -> Texture2D:          # over: as in a mirror, 1 side to side, 2 top to bottom, 3 the two halves change places
+	var word := file if over == 0 else "%s~%d" % [file, over]; if made.has(word): return made[word]
+	var im := Image.new(); im.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".jpg"))
+	if over == 1: im.flip_x()
+	elif over == 2: im.flip_y()
+	elif over == 3: var a := im.duplicate(); var h := im.get_height() / 2; var w := im.get_width(); im.blit_rect(a, Rect2i(0, h, w, h), Vector2i.ZERO); im.blit_rect(a, Rect2i(0, 0, w, h), Vector2i(0, h))
+	if mip: im.generate_mipmaps()
+	var t := ImageTexture.create_from_image(im); made[word] = t; return t
 func mat(body: String, extra := "", more := {}) -> ShaderMaterial:
 	if safe > 0 and body == VAN: body = PROP
 	if safe > 1 and body == CAR: body = PLAIN_CAR

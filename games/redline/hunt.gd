@@ -14,16 +14,34 @@ static func suit(which: String, look: Dictionary, own: Dictionary) -> Array:    
 func build(r: Node3D) -> void:
 	race = r; road = r.road; var ids := Shop.ALL.duplicate(); ids.shuffle(); race.looks[race.me].bar = race.law_.lamp(race.looks[race.me].car)
 	for i in 3: var c := Racer.new(); c.who = "rival"; c.info = Car.read(ids[i]).info; c.wet = race.slick; c.set_meta("car", ids[i]); c.spec = Racer.SPECS[ids[i]]; c.put(road, 0.0, 0.0, 0.0); race.dress(c, {car = ids[i], paint = i * 3, livery = 0, mark = 9}, false); race.brain(c, 0.9); race.rest(c); c.set_meta("free", true); pool.append(c)
-	var o: Dictionary = race.law_.posts[randi() % race.law_.posts.size()]; race.me.put(road, road.lap(o.s + 19.0), o.side * (road.half - 1.5), 0.0); race.me.total = 0.0; race.go = 0.2; race.heat = 1.0; race.me.nitro = 1.0
+	var o: Dictionary = race.law_.posts[randi() % race.law_.posts.size()]; race.me.put(road, road.lap(o.s + 19.0), o.side * (road.half - 1.5), 0.0); var fs: Array = road.info.get("fuel", []); if not fs.is_empty(): var f: Dictionary = fs.pick_random(); race.me.put(road, road.lap(f.s - 185.0), f.side * (road.half - 1.5), 0.0)
+	race.me.total = 0.0; race.go = 0.2; race.heat = 1.0; race.me.nitro = 1.0
 func good() -> float: return clampf(1.0 - sus.hurt, 0.0, 1.0) if sus else 0.0
 func gap() -> float: return road.gap(race.me.s, sus.s) if sus else 0.0
-# They come from behind, from further back than you can see, and they have been driving like that for a while.
+# Somebody has robbed the gas station up the road: you see the lights of the car at the pumps, then it comes out sideways and you go after it.
+const NEAR := 235.0; var pump := {}; var ride := {}
+func station(least: float, most: float) -> Dictionary:
+	var me: RefCounted = race.me; var best := {}; var far := most
+	for f: Dictionary in road.info.get("fuel", []): var g: float = road.gap(me.s, f.s); if g > least and g < far and not race.hazards.any(func(h: Dictionary) -> bool: return absf(road.gap(f.s + 20.0, h.s)) < 60.0): far = g; best = f
+	return best
+func lurk(c: RefCounted, f: Dictionary) -> void:          # stands beside the pumps with the engine running
+	pump = f; race.racers.erase(c); race.order.erase(c); ride = {car = race.looks[c].car, s = road.lap(f.s + 3.0), d = f.side * (road.half + 8.0), yaw = 0.0, v = 0.0, t = 0.0, gone = 0.0, away = false}; ride.at = [ride.s, ride.d, 0.0]; sit(c, 0.0)
+func sit(c: RefCounted, steer: float) -> void: race.law_.put(ride, ride.at[0], ride.at[1], ride.at[2], steer); c.s = ride.at[0]; c.was_s = c.s; c.d = clampf(ride.at[1], -road.half, road.half); c.u = ride.v; c.w = 0.0; c.r = 0.0; c.tell_(); race.looks[c].shadow.visible = false
+func burst_out(c: RefCounted, dt: float) -> void:
+	var d1: float = pump.side * road.half * 0.32; var long := 52.0; ride.t += dt; ride.v = minf(ride.v + dt * 12.0, 34.0); if race.law_.in_the_way(ride): ride.v = maxf(0.0, ride.v - dt * 34.0)
+	ride.gone = minf(long, ride.gone + ride.v * dt); var q: float = ride.gone / long; var e := q * q * (3.0 - 2.0 * q); var was: float = ride.at[1]; var d: float = lerpf(ride.d, d1, e); var way := atan((d1 - ride.d) * 6.0 * q * (1.0 - q) / long); var kick: float = signf(d1 - ride.d) * sin(q * PI * 1.6) * 0.20 * (1.0 - q); ride.at = [road.lap(ride.s + ride.gone), d, way + kick]; sit(c, -kick * 1.6)
+	if ride.v > 1.0 and ride.gone < 40.0 and randf() < dt * 40.0: race.fx.puff(road.at(ride.at[0] - 1.6, d, 0.3) if absf(d) < road.half else ride.car.global_position + Vector3.UP * 0.3, Vector3(randf_range(-1, 1), 1.0, randf_range(-1, 1)), 0.9, 3.2, 0.9, Color(0.72, 0.72, 0.74), 0.4)
+	if q >= 1.0:
+		c.put(road, ride.at[0], d, ride.v); c.turned = ride.at[2]; c.tell_(); c.total = race.me.total + gap(); race.racers.append(c); race.order.append(c); race.looks[c].shadow.visible = true; pump = {}; ride = {}; fast = c.v; go_()
+func go_() -> void: state = "chase"; t = 0.0; left = maxf(62.0, 100.0 - n * 3.0); siren = true; calls = maxi(1, calls)
+# Or they come from behind, from further back than you can see, and they have been driving like that for a while.
 func come() -> void:
 	var ready := pool.filter(func(c: RefCounted) -> bool: return c.get_meta("free")); if ready.is_empty(): t = 1.0; return
 	n += 1; sus = ready.pick_random(); sus.set_meta("free", false); var me: RefCounted = race.me; var back: float = 260.0 if me.v < 25.0 else 210.0; var c := sus; c.wrecked = 0.0; c.shell = null; c.crash = {}; c.hurt = 0.0; c.spent = false; c.frozen = false; c.ghost = 0.0; c.burn = 0; c.nitro = 1.0; c.done = false; c.body = Vector3.ZERO; c.bodyv = Vector3.ZERO
 	var at: float = road.lap(me.s - back); c.spec = Shop.same(c.get_meta("car"), clampi(n / 3, 0, 3)); c.spec.hp *= 1.06; c.put(road, at, road.num(road.best, at), minf(maxf(road.num(road.plan, at) * 0.97, me.v + 16.0), 76.0)); c.total = me.total - back; c.name = NAMES[(n * 5 + randi() % 3) % NAMES.size()]; c.tough = 1.25 + 0.06 * n; var m: RefCounted = race.minds[c]; m.skill = minf(0.985, 0.865 + 0.014 * n); m.rage = minf(0.8, 0.2 + 0.06 * n); m.asked = -1
 	var l: Dictionary = race.looks[c]; var p := randi() % 12; if p == 11: p = 0
-	l.car.heal(); l.car.paint({paint = p, livery = [0, 0, 1, 2, 3][randi() % 5], mark = [9, 11, 0][randi() % 3]}); l.car.visible = true; l.shadow.visible = true; race.racers.append(c); race.order.append(c); c.set_meta("tone", TONES[p]); state = "coming"; t = 0.0; fast = 0.0; boxed = 0.0; away = 0.0; how = ""; close_ = 0.0; race.told.emit("h_call", [n, "%s %s" % [TONES[p], c.get_meta("car").capitalize()]])
+	l.car.heal(); l.car.paint({paint = p, livery = [0, 0, 1, 2, 3][randi() % 5], mark = [9, 11, 0][randi() % 3]}); l.car.visible = true; l.shadow.visible = true; race.racers.append(c); race.order.append(c); c.set_meta("tone", TONES[p]); state = "coming"; t = 0.0; fast = 0.0; boxed = 0.0; away = 0.0; how = ""; close_ = 0.0; pump = {}; ride = {}; var f := station(120.0, 760.0); if not f.is_empty(): lurk(c, f); race.told.emit("h_rob", [n, "%s %s" % [TONES[p], c.get_meta("car").capitalize()]]); return
+	race.told.emit("h_call", [n, "%s %s" % [TONES[p], c.get_meta("car").capitalize()]])
 func pace(c: RefCounted) -> void:          # they know how near you are
 	var g := gap(); c.pace = clampf(1.03 - (g - 40.0) * 0.0007, 0.90, 1.04) + minf(0.03, n * 0.003); c.help = 1.0
 func step(dt: float) -> void:
@@ -35,7 +53,12 @@ func step(dt: float) -> void:
 		"wait":
 			if t > 3.0 and me.wrecked <= 0.0 and me.d < 500.0: come()
 		"coming":
-			fast = maxf(fast, sus.v); if gap() > -12.0 or t > 22.0: state = "chase"; t = 0.0; left = maxf(62.0, 100.0 - n * 3.0); siren = true; calls = maxi(1, calls); race.told.emit("h_go", [n, fast])
+			if not pump.is_empty():
+				if not ride.away and t > 2.6 and (gap() < NEAR or t > 14.0 and gap() < 330.0): ride.away = true; siren = true; race.told.emit("h_flee", 0)
+				if ride.away: burst_out(sus, dt)
+				else: sit(sus, 0.0); if t > 45.0 or gap() < -20.0: ride.away = true; siren = true; race.told.emit("h_flee", 0)
+				return
+			fast = maxf(fast, sus.v); if gap() > -12.0 or t > 22.0: go_(); race.told.emit("h_go", [n, fast])
 			elif sus.wrecked > 0.0: n -= 1; sus.spent = true; sus.frozen = true; sus = null; state = "wait"; t = 1.5          # that one never got here
 		"chase": chase(dt)
 		"caught":

@@ -38,7 +38,7 @@ func step(dt: float) -> void:
 		match o.state:
 			"quiet":
 				if g < -40.0 or g > 700.0: o.asked = false
-				elif not o.asked and me.d < 500.0 and not me.done and race.go > 0.0 and eta < NEED[o.kind] + 2.8 and eta > NEED[o.kind] + 1.0: o.asked = true; if randf() < odds and not (race.drama and race.drama.holds(o.s)) and clock - last > 5.0: last = clock; begin(o)
+				elif not o.asked and me.d < 500.0 and not me.done and race.go > 0.0 and eta < NEED[o.kind] + 2.8 and eta > NEED[o.kind] + 1.0: o.asked = true; if randf() < odds and not (race.drama and race.drama.holds(o.s)) and not (race.fix and race.fix.near(o.s, 30.0)) and not race.hazards.any(func(h: Dictionary) -> bool: return h.get("law", false) and absf(road.gap(h.s, o.s)) < 150.0) and clock - last > 5.0: last = clock; begin(o)
 			"warn": o.t += dt; if eta < NEED[o.kind] or g < 0.0 or o.t > 7.0: o.state = "go"; o.t = 0.0; start(o)
 			"go": o.t += dt; run(o, dt)
 			"over":
@@ -73,13 +73,13 @@ func run(o: Dictionary, dt: float) -> void:
 				elif r.h: r.h.v = 0.0
 				node.transform = Transform3D(f * Basis(Vector3(0, 0, 1), -r.roll * -o.side * -1.0) * Basis.from_scale(Vector3.ONE * r.r * (0.62 if i < 2 else 0.46)), road.at(o.s + r.at, clampf(r.d, -H - 2.0, H + 2.0), r.y + r.r * 0.75) + R * (r.d - clampf(r.d, -H - 2.0, H + 2.0)))
 			if not busy: o.state = "over"
-		"spill":          # a slag bank gives way behind the wall: fire first, then the glowing mass crawls over most of one side, crusts over and lies there
-			var u := clampf((t - 0.35) / 1.9, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var front: float = lerpf(H + 9.0, H * 0.10, u); var wide := H + 4.0; var low_y: float = -0.5 * (1.0 - u)
-			o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, 0.0 if o.side < 0.0 else PI) * Basis.from_scale(Vector3(wide / 13.0, lerpf(1.5, 1.0, u), 1.0)), road.at(o.s, o.side * minf(H, front)) + R * o.side * (front + wide * 0.5 - minf(H, front)) + Vector3.UP * low_y); o.slag.set_shader_parameter("heat", clampf(1.25 - t * 0.16, 0.18, 1.1))
+		"spill":          # a slag bank gives way behind the wall: fire first, then the glowing mass crawls over the outer lanes of one side, crusts over and lies there
+			var u := clampf((t - 0.35) / 1.9, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var front: float = lerpf(H + 7.0, H * 0.44, u); var wide := H * 0.56 + 4.0; var low_y: float = -0.5 * (1.0 - u)
+			o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, 0.0 if o.side < 0.0 else PI) * Basis.from_scale(Vector3(wide / 13.0, lerpf(1.2, 0.30, u), 0.52)), road.at(o.s, o.side * minf(H, front)) + R * o.side * (front + wide * 0.5 - minf(H, front)) + Vector3.UP * low_y); o.slag.set_shader_parameter("heat", clampf(1.25 - t * 0.16, 0.18, 1.1))
 			if t < 2.8:
-				var a_: Vector3 = road.at(o.s + randf_range(-11.0, 11.0), o.side * minf(front + 0.6, H + 1.5)) + Vector3.UP * 0.5; if randf() < dt * 26.0: fx.sparks(a_, -R * o.side * randf_range(1.0, 6.0) + Vector3.UP * randf_range(1.0, 5.0), 3, 3.0)
+				var a_: Vector3 = road.at(o.s + randf_range(-5.5, 5.5), o.side * minf(front + 0.6, H + 1.5)) + Vector3.UP * 0.5; if randf() < dt * 26.0: fx.sparks(a_, -R * o.side * randf_range(1.0, 6.0) + Vector3.UP * randf_range(1.0, 5.0), 3, 3.0)
 				if randf() < dt * 30.0: fx.puff(a_, Vector3(randf_range(-1, 1), randf_range(2.5, 6.0), randf_range(-1, 1)), 1.6, 5.0, randf_range(0.8, 1.5), Color(0.34, 0.17, 0.09), 0.42)
-			if front < H + 1.5: (hazard(o, 20.0, 0.0, 0.0, 0.0, 1.0) if o.hz.is_empty() else null); var h: Dictionary = o.hz[0]; h.d0 = minf(o.side * front, o.side * (H + 2.0)); h.d1 = maxf(o.side * front, o.side * (H + 2.0)); h.v = -o.side * 7.0 * (1.0 - u) if u < 1.0 else 0.0
+			if front < H + 1.5: (hazard(o, 10.0, 0.0, 0.0, 0.0, 1.0) if o.hz.is_empty() else null); var h: Dictionary = o.hz[0]; h.soft = true; h.slag = true; h.d0 = minf(o.side * front, o.side * (H + 2.0)); h.d1 = maxf(o.side * front, o.side * (H + 2.0)); h.v = -o.side * 7.0 * (1.0 - u) if u < 1.0 else 0.0
 			if t > 7.0: o.state = "over"
 		"slide":          # the slope lets go: a white cloud first, then the snow itself pushes over most of one side and stays there
 			var u := clampf((t - 0.45) / 1.75, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var from := H + 26.0; var front: float = lerpf(from, H * 0.08, u); var wide := H + 5.0; var grow := lerpf(0.55, 1.0, u); var low_y: float = maxf(0.0, front + wide * 0.5 - H - 3.0) * 0.45 * (1.0 - u)

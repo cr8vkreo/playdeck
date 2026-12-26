@@ -133,7 +133,8 @@ static func eye() -> ArrayMesh:                         # a speed camera on its 
 # ---- laying things down
 func here(m: float) -> float: return road.lap(race.me.s + m - race.me.total)
 func quiet(s: float, wide: float) -> bool:               # nothing else of the road is going on there
-	if race.events.busy_at(s): return false
+	for e: Dictionary in race.events.spots: if absf(road.gap(e.s, s)) < 95.0 + wide: return false
+	if race.fix and race.fix.near(s, wide): return false
 	for l: Dictionary in road.lanes: if road.gap(l.s0, s) > -wide - 25.0 and road.gap(s, l.s1) > -wide - 25.0: return false
 	for o: Dictionary in race.law_.posts: if absf(road.gap(o.s, s)) < 45.0 + wide: return false
 	return not race.hazards.any(func (h: Dictionary) -> bool: return absf(road.gap(h.s, s)) < 40.0 + wide)
