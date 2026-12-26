@@ -59,6 +59,26 @@ void fragment() {
 	else { c = vec3(0.020, 0.021, 0.025) * (0.7 + 0.6 * g.r); vec2 q = abs(fract(wp.xz / 1.2) - 0.5); c *= 1.0 - 0.35 * step(0.47, max(q.x, q.y)) * exp(-dist * 0.03); }
 	float nl = max(dot(N, sun_dir), 0.0); vec3 o = c * (amb * mix(ao, 1.0, 0.25) * (kind == 0 ? 1.45 : 1.12) * (0.72 + 0.35 * N.y) + sun * nl * vis); if (moon > 0.5) o = c * moonlit(wp, N, 0.2, 1.0) * mix(ao, 1.0, 0.45) * 2.6; else if (night > 0.5) o = c * (amb * 2.0 + vec3(0.5, 0.32, 0.22) * 0.25) + env(reflect(normalize(wp - cam), N), 4.0) * 0.10; if (ice > 0.0) { vec3 V = normalize(cam - wp); o += env(reflect(-V, N), 2.5) * ice * (0.06 + 0.80 * pow(1.0 - max(dot(N, V), 0.0), 4.0)); } ALBEDO = far(o, wp, cam); }
 """
+# Open country. The height comes from one picture; another says how far it is to the edge of the asphalt (r), where edges are painted (g), where it is concrete
+# (b) and how far to a dirt track (a); a third holds sun, depth and how green it is.
+const FIELD := """
+uniform sampler2D tall : filter_nearest, repeat_disable; uniform sampler2D map : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D light : filter_linear, repeat_disable; uniform sampler2D ground : filter_linear_mipmap, repeat_enable; uniform sampler2D rock : filter_linear_mipmap, repeat_enable; uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable; uniform vec2 dims = vec2(481.0, 1281.0); uniform float fine = 2.0; uniform float wide = 480.0; uniform vec3 tone = vec3(0.12);
+float at(vec2 q) { return texelFetch(tall, ivec2(clamp(q, vec2(0.0), dims - 1.0)), 0).r; }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec2 q = floor(vec2((wide - wp.x) / fine, wp.z / fine) + 0.5); wp.y = at(q) + VERTEX.y; wn = normalize(vec3(at(q + vec2(1.0, 0.0)) - at(q - vec2(1.0, 0.0)), 2.0 * fine, at(q - vec2(0.0, 1.0)) - at(q + vec2(0.0, 1.0)))); VERTEX.y = wp.y; NORMAL = wn; }
+void fragment() {
+	vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); vec3 V = normalize(cam - wp); float dist = length(cam - wp); vec2 uv = vec2((wide - wp.x) / (2.0 * wide), wp.z / (fine * (dims.y - 1.0))); vec4 m = texture(map, uv); vec3 l = texture(light, uv).rgb; float vis = l.r * 0.876; float ao = l.g; float bio = l.b;
+	float e = (0.50196 - m.r) * 15.94; float aa = max(fwidth(e), 0.02); float hard = smoothstep(aa, -aa, e); float dirt = smoothstep(0.55, 0.42, 1.0 - m.a + 0.0) * (1.0 - hard); vec3 g = texture(ground, wp.xz * 0.11).rgb; vec3 g2 = texture(ground, wp.zx * 0.017).rgb; vec2 w = abs(N.x) > abs(N.z) ? wp.zy : wp.xy; vec3 r = texture(rock, w * 0.045).rgb; vec3 r2 = texture(rock, w * 0.010).rgb; float steep = smoothstep(0.80, 0.62, N.y + (g2.r - 0.5) * 0.25);
+	vec3 grass = mix(vec3(0.165, 0.135, 0.050), vec3(0.070, 0.098, 0.030), clamp(bio * 1.1 + (g2.g - 0.5) * 1.3, 0.0, 1.0)) * (0.50 + 1.0 * g.g); vec3 sand = vec3(0.44, 0.33, 0.21) * (0.8 + 0.4 * g.r); vec3 c = mix(sand, grass, smoothstep(2.0, 4.6, wp.y + g2.r * 2.2)); vec3 st = mix(vec3(0.23, 0.17, 0.125), vec3(0.33, 0.27, 0.21), r2.b) * (0.35 + 1.1 * r.r); c = mix(c, st, steep);
+	c = mix(c, vec3(0.30, 0.205, 0.120) * (0.55 + 0.8 * g.r) * (0.8 + 0.4 * g2.g), dirt * (0.80 + 0.2 * g.g)); c = mix(c, sand * 0.55, smoothstep(2.4, 0.2, e + (g.g - 0.5) * 2.5) * (1.0 - hard) * 0.55); c = mix(c, c * vec3(0.30, 0.42, 0.45), smoothstep(0.5, -0.6, wp.y) * (1.0 - hard));
+	float gloss = 0.0; if (hard > 0.0) { vec3 q = texture(grain, wp.xz * 0.21).rgb; vec3 big = texture(grain, wp.xz * 0.017).rgb; vec3 big2 = texture(grain, wp.zx * 0.0047).rgb; float crisp = exp(-dist * 0.02); vec3 a = tone * (0.60 + 0.5 * mix(0.5, q.r, crisp) + 0.55 * (big.g - 0.5) + 0.35 * (big2.r - 0.5)); vec3 k = vec3(0.300, 0.288, 0.262) * (0.70 + 0.35 * mix(0.5, q.r, crisp) + 0.5 * (big.b - 0.5) + 0.3 * (big2.g - 0.5)); vec2 j = abs(fract(wp.xz / 7.5) - 0.5) * 7.5; float jw = max(fwidth(wp.x) + fwidth(wp.z), 0.03); k *= 1.0 - 0.45 * smoothstep(3.71 - jw, 3.75, max(j.x, j.y)) * min(1.0, 0.09 / jw);
+		float bw = clamp(aa * 0.25, 0.012, 0.3); a = mix(a, k, smoothstep(0.5 - bw, 0.5 + bw, m.b)); a = mix(a, vec3(0.42, 0.40, 0.36), smoothstep(0.045 + bw, 0.02, abs(m.b - 0.53)) * 0.75); float line = m.g * smoothstep(0.10 + aa, 0.10, abs(e + 0.42)); a = mix(a, vec3(0.56, 0.55, 0.51) * (0.7 + 0.45 * q.r), line * 0.85); a *= mix(1.0, 0.72, smoothstep(-0.35, 0.0, e)); c = mix(c, a, hard); gloss = hard; }
+	vec3 o = c * (amb * mix(ao, 1.0, 0.22) * mix(1.45, 1.0, hard) * (0.72 + 0.33 * N.y) + sun * vis); if (gloss > 0.0) { float F = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0); float s = min(vis * 2.7, 1.0); o += (env(reflect(-V, N), 4.0) * F * 0.38 * (0.35 + 0.65 * s) + sun * pow(max(dot(N, normalize(V + sun_dir)), 0.0), 60.0) * (0.10 + 1.4 * F) * s) * gloss; }
+	ALBEDO = far(o, wp, cam); }
+"""
+const STRIPE := """
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable; varying vec4 col; void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; col = COLOR; float l = length(CAMERA_POSITION_WORLD - wp); wp.y += 0.0007 * l; VERTEX.y = wp.y; }
+void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 q = texture(grain, wp.xz * 0.21).rgb; vec3 b = texture(grain, wp.xz * 0.03).rgb; vec3 c = col.rgb * col.rgb * 0.62 * (0.7 + 0.45 * q.r); ALBEDO = far(c * (amb + sun * 0.365 * col.a), wp, cam); ALPHA = clamp(0.95 - smoothstep(0.52, 0.72, b.g + 0.35 * (q.g - 0.5)) * 0.6, 0.0, 1.0) * exp(-length(cam - wp) * 0.0022); }
+"""
 const PROP := """
 varying vec4 col; varying float tall; uniform vec4 tint = vec4(1.0);
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; tall = max(wp.y - MODEL_MATRIX[3].y, 0.0); wn = MODEL_NORMAL_MATRIX * NORMAL; dome = above(normalize(wn)); fog = foggy(wp, CAMERA_POSITION_WORLD); col = COLOR * tint; }
@@ -277,7 +297,8 @@ static var made := {}; static var reach := 1.0; static var safe := 0
 var all: Array[ShaderMaterial] = []; var set_ := {}
 static func pic(file: String, mip := true, over := 0) -> Texture2D:          # over: as in a mirror, 1 side to side, 2 top to bottom, 3 the two halves change places
 	var word := file if over == 0 else "%s~%d" % [file, over]; if made.has(word): return made[word]
-	var im := Image.new(); im.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".jpg"))
+	var im := Image.new(); if FileAccess.file_exists("res://" + file + ".png"): im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".png"))
+	else: im.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".jpg"))
 	if over == 1: im.flip_x()
 	elif over == 2: im.flip_y()
 	elif over == 3: var a := im.duplicate(); var h := im.get_height() / 2; var w := im.get_width(); im.blit_rect(a, Rect2i(0, h, w, h), Vector2i.ZERO); im.blit_rect(a, Rect2i(0, 0, w, h), Vector2i(0, h))

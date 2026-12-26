@@ -125,5 +125,5 @@ func piece(n: String) -> MeshInstance3D:
 	m.material_override = q; return m
 func fine_body() -> void: if not fine: fine = true; body.mesh = read(id).body          # somebody is going to look at it closely
 # where on the road it is, for what it mirrors
-func stands(road: RefCounted, s: float, d: float) -> void: mat.set_shader_parameter("street", Vector4(s, d, road.half, 1.0)); mat.set_shader_parameter("ahead", road.vec(road.T, s))
+func stands(road: RefCounted, s: float, d: float) -> void: mat.set_shader_parameter("street", Vector4(s, d, road.half, 1.0) if not road.wide else Vector4(s, 0.0, 16.0, 1.0)); mat.set_shader_parameter("ahead", road.vec(road.T, s))
 func light(k: String, v: Variant) -> void: mat.set_shader_parameter(k, v)

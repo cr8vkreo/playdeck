@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.16.0",
-  "build": 23,
+  "version": "0.17.0",
+  "build": 24,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "A new, smaller HUD: a real nitrous bottle that drains as you burn it, a clean rev counter, and far less on the screen. Police mode: suspects are always ahead of you now, and crews grow from one car to four. No more arrests by sitting next to them: ram them, wreck them, spin them to a dead stop, or call a roadblock. They drive better, but you can catch them. After a crash you come back past whatever you hit, with open road in front. Drifting in a run now feels exactly like drift mode: pull the hand brake into a bend and it slides, let go of the stick and it grips again for fast weaving. Hold the hand brake and full stick to pull off a 360. Ramming the back of a slower car sends it flying and you drive on. Wheels bite right away when you pull off. Reverse is quicker and steers cleanly. If the police spin you, nothing resets your car: hand brake, gas and stick turn you round on the spot, or back out of it.",
+  "notes": "FREE ROAM: Solano Island, all to yourself. A runway, slalom cones, a harbour to slide in, a banked bowl, a winding concrete channel, an old town, mountain hairpins, a dirt loop and a broken bridge to clear. Every car is open there. Pause to go anywhere, change car or switch between grip and slide (D-pad up or E).\n\nEIGHT NEW CARS: Kite, Ronin, Heron and Kaito for the mountain; Regent, Cassius, Mammoth and Lumen for the money. Kite and Regent are yours, the rest are for sale in the garage.\n\nPOLICE: one partner car rides with you. Lose it and a new one joins at the next police post. Suspects who get too far ahead slow down, slide about, refill their nitro and raise the price on their head until you are close.\n\nPOINTS build up at the left edge, out of your view of the road: a growing pot, a multiplier up to x5 with a rising note, then it all drops into your score.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, D-pad up calls a roadblock when you are the police, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, E roadblock, Esc pauses."
 }

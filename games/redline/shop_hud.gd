@@ -17,17 +17,18 @@ func sheet(h: Control, p: Vector2, now: Dictionary, then: Dictionary) -> void:
 func draw(h: Control, n: String, all: Array) -> void:
 	var m: RefCounted = h.ring.menu; var s: RefCounted = h.ring.shop; var rows: Array = m.rows; var q: Dictionary = rows[m.at]; var id: String = h.ring.look.car; var R: float = h.w - 70.0 - 474.0
 	h.fade_(Rect2(0, 0, 900, 1600), Color(0.01, 0.012, 0.02, 0.78 if n != "garage" else 0.45), Color(0.01, 0.012, 0.02, 0.0)); h.fade_(Rect2(0, 0, h.w, 220), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), false)
-	if n in ["parts", "garage", "rivals"]: h.fade_(Rect2(h.w - 760, 0, 760, 1600), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.72))
-	top(h, {garage = "GARAGE", cars = "YOUR CARS", parts = "UPGRADES", colours = "PAINT", rivals = "RIVALS"}[n])
+	if n in ["parts", "garage", "rivals", "cars", "rides"]: h.fade_(Rect2(h.w - 760, 0, 760, 1600), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.72))
+	top(h, {garage = "GARAGE", cars = "YOUR CARS", rides = "PICK ANY CAR", parts = "UPGRADES", colours = "PAINT", rivals = "RIVALS"}[n])
 	for i in all.size():
 		var r: Rect2 = all[i]; var e: Dictionary = rows[i]; var on: bool = i == m.at
 		match e.key:
 			"cars", "parts", "colours", "rivals", "back_out": h.plate(r, on, false); h.txt(e.name, r.position + Vector2(30, 56), 40, ICE, 0, Kit.big()); h.txt(e.hint, r.position + Vector2(31, 92), 21, ICE if on else DIM, 0, Kit.plain())
+			"ride": h.plate(r, on, false); var its: Dictionary = Racer.SPECS[e.id]; h.txt(e.name, r.position + Vector2(18, 42), 28, ICE, 0, Kit.big()); h.txt("%d hp" % int(its.hp), r.position + Vector2(19, 72), 19, ICE if on else DIM, 0, Kit.plain()); h.txt("%d kg" % int(its.kg), Vector2(r.end.x - 16, r.position.y + 72), 19, ICE if on else DIM, 2, Kit.plain()); h.slab(Rect2(r.position + Vector2(18, 86), Vector2((r.size.x - 36), 6)), Color(1, 1, 1, 0.12)); h.slab(Rect2(r.position + Vector2(18, 86), Vector2((r.size.x - 36) * clampf(its.hp / 760.0, 0.1, 1.0), 6)), RED)
 			"car":
 				var own: bool = s.has(e.id); var mine: bool = id == e.id; h.plate(r, on, false); if mine: h.rim(r, GOLD, 2.5)
-				h.txt(e.name, r.position + Vector2(24, 50), 36, ICE if own else DIM, 0, Kit.big()); h.txt(own_line(s, e.id, mine), r.position + Vector2(25, 84), 20, GOLD if mine else ICE if on else DIM, 0, Kit.plain())
-				if own: h.slab(Rect2(r.position + Vector2(24, 104), Vector2(r.size.x - 48, 8)), Color(1, 1, 1, 0.12)); h.slab(Rect2(r.position + Vector2(24, 104), Vector2((r.size.x - 48) * s.level(e.id) / 3.0, 8)), RED)
-				else: lock(h, r.position + Vector2(r.size.x - 40, 36))
+				h.txt(e.name, r.position + Vector2(18, 42), 28, ICE if own else DIM, 0, Kit.big()); h.txt(own_line(s, e.id, mine), r.position + Vector2(19, 72), 18, GOLD if mine or not own and Shop.PRICES.get(e.id, INF) <= s.cash else ICE if on else DIM, 0, Kit.plain())
+				if own: h.slab(Rect2(r.position + Vector2(18, 86), Vector2(r.size.x - 36, 6)), Color(1, 1, 1, 0.12)); h.slab(Rect2(r.position + Vector2(18, 86), Vector2((r.size.x - 36) * s.level(e.id) / 3.0, 6)), RED)
+				else: lock(h, r.position + Vector2(r.size.x - 22, 27))
 			"part":
 				var k: int = s.step(id, e.id); var c: int = s.price(id, e.id); h.plate(r, on, false); h.txt(e.name, r.position + Vector2(26, 38), 32, ICE, 0, Kit.big()); pips(h, r.position + Vector2(27, 54), k, 40.0, on, h.clock); h.txt("COMPLETE" if c < 0 else Shop.money(c), Vector2(r.end.x - 26, r.position.y + 48), 30, GREEN if c < 0 else GOLD if c <= s.cash else Color(DIM, 0.8), 2)
 			"paint", "mark":
@@ -41,7 +42,8 @@ func draw(h: Control, n: String, all: Array) -> void:
 	match n:
 		"garage": side(h, Vector2(R, 236), id, s.spec(id), s.spec(id), "%d of 21 parts fitted" % int(s.level(id) * 7.0))
 		"cars":
-			var w: String = q.id if q.key == "car" else id; var own: bool = s.has(w); var o: Dictionary = Shop.owner_of(w); var now: Dictionary = s.spec(w) if own else Racer.SPECS[w]; h.txt(Racer.SPECS[w].line, Vector2(70, 726), 25, ICE, 0, Kit.plain()); sheet(h, Vector2(70, 752), now, now)
+			var w: String = q.id if q.key == "car" else id; var own: bool = s.has(w); var o: Dictionary = Shop.owner_of(w); var now: Dictionary = s.spec(w) if own else Racer.SPECS[w]; side(h, Vector2(R, 236), w, now, now, ""); h.flow(Racer.SPECS[w].line, Vector2(R + 4, 590), 460, 26, ICE, 3)
+		"rides": side(h, Vector2(R, 236), q.id, Shop.same(q.id, 1) if not s.has(q.id) else s.spec(q.id), Shop.same(q.id, 1) if not s.has(q.id) else s.spec(q.id), "Open on the island"); h.flow(Racer.SPECS[q.id].line, Vector2(R + 4, 590), 460, 26, ICE, 3)
 		"parts":
 			if q.key == "part":
 				var k: int = s.step(id, q.id); var d: Array = Shop.part(q.id); side(h, Vector2(R, 236), id, s.spec(id), s.spec(id, q.id) if k < 3 else s.spec(id), d[4]); h.plate(Rect2(R, 560, 474, 300), false, false); h.txt(d[1], Vector2(R + 28, 608), 30, RED, 0, Kit.big())
@@ -56,6 +58,7 @@ func draw(h: Control, n: String, all: Array) -> void:
 				h.txt("One against one, two laps, traffic and police", Vector2(x, 666), 23, DIM, 0, Kit.plain()); h.plate(Rect2(x - 32, 706, 532, 156), false, false); sheet(h, Vector2(x, 724), Shop.same(w.car, w.step), Shop.same(w.car, w.step))
 static func own_line(s: RefCounted, id: String, mine: bool) -> String:
 	if mine: return "You drive it"
+	if not s.has(id) and Shop.PRICES.has(id): return Shop.money(Shop.PRICES[id])
 	if s.has(id): return "%d of 21 parts" % int(s.level(id) * 7.0 + 0.5)
 	return "Beat %s to win it" % Shop.owner_of(id).name.capitalize()
 func side(h: Control, p: Vector2, id: String, now: Dictionary, then: Dictionary, line: String) -> void: h.plate(Rect2(p.x, p.y, 474, 306), false, false); h.txt(Menu.NAMES[id], p + Vector2(28, 52), 42, ICE, 0, Kit.big()); h.txt(line, p + Vector2(29, 82), 22, DIM, 0, Kit.plain()); sheet(h, p + Vector2(28, 108), now, then)

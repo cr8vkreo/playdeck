@@ -1,6 +1,6 @@
 extends Node3D
 # Everything that moves on the road, and what happens when two of them want the same place.
-const Racer := preload("racer.gd"); const Mind := preload("mind.gd"); const Shop := preload("shop.gd"); const Hunt := preload("hunt.gd"); const Drama := preload("drama.gd"); const Fix := preload("service.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Stage := preload("events.gd"); const Fx := preload("fx.gd"); const Law := preload("law.gd"); const Others := preload("others.gd"); const Contact := preload("contact.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Street := preload("street.gd")
+const Racer := preload("racer.gd"); const Mind := preload("mind.gd"); const Shop := preload("shop.gd"); const Hunt := preload("hunt.gd"); const Drama := preload("drama.gd"); const Fix := preload("service.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Stage := preload("events.gd"); const Fx := preload("fx.gd"); const Law := preload("law.gd"); const Others := preload("others.gd"); const Contact := preload("contact.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Street := preload("street.gd"); var play: Node3D
 const NAMES := ["Ines", "Kofi", "Marlow", "Yuna", "Dex", "Sable", "Rook", "Vega", "Tamsin", "Odell"]
 signal told(what: String, more: Variant)
 var world: Node3D; var road: RefCounted; var me: RefCounted; var racers: Array = []; var cops: Array = []; var minds := {}; var looks := {}; var traffic: Array = []; var hazards: Array = []; var clock := 0.0; var go := -3.6; var laps := 2; var kind := "race"; var events: Node3D; var fx: Node3D; var order: Array = []; var auto := false; var level := 1
@@ -12,13 +12,13 @@ var police := true; var busy := true; var law_: RefCounted; var others: RefCount
 var way: Node3D                      # what the street puts in the way of an endless run, and what it pays for
 var hunt: RefCounted; var drama: Node3D; var fix: Node3D; var test := {}; var near_t := {}; var slick := 1.0; var trail: Array = []; var show_t := 0.0; var blocks: Array = []; var dark: Array = []
 func set_up(w: Node3D, how: Dictionary) -> void:
-	world = w; road = w.road; kind = how.kind; test = how.get("test", {}); laps = how.get("laps", 2); police = how.get("police", true); busy = how.get("traffic", true); level = how.get("level", 1); street = how.get("street", true) and not kind in ["time", "drift", "tandem"]; slick = road.slick; fx = Fx.new(); add_child(fx); fx.build(self); events = Stage.new(); add_child(events); events.race = self; events.road = road
+	world = w; road = w.road; kind = how.kind; test = how.get("test", {}); laps = how.get("laps", 2); police = how.get("police", true); busy = how.get("traffic", true); level = how.get("level", 1); street = how.get("street", true) and not kind in ["time", "drift", "tandem", "roam"]; slick = road.slick; fx = Fx.new(); add_child(fx); fx.build(self); events = Stage.new(); add_child(events); events.race = self; events.road = road
 	law_ = Law.new(); others = Others.new(); contact = Contact.new(); contact.race = self; contact.road = road
 	if street: events.build(self); law_.build(self); events.odds = 0.5 + 0.12 * level if Shade.safe < 2 else 0.0
 	blocks.clear(); var n: int = how.get("field", 8) if kind == "race" else 1; var ids: Array = Car.IDS; var names := NAMES.duplicate(); names.shuffle(); var where: int = mini(n - 1, how.get("start", 5))
 	for i in n:
 		var c := Racer.new(); var mine := i == where or n == 1; var l: Dictionary = how.look if mine else how.foe if how.has("foe") else {car = ids[(i * 2 + 1 + i / 5) % 5], paint = (i * 5 + 2) % 12, livery = [0, 1, 2, 0, 4, 3, 5, 0][i % 8], mark = [9, 11, 9, 2, 11, 11, 9, 0][i % 8]}
-		c.who = "me" if mine else "rival"; c.spec = how.spec if mine and how.has("spec") else Shop.same(l.car, l.step) if l.has("step") else Shop.same(l.car, 1) if level == 2 and kind == "race" else Racer.SPECS[l.car]; c.name = "You" if mine else l.name if l.has("step") else names[i]; c.put(road, road.len - 14.0 - i * 7.5, (3.1 if i % 2 else -3.1) if n > 1 else 0.0); c.total = -14.0 - i * 7.5; c.info = Car.read(l.car).info; c.wet = slick; c.solid_only = not street; c.fuel = street; c.fine = 4 if mine else 2; if not street: c.tough = 99.0
+		c.who = "me" if mine else "rival"; c.spec = how.spec if mine and how.has("spec") else Shop.same(l.car, l.step) if l.has("step") else Shop.same(l.car, 1) if level == 2 and kind == "race" else Racer.SPECS[l.car]; c.name = "You" if mine else l.name if l.has("step") else names[i]; c.put(road, road.len - 14.0 - i * 7.5, (3.1 if i % 2 else -3.1) if n > 1 else 0.0); c.total = -14.0 - i * 7.5; c.info = Car.read(l.car).info; c.wet = slick; c.solid_only = not street; c.fuel = street or road.wide; c.fine = 4 if mine else 2; if not street: c.tough = 99.0
 		racers.append(c); dress(c, l, mine)
 		if mine: me = c; aid(how.get("aid", {}))
 		elif l.has("step"): brain(c, l.skill); c.assist = 0.95
@@ -26,6 +26,7 @@ func set_up(w: Node3D, how: Dictionary) -> void:
 	if kind == "run" and how.get("spot", 0) > 0: set_out(how.spot)
 	if not test.is_empty(): me.put(road, test.from, 0.0); me.total = 0.0; go = -2.2
 	if kind in ["drift", "tandem"]: slide_up(how)
+	if road.wide: laps = 9999; go = 0.5; me.nitro = 0.7; play = load("res://play.gd").new(); add_child(play); play.set_up(self); play.home(road, me, how.get("spot", 0)); gear_up(how.get("loose", false), how.get("aid", {}))
 	order = racers.duplicate(); if busy: others.build(self, 6 if kind in ["run", "hunt"] else 8); traffic = others.all
 	if kind == "hunt": laps = 9999; hunt = Hunt.new(); hunt.build(self)
 	if kind == "run": law_.calm = 12.0; me.nitro = 0.6; invite(); take_up(how.get("carry", {})); way = Street.new(); add_child(way); way.build(self); way.front = me.total + 150.0; way.next_eye = me.total + 420.0; drama = Drama.new(); add_child(drama); drama.build(self); fix = Fix.new(); add_child(fix); fix.build(self); if how.get("carry", {}).has("chain"): way.chain = how.carry.chain; way.chain_t = way.LAST
@@ -60,6 +61,9 @@ func scores_() -> Array:
 	var a: float = judge.mean(); var b: float = judge2.mean(); var q: float = tandem.behind_score(); if tandem.leads: a = q
 	else: b = q
 	return [clampf(a - tandem.faults.me, 0.0, 100.0), clampf(b - tandem.faults.them, 0.0, 100.0)]
+# The car's setting on the island: for grip, or for sliding.
+func gear_up(loose: bool, a: Dictionary) -> void:
+	me.slide = loose; me.hands = 0.0; me.glide = 1.0; me.short_ = 1.0; me.lent = false; aid(a)
 func brain(c: RefCounted, skill: float) -> void: var m := Mind.new(); m.race = self; m.skill = skill; m.rage = 0.25 + 0.15 * level; m.lane = randf_range(-1.5, 1.5); minds[c] = m; c.assist = 0.92; c.tcs = 1; c.calm_ = 0; c.manual = false; c.follow = 0.0; c.brakes = false; if street and c != me: c.tough = 1.35
 func aid(a: Dictionary) -> void: me.sharp = 1.0; me.assist = [0.55, 0.76, 0.90][a.get("steer", 1)]; me.follow = [0.0, 0.0, 0.55][a.get("steer", 1)]; me.tcs = a.get("tcs", 1); me.calm_ = a.get("esc", 1); me.brakes = a.get("brakes", false); me.manual = a.get("manual", false); if me.slide: me.assist = 0.90; me.follow = 0.0; me.hands = [0.4, 0.85, 1.0][a.get("steer", 1)]; me.tcs = 0; me.calm_ = 0; me.brakes = false
 func dress(c: RefCounted, l: Dictionary, near: bool) -> void:
@@ -98,7 +102,10 @@ func step(dt: float, wish: Dictionary) -> void:
 	if go < 0.0: me.gas = wish.gas; me.rpm = lerpf(me.rpm, 0.18 + 0.72 * wish.gas + 0.03 * sin(show_t * 47.0) * wish.gas, 1.0 - exp(-dt * 9.0)); draw(dt); return
 	let_hunt(wish)
 	for c: RefCounted in racers.duplicate():
-		if hunt and c in hunt.pool: hunt.pace(c); c.time += dt; c.step(dt, hunt.drive(c, dt)); continue
+		if hunt and c in hunt.pool:
+			hunt.pace(c); c.time += dt; if hunt.show_off(c, dt): continue
+			c.step(dt, hunt.drive(c, dt))
+			continue
 		if c == guest: tandem.drive(c, me, dt); continue
 		var w: Dictionary = wish if c == me and not auto and not guard else (helper.rival(c, dt) if c == me and helper and not auto else {}) if c == me and not auto else minds[c].rival(c, dt) if minds.has(c) else {x = 0.0, gas = 0.0, brake = false, boost = 0}
 		if c.done and c == me and me.slide: w = {x = 0.0, gas = 0.0, stop = 0.35, brake = true, boost = 0}
@@ -109,7 +116,7 @@ func step(dt: float, wish: Dictionary) -> void:
 		c.tow = 0.0; for o: RefCounted in racers: if o != c and o.wrecked <= 0.0: var q: float = road.gap(c.s, o.s); if q > 4.6 and q < 38.0 and absf(o.d - c.d) < 1.9 and c.v > 30.0: c.tow = maxf(c.tow, 1.0 - (q - 4.6) / 45.0)
 		if c.tow > 0.0: c.nitro = minf(1.0, c.nitro + dt * 0.05)
 		if c == me: me.want_v = minf(road.num(road.plan, me.s + me.v * 0.10), road.num(road.plan, me.s + me.v * 0.30) + 2.0) * sqrt(me.spec.grip / 1.30) * 0.97
-		c.step(dt, w); if kind != "run": lapped(c)
+		c.step(dt, w); if kind != "run" and not road.wide: lapped(c)
 	# nobody has to stay stuck: gas and no way forward for two seconds puts the car back on the road
 	if (street or judge) and go > 1.0 and me.v < 2.0 and me.wrecked <= 0.0 and not me.frozen and not me.done and held() <= 0.0 and (wish.gas > 0.4 or auto):
 		jam += dt; if jam > (2.2 if street else 1.4): jam = 0.0; me.back()
@@ -117,6 +124,7 @@ func step(dt: float, wish: Dictionary) -> void:
 	if street: law(dt)
 	if kind == "run": on_run(dt)
 	if judge: on_slide(dt)
+	if play: play.step(dt)
 	for c: RefCounted in cops.duplicate(): var m: RefCounted = minds[c]; c.step(dt, m.cop(c, dt) if not c.frozen else {x = 0.0, gas = 0.0, brake = false, boost = 0}); if absf(road.gap(c.s, me.s)) > (260.0 if c.get_meta("dead", false) else 420.0): bye(c)
 	var all: Array = racers + cops
 	for i in all.size(): for j in range(i + 1, all.size()): touch(all[i], all[j])
@@ -197,6 +205,8 @@ func tell(c: RefCounted) -> void:
 		if n[0] == "saved" and c == me and contact.lane(contact.near_me().filter(func(q: Array) -> bool: return not is_same(q[1], me)), 0.0, me.d) < 12.0: c.back()          # rolling, but straight into the next thing
 		if n[0] == "back": var free_: Vector2 = contact.free_place(c); c.s = road.lap(c.s + free_.x); c.was_s = c.s; c.total += free_.x; c.d = free_.y; c.gy = c.floor_(); c.y = c.gy; node.heal(0.55 if kind in ["run", "hunt"] and c == me else 1.0); c.info = node.info
 		if hunt and n[0] == "wall": hunt.wall(c, n[1])
+		if play and n[0] == "air": play.lifted(c)
+		if play and n[0] == "land": play.landed(c, n[1])
 		if n[0] == "saved" and c == me: score += 500.0
 		if n[0] == "snap" and c == me: best_drift = maxf(best_drift, n[1])
 		if c == me or n[0] in ["wreck", "wall", "crunch"]: told.emit(n[0] if c == me else "other_" + n[0], [c, n[1]])
@@ -214,6 +224,7 @@ func harm(c: RefCounted, node: Node3D, m: Array) -> void:
 	if kind in ["run", "hunt"] and c == me and c.ghost <= 0.0 and m[2] > 2.0: c.hurt = minf(1.0, c.hurt + (m[2] * m[2] * 0.00033 + m[2] * 0.0022) * (1.0 if c.wrecked <= 0.0 else 0.55) / c.spec.get("hard", 1.0))
 func fallen(c: RefCounted) -> void:
 	var node: Node3D = looks[c].car; node.fine_body(); var p: Vector3 = node.global_position; fx.debris(p, road.along(c.s, c.d) * c.v * 0.6 + Vector3(0, 3, 0), 8, node.look.paint); var by: RefCounted = c.crash.by
+	if c.who == "cop" and hunt: c.set_meta("dead", true); told.emit("felled", [c, by]); return
 	if c.who == "cop": c.set_meta("dead", true); if by == me or me.wrecked <= 0.0 and absf(road.gap(c.s, me.s)) < 40.0: by = me; cop_felled += 1; heat = minf(3.0, heat + 0.25); score += 1500.0
 	if by == me and c != me: me.nitro = minf(1.0, me.nitro + 0.5); if c.who == "rival": felled += 1; heat += 0.28; score += 1500.0
 	told.emit("felled", [c, by])
@@ -263,7 +274,8 @@ func on_run(dt: float) -> void:
 	if me.done: return
 	var gone: float = me.total; var at := int(gone / GATE) + 1; score += maxf(0.0, me.v - 20.0) * dt * 0.6; stood = stood + dt if me.v < 3.0 and me.wrecked <= 0.0 else 0.0
 	if me.drifting != 0 and me.wrecked <= 0.0: score += minf(absf(me.slip), 0.7) * me.v * dt * 9.0
-	if at > stage:
+	if me.hurt >= 1.0 and not me.spent: me.spent = true; told.emit("spent", 0)          # broken is broken: a gate in the same moment does not save it
+	if at > stage and not me.spent:
 		stage = at; mend(0.12); me.nitro = minf(1.0, me.nitro + 0.4); score += 500.0 * stage; told.emit("gate", stage); harder(); if stage >= 3 and stage % 3 == 0 and sprint == null: challenge()
 	if fix: fix.step(dt)
 	sprint_step(); if me.hurt >= 1.0 and not me.spent: me.spent = true; told.emit("spent", 0)
@@ -314,6 +326,7 @@ func let_go() -> void:
 	if way: way.let_go()
 	if drama: drama.let_go()
 	if fix: fix.let_go()
+	if play: play.race = null; play.me = null; play = null
 	trail.clear(); if law_: law_.let_go(); law_.race = null
 	if contact: contact.race = null; contact = null
 	if others: others.race = null; others.all.clear()

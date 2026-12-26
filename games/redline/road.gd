@@ -3,7 +3,7 @@ const GRAV := 9.81
 # One course: where it runs, how it leans, the fastest line round it. Places are given as s (metres along) and d (metres to the right of the middle).
 var id := ""; var info := {}; var n := 0; var len := 1.0; var ds := 4.0; var half := 8.0; var lw := 10.0
 var P := PackedVector3Array(); var T := PackedVector3Array(); var R := PackedVector3Array(); var bank := PackedFloat32Array(); var k := PackedFloat32Array(); var best := PackedFloat32Array(); var v := PackedFloat32Array(); var plan := PackedFloat32Array(); var kind := PackedByteArray()
-var land := PackedFloat32Array(); var shade := PackedByteArray(); var hole := PackedByteArray(); var slick := 1.0; var gx := [0.0, 0]; var gz := [0.0, 0]; var cell := 10.0; var objects: Array = []; var lit: Image; var lanes: Array = []; var open := true; var flip := false
+var land := PackedFloat32Array(); var shade := PackedByteArray(); var hole := PackedByteArray(); var slick := 1.0; var gx := [0.0, 0]; var gz := [0.0, 0]; var cell := 10.0; var objects: Array = []; var lit: Image; var lanes: Array = []; var open := true; var flip := false; var wide := false          # wide: no road at all, see field.gd
 const LANE := 1000.0          # a place on a short cut is told as LANE + metres from its middle
 func read(what: String, over := false) -> RefCounted:
 	id = what; flip = over; var f := FileAccess.open("res://world/%s.txt" % what, FileAccess.READ); var head: Dictionary = JSON.parse_string(f.get_line()); var size := int(f.get_line()); var b := Marshalls.base64_to_raw(f.get_line()).decompress(size, FileAccess.COMPRESSION_DEFLATE)
@@ -81,6 +81,7 @@ func lean(s: float, d: float) -> float: return num(bank, s) if d < 500.0 else 0.
 func flow(s: float, d: float) -> Vector2:          # how much the way turns for a metre of s, and how many metres you have to drive for it
 	if d < 500.0: var c := num(k, s); return Vector2(c, 1.0 - c * d)
 	var l := lane_near(s); var c := lnum(l, l.k, s); var m := lnum(l, l.mps, s); return Vector2(c * m, m * (1.0 - c * (d - LANE)))
+func tilt(_s: float, _d: float) -> Vector2: return Vector2.ZERO
 func room(s: float, d: float) -> Vector2:          # from where to where the way goes, left and right
 	if d > 500.0: var h: float = lane_near(s).half; return Vector2(LANE - h, LANE + h)
 	var q := Vector2(-half, half); if not open: return q

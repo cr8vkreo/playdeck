@@ -1,8 +1,9 @@
 extends RefCounted
 # What is yours: the money, the cars, what has been fitted to each of them, and who you have beaten.
 const Racer := preload("racer.gd"); const Car := preload("car.gd")
-const ALL := ["vesper", "mako", "bruiser", "wasp", "halo", "comet", "baron", "rogue", "onyx"]
-const YOURS := ["vesper", "mako", "bruiser", "wasp", "halo"]          # everybody has these; the others belong to somebody until you beat them
+const ALL := ["vesper", "mako", "bruiser", "wasp", "halo", "kite", "regent", "ronin", "heron", "kaito", "mammoth", "cassius", "lumen", "comet", "baron", "rogue", "onyx"]
+const YOURS := ["vesper", "mako", "bruiser", "wasp", "halo", "kite", "regent"]          # everybody has these; four belong to somebody until you beat them, the rest are for sale
+const PRICES := {ronin = 9000, heron = 12000, kaito = 18000, mammoth = 16000, cassius = 28000, lumen = 60000}
 # what, name, the three steps, what they cost, which bar of the car it moves
 const PARTS := [
 	["engine", "ENGINE", ["Exhaust and air filter", "Sharper cams, new map", "Forged, bigger turbo"], [2500, 6500, 15000], "More power on every straight"],
@@ -29,6 +30,9 @@ func buy(id: String, p: String) -> bool:
 	var c := price(id, p); if c < 0 or c > cash or not has(id): return false
 	cash -= c; if not fitted.has(id): fitted[id] = {}
 	fitted[id][p] = step(id, p) + 1; return true
+func buy_car(id: String) -> bool:
+	if has(id) or not PRICES.has(id) or cash < PRICES[id]: return false
+	cash -= PRICES[id]; cars.append(id); return true
 func level(id: String) -> float:
 	var n := 0; for p: Array in PARTS: n += step(id, p[0])
 	return n / float(PARTS.size())
@@ -42,6 +46,10 @@ static func same(id: String, n: int) -> Dictionary:
 	var w := {}; for p: Array in PARTS: w[p[0]] = clampi(n, 0, 3)
 	return tuned(id, w)
 func open_(i: int) -> bool: return i == 0 or RIVALS[i - 1].id in beaten
+# The colour a car stands there in until it is yours.
+static func fresh(id: String) -> Dictionary:
+	for r: Dictionary in RIVALS: if r.car == id: return {car = id, paint = r.paint, livery = r.livery, mark = r.mark}
+	return {car = id, paint = {kite = 9, regent = 11, ronin = 5, heron = 2, kaito = 1, mammoth = 9, cassius = 4, lumen = 5}.get(id, 0), livery = 0, mark = 9}
 static func owner_of(car: String) -> Dictionary:
 	for r: Dictionary in RIVALS: if r.car == car: return r
 	return {}
@@ -60,6 +68,8 @@ func read(f: ConfigFile) -> void:
 		for r: Dictionary in RIVALS:
 			if not r.id in b or r.id in beaten: continue
 			beaten.append(r.id); if not has(r.car): cars.append(r.car)
+	var o: Variant = f.get_value("garage", "cars", []); if o is Array:
+		for id: String in PRICES: if id in o and not has(id): cars.append(id)
 	var w: Variant = f.get_value("garage", "fitted", {}); if not w is Dictionary: return
 	for id: Variant in w:
 		if not id is String or not id in cars or not w[id] is Dictionary: continue

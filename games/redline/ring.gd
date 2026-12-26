@@ -3,10 +3,11 @@ extends Node3D
 const Light := preload("res://light.gd")
 const Road := preload("road.gd"); const Signs := preload("signs.gd"); const Stage := preload("stage.gd"); const HOME := "neon"          # the menu plays in the city at night
 const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
-const Cups := preload("cups.gd"); const School := preload("school.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Box := preload("box.gd"); const Shop := preload("shop.gd"); const Den := preload("den.gd")
-const SAVE := "user://redline.cfg"
+const Cups := preload("cups.gd"); const School := preload("school.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Field := preload("field.gd"); const Roam := preload("roam.gd"); const Play := preload("play.gd"); const Box := preload("box.gd"); const Shop := preload("shop.gd"); const Den := preload("den.gd")
+const SAVE := "user://redline.cfg"; const ROAM := ["speed", "dash_100", "dash_200", "slalom_0", "slalom_1", "slalom_2", "climb", "north", "tour", "slide", "jump"]          # what is kept from the island
+const PLACES := preload("play.gd").SPOTS; var ride := ""; var spot := 0          # the car you took there, and where it stood at the start
 var launcher := {}               # filled by CR8V Station: {home = Callable, ...}
-var set_ := {sound = 90, music = 60, rumble = true, low = false, line = 2, assist = 1, tcs = 1, esc = true, stops = false, manual = false, ghost = true, auto = false, police = true, traffic = true, view = 0, cuts = true, kmh = true, safe = 0}
+var set_ := {sound = 90, music = 60, rumble = true, low = false, line = 2, assist = 1, tcs = 1, esc = true, stops = false, manual = false, ghost = true, auto = false, police = true, traffic = true, view = 0, cuts = true, kmh = true, safe = 0, loose = false}
 var box := Box.new(); var card := ("%s, OpenGL %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()]).left(110)
 var look := {car = "vesper", paint = 0, livery = 0, mark = 9}; var track := "coast"; var level := 1; var kind := "race"; var best := {}; var won := {}; var wins := 0
 var beat_ := "interceptor"; var shop := Shop.new(); var foe := -1; var prize_car := ""; var den: Node3D; var den_look := {}; var den_wait := 0.0; var paid_medal := 0
@@ -37,13 +38,14 @@ func keep_load() -> void:
 	var c: Variant = f.get_value("car", "car", "vesper"); if c is String and shop.has(c): look.car = c
 	for q: Array in [["paint", 11], ["livery", 5], ["mark", 11]]: var v: Variant = f.get_value("car", q[0], look[q[0]]); if v is int: look[q[0]] = clampi(v, 0, q[1])
 	var t: Variant = f.get_value("play", "track", "coast"); if t is String and Menu.TRACKS.any(func(q: Array) -> bool: return q[0] == t): track = t
+	var o: Variant = f.get_value("play", "ride", ""); if o is String and o in Shop.ALL: ride = o
 	var l: Variant = f.get_value("play", "level", 1); if l is int: level = clampi(l, 0, 2)
 	var w: Variant = f.get_value("play", "wins", 0); if w is int: wins = maxi(0, w)
 	for q: Dictionary in School.TESTS: var v: Variant = f.get_value("school", q.id, 0.0); if v is float and is_finite(v) and v > 1.0: medals[q.id] = v
 	for k: String in ["race", "clean", "time"]: for q: Array in Menu.TRACKS: var v: Variant = f.get_value("best", k + "_" + q[0], 0.0); if v is float and is_finite(v) and v > 0.0: best[k + "_" + q[0]] = v
 	for i in range(1, 100): var v: Variant = f.get_value("slide", "bend_%d" % i, 0); if v is int and v > 0: slid[i] = mini(v, 100)
 	for q: Dictionary in Tandem.LOCALS: var v: Variant = f.get_value("slide", "beat_" + q.id, -999.0); if v is float and is_finite(v) and v > -900.0: beat[q.id] = v
-	for k: String in ["run", "run_score", "run_time", "chain", "hunt"]: var v: Variant = f.get_value("best", k, 0.0); if v is float and is_finite(v) and v > 0.0: best[k] = v
+	for k: String in ["run", "run_score", "run_time", "chain", "hunt"] + ROAM: var v: Variant = f.get_value("best", k, 0.0); if v is float and is_finite(v) and v > 0.0: best[k] = v
 func keep_save() -> void:
 	var f := ConfigFile.new(); shop.keep(f); for k: String in set_: f.set_value("set", k, set_[k])
 	for k: String in look: f.set_value("car", k, look[k])
@@ -51,12 +53,14 @@ func keep_save() -> void:
 	for k: String in medals: f.set_value("school", k, medals[k])
 	for k: int in slid: f.set_value("slide", "bend_%d" % k, slid[k])
 	for k: String in beat: f.set_value("slide", "beat_" + k, beat[k])
-	f.set_value("play", "track", track); f.set_value("play", "level", level); f.set_value("play", "build", Box.BUILD); f.set_value("play", "wins", wins); f.save(SAVE)
+	f.set_value("play", "ride", ride); f.set_value("play", "track", track); f.set_value("play", "level", level); f.set_value("play", "build", Box.BUILD); f.set_value("play", "wins", wins); f.save(SAVE)
 func apply() -> void:
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low or set_.safe > 1 else Viewport.MSAA_4X; v.scaling_3d_scale = Light.scale(v, scale_before) if set_.low else scale_before; laggy = 0.0
 	box.safe = set_.safe; Shade.safe = set_.safe
 	if world: world.env.glow_enabled = not set_.low and set_.safe < 2; world.thin(set_.low); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0)
-	if race: race.fx.low = set_.low; race.aid(aids()); race.police = set_.police if kind == "race" else kind in ["run", "hunt"]
+	if race: race.fx.low = set_.low; if race.play: race.gear_up(set_.loose, aids())
+	if race and not race.play: race.aid(aids())
+	if race: race.police = set_.police if kind == "race" else kind in ["run", "hunt"]
 func aids() -> Dictionary: return {steer = set_.assist, tcs = set_.tcs, esc = int(set_.esc), brakes = set_.stops, manual = set_.manual}
 func key_() -> String: return "versus" if foe >= 0 else "clean" if kind == "race" and not street else kind
 func leave() -> void:
@@ -66,6 +70,7 @@ static func clocked(t: float) -> String: return "%d:%05.2f" % [int(t / 60.0), fm
 func record_text(k: String, id: String) -> String: var b: float = best.get(k + "_" + id, 0.0); return "" if b <= 0.0 else "BEST LAP " + clocked(b)
 static func far_text(m: float) -> String: return "%.1f KM" % (m * 0.001)
 func where_text() -> String:
+	if kind == "roam" and mode != "menu": return "Solano Island"
 	if sliding(): return "Kuromori Pass"
 	for q: Array in Menu.TRACKS: if q[0] == (road.id if kind == "run" and mode != "menu" else track): return q[1].capitalize()
 	return ""
@@ -81,7 +86,7 @@ func lay(id: String, over := false) -> void:
 	den_out()
 	if world and road.id == id and road.flip == over: return
 	stage = null; if world: world.shade.all.clear(); world.free()
-	road = Road.new().read(id, over); world = World.new(); add_child(world); world.build(road); world.thin(set_.low); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
+	var isle := id == "roam"; road = (Field if isle else Road).new().read(id, over); world = (Roam if isle else World).new(); add_child(world); world.build(road); world.thin(set_.low); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
 func show_car() -> void:
 	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.9945, hollow = 0.10, works = 0.10}.get(road.id, 0.1) * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 	if road.id == HOME: stage = Stage.new(); world.add_child(stage); stage.build(self, stand)
@@ -101,14 +106,15 @@ func den_step(dt: float) -> void:
 	var q: Dictionary = menu.rows[menu.at] if menu.at < menu.rows.size() else {}; var want := look.duplicate(); var n: String = menu.name(); var eye := "far"
 	match q.get("key"):
 		"car":
-			eye = "cars"; var o: Dictionary = Shop.owner_of(q.id); want.car = q.id; if not shop.has(q.id): want.merge({paint = o.paint, livery = o.livery, mark = o.mark}, true)
+			eye = "cars"; want.car = q.id; if not shop.has(q.id): want = Shop.fresh(q.id)
 		"rival": var o: Dictionary = Shop.RIVALS[q.n]; eye = "cars"; if shop.open_(q.n): want = {car = o.car, paint = o.paint, livery = o.livery, mark = o.mark}
+		"ride": eye = "cars"; want.car = q.id; if not shop.has(q.id): want = Shop.fresh(q.id)
 		"part": eye = q.id
 		"paint", "livery", "mark": eye = "paint"; want[q.key] = q.n
 		_: eye = {colours = "paint", cars = "cars", rivals = "cars"}.get(n, "far")
 	if want != den_look: den_look = want; den_wait = 0.16
 	den_wait -= dt; if den_wait <= 0.0 and den.car.look != den_look: den.wear(den_look)
-	den.look_from(cam, eye, dt); var k := 1.0 - exp(-dt * 4.0); cam.h_offset = lerpf(cam.h_offset, {cars = -1.5, colours = -0.9, garage = 0.35}.get(n, 0.0), k); cam.v_offset = lerpf(cam.v_offset, -0.28 if n == "garage" else 0.0, k)
+	den.look_from(cam, eye, dt); var k := 1.0 - exp(-dt * 4.0); cam.h_offset = lerpf(cam.h_offset, {cars = -0.9, rides = -0.9, colours = -0.9, garage = 0.35}.get(n, 0.0), k); cam.v_offset = lerpf(cam.v_offset, -0.28 if n == "garage" else 0.0, k)
 # One against one, on their road. Win, and the keys are yours.
 func versus(i: int) -> void: foe = i; track = Shop.RIVALS[i].track; start("versus")
 func to_menu() -> void: through(back_now)
@@ -126,13 +132,16 @@ func begin(k: String, carry := {}, place := "") -> void:
 	else: foe = -1
 	shop.got.clear(); prize_car = ""; paid_medal = School.medal(test, medals.get(School.TESTS[test].id, 0.0)); street = k in ["race", "run", "hunt"]; if carry.is_empty(): hunted = 0.0; record_ = best.get("run", 0.0); moved = false
 	kind = "race" if k == "clean" else k; var slides := kind in ["drift", "tandem"]; var exam: Dictionary = School.TESTS[test] if k == "test" else {}; if k == "test": kind = "time"
-	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; deal(); lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track, kind in ["run", "hunt"] and route % 2 == 1); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null; if stage: stage.queue_free(); stage = null
+	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "the island" if kind == "roam" else "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; deal(); lay("roam" if kind == "roam" else "pass" if slides else place if place != "" else track if exam.is_empty() else exam.track, kind in ["run", "hunt"] and route % 2 == 1); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null; if stage: stage.queue_free(); stage = null
 	if carry.is_empty(): wrecks = 0
 	downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); var how := {kind = kind, spot = route / 2, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind in ["run", "hunt"], traffic = (set_.traffic or kind in ["run", "hunt"]) and street, aid = aids(), carry = carry, scores = slid, local = duel.local, first = duel.run == 0}
 	if exam.is_empty(): how.spec = shop.spec(look.car)
 	if kind == "hunt": var s := Race.Hunt.suit(beat_, look, how.spec); how.look = s[0]; how.spec = s[1]
+	if kind == "roam":
+		if ride == "": ride = look.car
+		how.look = look.duplicate() if shop.has(ride) else Shop.fresh(ride); how.look.car = ride; how.spec = shop.spec(ride) if shop.has(ride) else Shop.same(ride, 1); how.spot = spot; how.loose = set_.loose
 	if foe >= 0: how.merge({foe = Shop.RIVALS[foe], field = 2, start = 1, level = 1}, true)
-	race.set_up(world, how); race.set_meta("top", best.get("chain", 0.0)); race.set_meta("had", duel.runs[0] if duel.run == 1 else [0.0, 0.0]); race.fx.low = set_.low; race.helper = Mind.new(); race.helper.race = race; race.helper.skill = 0.92
+	race.set_up(world, how); race.set_meta("top", best.get("chain", 0.0)); race.set_meta("had", duel.runs[0] if duel.run == 1 else [0.0, 0.0]); race.fx.low = set_.low; race.helper = Mind.new(); race.helper.race = race; race.helper.skill = 0.92; if race.play: race.play.best = best.duplicate()
 	world.line.set_shader_parameter("reach", reach()); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); mode = "race"; since = 0.0; watched = 9.0; stop_ = 0.0; gone = 0.0; if slides and duel.run == 0 and not shown and race.go < -3.0: shown = true; race.go -= cam.SHOT * 3.0
 	hud.start(); pads.forget(); sounds.gear = 1; sounds.voice(race.me_car()); sounds.tune("song_race"); cam.reset(); fresh_best = false; if kind == "time" and exam.is_empty(): old_read()
 var scrap_said := 0
@@ -142,7 +151,13 @@ const ROUTES := 8; var route := 0; var dealt: Array = []; var fixed := -1
 func deal() -> void:
 	if fixed >= 0: route = fixed; return
 	var left := range(ROUTES).filter(func(i: int) -> bool: return not i in dealt); route = left.pick_random(); dealt.append(route); if dealt.size() > 3: dealt.pop_front()
-func reach() -> float: return 170.0 if set_.line > 0 and not kind in ["drift", "tandem"] else 0.01
+func reach() -> float: return 170.0 if set_.line > 0 and not kind in ["drift", "tandem", "roam"] else 0.01
+# The island: go somewhere, take another car, set it up for grip or for sliding.
+func take_ride(id: String) -> void:          # every car is yours here; on the island you stay where you are
+	ride = id; keep_save(); if mode != "pause": spot = 0; start("roam"); return
+	var me: RefCounted = race.me; var at := [me.s, me.d, me.turned]; through(func() -> void: begin("roam"); race.me.put(road, at[0], at[1], 0.0); race.me.turned = at[2]; race.me.tell_(); race.go = 1.0; cam.reset())
+func go_to(i: int) -> void: spot = i; race.play.home(road, race.me, i); race.play.give_up(); cam.reset(); resume()
+func set_up_() -> void: set_.loose = not set_.loose; race.gear_up(set_.loose, aids()); sounds.play("shift", 3.0); hud.say("SET UP TO SLIDE" if set_.loose else "SET UP FOR GRIP", Color("2fb6ff"))
 func next_track() -> void: for i in Menu.TRACKS.size(): if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % Menu.TRACKS.size()][0]; start(key_()); return
 func pause() -> void: mode = "pause"; menu.open("pause"); sounds.pick()
 func resume() -> void: mode = "race"; pads.forget(); world.line.set_shader_parameter("reach", reach()); sounds.pick(true); keep_save()
@@ -232,6 +247,8 @@ func heard(what: String, more: Variant) -> void:
 		"h_got": sounds.play("gain", 3.0); sounds.play("radio", 2.0); sounds.tune("song_race"); rumble(0.4, 0.5, 0.25); best.hunt = maxf(best.get("hunt", 0.0), more[0]); cups.win("arrest"); if more[0] >= 10: cups.win("sheriff")
 		"h_gone": sounds.play("no", 2.0); sounds.tune("song_race")
 		"h_done": sounds.play("boom", -8.0)
+		"h_down": sounds.play("radio", 6.0); sounds.play("no", -2.0)
+		"h_mate": sounds.play("radio", 4.0); sounds.play("yelp", -2.0)
 		"h_block": sounds.play("radio", 6.0)
 		"h_no": sounds.play("no", -4.0)
 		"h_over": gone = 0.01
@@ -255,6 +272,13 @@ func heard(what: String, more: Variant) -> void:
 			sounds.play("beep", 0.0, 1.5); if kind == "time" and test_on(): return
 			var k := "%s_%s" % [key_(), track]; if kind == "time": keep_tape(more[1], best.get(k, 0.0) <= 0.0 or more[1] < best[k])
 			if best.get(k, 0.0) <= 0.0 or more[1] < best[k]: best[k] = more[1]; fresh_best = true
+		"r_say": if more[2]: sounds.play("gain", -2.0)
+		"r_best": best[more] = race.play.best[more]
+		"r_go": sounds.play("beep", -2.0, 1.2, 0.0)
+		"r_trap": sounds.play("shift", 4.0, 1.6)
+		"r_miss": sounds.play("no", -6.0)
+		"r_ring": sounds.play("light", -4.0, 1.3)
+		"dive": sounds.play("splash", 2.0); cam.reset(); rumble(0.7, 0.7, 0.4)
 		"d_clip": world.clipped(more.n); sounds.play("light", -6.0, 1.5); rumble(0.15, 0.1, 0.08)
 		"d_edge": sounds.play("light", -4.0, 1.9)
 		"d_bend": slid[more[0]] = maxi(more[1], slid.get(more[0], 0)); if more[1] >= 60: sounds.play("gain", -9.0, 0.9 + more[1] * 0.003)
@@ -285,13 +309,14 @@ func showroom(dt: float) -> void:
 	if stage: stage.look(cam, dt, menu.rows[menu.at].key if menu.dial() and menu.at < menu.rows.size() else "", menu.dial()); return
 	var a := orbit; var p: Vector3 = stand.global_position + Vector3.UP * 0.55; cam.global_position = p + Vector3(sin(a), 0, cos(a)) * 6.4 + Vector3.UP * (0.55 + 0.35 * sin(a * 0.7)); cam.fov = 44.0; cam.near = 0.1; cam.look_at(p); cam.h_offset = lerpf(cam.h_offset, -1.75 if menu.dial() else 0.0, 1.0 - exp(-dt * 5.0)); cam.v_offset = lerpf(cam.v_offset, 0.1, 1.0 - exp(-dt * 5.0))
 func drive(dt: float) -> void:
-	box.beat(dt); cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto, set_.manual, street or race.judge != null) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, stop = 0.0, hand = false, shift = 0, again = false, boost = 0, view = false, look = false, call = false}
+	box.beat(dt); cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto, set_.manual, street or race.judge != null or race.play != null) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, stop = 0.0, hand = false, shift = 0, again = false, boost = 0, view = false, look = false, call = false}
 	if kind == "run":
 		if race.chase: hunted += dt; if hunted >= 240.0: cups.win("long_night")
 		if me.total - race.run_from > road.len * 1.6 and me.wrecked <= 0.0 and gone <= 0.0 and not then.is_valid() and me.d < 500.0: var o := race; through(cross_over); if race != o: return
 	if w.again and race.go > 1.0 and me.wrecked <= 0.0 and not me.done and stop_ <= 0.0: race.once_more() if race.judge else me.back(); cam.reset(); why_lost = "You had to be put back" if test_on() else ""
 	if race.go < -3.6 and race.go > -3.0 - cam.SHOT * 3.0 and (w.gas > 0.5 or w.hand or w.boost): race.go = -3.6          # whoever wants to drive drives
 	if w.view: set_.view = (set_.view + 1) % 3
+	if race.play and w.call: set_up_()
 	if stop_ > 0.0: stop_ -= dt; w.gas = 0.0; w.boost = 0; if stop_ <= 0.0: me.frozen = false; if gone <= 0.0: me.ghost = 2.5
 	var want := 1.0
 	if watch:
@@ -314,7 +339,7 @@ var fast_ := 0.0
 func test_on() -> bool: return race != null and not race.test.is_empty()
 # Time trials: your best lap drives with you, and tells you what you gained or lost. Tests: did you do it.
 func laptime(dt: float, me: RefCounted) -> void:
-	gap_age += dt; wrong = wrong + dt if me.v > 4.0 and absf(me.turned) > 1.8 and me.wrecked <= 0.0 else 0.0
+	gap_age += dt; wrong = wrong + dt if race.play == null and me.v > 4.0 and absf(me.turned) > 1.8 and me.wrecked <= 0.0 else 0.0
 	if set_.rumble and me.wrecked <= 0.0 and Engine.get_process_frames() % 6 == 0: var q: float = maxf(me.skid * 0.35, maxf(0.30 if me.abs_on > 0.0 else 0.0, me.gutter * 0.4 * clampf(me.v / 20.0, 0.0, 1.0))); if q > 0.06: pads.rumble(q, q * 0.4, 0.12)
 	if test_on(): exam(me); return
 	if kind != "time" or race.go < 0.0 or me.done: return

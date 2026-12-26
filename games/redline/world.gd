@@ -21,7 +21,9 @@ func build(r: RefCounted) -> Node3D:
 	var sh := Shader.new(); sh.code = "shader_type sky; uniform sampler2D pic : source_color, filter_linear, repeat_enable; void sky() { COLOR = textureLod(pic, vec2(atan(EYEDIR.x, EYEDIR.z) * 0.15915494 + 0.5, acos(clamp(EYEDIR.y, -1.0, 1.0)) * 0.31830989), 0.0).rgb; }"
 	var sm := ShaderMaterial.new(); sm.shader = sh; sm.set_shader_parameter("pic", sky); env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); env.sky.sky_material = sm; env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.glow_enabled = true; env.glow_hdr_threshold = 1.0; env.glow_intensity = 0.55; env.glow_bloom = 0.0; env.glow_strength = 1.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE; var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	ribbon(); sides(); fields(); things(); if r.info.theme in ["coast", "neon"]: sea()
+	fill(); return self
+func fill() -> void:
+	var r := road; ribbon(); sides(); fields(); things(); if r.info.theme in ["coast", "neon"]: sea()
 	if r.info.theme == "neon": town()
 	lanes(); aprons(); wires(); if r.info.has("strings"): over_street()
 	if r.info.has("parked"): parked()
@@ -29,7 +31,6 @@ func build(r: RefCounted) -> Node3D:
 	if r.info.theme == "works": forge()
 	if r.info.theme == "snow": flakes(); if r.info.has("lift"): lift()
 	birds(); boards(); racing_line(); for t: Array in r.info.tunnels: tunnel(int(t[0] / r.ds), int(t[1] / r.ds))
-	return self
 func show_mesh(m: Mesh, mat: Material, order := 0) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = m; i.material_override = mat; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if order: i.sorting_offset = order
 	add_child(i); return i

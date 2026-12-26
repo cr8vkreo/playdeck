@@ -45,7 +45,7 @@ func refill(u: Dictionary) -> void:
 	if u.state == "out" or not is_instance_valid(u.car): u.car = car("bruiser" if u.heavy else "mako")
 	else: u.car.heal(); u.car.get_meta("bar").set_shader_parameter("bright", 0.0); u.car.get_meta("under").visible = true
 	u.state = "parked"; u.v = 0.0; u.s = u.post.s + (3.4 if u.post.units[1] == u else -3.4); u.d = u.post.side * (road.half + 8.2); u.yaw = -u.post.side * (0.95 if u.post.units[1] == u else 1.15); u.erase("yaw_"); stand(u)
-func live() -> Array: return race.cops.filter(func(c: RefCounted) -> bool: return not c.get_meta("dead", false))
+func live() -> Array: return race.cops.filter(func(c: RefCounted) -> bool: return not c.get_meta("dead", false) and c.wrecked <= 0.0)
 func step(dt: float) -> void:
 	calm = maxf(0.0, calm - dt); if posts.is_empty(): return
 	yard(dt); if race.hunt == null: after(dt)

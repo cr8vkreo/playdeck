@@ -61,7 +61,7 @@ func rival(c: RefCounted, dt: float) -> Dictionary:
 	if near > 90.0 and side_t > 0.0: to = lerpf(to, line + side_ * 1.0, 0.4)
 	if push > 0.0:
 		var best := 99.0
-		for o: RefCounted in race.racers: if o != c and o.wrecked <= 0.0 and not o.done: var g: float = road.gap(c.s, o.s); if absf(g) < 6.0 and absf(o.d - c.d) < 5.0 and absf(g) < best: best = absf(g); to = o.d + signf(o.d - c.d) * 1.0
+		for o: RefCounted in [get_meta("at")] if has_meta("at") else race.racers: if o != c and o.wrecked <= 0.0 and not o.done: var g: float = road.gap(c.s, o.s); if absf(g) < 6.0 and absf(o.d - c.d) < 5.0 and absf(g) < best: best = absf(g); to = o.d + signf(o.d - c.d) * 1.0
 	# off its line the bend is tighter for it
 	var off: float = absf(c.d - road.num(road.best, c.s)); vt *= 1.0 - clampf(off - 1.5, 0.0, 5.0) * 0.011 * clampf(absf(road.num(road.k, c.s + 20.0)) * 160.0, 0.0, 1.0)
 	var o_ := aim(c, dt, to, ahead * (0.70 if c.has_meta("dodge") or push > 0.0 else 1.0), vt, 3.2); o_.boost = 1 if use > 0.0 and c.v < vt - 4.0 and absf(o_.x) < 0.3 else 0
@@ -79,7 +79,14 @@ func past(c: RefCounted, goal: Vector2) -> Vector2:
 		if absf(t.d + side * 3.0) > road.half - 0.8: side = -side
 		near_ = q; out = Vector2(minf(q - 3.0, -6.0) if absf(c.d - t.d) > 2.3 else minf(q + 2.5, -5.0), t.d + side * 3.0)
 	return out
+func escort(c: RefCounted, dt: float) -> Dictionary:          # nobody to chase: stays behind you, a little to the side
+	var road: RefCounted = c.road; var me: RefCounted = race.me; var g: float = road.gap(c.s, me.s); if c.lost_for > 3.0: c.back()
+	think -= dt; if think <= 0.0: think = 1.2; angle = -1.0 if me.d > 0.0 else 1.0
+	if me.d > 500.0 or c.d > 500.0: return aim(c, dt, 0.0 if c.d < 500.0 else road.LANE, 26.0, clampf(me.v, 8.0, 24.0), 3.0)
+	var vt: float = maxf(0.0, me.v + clampf((g - 13.0) * 0.6, -14.0, 20.0)); if g < 9.0 and me.v < 2.0 or g < -2.0 and me.v < 6.0: return halt(c)
+	var o := aim(c, dt, me.d + angle * 3.4, 10.0 + c.v * 0.5, minf(vt, road.num(road.plan, c.s + c.v * 0.1) * 1.05), 3.2); o.boost = 1 if g > 60.0 and absf(o.x) < 0.4 else 0; return o
 func cop(c: RefCounted, dt: float) -> Dictionary:
+	if race.hunt and race.hunt.state != "chase" and c != race.me: return escort(c, dt)
 	var road: RefCounted = c.road; plan_t -= dt; if prey == null or prey.wrecked > 0.0 or prey.done or think <= 0.0: choose(c)
 	if c.lost_for > 1.5 and absf(road.gap(c.s, race.me.s)) > 80.0 or c.lost_for > 5.0: c.back()
 	think -= dt; if c.get_meta("tired", false): c.nitro = 0.0; return aim(c, dt, road.half * 0.6 if c.d < 500.0 else road.LANE, 26.0, 14.0, 3.0)
@@ -118,5 +125,9 @@ func cop(c: RefCounted, dt: float) -> Dictionary:
 	return o
 func choose(c: RefCounted) -> void:
 	think = randf_range(4.0, 7.0); var best := 1e9; prey = null
-	if race.hunt: prey = race.hunt.sus if race.hunt.state == "chase" else null; return
+	if race.hunt:
+		prey = race.hunt.sus if race.hunt.state == "chase" else null
+		if c != race.me and prey and race.hunt.gang.size() > 1:          # your partner takes one of the others
+			var low := 140.0; for o: RefCounted in race.hunt.gang: var g: float = absf(c.road.gap(c.s, o.s)); if o != race.hunt.sus and not race.hunt.riding(o) and o.wrecked <= 0.0 and g < low: low = g; prey = o
+		return
 	for o: RefCounted in race.racers: if o.wrecked <= 0.0 and not o.done and not o.spent: var g: float = absf(c.road.gap(c.s, o.s)); g = g * (0.45 if o.who == "me" else 1.0) + randf() * 14.0; if g < best: best = g; prey = o
