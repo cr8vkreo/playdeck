@@ -49,7 +49,7 @@ func build(r: Node3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-9000, -900, -9000), Vector3(18000, 1800, 18000))
 	add_child(mi)
-	shapes = {wall = barrier(), eye = eye(), sign = triangle()}
+	shapes = {wall = barrier(), eye = eye(), sign = triangle(), warn = warn(), board = board(), digger = digger()}
 # ---- shapes
 static func hull(t: SurfaceTool, a: PackedVector3Array, b: PackedVector3Array, c: Color) -> void:          # a tube of flat sides between two outlines
 	var m := Vector3.ZERO
@@ -121,6 +121,58 @@ static func triangle() -> ArrayMesh:                    # the red triangle a dri
 		hull(t, PackedVector3Array([a - z, b - z, b.lerp(m, 0.34) - z, a.lerp(m, 0.34) - z]), PackedVector3Array([a + z, b + z, b.lerp(m, 0.34) + z, a.lerp(m, 0.34) + z]), Color(0.98, 0.10, 0.06, 0.0))
 	box(t, Vector3(0, 0.02, 0.05), Vector3(0.22, 0.012, 0.09), Color(0.12, 0.12, 0.13))
 	return t.commit()
+static func warn() -> ArrayMesh:                        # an orange diamond on two legs: roadworks ahead
+	var t := made()
+	for x: float in [-0.35, 0.35]: box(t, Vector3(x, 0.75, 0.03), Vector3(0.035, 0.75, 0.035), Color(0.36, 0.37, 0.39))
+	for q: Array in [[0.98, 0.0, Color(0.05, 0.05, 0.05, 0.6)], [0.90, 0.02, Color(1.0, 0.34, 0.02, 0.0)]]:
+		var a := PackedVector3Array()
+		var b := PackedVector3Array()
+		for e: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
+			a.append(Vector3(e.x * q[0], 2.0 + e.y * q[0], -0.03 - q[1]))
+			b.append(Vector3(e.x * q[0], 2.0 + e.y * q[0], 0.01 - q[1]))
+		hull(t, a, b, q[2])
+	box(t, Vector3(0, 2.0, -0.07), Vector3(0.08, 0.36, 0.01), Color(0.04, 0.04, 0.04, 0.6))
+	box(t, Vector3(0, 1.48, -0.07), Vector3(0.08, 0.08, 0.01), Color(0.04, 0.04, 0.04, 0.6))
+	return t.commit()
+static func board() -> ArrayMesh:                       # the trailer with the arrow of lamps
+	var t := made()
+	box(t, Vector3(0, 0.55, 0.3), Vector3(0.75, 0.10, 0.9), Color(0.92, 0.45, 0.03, 0.7))
+	for x: float in [-0.85, 0.85]: hull(t, wheel(x - 0.1, 0.34, 0.3), wheel(x + 0.1, 0.34, 0.3), Color(0.05, 0.05, 0.055))
+	box(t, Vector3(0, 1.1, 0.1), Vector3(0.06, 0.5, 0.06), Color(0.3, 0.31, 0.33))
+	box(t, Vector3(0, 2.25, 0.04), Vector3(1.35, 0.75, 0.05), Color(0.03, 0.03, 0.035, 0.8))
+	box(t, Vector3(0, 3.03, 0.04), Vector3(1.40, 0.03, 0.08), Color(0.92, 0.45, 0.03, 0.7))
+	return t.commit()
+static func wheel(x: float, r: float, z: float) -> PackedVector3Array:
+	var a := PackedVector3Array()
+	for i in 10: a.append(Vector3(x, r + cos(i * TAU / 10.0) * r, z + sin(i * TAU / 10.0) * r))
+	return a
+static func digger() -> ArrayMesh:                      # it stands with its arm on a heap of earth
+	var t := made()
+	var y := Color(0.93, 0.56, 0.04, 0.6)
+	var iron := Color(0.09, 0.09, 0.10, 0.8)
+	for x: float in [-0.95, 0.95]: box(t, Vector3(x, 0.42, 0), Vector3(0.27, 0.42, 1.65), iron)
+	box(t, Vector3(0, 1.35, 0.35), Vector3(1.15, 0.45, 1.35), y)
+	box(t, Vector3(-0.6, 2.15, -0.25), Vector3(0.5, 0.75, 0.65), Color(0.10, 0.13, 0.16, 0.2))
+	box(t, Vector3(-0.6, 2.94, -0.25), Vector3(0.56, 0.05, 0.72), y)
+	for q: Array in [[Vector3(0.35, 1.5, -0.9), Vector3(0.35, 3.7, -2.7), 0.19], [Vector3(0.35, 3.7, -2.7), Vector3(0.35, 1.3, -4.3), 0.14]]:
+		var a := PackedVector3Array()
+		var b := PackedVector3Array()
+		var way: Vector3 = (q[1] - q[0]).normalized()
+		var n := way.cross(Vector3.RIGHT).normalized()
+		for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var o: Vector3 = Vector3.RIGHT * e.x * q[2] + n * e.y * q[2] * 1.6
+			a.append(q[0] + o)
+			b.append(q[1] + o * 0.75)
+		hull(t, a, b, y)
+	box(t, Vector3(0.35, 0.95, -4.35), Vector3(0.5, 0.36, 0.34), iron)
+	var low := PackedVector3Array()
+	var high := PackedVector3Array()
+	for i in 9:
+		var a := i * TAU / 9.0
+		low.append(Vector3(cos(a) * (1.45 + 0.15 * sin(i * 2.7)), -0.05, -5.0 + sin(a) * 1.5))
+		high.append(Vector3(0.1 + cos(a) * 0.3, 0.95 + 0.1 * sin(i * 1.9), -5.0 + sin(a) * 0.35))
+	hull(t, low, high, Color(0.20, 0.13, 0.08, 0.95))
+	return t.commit()
 static func eye() -> ArrayMesh:                         # a speed camera on its post, looking back down the road
 	var t := made()
 	hull(t, ring(0.0, 0.07, 8), ring(2.9, 0.06, 8), Color(0.33, 0.35, 0.37))
@@ -172,11 +224,12 @@ func lay() -> void:
 		var s := here(m)
 		next_eye = m + luck.randf_range(900.0, 1500.0)
 		if quiet(s, 0.0) and not road.inside(s) and absf(road.num(road.k, s)) < 0.004: camera(m, 1.0 if luck.randf() < 0.5 else -1.0)
-	var can_be: Array = ["line", "works", "stall"] + (["works2"] if st >= 3 else []) + (["works", "stall"] if st >= 4 else [])
+	var can_be: Array = ["line", "works", "line"] + (["works2"] if st >= 4 else [])
 	can_be = can_be.filter(func (k: String) -> bool: return k != last_kind)
 	var kind: String = can_be[luck.randi() % can_be.size()]
-	var long := 170.0 if kind == "works2" else 75.0
-	if not quiet(here(m + long * 0.5), long * 0.5):
+	var long := 330.0 if kind == "works2" else 190.0 if kind == "works" else 75.0
+	var site: Vector2 = {works = Vector2(145.0, 40.0), works2 = Vector2(215.0, 110.0)}.get(kind, Vector2(37.5, 37.5))          # its middle and half its length; the signs ahead of it may stand anywhere
+	if not quiet(here(m + site.x), site.y):
 		front += 45.0
 		return
 	last_kind = kind
@@ -186,9 +239,8 @@ func lay() -> void:
 		"line":                                          # the edge of the road is closed off
 			lines += 1
 			for i in 9: put_cone(m + i * 8.0, side * (h - 2.6 + 0.3 * sin(i * 1.3)), lines, 9)
-		"works": works(m, side * h * 0.5, 5)
-		"works2": for i in 2 + int(st >= 6): works(m + i * 72.0, side * (1.0 if i % 2 == 0 else -1.0) * h * 0.5, 4)
-		"stall": stall(m + 40.0, side * h * luck.randf_range(0.38, 0.68))
+		"works": works(m + 95.0, side * (h - 1.35), 6)          # only ever the outside lane, and told from far off
+		"works2": for i in 2: works(m + 95.0 + i * 140.0, side * (1.0 if i == 0 else -1.0) * (h - 1.35), 6)
 	front = m + long + luck.randf_range(110.0, 220.0) * maxf(0.42, 1.0 - st * 0.06)
 func put_cone(m: float, d: float, line := 0, of := 0) -> void: things.append({kind = "cone", m = m, s = here(m), d = d, y = 0.0, v = 0.0, wide = 0.15, line = line, of = of})
 # A slant of cones from the kerb that closes the lane, then concrete.
@@ -208,6 +260,29 @@ func works(m: float, d: float, n: int) -> void:
 	o.nodes.append(piece(race.world.props.crates, mat, Transform3D(f * Basis.from_scale(Vector3(0.7, 0.55, 0.7)), road.at(s + 2.4, d + 0.3, 0.0))))
 	race.hazards.append(o.h)
 	things.append(o)
+	# the site: signs far ahead, an arrow of lamps at the taper, a digger at work behind the concrete, cones along the open side
+	var out := signf(d)
+	for q: float in [-85.0, -42.0]:
+		var p := here(m + q)
+		o.nodes.append(piece(shapes.warn, mat, Transform3D(road.frame(p), road.at(p, out * (road.half - 0.35), 0.0))))
+		var b := bulb(road.at(p, out * (road.half - 0.35), 0.0) + road.frame(p) * Vector3(0, 3.12, 0), 0.11)
+		o.nodes.append(b[0])
+		o.lamps.append(b)
+	var bs := here(at - 4.5)
+	var bf: Basis = road.frame(bs)
+	var bp: Vector3 = road.at(bs, d, 0.0)
+	o.nodes.append(piece(shapes.board, mat, Transform3D(bf, bp)))
+	var over_: Vector3 = -road.vec(road.R, bs) * out        # the way that is open
+	for q: Vector2 in [Vector2(-0.95, 0), Vector2(-0.45, 0), Vector2(0.05, 0), Vector2(0.55, 0.42), Vector2(0.55, -0.42), Vector2(1.0, 0)]:
+		var b := bulb(bp + over_ * q.x + bf * Vector3(0, 2.25 + q.y, -0.08), 0.10)
+		b[2].scale = Vector3.ONE * 0.45
+		o.nodes.append(b[0])
+		o.lamps.append(b)
+	var ds := here(at + 11.0)
+	o.nodes.append(piece(shapes.digger, mat, Transform3D(road.frame(ds), road.at(ds, d + out * 0.2, 0.0))))
+	o.h2 = {s = ds, long = 9.0, d0 = d - 1.5, d1 = d + 1.5, high = 2.6, v = 0.0, why = "Into the roadworks", mover = true, works = true}
+	race.hazards.append(o.h2)
+	for i in 5: put_cone(at + 3.0 + i * 5.0, d - out * 1.95)
 # Somebody's van has given up. Warning lights, a triangle behind it, and now and then what ran out of it.
 func stall(m: float, d: float) -> void:
 	for t: Dictionary in race.others.all:
@@ -257,6 +332,7 @@ func put(o: Dictionary) -> void:                         # it rolls on its side,
 	o.nodes[0].transform = Transform3D(f * Basis(Vector3(1, 0, 0), o.roll) * Basis(Vector3(0, 0, 1), PI * 0.5), road.at(o.s, o.d, o.y + 0.31)) * Transform3D(Basis(), Vector3(0, -0.46, 0))
 func gone(o: Dictionary) -> void:
 	if o.has("h"): race.hazards.erase(o.h)
+	if o.has("h2"): race.hazards.erase(o.h2)
 	for n: Variant in o.get("nodes", []): if is_instance_valid(n): n.queue_free()
 	things.erase(o)
 # ---- points

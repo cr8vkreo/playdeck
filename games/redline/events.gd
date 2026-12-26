@@ -5,6 +5,31 @@ const Shade := preload("shade.gd")
 const WHY := {rocks = "Into a rock", swing = "Under a crane", train = "Hit by a train", tram = "Hit by a tram", slide = "Into an avalanche", spill = "Into liquid slag"}
 const NEED := {rocks = 3.4, wave = 1.6, swing = 4.2, train = 3.9, tram = 3.7, burst = 2.4, twister = 5.0, slide = 3.6, spill = 3.6}          # how long before you are there it has to begin
 var race: Node3D; var road: RefCounted; var spots: Array = []; var mat: ShaderMaterial; var odds := 0.55; var clock := 0.0; var last := -20.0
+const Street := preload("street.gd")
+# The ladle that hangs beside the road and pours: the kettle on its frame, the stream, and the light it throws.
+func kettle(o: Dictionary, H: float) -> void:
+	var w: Node3D = race.world; if not w.has_meta("pour"): var m_: ShaderMaterial = w.shade.mat(Shade.STEEL, ", cull_disabled", {ground = Shade.pic("art/ground"), skin = 0.10, pace = 11.0}); w.clocked.append(m_); w.set_meta("pour", m_)
+	var hot: ShaderMaterial = w.get_meta("pour"); var iron := Color(0.16, 0.14, 0.13, 0.7); var t := Street.made(); var f: Basis = road.frame(o.s); var R: Vector3 = road.vec(road.R, o.s)
+	for q: float in [-1.0, 1.0]: Street.box(t, Vector3(0, 4.3, q * 3.1), Vector3(0.24, 4.6, 0.24), Color(0.62, 0.36, 0.05, 0.6)); Street.box(t, Vector3(0, 7.4, q * 2.45), Vector3(0.2, 0.2, 0.6), iron)
+	Street.box(t, Vector3(0, 9.0, 0), Vector3(0.28, 0.28, 3.4), Color(0.62, 0.36, 0.05, 0.6)); var at: Vector3 = road.at(o.s, o.side * (H + 1.0)) + R * o.side * 2.2; at.y = road.at(o.s, o.side * H).y
+	show_(t.commit(), mat, Transform3D(f, at)); t = Street.made(); var prof := [[-1.5, 1.05], [-1.3, 1.4], [1.35, 1.75], [1.35, 1.95], [1.6, 1.95]]
+	for i in 4: Street.hull(t, Street.ring(prof[i][0], prof[i][1], 14), Street.ring(prof[i + 1][0], prof[i + 1][1], 14), iron if i != 2 else Color(0.30, 0.10, 0.04, 0.6))
+	var k := show_(t.commit(), mat, Transform3D(f, at + Vector3.UP * 7.4)); var disc := CylinderMesh.new(); disc.top_radius = 1.6; disc.bottom_radius = 1.6; disc.height = 0.06; disc.radial_segments = 14; var top := show_(disc, hot, Transform3D(Basis(), Vector3(0, 1.62, 0)), k); top.visible = true
+	var s_ := SurfaceTool.new(); s_.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10: for j in 8: for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]: var y := (i + q.x) / 10.0; var a := (j + q.y) * TAU / 8.0; var r := lerpf(0.62, 0.34, y); s_.set_normal(Vector3(cos(a), 0, sin(a))); s_.set_uv(Vector2(y * 3.0, (j + q.y) / 8.0)); s_.add_vertex(Vector3(cos(a) * r * 1.35, -y, sin(a) * r + 1.6 * (y - y * y)))
+	var run_ := show_(s_.commit(), hot, Transform3D()); run_.visible = false; var gl := QuadMesh.new(); gl.size = Vector2(30, 26); gl.orientation = PlaneMesh.FACE_Y; var gm := ShaderMaterial.new(); gm.shader = Shader.new()
+	gm.shader.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never, shadows_disabled; uniform float heat = 0.0; void fragment() { float r = length(UV - 0.5) * 2.0; float k = max(0.0, 1.0 - r); ALBEDO = vec3(1.0, 0.30, 0.05) * k * k * heat; }"
+	var shine := show_(gl, gm, Transform3D()); shine.visible = false; o.pour = {kettle = k, stream = run_, shine = shine, gm = gm, at = at}
+func show_(m: Mesh, q: Material, t: Transform3D, under: Node3D = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = m; i.material_override = q; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.transform = t; (self if under == null else under).add_child(i); return i
+# It tips, the stream breaks over the lip, falls and splashes; then the kettle swings back.
+func pour(o: Dictionary, t: float, dt: float, H: float) -> void:
+	var fx: Node3D = race.fx; var q: Dictionary = o.pour; var f: Basis = road.frame(o.s); var R: Vector3 = road.vec(road.R, o.s); var T: Vector3 = road.vec(road.T, o.s).normalized(); var a := 1.72 * smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(3.3, 4.6, t))
+	var axle: Vector3 = q.at + Vector3.UP * 7.4; q.kettle.transform = Transform3D(Basis(T, -o.side * a) * f, axle); var e: Vector3 = -R * o.side; var lip: Vector3 = axle + e * (1.75 * cos(a) + 1.5 * sin(a)) + Vector3.UP * (1.5 * cos(a) - 1.75 * sin(a)); var land: Vector3 = road.at(o.s, o.side * (H - 0.9), 0.05); var n := clampf((t - 0.5) / 0.42, 0.0, 1.0); n *= n; var tail := clampf((t - 3.3) / 0.45, 0.0, 1.0); tail *= tail
+	q.stream.visible = t > 0.5 and tail < 1.0; var p0 := lip.lerp(land, tail); var p1 := lip.lerp(land, n); if q.stream.visible: q.stream.transform = Transform3D(Basis(T * 1.0, p0 - p1 + Vector3.UP * 0.02, e), p0)
+	q.shine.visible = n > 0.3; q.shine.transform = Transform3D(f, road.at(o.s, o.side * H * 0.75, 0.06)); q.gm.set_shader_parameter("heat", clampf((t - 0.6) * 1.2, 0.0, 1.0) * clampf(1.25 - t * 0.09, 0.45, 1.0) * (0.85 + 0.15 * sin(clock * 17.0)))
+	if n >= 1.0 and tail < 0.8:
+		if randf() < dt * 45.0: fx.sparks(land + Vector3.UP * 0.2, e * randf_range(-2.0, 7.0) + Vector3.UP * randf_range(3.0, 8.0), 5, 4.0)
+		if randf() < dt * 14.0: fx.puff(land, Vector3(randf_range(-1, 1), randf_range(3.0, 6.0), randf_range(-1, 1)), 1.4, 4.5, 1.1, Color(0.42, 0.20, 0.10), 0.36)
 func piece(what: String, t: Transform3D, m: ShaderMaterial = null) -> MeshInstance3D: var i := MeshInstance3D.new(); i.mesh = race.world.props[what]; i.material_override = mat if m == null else m; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.transform = t; add_child(i); return i
 func tinted(what: String, c: Color) -> MeshInstance3D: return piece(what, Transform3D(), race.world.shade.mat(Shade.PROP, ", cull_disabled", {lift = 0.3, tint = Vector4(c.r, c.g, c.b, c.a)}))
 func build(r: Node3D) -> void:
@@ -22,7 +47,7 @@ func build(r: Node3D) -> void:
 				for p: Node3D in o.parts: p.visible = false
 			"rocks": for i in 3: var n := tinted("rock" if i < 2 else "rock2", {coast = Color("9a8468"), canyon = Color("b0643c"), hollow = Color("747c8a")}.get(road.id, Color.GRAY)); n.visible = false; o.parts.append(n)
 			"slide": var n := piece("slide", Transform3D()); n.visible = false; o.parts = [n]
-			"spill": o.slag = r.world.shade.mat(Shade.SLAG, ", cull_disabled", {ground = Shade.pic("art/ground")}); var n := piece("spill", Transform3D(), o.slag); n.visible = false; o.parts = [n]
+			"spill": o.slag = r.world.shade.mat(Shade.SLAG, ", cull_disabled", {ground = Shade.pic("art/ground")}); var n := piece("spill", Transform3D(), o.slag); n.visible = false; o.parts = [n]; kettle(o, H)
 		spots.append(o)
 func rope() -> MeshInstance3D: var i := MeshInstance3D.new(); var c := BoxMesh.new(); c.size = Vector3(0.07, 1.0, 0.07); i.mesh = c; i.material_override = race.world.shade.mat(Shade.SHADOW + "", ", cull_disabled", {}); var m := StandardMaterial3D.new(); m.albedo_color = Color("16181c"); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; i.material_override = m; add_child(i); return i
 func busy_at(s: float) -> bool: return spots.any(func(o: Dictionary) -> bool: return absf(road.gap(o.s, s)) < 60.0)
@@ -74,12 +99,12 @@ func run(o: Dictionary, dt: float) -> void:
 				node.transform = Transform3D(f * Basis(Vector3(0, 0, 1), -r.roll * -o.side * -1.0) * Basis.from_scale(Vector3.ONE * r.r * (0.62 if i < 2 else 0.46)), road.at(o.s + r.at, clampf(r.d, -H - 2.0, H + 2.0), r.y + r.r * 0.75) + R * (r.d - clampf(r.d, -H - 2.0, H + 2.0)))
 			if not busy: o.state = "over"
 		"spill":          # a slag bank gives way behind the wall: fire first, then the glowing mass crawls over the outer lanes of one side, crusts over and lies there
-			var u := clampf((t - 0.35) / 1.9, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var front: float = lerpf(H + 7.0, H * 0.44, u); var wide := H * 0.56 + 4.0; var low_y: float = -0.5 * (1.0 - u)
-			o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, 0.0 if o.side < 0.0 else PI) * Basis.from_scale(Vector3(wide / 13.0, lerpf(1.2, 0.30, u), 0.52)), road.at(o.s, o.side * minf(H, front)) + R * o.side * (front + wide * 0.5 - minf(H, front)) + Vector3.UP * low_y); o.slag.set_shader_parameter("heat", clampf(1.25 - t * 0.16, 0.18, 1.1))
+			pour(o, t, dt, H); o.parts[0].visible = t > 0.85; var u := clampf((t - 0.85) / 1.8, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var front: float = lerpf(H + 1.0, H * 0.48, u); var wide := H * 0.56 + 4.0; var low_y: float = -0.5 * (1.0 - u)
+			o.parts[0].transform = Transform3D(f * Basis(Vector3.UP, 0.0 if o.side < 0.0 else PI) * Basis.from_scale(Vector3(wide / 13.0, lerpf(1.2, 0.30, u), 0.52)), road.at(o.s, o.side * minf(H, front)) + R * o.side * (front + wide * 0.5 - minf(H, front)) + Vector3.UP * low_y); o.slag.set_shader_parameter("heat", clampf(1.28 - t * 0.10, 0.42, 1.1))
 			if t < 2.8:
 				var a_: Vector3 = road.at(o.s + randf_range(-5.5, 5.5), o.side * minf(front + 0.6, H + 1.5)) + Vector3.UP * 0.5; if randf() < dt * 26.0: fx.sparks(a_, -R * o.side * randf_range(1.0, 6.0) + Vector3.UP * randf_range(1.0, 5.0), 3, 3.0)
 				if randf() < dt * 30.0: fx.puff(a_, Vector3(randf_range(-1, 1), randf_range(2.5, 6.0), randf_range(-1, 1)), 1.6, 5.0, randf_range(0.8, 1.5), Color(0.34, 0.17, 0.09), 0.42)
-			if front < H + 1.5: (hazard(o, 10.0, 0.0, 0.0, 0.0, 1.0) if o.hz.is_empty() else null); var h: Dictionary = o.hz[0]; h.soft = true; h.slag = true; h.d0 = minf(o.side * front, o.side * (H + 2.0)); h.d1 = maxf(o.side * front, o.side * (H + 2.0)); h.v = -o.side * 7.0 * (1.0 - u) if u < 1.0 else 0.0
+			if t > 0.95: (hazard(o, 10.0, 0.0, 0.0, 0.0, 1.0) if o.hz.is_empty() else null); var h: Dictionary = o.hz[0]; h.soft = true; h.slag = true; h.d0 = minf(o.side * front, o.side * (H + 2.0)); h.d1 = maxf(o.side * front, o.side * (H + 2.0)); h.v = -o.side * 7.0 * (1.0 - u) if u < 1.0 else 0.0
 			if t > 7.0: o.state = "over"
 		"slide":          # the slope lets go: a white cloud first, then the snow itself pushes over most of one side and stays there
 			var u := clampf((t - 0.45) / 1.75, 0.0, 1.0); u = 1.0 - (1.0 - u) * (1.0 - u); var from := H + 26.0; var front: float = lerpf(from, H * 0.08, u); var wide := H + 5.0; var grow := lerpf(0.55, 1.0, u); var low_y: float = maxf(0.0, front + wide * 0.5 - H - 3.0) * 0.45 * (1.0 - u)
@@ -116,3 +141,4 @@ func rest(o: Dictionary) -> void:
 	clear(o); o.state = "quiet"; o.t = 0.0
 	if o.kind in ["rocks", "slide", "spill"]: for p: Node3D in o.parts: p.visible = false
 	if o.kind == "swing": crane(o, 1.45)
+	if o.has("pour"): o.pour.stream.visible = false; o.pour.shine.visible = false; o.pour.kettle.basis = road.frame(o.s)

@@ -61,7 +61,7 @@ func scores_() -> Array:
 	else: b = q
 	return [clampf(a - tandem.faults.me, 0.0, 100.0), clampf(b - tandem.faults.them, 0.0, 100.0)]
 func brain(c: RefCounted, skill: float) -> void: var m := Mind.new(); m.race = self; m.skill = skill; m.rage = 0.25 + 0.15 * level; m.lane = randf_range(-1.5, 1.5); minds[c] = m; c.assist = 0.92; c.tcs = 1; c.calm_ = 0; c.manual = false; c.follow = 0.0; c.brakes = false; if street and c != me: c.tough = 1.35
-func aid(a: Dictionary) -> void: me.assist = [0.55, 0.76, 0.90][a.get("steer", 1)]; me.follow = [0.0, 0.0, 0.55][a.get("steer", 1)]; me.tcs = a.get("tcs", 1); me.calm_ = a.get("esc", 1); me.brakes = a.get("brakes", false); me.manual = a.get("manual", false); if me.slide: me.assist = 0.90; me.follow = 0.0; me.hands = [0.4, 0.85, 1.0][a.get("steer", 1)]; me.tcs = 0; me.calm_ = 0; me.brakes = false
+func aid(a: Dictionary) -> void: me.sharp = 1.0; me.assist = [0.55, 0.76, 0.90][a.get("steer", 1)]; me.follow = [0.0, 0.0, 0.55][a.get("steer", 1)]; me.tcs = a.get("tcs", 1); me.calm_ = a.get("esc", 1); me.brakes = a.get("brakes", false); me.manual = a.get("manual", false); if me.slide: me.assist = 0.90; me.follow = 0.0; me.hands = [0.4, 0.85, 1.0][a.get("steer", 1)]; me.tcs = 0; me.calm_ = 0; me.brakes = false
 func dress(c: RefCounted, l: Dictionary, near: bool) -> void:
 	var node := Car.new(); add_child(node); node.dress(l, near, world.shade); node.light("gain", world.look.gain); node.light("solid", 1.0 if near else 0.0); var sh := MeshInstance3D.new(); sh.mesh = PlaneMesh.new(); sh.material_override = dark_mat(); sh.sorting_offset = 6; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sh); looks[c] = {car = node, shadow = sh, skid = [null, null], smoke = 0.0, flame = fx.flame(node, l.car)}
 func adopt(c: RefCounted, node: Node3D) -> void:          # a patrol car that has pulled out: the same car, now with somebody driving
@@ -84,6 +84,8 @@ func sane() -> void:
 	for c: RefCounted in racers + cops:
 		if is_finite(c.s) and is_finite(c.d) and is_finite(c.v) and is_finite(c.y): c.set_meta("good", c.s); continue
 		c.put(road, c.get_meta("good", 0.0), 0.0, 10.0); c.wrecked = 0.0; c.air = false; if not is_finite(c.total): c.total = 0.0
+var done_at := -1.0          # when the run was over
+func ran() -> float: return clock if done_at < 0.0 else done_at
 func step(dt: float, wish: Dictionary) -> void:
 	clock += dt; go += dt; var before := go - dt; sane()
 	for i in 3: if before < i - 3.0 and go >= i - 3.0: told.emit("count", 3 - i)
@@ -208,7 +210,7 @@ func harm(c: RefCounted, node: Node3D, m: Array) -> void:
 		elif q[0] == "loose": told.emit("works_loose", [c, q[2]])
 		else: fx.throw(node, q[0], t, v * randf_range(0.72, 0.95) + Vector3(randf_range(-2.0, 2.0), randf_range(2.0, 5.0), randf_range(-2.0, 2.0)) - t.basis * (m[1] as Vector3) * 2.0, Vector3(randf_range(-7, 7), randf_range(-7, 7), randf_range(-7, 7)))
 	if c.shell and node.wheels_off: c.shell.lost = node.wheels_off
-	if kind in ["run", "hunt"] and c == me and c.ghost <= 0.0 and m[2] > 2.0: c.hurt = minf(1.0, c.hurt + (m[2] * m[2] * 0.00027 + m[2] * 0.0018) * (1.0 if c.wrecked <= 0.0 else 0.55) / c.spec.get("hard", 1.0))
+	if kind in ["run", "hunt"] and c == me and c.ghost <= 0.0 and m[2] > 2.0: c.hurt = minf(1.0, c.hurt + (m[2] * m[2] * 0.00033 + m[2] * 0.0022) * (1.0 if c.wrecked <= 0.0 else 0.55) / c.spec.get("hard", 1.0))
 func fallen(c: RefCounted) -> void:
 	var node: Node3D = looks[c].car; node.fine_body(); var p: Vector3 = node.global_position; fx.debris(p, road.along(c.s, c.d) * c.v * 0.6 + Vector3(0, 3, 0), 8, node.look.paint); var by: RefCounted = c.crash.by
 	if c.who == "cop": c.set_meta("dead", true); if by == me or me.wrecked <= 0.0 and absf(road.gap(c.s, me.s)) < 40.0: by = me; cop_felled += 1; heat = minf(3.0, heat + 0.25); score += 1500.0
@@ -284,8 +286,8 @@ func sprint_step() -> void:
 		told.emit("sprint_won", won)
 	if sprint_to == 0 and absf(road.gap(me.s, sprint.s)) > 170.0: racers.erase(sprint); order.erase(sprint); rest(sprint); sprint = null
 func harder() -> void:
-	var n := mini(5 + stage / 2, 10); while others.all.size() < n and busy: others.more(640.0 + randf() * 200.0)
-	others.oncoming = clampf((stage - 2) * 0.07, 0.0, 0.35); others.brisk = 1.0 + minf(stage * 0.012, 0.2); events.odds = minf(0.95, 0.45 + stage * 0.05); law_.most = clampi(stage / 2, 1, 4); if stage >= 2: heat = maxf(heat, minf(2.4, 0.6 + stage * 0.09))
+	var n := mini(6 + stage, 15); while others.all.size() < n and busy: others.more(640.0 + randf() * 200.0)
+	others.oncoming = 0.0; others.brisk = 1.0 + minf(stage * 0.012, 0.2); events.odds = minf(0.95, 0.45 + stage * 0.05); law_.most = clampi(stage / 2, 1, 4); if stage >= 2: heat = maxf(heat, minf(2.4, 0.6 + stage * 0.09))
 # ---- showing it
 func draw(dt: float) -> void:
 	show_t += dt; var blink := int(show_t * 5.0) % 2; var pools: Array = []; pass

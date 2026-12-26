@@ -9,7 +9,7 @@ static func all() -> Array:
 static func meet(e: InputEvent) -> void: if e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: met[e.device] = true
 var was := {}; var tapped := -9.0; var hot := false; var gas_for := 0.0; var held_back := 0.0; var clock := 0.0
 func forget() -> void: was = {call = true, look = true, nitro = true, view = true, more = true, less = true}; hot = false; gas_for = 0.0; held_back = 0.0
-static func bend(v: float) -> float: var a := absf(v); return 0.0 if a < DEAD else signf(v) * pow(clampf((a - DEAD) / (0.95 - DEAD), 0.0, 1.0), 1.25)
+static func bend(v: float) -> float: var a := absf(v); return 0.0 if a < DEAD else signf(v) * pow(clampf((a - DEAD) / (0.95 - DEAD), 0.0, 1.0), 1.08)
 static func k(n: int) -> bool: return Input.is_physical_key_pressed(n)
 # For the pages: which way somebody pushes.
 func raw(d: int) -> Vector2:

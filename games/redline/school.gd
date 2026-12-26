@@ -1,8 +1,8 @@
 extends RefCounted
 # The driving school: six short tests, three medals each. A test is lost when you hit something or do not stop where you should.
 const TESTS := [
-	{id = "stop", name = "STOPPING", hint = "Full gas, then stop inside the box", track = "canyon", car = "vesper", from = 3830.0, run = 400.0, box = 24.0, times = [16.2, 15.3, 14.9]},
-	{id = "bend", name = "ONE BEND", hint = "Brake in a straight line, turn in late, gas on the way out", track = "coast", car = "vesper", from = 740.0, run = 380.0, box = 0.0, times = [14.2, 13.0, 12.3]},
+	{id = "stop", name = "STOPPING", hint = "Full gas, then stop inside the box", track = "canyon", car = "vesper", from = 3830.0, run = 400.0, box = 24.0, times = [16.2, 15.3, 14.7]},
+	{id = "bend", name = "ONE BEND", hint = "Brake in a straight line, turn in late, gas on the way out", track = "coast", car = "vesper", from = 740.0, run = 380.0, box = 0.0, times = [14.2, 13.0, 12.2]},
 	{id = "pair", name = "RIGHT, LEFT", hint = "Give up the first bend a little to win the second", track = "canyon", car = "wasp", from = 1200.0, run = 540.0, box = 0.0, times = [20.2, 18.8, 17.8]},
 	{id = "rain", name = "WET ROAD", hint = "Everything later, everything softer", track = "neon", car = "mako", from = 740.0, run = 460.0, box = 0.0, times = [20.3, 18.9, 17.8]},
 	{id = "tail", name = "520 HORSES", hint = "The back wheels spin when you are greedy", track = "coast", car = "bruiser", from = 3240.0, run = 620.0, box = 0.0, times = [23.2, 21.6, 20.4]},

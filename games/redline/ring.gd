@@ -288,7 +288,7 @@ func drive(dt: float) -> void:
 	box.beat(dt); cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto, set_.manual, street or race.judge != null) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, stop = 0.0, hand = false, shift = 0, again = false, boost = 0, view = false, look = false, call = false}
 	if kind == "run":
 		if race.chase: hunted += dt; if hunted >= 240.0: cups.win("long_night")
-		if me.total - race.run_from > road.len * 0.955 and me.wrecked <= 0.0 and gone <= 0.0 and not then.is_valid() and me.d < 500.0: var o := race; through(cross_over); if race != o: return
+		if me.total - race.run_from > road.len * 1.6 and me.wrecked <= 0.0 and gone <= 0.0 and not then.is_valid() and me.d < 500.0: var o := race; through(cross_over); if race != o: return
 	if w.again and race.go > 1.0 and me.wrecked <= 0.0 and not me.done and stop_ <= 0.0: race.once_more() if race.judge else me.back(); cam.reset(); why_lost = "You had to be put back" if test_on() else ""
 	if race.go < -3.6 and race.go > -3.0 - cam.SHOT * 3.0 and (w.gas > 0.5 or w.hand or w.boost): race.go = -3.6          # whoever wants to drive drives
 	if w.view: set_.view = (set_.view + 1) % 3
@@ -307,6 +307,7 @@ func drive(dt: float) -> void:
 	elif me.done or gone > 0.0 and stop_ <= 0.0: finale(dt, me)
 	else: cam.behind(road, me, dt, set_.view, w.look, set_.low); world.line.set_shader_parameter("reach", reach())
 	sounds.drive(race, dt, clampf(slow * 1.1, 0.4, 1.0)) if mode == "race" else sounds.quiet(dt)
+	if gone > 0.0 and race.done_at < 0.0: race.done_at = race.clock
 	if gone > 0.0 and mode == "race": gone += dt; if gone > (2.6 if not kind in ["run", "hunt"] else 3.0): over()
 func loud_at(what: String, p: Vector3, up: float) -> void: var q := cam.global_position.distance_to(p); if q < 320.0: sounds.play(what, up - q * 0.055)
 var fast_ := 0.0
@@ -356,7 +357,7 @@ func over() -> void:
 		var by: float = duel.sums[0] - duel.sums[1]; var id: String = Tandem.LOCALS[duel.local].id; beat[id] = maxf(by, beat.get(id, -999.0)); if by > 0.0: cups.win("tandem"); if id == "noct": cups.win("nocturne")
 	mode = "over"; since = 0.0; box.close()
 	if kind == "run":
-		fresh_best = race.me.total > best.get("run", 0.0); for q: Array in [["run", race.me.total], ["run_score", race.score], ["run_time", race.clock]]: if q[1] > best.get(q[0], 0.0): best[q[0]] = q[1]
+		fresh_best = race.me.total > best.get("run", 0.0); for q: Array in [["run", race.me.total], ["run_score", race.score], ["run_time", race.ran()]]: if q[1] > best.get(q[0], 0.0): best[q[0]] = q[1]
 	wages(); keep_save(); menu.open("over"); sounds.tune("song_menu")
 # What a drive pays. No coins on the road: you are paid for how you drove.
 func wages() -> void:

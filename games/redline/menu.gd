@@ -8,7 +8,7 @@ const DEN := ["garage", "cars", "parts", "colours", "rivals"]          # the pag
 const KEYS := [["Left stick", "A D or arrows", "Steer"], ["R2", "W or up", "Gas. Press it on ONE for a fast start"], ["L2", "S or down", "Brake. Standing still, it backs up"], ["B or X", "Space", "Hand brake: the back lets go"], ["A or R1", "Shift", "Nitro. On the pass: kick the clutch"], ["R1 and L1", "X and Z", "Gear up and down, when you shift yourself"], ["L1", "Q", "Look behind you"], ["Back, held", "R, held", "Back on the road, or before the last bend"], ["Y", "C", "Change the view"], ["D-pad up", "E", "Police: call a roadblock"], ["Start", "Esc", "Pause"]]
 const TIPS := [
 	["THE RUN", "No finish line, and harder each kilometre. A service lane, taken slowly, repairs the car."],
-	["WATCH THE ROADSIDE", "Blinking red lamps: something will move. Cones or a red triangle: that lane is closed. There is always a way past."],
+	["WATCH THE ROADSIDE", "Blinking red lamps: something will move. Orange signs and a lit arrow: roadworks close the outside lane. There is always a way past."],
 	["THE POLICE", "They wait at their stations and beside blue lamps. Out of their sight they lose you, and they turn back where a road ends."],
 	["NITRO AND POINTS", "Near misses fill the nitro and build a chain that multiplies your points. Tight gaps, cones and speed cameras pay too."],
 	["SLIDING", "Turn in, tap the hand brake, then gas. The stick asks for the angle, the gas pushes you wide. Gone too slow? Kick the clutch."]]

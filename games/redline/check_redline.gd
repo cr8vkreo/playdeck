@@ -127,7 +127,7 @@ func run_(track: String) -> void:
 			if took > worst:
 				worst = took; why = "life %d at %.1f s, stage %d:" % [life, t, g.stage]
 				for w: String in seen: if seen[w] != before.get(w, 0): why += " " + w
-			if g.me.total - g.run_from > r.road.len * 0.955 and g.me.wrecked <= 0.0 and g.me.d < 500.0: r.cross_over()
+			if g.me.total - g.run_from > r.road.len * 1.6 and g.me.wrecked <= 0.0 and g.me.d < 500.0: r.cross_over()
 			if is_instance_valid(g) and (g.me.hurt >= 1.0 or g.busts > 0): r.over()
 			if not is_instance_valid(g): continue
 			for c: RefCounted in g.racers + g.cops: if not sane(c, g): insane += 1; if insane < 4: print("  lost: %s s %.0f d %.2f v %.1f r %.2f wrecked %.2f air %s" % [c.name, c.s, c.d, c.v, c.r, c.wrecked, c.air])
@@ -255,7 +255,7 @@ func cuts(track: String) -> void:
 # From one road to the next, with everything that belongs to the run.
 func cross() -> void:
 	fresh(); r.track = "coast"; r.begin("run"); for i in 3:
-		var g: Node3D = r.race; var id: String = r.road.id; g.go = 1.0; g.me.total = g.run_from + r.road.len * 0.96; g.me.v = 40.0; g.me.nitro = 0.5; g.me.hurt = 0.4; g.score = 1234.0; g.stage = 4 + i * 4; g.looks[g.me].car.dents.append([Vector3(0.5, 0.5, 2.0), Vector3(0, 0, -1), 0.4, 0.2]); var was: float = g.me.total; var n := 0; while r.race == g and n < 200: n += 1; g.me.hurt = 0.4; r._process(1.0 / 60.0)
+		var g: Node3D = r.race; var id: String = r.road.id; g.go = 1.0; g.me.total = g.run_from + r.road.len * 1.61; g.me.v = 40.0; g.me.nitro = 0.5; g.me.hurt = 0.4; g.score = 1234.0; g.stage = 4 + i * 4; g.looks[g.me].car.dents.append([Vector3(0.5, 0.5, 2.0), Vector3(0, 0, -1), 0.4, 0.2]); var was: float = g.me.total; var n := 0; while r.race == g and n < 200: n += 1; g.me.hurt = 0.4; r._process(1.0 / 60.0)
 		ok(r.race != g and r.road.id != id, "the road after %s does not begin" % id); g = r.race; ok(g.me.total >= was and g.me.total < was + 200.0, "the distance jumps from %.0f to %.0f" % [was, g.me.total]); ok(g.score >= 1234.0 and absf(g.me.hurt - 0.4) < 0.06, "score %.0f, hurt %.2f" % [g.score, g.me.hurt]); ok(g.looks[g.me].car.dents.size() > 0, "the dents are gone"); ok(g.go > 0.0, "it counts down again"); print("cross ", id, " to ", r.road.id, " after ", n, " pictures")
 	r.race.me.hurt = 1.0; for i in 400: r._process(1.0 / 60.0)
 	ok(r.mode == "over" and r.best.has("run"), "a car that is done does not end the run"); r.since = 2.0; r.menu.at = 0; r.menu.press(); ok(r.mode == "race" and r.key_() == "run" and r.race.me.total < 1.0 and r.race.score == 0.0, "once more does not start afresh")
@@ -320,7 +320,7 @@ func keep() -> void:
 func close() -> void:
 	fresh(); r.track = "coast"
 	for q: Array in [[2.2, 1.0, 1], [2.2, -1.0, 1], [2.8, 1.0, 1], [2.8, -1.0, 1], [3.6, 1.0, 0], [3.6, -1.0, 0]]:
-		r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.events.odds = 0.0; g.me.put(r.road, 60.0, -3.0, 45.0); var o: Dictionary = g.others.all.filter(func(x: Dictionary) -> bool: return not g.others.big(x.kind))[0]; o.dir = q[1]; o.s = r.road.lap(g.me.s + (70.0 if q[1] > 0.0 else 220.0)); o.v = 20.0; o.want = 20.0; o.seen = false; var said := []; g.told.connect(func(w: String, m: Variant) -> void: if w == "close": said.append(m))
+		r.begin("run"); r.set_process(false); var g: Node3D = r.race; g.go = 1.0; g.events.odds = 0.0; g.me.put(r.road, 60.0, -3.0, 45.0); var o: Dictionary = g.others.all.filter(func(x: Dictionary) -> bool: return not g.others.big(x.kind))[0]; g.others.all.assign([o]); o.dir = q[1]; o.s = r.road.lap(g.me.s + (70.0 if q[1] > 0.0 else 220.0)); o.v = 20.0; o.want = 20.0; o.seen = false; var said := []; g.told.connect(func(w: String, m: Variant) -> void: if w == "close": said.append(m))
 		o.home = -3.0 + q[0]; o.to = o.home
 		for i in 240: o.d = o.home; g.me.d = -3.0; g.step(1.0 / 60.0, {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0})
 		ok(g.near_miss == q[2], "%.1f m beside a car that %s: %d near misses" % [q[0], "drives ahead" if q[1] > 0.0 else "comes towards you", g.near_miss]); ok(said.size() == q[2] and (said.is_empty() or said[0][0] == (q[1] < 0.0)), "told %s" % [said])
@@ -407,11 +407,11 @@ func street() -> void:
 		ok(g.me.wrecked > 0.0 and g.me.crash.why == "Into the roadworks", "%s: through the concrete" % track); g.step(1.0 / 60.0, still); ok(w.chain == 0, "a crash leaves the chain")
 		# a long way of it, at the hardest: two that close opposite sides leave room to change over
 		r.begin("run"); g = r.race; w = g.way; g.stage = 12; g.go = 1.0; var shut := []; var kinds := {}; var lost := 0
-		for i in 60:
+		for i in 120:
 			w.lay(); for o: Dictionary in w.things: kinds[o.kind] = true; if o.kind in ["works", "stall"]: if not shut.any(func(q: Array) -> bool: return absf(q[0] - o.m) < 0.5): shut.append([o.m, o.d, 1.72 if o.kind == "works" else 1.23])
 			if w.things.size() > 160: for o: Dictionary in w.things.duplicate(): w.gone(o); for q: Dictionary in g.others.all: q.erase("stalled")
 			for o: Dictionary in w.things: if absf(o.d) > r.road.half + 4.0 or not is_finite(o.d): lost += 1
-		shut.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); ok(lost == 0, "%d things beside the road" % lost); ok(shut.size() > 2, "only %d things in the way" % shut.size())
+		shut.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); ok(lost == 0, "%d things beside the road" % lost); ok(shut.size() > 1, "only %d things in the way" % shut.size())
 		for i in shut.size():
 			var q: Array = shut[i]; var room: float = maxf(r.road.half - (q[1] + q[2]), q[1] - q[2] + r.road.half); ok(room > 5.0, "%s: only %.1f m to go past" % [track, room])
 			if i > 0 and signf(shut[i - 1][1]) != signf(q[1]): ok(q[0] - shut[i - 1][0] > 45.0, "%s: %.0f m to change sides" % [track, q[0] - shut[i - 1][0]])
