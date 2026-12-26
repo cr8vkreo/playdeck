@@ -13,6 +13,7 @@ extends Control
 # version), and it needs raising BASE only when a pack needs something new
 # from the program itself, such as another engine version or add-on.
 const BASE := 1
+const MAX_PACK := 512 * 1024 * 1024
 const DIR := "user://launcher/"
 const PACK := "CR8V-Launcher.pck"
 const FEED := "https://raw.githubusercontent.com/cr8vkreo/playdeck/updates/feed.json"
@@ -88,6 +89,11 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 		var d = JSON.parse_string(body.get_string_from_utf8())
 		if d is Dictionary: offer = read(str(d.get("launcher", "")))
 		if not offer.is_empty() and newer(offer.version, best()) and offer.version != dropped():
+			var disk := DirAccess.open("user://")
+			var free := disk.get_space_left() if disk else 0
+			if free > 0 and free < int(offer.pack.size) + 16777216:
+				enter()
+				return
 			fetch("pack", downloads + "v" + offer.version + "/" + PACK, int(offer.pack.size) + 1, DIR + "part")
 		else: enter()
 	else:
@@ -157,7 +163,7 @@ func read(line: String) -> Dictionary:
 	if not rule.search(str(d.get("version", ""))): return {}
 	var engine := Engine.get_version_info()
 	if str(d.pack.get("engine", "")) != "%d.%d" % [engine.major, engine.minor] or int(d.pack.get("base", 0)) > BASE: return {}
-	if str(d.pack.get("sha256", "")).length() != 64 or int(d.pack.get("size", 0)) <= 0: return {}
+	if str(d.pack.get("sha256", "")).length() != 64 or int(d.pack.get("size", 0)) <= 0 or int(d.pack.size) > MAX_PACK: return {}
 	d.line = line
 	return d
 

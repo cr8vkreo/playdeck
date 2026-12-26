@@ -17,6 +17,16 @@ var status:="Play offline or connect to a host on the same Wi-Fi."
 var wanted:=""
 var incoming:=PackedByteArray()
 var size:=-1
+var staged: FileAccess
+var written := 0
+const TEMP := "user://modules/lan.part"
+const BLOCK := 65536
+
+func discard_partial():
+	staged = null
+	written = 0
+	if FileAccess.file_exists(TEMP): DirAccess.remove_absolute(TEMP)
+
 var deadline:=0
 var next_check:=0
 var config:=ConfigFile.new()
@@ -72,6 +82,7 @@ func pair(ip:String,pin:String):
 	check()
 
 func forget():
+	discard_partial()
 	if peer: peer.disconnect_from_host()
 	peer=null
 	address=""
@@ -87,6 +98,7 @@ func check(id:=""):
 	if address=="":
 		notice("Choose Wi-Fi to connect to your host first.")
 		return
+	discard_partial()
 	wanted=id
 	incoming.clear()
 	size=-1
@@ -99,10 +111,11 @@ func check(id:=""):
 	notice("Looking for updates…" if id=="" else "Receiving "+pending[id].title+"…")
 
 func fail():
+	discard_partial()
 	peer=null
 	notice("Host unavailable. Check Wi-Fi and the host address. Offline play is ready.")
 
-func payload(request:String)->PackedByteArray:
+func payload(request:String, client:Dictionary)->PackedByteArray:
 	var data=PackedByteArray()
 	if request.get_slice(" ",0)!=host_code:
 		wrong+=1
@@ -115,7 +128,9 @@ func payload(request:String)->PackedByteArray:
 		var rows=[]
 		for d in vault.shared(): rows.append(d.header)
 		return JSON.stringify(rows).to_utf8_buffer()
-	if vault.installed.has(id) and not vault.installed[id].has("beta"): return vault.read(vault.installed[id].path)
+	if vault.installed.has(id) and not vault.installed[id].has("beta"):
+		var f := FileAccess.open(vault.installed[id].path, FileAccess.READ)
+		if f and f.get_length() <= vault.LIMIT: client.source = f
 	return data
 
 func serve(now:int):
@@ -138,23 +153,38 @@ func serve(now:int):
 				continue
 			c.line+=p.get_utf8_string(n)
 			if not c.line.ends_with("\n"): continue
-			var body=payload(c.line.strip_edges())
+			var body=payload(c.line.strip_edges(), c)
 			c.out.resize(4)
-			c.out.encode_u32(0,body.size())
+			c.out.encode_u32(0, c.source.get_length() if c.has("source") else body.size())
 			c.out.append_array(body)
 			c.time=now+30000
+		if c.offset == c.out.size():
+			if not c.has("source") or c.source.get_position() >= c.source.get_length():
+				clients.remove_at(i)
+				continue
+			c.out = c.source.get_buffer(mini(BLOCK, c.source.get_length() - c.source.get_position()))
+			c.offset = 0
+			if c.out.is_empty():
+				clients.remove_at(i)
+				continue
 		if c.offset<c.out.size():
 			var sent=p.put_partial_data(c.out.slice(c.offset,c.offset+65536))
 			if sent[0]!=OK: clients.remove_at(i)
-			else: c.offset+=sent[1]
+			elif sent[1] > 0:
+				c.offset += sent[1]
+				c.time = now + 30000
 
 func received():
 	peer=null
-	if incoming.is_empty():
+	if size == 0:
 		notice("Check the pairing code and try again.")
 		return
 	if wanted!="":
-		if not vault.install(incoming,pending[wanted].header):
+		staged = null
+		if not pending.has(wanted):
+			discard_partial()
+			return
+		if not vault.install_staged(TEMP,pending[wanted].header):
 			notice(vault.error)
 			return
 		pending.erase(wanted)
@@ -197,12 +227,29 @@ func _process(_dt):
 		if size>(vault.LIMIT if wanted!="" else 1048576):
 			fail()
 			return
-	var count=mini(65536,mini(size-incoming.size(),peer.get_available_bytes()))
+		if wanted != "" and size > 0:
+			if not pending.has(wanted) or size != pending[wanted].size + pending[wanted].header.length() + 1:
+				fail()
+				return
+			if not vault.room(2 * size):
+				fail()
+				notice("Not enough storage to receive this game.")
+				return
+			staged = FileAccess.open(TEMP, FileAccess.WRITE)
+			if not staged:
+				fail()
+				return
+	var count=mini(BLOCK,mini(size-written,peer.get_available_bytes()))
 	if count>0:
 		var res=peer.get_data(count)
 		if res[0]!=OK:
 			fail()
 			return
-		incoming.append_array(res[1])
+		if staged:
+			if not staged.store_buffer(res[1]):
+				fail()
+				return
+		else: incoming.append_array(res[1])
+		written += count
 		deadline=now+9000
-	if incoming.size()==size: received()
+	if written==size: received()

@@ -512,7 +512,11 @@ func game_page(e: Dictionary):
 	x = chip(x, 236, e.d.genre, Color(1, 1, 1, 0.16))
 	chip(215, 270, e.d.players, Color(1, 1, 1, 0.16))
 	var state := state_word(e)
-	lib.label(216, 303, 360, 28, state[0] + "      v" + e.d.version, 16, state[1], true)
+	var message: String = lib.releases.info
+	if lib.releases.current == e.id and (message.begins_with("Download interrupted") or message.begins_with("Update rejected") or "storage" in message):
+		lib.label(216, 299, 360, 48, message, 15, Color("ff8a8a"), false, true)
+	else:
+		lib.label(216, 303, 360, 28, state[0] + "      v" + e.d.version, 16, state[1], true)
 	buttons(e)
 	x = 45
 	for p in PAGES:
@@ -560,7 +564,6 @@ func buttons(e: Dictionary):
 		var b = lib.button(x, 414, 215, 38, "Sure? Saves stay" if lib.confirm_id == e.id else "Remove", remove.bind(e))
 		b.add_theme_font_size_override("font_size", 16)
 		x += 225
-	if r.info.begins_with("Download interrupted") or r.info.begins_with("Update rejected"): lib.label(x, 414, 570 - x, 38, "Download failed. Try again.", 15, Color("ff8a8a"))
 
 func sheet_about(e: Dictionary):
 	lib.label(68, 520, 480, 78, PITCH.get(e.base, e.d.notes), 16, lib.TEXT, false, true)
@@ -600,6 +603,12 @@ func sheet_keys(e: Dictionary):
 
 func sheet_facts(e: Dictionary):
 	var rows := [["Version", "%s   (build %d)" % [e.d.version, e.d.build]], ["Download", size_word(e.d.size)], ["Genre", str(e.d.genre).capitalize().replace("3d", "3D")], ["Players", str(e.d.players).capitalize()], ["Made by", "CR8V Games"], ["Safety", "Signed, and checked before every start"], ["Saves", "Kept, even if you remove the game"]]
+	if e.here and not e.newer and e.d.has("extra"):
+		rows.pop_back()
+		var ready: bool = lib.vault.has_media(e.d)
+		var caption: String = "Extras installed" if ready else "Get optional extras  ·  " + size_word(e.d.extra.size)
+		var action = lib.button(68, 729, 465, 41, caption, lib.releases.get_media.bind(e.id))
+		action.disabled = ready or lib.releases.busy
 	for i in rows.size():
 		lib.label(68, 521 + i * 35, 130, 32, rows[i][0], 15, lib.MUTED)
 		lib.label(190, 521 + i * 35, 365, 32, rows[i][1], 15, lib.TEXT, true)
@@ -644,8 +653,8 @@ func tick(delta: float):
 	if not is_instance_valid(bar): return
 	var r = lib.releases
 	if not getting(open): return
-	var all: int = r.client.get_body_size()
-	var now: int = r.client.get_downloaded_bytes()
+	var all: int = r.get_body_size()
+	var now: int = r.get_downloaded_bytes()
 	var t := Time.get_ticks_msec()
 	if now < last_bytes: last_bytes = 0
 	if t - last_time > 400:

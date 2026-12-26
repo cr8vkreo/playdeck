@@ -3542,9 +3542,9 @@ func _process(_dt):
 		persona_live.rotation.y = persona_turn + 0.10 * sin(Time.get_ticks_msec() * 0.0009)
 		persona_live.scale = Vector3(1.0 - 0.004 * sin(Time.get_ticks_msec() * 0.0022), 1.0 + 0.008 * sin(Time.get_ticks_msec() * 0.0022), 1.0)
 	if not playing and releases.busy and is_instance_valid(progress_label):
-		var size = releases.client.get_body_size()
+		var size = releases.get_body_size()
 		if size > 0 and releases.stage != "feed":
-			progress_label.text = releases.info + "    " + str(int(100.0 * releases.client.get_downloaded_bytes() / size)) + "%"
+			progress_label.text = releases.info + "    " + str(int(100.0 * releases.get_downloaded_bytes() / size)) + "%"
 	if table.on() or inbox == "" or playing or wifi.peer or releases.stage == "game" or Time.get_ticks_msec() < next_scan: return
 	next_scan = Time.get_ticks_msec() + 5000
 	var dir = DirAccess.open(inbox)
@@ -3554,11 +3554,10 @@ func _process(_dt):
 		var path = inbox.path_join(name)
 		var stamp = FileAccess.get_modified_time(path)
 		if stamps.get(name) == stamp: continue
-		var data = vault.read(path)
-		var d = vault.parse(data)
+		var d = vault.inspect(path)
 		if d.is_empty(): continue
 		stamps[name] = stamp
-		if vault.newer(d) and vault.install(data):
+		if vault.newer(d) and vault.install_path(path):
 			wifi.pending.erase(d.id)
 			wifi.notice(d.title + "  " + d.version + " installed from your folder.")
 
@@ -3578,9 +3577,8 @@ func dropped(paths):
 	if table.on() or playing or wifi.peer or releases.stage == "game" or paths.is_empty(): return
 	for f in paths:
 		if f.ends_with(".deck"):
-			var data = vault.read(f)
-			if vault.install(data):
-				var d = vault.parse(data)
+			var d = vault.inspect(f)
+			if vault.install_path(f):
 				wifi.pending.erase(d.id)
 				wifi.status = d.title + "  " + d.version + " installed. Share it on Wi-Fi."
 			else: wifi.status = vault.error
@@ -3738,5 +3736,5 @@ func sync_home():
 	if tab != 0: return
 	var tile = home.current()
 	if tile.get("cat", "") == "games" and vault.installed.has(tile.key): selected = tile.key
-	if releases.busy and releases.client.get_body_size() > 0 and releases.stage != "feed":
-		home.status = releases.info + "    " + str(int(100.0 * releases.client.get_downloaded_bytes() / releases.client.get_body_size())) + "%"
+	if releases.busy and releases.get_body_size() > 0 and releases.stage != "feed":
+		home.status = releases.info + "    " + str(int(100.0 * releases.get_downloaded_bytes() / releases.get_body_size())) + "%"

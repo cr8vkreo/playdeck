@@ -1,6 +1,6 @@
 # Publishes signed updates on every push to main. Game packages and feed.json
-# go to the updates branch of this repository; launcher builds go to a
-# release. Players' launchers read both and update themselves.
+# below 32 MiB go to the updates branch. Large games use content
+# prereleases. Launcher builds go to a regular release. Players' launchers read both and update themselves.
 #
 # Games: every game whose build number went up is packed, signed and added to
 # the feed. Launcher: when config/version in app/project.godot is newer than
@@ -109,17 +109,23 @@ jobs:
           print(f"build={'yes' if newer else 'no'}")
           EOF
 
-      - name: Install Godot
-        if: steps.launcher.outputs.build == 'yes'
+      - name: Install Godot for native asset packing
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          sha512sum -c - <<EOF
-          9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  godot.zip
-          ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  templates.tpz
-          EOF
+          echo "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  godot.zip" | sha512sum -c -
           unzip -q godot.zip && sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+
+      - name: Check signed downloads on the shipping engine
+        if: steps.launcher.outputs.build == 'yes'
+        run: python3 tests/large_packages.py
+
+      - name: Install export templates
+        if: steps.launcher.outputs.build == 'yes'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          echo "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  templates.tpz" | sha512sum -c -
           mkdir -p "$HOME/.local/share/godot/export_templates"
           unzip -q templates.tpz
           mv templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
@@ -260,6 +266,11 @@ jobs:
           python3 tools/relay.py updates --key "$RUNNER_TEMP/catalog.pem"
           python3 tools/accounts/publish.py updates --key "$RUNNER_TEMP/catalog.pem"
           rm -f "$RUNNER_TEMP/catalog.pem"
+
+      - name: Stage large games and optional packs on Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publish_media.py updates
 
       - name: Push the feed
         env:

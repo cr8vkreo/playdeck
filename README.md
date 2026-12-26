@@ -12,7 +12,7 @@ For offline play, use the individual Ubuntu builds or extract a Godot project an
 
 ## Release the launcher and games
 
-Releases are automatic. On every push to main, .github/workflows/publish.yml signs new game builds and, when the version in app/project.godot is newer than the published one, exports and signs the launcher. It publishes feed.json and decks/<id>-<build>.deck to the updates branch of this repository, and launcher release assets named Playdeck-Android.apk, Playdeck-Linux.x86_64, Playdeck-Ubuntu.tar.gz, Playdeck-Windows.zip and Playdeck-macOS.zip. START-HERE.md lists the repository secrets it needs. Keys live only in those secrets.
+Releases are automatic. On every push to main, .github/workflows/publish.yml signs new game builds and, when the version in app/project.godot is newer than the published one, exports and signs the launcher. It publishes feed.json and small decks to the updates branch, large game data and optional media to content prereleases, and launcher release assets named Playdeck-Android.apk, Playdeck-Linux.x86_64, Playdeck-Ubuntu.tar.gz, Playdeck-Windows.zip and Playdeck-macOS.zip. START-HERE.md lists the repository secrets it needs. Keys live only in those secrets.
 
 The launcher reads them through app/releases.gd. Every game header and the launcher entry in feed.json are signed with the publisher key in app/catalog.pub. Launcher downloads must match the signed size and SHA-256. Download addresses come from the fixed repository name, never from the feed. app/start.gd runs first: it checks the feed, keeps CR8V-Launcher.pck in user://launcher/ and loads it over the built-in files. It is always the copy inside the installed program, so raise BASE in it when a pack needs a newer program (engine or add-on). tools/publish.py builds the feed. It refuses to publish changed game files under an existing build number.
 
@@ -28,7 +28,7 @@ The packer creates a signed metadata line followed by a ZIP. It signs game ID, b
 
 ## Module scope
 
-Use a self-contained 1280 × 800 Godot 4.7.2 scene called Ring.tscn or specify an entry .tscn in game.json. The root needs a script. Use relative resource references or simple res:// paths and user:// save filenames. The packer supports GDScript, text scenes and resources, shaders, JSON and text. Keep each module under 32 MiB compressed. Binary imported art, independent project settings, native extensions, C#, autoloads and arbitrary third-party APKs or PCKs are outside this first packer. New games need their own input handling and use the default cover until integrated. The two bundled games have custom touch controls. The launcher owns the scene tree, back action and frame limit. Return to the library through the overlay rather than quitting.
+Use a self-contained 1280 × 800 Godot 4.7.2 scene called Ring.tscn or specify an entry .tscn in game.json. The root needs a script. Use relative resource references or simple res:// paths and user:// save filenames. The packer supports GDScript, text scenes and resources, shaders, JSON, text, and raw media. Each signed deck supports a 512 MiB ZIP payload and one optional native media pack up to 512 MiB. See [larger games and demo imports](PACKAGES.md) for paths, supported formats and download behavior. New games need their own input handling and use the default cover until integrated. The two bundled games have custom touch controls. The launcher owns the scene tree, back action and frame limit. Return to the library through the overlay rather than quitting.
 
 ## Verify and export
 
