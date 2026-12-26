@@ -48,13 +48,12 @@ func refill(u: Dictionary) -> void:
 func live() -> Array: return race.cops.filter(func(c: RefCounted) -> bool: return not c.get_meta("dead", false) and c.wrecked <= 0.0)
 func step(dt: float) -> void:
 	calm = maxf(0.0, calm - dt); if posts.is_empty(): return
-	yard(dt); if race.hunt == null: after(dt)
+	yard(dt); if race.hunt == null and race.duo == null: after(dt)
 # The cars at the posts: rolling out, standing across the road, back in their place when nobody looks.
 func yard(dt: float) -> void:
-	var me: RefCounted = race.me
 	for o: Dictionary in posts: for u: Dictionary in o.units:
 		if u.state == "rolling": rolling(u, dt)
-		elif u.state != "parked" and absf(road.gap(o.s, me.s)) > 480.0 and not (u.state == "there" and race.hazards.any(func(h: Dictionary) -> bool: return h.get("unit") == u and absf(road.gap(h.s, me.s)) < 200.0)): refill(u)
+		elif u.state != "parked" and race.near_to(o.s) > 480.0 and not (u.state == "there" and race.hazards.any(func(h: Dictionary) -> bool: return h.get("unit") == u and race.near_to(h.s) < 200.0)): refill(u)
 	var blue := int(race.show_t * 5.0) % 2
 	for o: Dictionary in posts: for u: Dictionary in o.units: if u.state in ["rolling", "there"]: u.car.get_meta("bar").set_shader_parameter("bright", 7.0 if blue else 2.0)
 func after(dt: float) -> void:

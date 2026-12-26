@@ -51,7 +51,7 @@ func move(a: Array, by: Vector2) -> float:
 	elif a[0] == VAN: x.node.position += to
 	elif by.y != 0.0: var free: Vector2 = road.room(x.s, x.d); var side: float = absf(sin(a[4])) * a[5] + absf(cos(a[4])) * a[6]; x.d = clampf(x.d, minf(free.x - 1.45 + side, 0.0) if x.d < 500.0 else free.x, maxf(free.y + 1.45 - side, 0.0) if x.d < 500.0 else free.y); a[3] = x.d
 	return asked - a[3]
-func light(a: Array) -> float: return 0.0 if a[0] >= PARKED else 1.0 / a[7]
+func light(a: Array) -> float: return 0.0 if a[0] >= PARKED or race.wire and a[0] <= WRECK and a[1] == race.wire.other else 1.0 / a[7]
 func near_me() -> Array:
 	var all: Array = []
 	for c: RefCounted in race.racers + race.cops: all.append(thing(DRIVES, c))
@@ -85,18 +85,19 @@ func knock(a: Array, b: Array) -> void:
 	var o := between(a, b); if o.is_empty(): return
 	var n: Vector2 = o[0]; var close: float = (speed(a) - speed(b)).dot(n); if close < 0.4: return
 	var la := light(a); var lb := light(b); var j := close * 1.15 / maxf(la + lb, 1e-6); var at: Vector2 = o[2]
-	var me_: RefCounted = race.me; var hunted: Array = a if a[0] == DRIVES and a[1] == me_ else b if b[0] == DRIVES and b[1] == me_ else []; var other: Array = b if hunted == a else a
+	var hunted: Array = a if a[0] == DRIVES and race.human(a[1]) else b if b[0] == DRIVES and race.human(b[1]) else []; var other: Array = b if hunted == a else a
 	if not hunted.is_empty() and other[0] == LOOSE and race.clock - other[1].get("mine", -99.0) < 6.0:
 		if hunted == a: la *= 0.25
 		else: lb *= 0.25
 		j = close * 1.3 / maxf(la + lb, 1e-6)
+	if race.wire and (a[0] <= WRECK and a[1] == race.wire.other or b[0] <= WRECK and b[1] == race.wire.other): return          # that one is settled on their computer
 	give(a, at - Vector2(0.0, a[3]), -n * j * la, close * lb / (la + lb) * 1.2); give(b, at - Vector2(b[2] - a[2], b[3]), n * j * lb, close * la / (la + lb) * 1.2)
 	var s: float = road.lap(race.me.s + a[2] + at.x); var p: Vector3 = road.at(s, at.y, 0.6); race.fx.sparks(p, road.vec(road.T, s) * speed(a).x * 0.5, int(clampf(close * 1.5, 3.0, 20.0)), 5.0); if close > 5.0: race.fx.shards(p, road.vec(road.T, s) * speed(a).x * 0.5, 9)
 	for q: Array in [[a, lb], [b, la]]:
 		var c: Array = q[0]; if c[0] != DRIVES: continue
 		var hard: float = close * (la if c == a else lb) / (la + lb); var id: int = c[1].get_instance_id(); var again: bool = steps - knocks.get(id, -999) < 24 and close < 4.0; knocks[id] = steps          # leaning on it is one crash, not sixty a second
-		if not again: race.told.emit("traffic" if c[1] == race.me else "other_wall", [c[1], p if c[1] == race.me else close, close])
-		var hit_: Array = b if c == a else a; if c[1] == race.me and hit_[0] == LOOSE and race.clock - hit_[1].get("mine", -99.0) < 6.0: continue          # the one you have just sent flying: it is bumped along, it does not stop you
+		if not again: race.told.emit("traffic" if race.human(c[1]) else "other_wall", [c[1], p if race.human(c[1]) else close, close])
+		var hit_: Array = b if c == a else a; if race.human(c[1]) and hit_[0] == LOOSE and race.clock - hit_[1].get("mine", -99.0) < 6.0: continue          # the one you have just sent flying: it is bumped along, it does not stop you
 		if hard > 13.0 and race.street and c[1].ghost <= 0.0: c[1].tell_(); c[1].wreck(Vector3(0, minf(close * 0.06, 2.4), 0), "Into a wreck", null, Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.2, 1.2)))
 # You run into the back of somebody slower: the small car takes off, end over end or off to the side it was hit on, and you drive on with a bent nose.
 func launch(c: RefCounted, x: Dictionary, close: float, p: Vector3) -> void:

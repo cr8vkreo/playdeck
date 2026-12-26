@@ -42,7 +42,7 @@ func fly_pieces(dt: float) -> void:
 		var o: Dictionary = loose[i]; var q: RefCounted = o.q; o.t += dt; if dt > 0.0 and q.still <= 0.6: q.step(dt)
 		elif dt > 0.0 and int(time * 60.0 + i) % 3 == 0: ran_over(o)
 		for n: Array in q.news: if n[2] > 5.0 and randf() < 0.5: sparks(n[3], q.v * 0.6, 3, 2.5)
-		q.news.clear(); o.node.global_transform = q.where() * Transform3D(Basis.from_scale(o.size), Vector3.ZERO); if o.t > 90.0 or absf(race.road.gap(race.me.s, race.road.lap(q.s))) > 260.0: o.node.queue_free(); loose.remove_at(i)
+		q.news.clear(); o.node.global_transform = q.where() * Transform3D(Basis.from_scale(o.size), Vector3.ZERO); if o.t > 90.0 or race.near_to(race.road.lap(q.s)) > 260.0: o.node.queue_free(); loose.remove_at(i)
 		i -= 1
 # A door or a bumper lies there: whoever drives into it sends it on.
 func ran_over(o: Dictionary) -> void:

@@ -1,6 +1,6 @@
 extends RefCounted
 # What stands on the screen in the garage. The car and the room are real; this is the writing on top.
-const Shop := preload("shop.gd"); const Racer := preload("racer.gd"); const Car := preload("car.gd"); const Kit := preload("kit.gd"); const Menu := preload("menu.gd")
+const Shop := preload("shop.gd"); const Racer := preload("racer.gd"); const Car := preload("car.gd"); const Kit := preload("kit.gd"); const Menu := preload("menu.gd"); const Pursuit := preload("pursuit.gd")
 const RED := Color("ff2f3a"); const ICE := Color("eef3f8"); const DIM := Color("9aa6b5"); const DARK := Color(0.025, 0.032, 0.048, 0.82); const GOLD := Color("ffc02e"); const GREEN := Color("3df08a")
 var bars: Array = [0.0, 0.0, 0.0, 0.0, 0.0]; var cash := -1.0; var flash := 0.0
 func pips(h: Control, p: Vector2, n: int, sz := 22.0, next := false, clock := 0.0) -> void: for i in 3: h.slab(Rect2(p.x + i * (sz + 6.0), p.y, sz, 10), RED if i < n else Color(GOLD, 0.35 + 0.35 * sin(clock * 6.0)) if next and i == n else Color(1, 1, 1, 0.16))
@@ -18,7 +18,7 @@ func draw(h: Control, n: String, all: Array) -> void:
 	var m: RefCounted = h.ring.menu; var s: RefCounted = h.ring.shop; var rows: Array = m.rows; var q: Dictionary = rows[m.at]; var id: String = h.ring.look.car; var R: float = h.w - 70.0 - 474.0
 	h.fade_(Rect2(0, 0, 900, 1600), Color(0.01, 0.012, 0.02, 0.78 if n != "garage" else 0.45), Color(0.01, 0.012, 0.02, 0.0)); h.fade_(Rect2(0, 0, h.w, 220), Color(0, 0, 0, 0.6), Color(0, 0, 0, 0), false)
 	if n in ["parts", "garage", "rivals", "cars", "rides"]: h.fade_(Rect2(h.w - 760, 0, 760, 1600), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.72))
-	top(h, {garage = "GARAGE", cars = "YOUR CARS", rides = "PICK ANY CAR", parts = "UPGRADES", colours = "PAINT", rivals = "RIVALS"}[n])
+	top(h, {garage = "GARAGE", cars = "YOUR CARS", rides = "PICK ANY CAR" if m.pick_for < 0 else "THE CAR %s RUNS IN" % h.ring.pair.name_(m.pick_for), parts = "UPGRADES", colours = "PAINT", rivals = "RIVALS"}[n])
 	for i in all.size():
 		var r: Rect2 = all[i]; var e: Dictionary = rows[i]; var on: bool = i == m.at
 		match e.key:
@@ -43,7 +43,7 @@ func draw(h: Control, n: String, all: Array) -> void:
 		"garage": side(h, Vector2(R, 236), id, s.spec(id), s.spec(id), "%d of 21 parts fitted" % int(s.level(id) * 7.0))
 		"cars":
 			var w: String = q.id if q.key == "car" else id; var own: bool = s.has(w); var o: Dictionary = Shop.owner_of(w); var now: Dictionary = s.spec(w) if own else Racer.SPECS[w]; side(h, Vector2(R, 236), w, now, now, ""); h.flow(Racer.SPECS[w].line, Vector2(R + 4, 590), 460, 26, ICE, 3)
-		"rides": side(h, Vector2(R, 236), q.id, Shop.same(q.id, 1) if not s.has(q.id) else s.spec(q.id), Shop.same(q.id, 1) if not s.has(q.id) else s.spec(q.id), "Open on the island"); h.flow(Racer.SPECS[q.id].line, Vector2(R + 4, 590), 460, 26, ICE, 3)
+		"rides": var it: Dictionary = Pursuit.getaway(q.id) if m.pick_for >= 0 else Shop.same(q.id, 1) if not s.has(q.id) else s.spec(q.id); side(h, Vector2(R, 236), q.id, it, it, "Open on the island" if m.pick_for < 0 else "Tuned to run"); h.flow(Racer.SPECS[q.id].line, Vector2(R + 4, 590), 460, 26, ICE, 3)
 		"parts":
 			if q.key == "part":
 				var k: int = s.step(id, q.id); var d: Array = Shop.part(q.id); side(h, Vector2(R, 236), id, s.spec(id), s.spec(id, q.id) if k < 3 else s.spec(id), d[4]); h.plate(Rect2(R, 560, 474, 300), false, false); h.txt(d[1], Vector2(R + 28, 608), 30, RED, 0, Kit.big())

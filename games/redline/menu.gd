@@ -12,30 +12,36 @@ const TIPS := [
 	["THE POLICE", "They wait at their stations and beside blue lamps. Out of their sight they lose you, and they turn back where a road ends."],
 	["NITRO AND POINTS", "Near misses fill the nitro and build a chain that multiplies your points. Tight gaps, cones and speed cameras pay too."],
 	["SLIDING", "Turn in, tap the hand brake, then gas. The stick asks for the angle, the gas pushes you wide. Hand brake and full stick held: a 360."]]
-var ring: Node; var trail: Array = ["main"]; var rows: Array = []; var at := 0; var kind := "clean"
+var ring: Node; var trail: Array = ["main"]; var rows: Array = []; var at := 0; var kind := "clean"; var pick_for := -1          # whose getaway car is being picked
 func name() -> String: return trail[-1]
 func open(p: String) -> void: trail = [p]; at = 0; fill()
 func go(p: String) -> void:
 	trail.append(p); at = 0; fill(); if p == "school": at = ring.test
 	if p == "tracks": for i in TRACKS.size(): if TRACKS[i][0] == ring.track: at = i
 	if p == "cars": at = maxi(0, Shop.ALL.find(ring.look.car))
-	if p == "rides": at = maxi(0, Shop.ALL.find(ring.ride if ring.ride != "" else ring.look.car))
+	if p == "rides": at = maxi(0, Shop.ALL.find(ring.pair.car_of(pick_for).car if pick_for >= 0 else ring.ride if ring.ride != "" else ring.look.car))
 	if p == "spots": at = ring.spot
 	if p == "rivals": at = mini(3, ring.shop.beaten.size())
 	if p == "beats": at = maxi(0, ["interceptor", "heavy", "own"].find(ring.beat_))
 	if p == "levels": at = ring.level
 	if p == "bends": ring.know_bends()
 func back() -> void:
-	ring.sounds.pick(); if trail.size() > 1: trail.pop_back(); at = 0; fill(); ring.keep_save(); return
+	ring.sounds.pick(); if trail.size() > 1: ring.pair.left(name()); trail.pop_back(); at = 0; fill(); ring.keep_save(); return
 	match ring.mode:
 		"pause": ring.resume()
 		"over": ring.to_menu()
 		"menu": go("leave")
 # Pages that are a list beside the film; the others are plates.
-func dial() -> bool: return name() in ["main", "drives", "slide", "pause", "leave"]
+func dial() -> bool: return name() in ["main", "drives", "slide", "pause", "leave", "police", "net", "mates", "lobbies", "stranger"]
 func title() -> Array:
 	match name():
-		"tracks": return [{clean = "CIRCUIT RACE", race = "STREET RACE", run = "THE RUN", time = "TIME TRIAL", hunt = "ON PATROL"}[kind], {clean = "Eight cars, three laps, clean road", race = "Eight cars, two laps, everything goes", run = "Where does it start? The other roads follow", time = "Three laps, empty road", hunt = "Which road is yours tonight?"}[kind]]
+		"tracks": return [{clean = "CIRCUIT RACE", race = "STREET RACE", run = "THE RUN", time = "TIME TRIAL", hunt = "ON PATROL", pursuit = "THE ROAD"}[kind], {clean = "Eight cars, three laps, clean road", race = "Eight cars, two laps, everything goes", run = "Where does it start? The other roads follow", time = "Three laps, empty road", hunt = "Which road is yours tonight?", pursuit = "Where does the chase go?"}[kind]]
+		"police": return ["POLICE", "Alone, or against somebody you know"]
+		"net": return ["ONLINE CHASE", "Somewhere out there somebody has the same car running"]
+		"mates": return ["YOUR FRIENDS", ""]
+		"lobbies": return ["OPEN LOBBIES", ""]
+		"stranger": return ["ONE THING FIRST", ""]
+		"pair": return ["THE CHASE", "One runs, one wears the badge. Then you change places. Longer on the run wins"]
 		"slide": return ["KUROMORI PASS", "At night the road belongs to whoever is sideways"]
 		"spots": return ["SOLANO ISLAND", "Where do you want to drive?"]
 		"locals": return ["TANDEM", "First you follow, then you lead. Who do you drive with?"]
@@ -55,7 +61,13 @@ static func t(k: String, n: String, v: String, hint := "") -> Dictionary: return
 func fill() -> void:
 	var s: Dictionary = ring.set_; rows = []
 	match name():
-		"main": rows = [r("run", "THE RUN", "One road after another, for as long as the car holds"), r("roam", "FREE ROAM", "An island to yourself. Slide, slalom, top speed. Every car is open"), r("hunt", "POLICE", "You wear the badge. Crews of up to four are running"), r("slide", "DRIFT", "A mountain pass at dusk. Alone, or door to door"), r("drives", "RACES", "Street, circuit, against the clock, and a driving school"), r("garage", "GARAGE", "Your cars, upgrades, paint, and rivals to beat"), r("guide", "GUIDE", "The controls and what to look out for"), r("options", "SETTINGS", "Help, view, sound"), r("leave", "LEAVE", "")]
+		"main": rows = [r("run", "THE RUN", "One road after another, for as long as the car holds"), r("roam", "FREE ROAM", "An island to yourself. Slide, slalom, top speed. Every car is open"), r("police", "POLICE", "You wear the badge. Alone, or two of you on one screen or online"), r("slide", "DRIFT", "A mountain pass at dusk. Alone, or door to door"), r("drives", "RACES", "Street, circuit, against the clock, and a driving school"), r("garage", "GARAGE", "Your cars, upgrades, paint, and rivals to beat"), r("guide", "GUIDE", "The controls and what to look out for"), r("options", "SETTINGS", "Help, view, sound"), r("leave", "LEAVE", "")]
+		"police": rows = [r("hunt", "ON PATROL", "Alone with a partner car. Crews of up to four are running"), r("couch", "TWO PLAYERS", "One runs, one chases, on this screen"), r("net", "ONLINE CHASE", "The same with somebody at another computer")]
+		"net", "mates", "lobbies", "stranger": rows = ring.pair.rows(name())
+		"pair":
+			var p: RefCounted = ring.pair; p.dress(); for i in 2: rows.append({key = "seat", n = i, name = p.name_(i)})
+			for i in 2: rows.append({key = "pcar", n = i, name = NAMES[p.car_of(i).car]})
+			rows.append_array([{key = "proad", name = ring.where_text().to_upper()}, {key = "pfirst", name = p.name_(p.first)}, {key = "pgo", name = "START" if not p.net else "READY. WAITING FOR THEM" if p.ready else "I AM READY"}])
 		"drives": rows = [r("race", "STREET RACE", "Eight cars, traffic, nitro and police"), r("rivals", "RIVALS", "One against one. Beat them and their car is yours"), r("clean", "CIRCUIT RACE", "Eight cars, three laps. Only driving counts"), r("time", "TIME TRIAL", "You, the clock and the ghost of your best lap"), r("school", "DRIVING SCHOOL", "Six short tests with a medal each")]
 		"slide": rows = [r("drift", "PRACTICE", "Link the bends. No clock"), r("tandem", "TANDEM", "You and one of the locals. Follow, then lead"), r("bends", "EVERY BEND", "Forty bends and your best slide in each")]
 		"spots": for i in Play.SPOTS.size(): rows.append({key = "spot", n = i, name = Play.SPOTS[i][0], hint = Play.SPOTS[i][1]})
@@ -85,19 +97,20 @@ func fill() -> void:
 		"guide": rows = [r("done", "BACK")]
 		"options": rows = [t("line", "RACING LINE", ["OFF", "WHERE TO BRAKE", "ALWAYS"][s.line], "The colours on the road: green go, yellow lift, red brake"), t("assist", "STEERING HELP", ["OFF", "A LITTLE", "A LOT"][s.assist], "Catches slides for you. A LOT also follows the road"), t("manual", "GEARS", "YOU SHIFT" if s.manual else "AUTOMATIC"), t("tcs", "TRACTION CONTROL", ["OFF", "A LITTLE", "A LOT"][s.tcs], "Takes gas away when the back wheels spin"), t("esc", "STABILITY CONTROL", onoff(s.esc), "Brakes single wheels before the car turns round"), t("stops", "BRAKING HELP", onoff(s.stops), "Brakes for bends when you do not"), t("ghost", "GHOST CAR", onoff(s.ghost), "Your best lap drives along in a time trial"), t("auto", "AUTOMATIC GAS", onoff(s.auto), "You steer and brake"), t("police", "POLICE", onoff(s.police), "In street races. In the run they are always there"), t("traffic", "TRAFFIC", onoff(s.traffic), "In street races"), t("view", "VIEW", ["BEHIND, FAR", "BEHIND, NEAR", "BONNET"][s.view]), t("cuts", "SHOW TAKEDOWNS", onoff(s.cuts), "The camera follows a car that you wreck, and yours drives on"), t("kmh", "SPEED IN", "KM/H" if s.kmh else "MPH"), t("sound", "SOUND", "%d%%" % s.sound), t("music", "MUSIC", "%d%%" % s.music), t("rumble", "RUMBLE", onoff(s.rumble)), t("low", "LIGHTER GRAPHICS", onoff(s.low), "For a computer that gets hot: softer picture, no glow"), t("safe", "SAFE PICTURE", ["OFF", "ON", "PLAINEST"][s.safe], "Turns itself up when the computer closed the game. From the next race")]
 		"leave": rows = [r("stay", "STAY"), r("leave_now", "LEAVE")]
-		"pause": rows = [r("resume", "GO ON"), r("spots", "GO TO ..."), r("rides", "CHANGE CAR"), r("loose", "SET-UP: " + ("SLIDE" if s.loose else "GRIP")), r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")] if ring.kind == "roam" else [r("resume", "GO ON"), r("again", "START AGAIN"), r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")]; if ring.launcher.has("feedback"): rows.insert(rows.size() - 1, r("feedback", "FEEDBACK"))
-		"over": rows = [r("again", "ONCE MORE"), r("garage", "GARAGE") if ring.kind in ["run", "hunt"] or ring.foe >= 0 else r("locals", "SOMEBODY ELSE") if ring.kind == "tandem" else r("next", "NEXT TEST" if ring.test_on() else "NEXT TRACK"), r("quit", "TO THE MENU")]
+		"pause": rows = [r("resume", "GO ON")] + ([] if ring.pair.net else [r("again", "START AGAIN"), r("change", "CHANGE SOMETHING")]) + [r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")] if ring.kind == "pursuit" else [r("resume", "GO ON"), r("spots", "GO TO ..."), r("rides", "CHANGE CAR"), r("loose", "SET-UP: " + ("SLIDE" if s.loose else "GRIP")), r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")] if ring.kind == "roam" else [r("resume", "GO ON"), r("again", "START AGAIN"), r("guide", "GUIDE"), r("options", "SETTINGS"), r("quit", "TO THE MENU")]; if ring.launcher.has("feedback"): rows.insert(rows.size() - 1, r("feedback", "FEEDBACK"))
+		"over": rows = [r("again", "ONCE MORE" if not ring.pair.net else "WAITING FOR THEM" if ring.pair.ready else "ONCE MORE"), r("change", "CHANGE SOMETHING"), r("quit", "TO THE MENU")] if ring.kind == "pursuit" else [r("again", "ONCE MORE"), r("garage", "GARAGE") if ring.kind in ["run", "hunt"] or ring.foe >= 0 else r("locals", "SOMEBODY ELSE") if ring.kind == "tandem" else r("next", "NEXT TEST" if ring.test_on() else "NEXT TRACK"), r("quit", "TO THE MENU")]
 	at = clampi(at, 0, maxi(0, rows.size() - 1))
 # Where everything stands, on a screen 1080 high and w wide.
 func rects(w: float) -> Array:
 	var o: Array = []; var n := rows.size(); var mid := w * 0.5
 	match name():
-		"main", "drives", "pause", "leave", "slide": for i in n: o.append(Rect2(REEL.x, REEL.y + i * REEL.z, 700, REEL.z))
+		"main", "drives", "pause", "leave", "slide", "police", "net", "mates", "lobbies", "stranger": for i in n: o.append(Rect2(REEL.x, REEL.y + i * REEL.z, 700, REEL.z))
 		"tracks": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 232 + (i / 3) * 374, 500, 362))
 		"spots": for i in n: o.append(Rect2(mid - 460 + (i % 4) * 312, 224 + (i / 4) * 252, 300, 238))
 		"school": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 260 + (i / 3) * 330, 500, 306))
 		"locals": for i in n: o.append(Rect2(mid - 780 + i * 315, 270, 300, 580))
 		"bends": o.append(Rect2(mid - 780, 914, 300, 64))
+		"pair": for i in n: o.append(Rect2(mid - 780 + (i % 2) * 790, [224, 340, 690][i / 2], 770, [104, 338, 112][i / 2]) if i < 6 else Rect2(mid - 780, 816, 1560, 96))
 		"levels", "beats": for i in n: o.append(Rect2(mid - 780 + i * 530, 380, 500, 260))
 		"garage":
 			var q := (w - 140.0 - 72.0) / 5.0; for i in n: o.append(Rect2(70 + i * (q + 18.0), 880, q, 118))
@@ -141,6 +154,7 @@ func press() -> void:
 	if at >= rows.size(): return
 	var q: Dictionary = rows[at]; if q.get("turns", false): turn(1); return
 	if q.key == "": return
+	if q.key in ["quick", "look", "host", "known", "relook", "lobby", "mate", "add", "off", "ask"]: ring.sounds.pick(true); ring.pair.press(q); return
 	ring.sounds.pick(true)
 	match q.key:
 		"race", "clean", "run", "time", "hunt": kind = q.key; go("tracks")
@@ -151,14 +165,38 @@ func press() -> void:
 		"rivals", "cars", "parts", "colours", "garage", "guide", "options", "leave", "school", "drives", "slide", "bends", "locals":
 			if ring.mode == "over": ring.back_now(); go(q.key)
 			else: go(q.key)
-		"roam": go("rides")
-		"spots", "rides": go(q.key)
+		"police", "mates": go(q.key)
+		"couch", "net": ring.pair.enter(q.key)
+		"pair": ring.pair.go_pair()
+		"seat":
+			if ring.pair.net: ring.sounds.play("no", 2.0)
+			else: ring.pair.next_hand(q.n); fill()
+		"pcar":
+			if ring.pair.net and q.n != ring.pair.seat(): ring.sounds.play("no", 2.0)
+			else: pick_for = q.n; go("rides")
+		"proad":
+			if ring.pair.net and ring.pair.seat() == 1: ring.sounds.play("no", 2.0)
+			else: kind = "pursuit"; go("tracks")
+		"pfirst":
+			if ring.pair.net and ring.pair.seat() == 1: ring.sounds.play("no", 2.0)
+			else: ring.pair.first = 1 - ring.pair.first; ring.pair.ready = false; fill(); ring.pair.send()
+		"pgo":
+			if not ring.pair.net: ring.pair.set_out()
+			else: ring.pair.ready = not ring.pair.ready; fill(); ring.pair.send(); ring.pair.start_()
+		"change":
+			if ring.mode == "pause": ring.pair.quit()
+			ring.back_now(); trail = ["main", "police"] + (["net"] if ring.pair.net else []) + ["pair"]; at = 0; fill(); ring.pair.send()
+		"roam": pick_for = -1; go("rides")
+		"spots", "rides": pick_for = -1; go(q.key)
 		"spot": ring.go_to(q.n)
-		"ride": ring.take_ride(q.id)
+		"ride":
+			if pick_for < 0: ring.take_ride(q.id)
+			else: ring.pair.looks[0 if ring.pair.net else pick_for] = ring.pair.take(q.id); ring.pair.ready = false; ring.sounds.play("shift", 3.0); back(); ring.pair.send()
 		"loose": ring.set_up_(); fill()
 		"track":
 			ring.track = q.id; if kind in ["race", "clean"]: go("levels")
 			elif kind == "hunt": go("beats")
+			elif kind == "pursuit": ring.pair.ready = false; back(); ring.pair.send()
 			else: ring.start(kind)
 		"beat": ring.beat_ = q.id; ring.start("hunt")
 		"level": ring.level = q.n; ring.start(kind)
@@ -179,10 +217,14 @@ func press() -> void:
 		"leave_now": ring.leave()
 		"resume": ring.resume()
 		"again":
+			if ring.kind == "pursuit":
+				if ring.pair.net: ring.pair.ready = not ring.pair.ready; fill(); ring.pair.send(); ring.pair.start_()
+				else: ring.pair.first = 1 - ring.pair.first if ring.mode == "over" else ring.pair.first; ring.pair.set_out()
+				return
 			if ring.kind == "tandem": ring.new_duel(ring.duel.local)
 			ring.start("test" if ring.test_on() else ring.key_())
 		"next":
 			if ring.test_on(): ring.test = (ring.test + 1) % 6; ring.start("test")
 			else: ring.next_track()
-		"quit": ring.to_menu()
+		"quit": ring.pair.quit(); ring.to_menu()
 		"feedback": ring.launcher.feedback.call()

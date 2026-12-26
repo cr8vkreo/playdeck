@@ -57,18 +57,21 @@ func clear(o: Dictionary) -> void:
 	for h: Dictionary in o.hz: race.hazards.erase(h)
 	o.hz.clear()
 func step(dt: float) -> void:
-	clock += dt; var me: RefCounted = race.me; var on := fmod(clock * 1.7, 1.0) < 0.5
+	clock += dt; var me: RefCounted = race.first(); var on := fmod(clock * 1.7, 1.0) < 0.5
 	for o: Dictionary in spots:
 		var g: float = road.gap(me.s, o.s); var eta: float = g / maxf(me.v, 16.0) if g > 0.0 else 99.0; var live: bool = o.state != "quiet"; o.lamp.set_shader_parameter("bright", (5.0 if on else 0.15) if live and o.state != "over" else 0.0)
 		match o.state:
 			"quiet":
 				if g < -40.0 or g > 700.0: o.asked = false
-				elif not o.asked and me.d < 500.0 and not me.done and race.go > 0.0 and eta < NEED[o.kind] + 2.8 and eta > NEED[o.kind] + 1.0: o.asked = true; if randf() < odds and not (race.drama and race.drama.holds(o.s)) and not (race.fix and race.fix.near(o.s, 30.0)) and not race.hazards.any(func(h: Dictionary) -> bool: return h.get("law", false) and absf(road.gap(h.s, o.s)) < 150.0) and clock - last > 5.0: last = clock; begin(o)
+				elif not o.asked and me.d < 500.0 and not me.done and race.go > 0.0 and eta < NEED[o.kind] + 2.8 and eta > NEED[o.kind] + 1.0: o.asked = true; if randf() < odds and not (race.drama and race.drama.holds(o.s)) and not (race.fix and race.fix.near(o.s, 30.0)) and not race.hazards.any(func(h: Dictionary) -> bool: return h.get("law", false) and absf(road.gap(h.s, o.s)) < 150.0) and clock - last > 5.0: last = clock; var z := randi() % 1000000; if race.wire: race.wire.tell("e", {i = spots.find(o), z = z}); o.dice = z; begin(o)
 			"warn": o.t += dt; if eta < NEED[o.kind] or g < 0.0 or o.t > 7.0: o.state = "go"; o.t = 0.0; start(o)
 			"go": o.t += dt; run(o, dt)
 			"over":
 				if g < -90.0 or g > 330.0: rest(o)
+# The other computer has thrown the dice: the same stone falls here.
+func set_off(i: int, z: int) -> void: var o: Dictionary = spots[i]; if o.state == "quiet": last = clock; o.asked = true; o.dice = z; begin(o)
 func start(o: Dictionary) -> void:
+	if race.wire and o.has("dice"): seed(o.dice)
 	var H: float = road.half
 	match o.kind:
 		"rocks":

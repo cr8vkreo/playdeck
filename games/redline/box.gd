@@ -1,7 +1,7 @@
 extends RefCounted
 # The black box. While a race runs, one line on disk says what is going on. It goes away when the race ends or the game is left. If it is still there the
 # next time, the computer closed the game in the middle of that: the picture is then drawn in a simpler way, and the menu says what happened.
-const FILE := "user://redline_box.txt"; const BUILD := 25
+const FILE := "user://redline_box.txt"; const BUILD := 26
 var line := ""; var found := ""; var since := 0.0; var place := ""; var step := 0
 func wake() -> bool:
 	if not FileAccess.file_exists(FILE): return false

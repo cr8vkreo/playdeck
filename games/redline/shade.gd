@@ -40,6 +40,7 @@ void fragment() {
 	if (COLOR.g > 0.01) { float q = fract(UV.x / 14.0); float p = exp(-pow((q - 0.5) * 3.4, 2.0)); vec3 t = base * vec3(1.0, 0.82, 0.55) * (0.5 + 2.2 * p) + vec3(1.0, 0.80, 0.5) * F * 1.0 * smoothstep(0.7, 1.0, p) * exp(-pow((d - 2.0 * sign(d) * 1.6) * 0.5, 2.0)); c = mix(c, t, COLOR.g); }
 	for (int i = 0; i < 4; i++) { if (cops[i].w != 0.0) { vec3 q = wp - cops[i].xyz; float f = 1.0 / (1.0 + dot(q, q) * 0.055); c += (cops[i].w > 0.0 ? vec3(0.9, 0.04, 0.05) : vec3(0.05, 0.16, 1.0)) * abs(cops[i].w) * f * (base * 3.6 + 0.012 + wet * 0.10); } }
 	if (lampcar.w > 0.0) { vec3 q = wp - lampcar.xyz; float f = dot(q, lampdir); float s = length(q - lampdir * f); c += base * vec3(1.0, 0.95, 0.85) * lampcar.w * smoothstep(0.0, 9.0, f) * exp(-f * 0.045) * exp(-pow(s / (1.6 + f * 0.22), 2.0)); }
+	if (moon < 0.5 && lampcar2.w > 0.0) { vec3 q = wp - lampcar2.xyz; float f = dot(q, lampdir2); float s = length(q - lampdir2 * f); c += base * vec3(1.0, 0.95, 0.85) * lampcar2.w * smoothstep(0.0, 9.0, f) * exp(-f * 0.045) * exp(-pow(s / (1.6 + f * 0.22), 2.0)); }
 	ALBEDO = far(c, wp, cam); }
 """
 const LAND := """

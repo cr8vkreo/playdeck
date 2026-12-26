@@ -33,7 +33,7 @@ func quiet(dt: float) -> void: for n: String in run: keep(n, 0.0, run[n].p.pitch
 func beat(dt: float, soft: bool) -> void: duck = maxf(0.0, duck - dt); music.volume_db = linear_to_db(maxf(0.0001, song * 0.40 * (0.35 if duck > 0.0 else 0.5 if soft else 1.0)))
 func voice(id: String) -> void: var s: AudioStream = clips.get("vee" if id in ["halo", "wasp"] else "high"); var p: AudioStreamPlayer = run.high.p; if p.stream != s: p.stream = s
 func drive(race: Node3D, dt: float, slow: float) -> void:
-	var c: RefCounted = race.me; var road: RefCounted = race.road
+	var c: RefCounted = race.ear if race.ear else race.me; var road: RefCounted = race.road
 	if c.gear != gear:
 		if c.wrecked <= 0.0 and race.go > 0.0: play("shift", 0.0, 1.0); if c.gear < gear and c.rpm > 0.6: play("pop", -5.0)
 		if c.gear > gear: cut = 0.11
@@ -43,12 +43,13 @@ func drive(race: Node3D, dt: float, slow: float) -> void:
 	var alive := 1.0 if c.wrecked <= 0.0 else 0.0; var hollow := 1.18 if road.inside(c.s) else 1.0; keep("low", alive * on * 0.42 * clampf(1.35 - rpm, 0.15, 1.0) * hollow, (0.55 + rpm * 1.25) * slow, dt); keep("high", alive * on * 0.40 * clampf(rpm * 1.5 - 0.35, 0.05, 1.0) * hollow, (0.42 + rpm * 0.88) * slow, dt)
 	var slide: float = clampf(c.sing * 0.62 + c.skid * 0.75, 0.0, 1.15) if not c.air else 0.0; keep("kerb", alive * c.gutter * clampf(c.v / 30.0, 0.0, 1.0) * 0.30, 0.55 + c.v / 110.0, dt)
 	if race.guest and race.guest.wrecked <= 0.0: slide = maxf(slide, clampf(race.guest.skid, 0.0, 1.0) * 1.0 / (1.0 + absf(race.road.gap(c.s, race.guest.s)) * 0.07))          # the other one squeals too
+	if race.them and race.wire == null and race.them.wrecked <= 0.0: slide = maxf(slide, clampf(race.them.sing * 0.62 + race.them.skid * 0.75, 0.0, 1.0))
 	keep("squeal", alive * slide * 0.30 * (0.55 if race.world.look.wet > 0.5 else 1.0), (0.80 + 0.16 * clampf(c.v / 70.0, 0.0, 1.0) + c.skid * 0.12) * slow, dt); keep("wind", clampf(c.v / 90.0, 0.0, 1.2) * 0.26, (0.7 + c.v / 150.0) * slow, dt); keep("scrape", 0.45 if c.scrape > 0.3 and c.v > 6.0 and alive > 0.0 else 0.0, (0.8 + c.v / 200.0) * slow, dt); keep("burn", alive * [0.0, 0.34, 0.55][c.burn], ([1.0, 1.0, 1.25][c.burn]) * slow, dt); keep("rain", 0.05 if race.world.look.wet > 0.5 and not road.inside(c.s) else 0.0, 1.0, dt)
-	var all: Array = []; for o: RefCounted in race.racers + race.cops: if o != c and o.wrecked <= 0.0: var q: float = absf(road.gap(c.s, o.s)); if q < 60.0: all.append([q, o])
+	var all: Array = []; for o: RefCounted in race.racers + race.cops: if o != c and o.wrecked <= 0.0: var q: float = absf(road.gap(c.s, o.s)) if race.them == null or race.wire else 9.0; if q < 60.0: all.append([q, o])          # with two at the wheel you hear both
 	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); for i in 3:
 		if i < all.size(): var o: RefCounted = all[i][1]; keep("o%d" % i, 0.20 / (1.0 + all[i][0] * 0.10), (0.42 + clampf(o.rpm, 0.2, 1.05) * 0.84) * (1.0 + clampf((o.v - c.v) * signf(-road.gap(c.s, o.s)) / 340.0, -0.2, 0.2)) * slow * [0.96, 1.05, 0.9][i], dt)
 		else: keep("o%d" % i, 0.0, 1.0, dt)
-	var n := 0; if race.hunt and race.hunt.siren and c.wrecked <= 0.0: keep("siren", 0.15, 0.97 * slow, dt); n = 1
+	var n := 0; if (race.hunt and race.hunt.siren or race.duo and race.duo.siren) and c.wrecked <= 0.0: keep("siren", 0.15 if race.duo == null else 0.17 / (1.0 + absf(race.duo.gap()) * (0.02 if race.wire and c != race.me else 0.0)), 0.97 * slow, dt); n = 1
 	for o: RefCounted in race.cops:
 		if o.frozen or o.wrecked > 0.0 or n > 1: continue
 		var q: float = absf(road.gap(c.s, o.s)); if q < 260.0: keep(["siren", "siren2"][n], 0.26 / (1.0 + q * 0.022), ([1.0, 1.13][n] + clampf((o.v - c.v) * signf(-road.gap(c.s, o.s)) / 300.0, -0.15, 0.15)) * slow, dt); n += 1

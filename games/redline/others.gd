@@ -28,11 +28,13 @@ func shine(t: Dictionary, dt: float, g: float) -> void:
 	t.turn_ = fmod(t.turn_ + t.v * dt / 0.33, TAU); t.mat.set_shader_parameter("roll_", t.turn_); var on := 1.0 if t.v < t.get("was_v", t.v) - dt * 2.0 or t.v < 0.5 else 0.0; t.was_v = t.v; t.red = lerpf(t.get("red", 0.0), on, 1.0 - exp(-dt * 9.0)); t.mat.set_shader_parameter("brake", t.red)
 	if Engine.get_process_frames() % 4 == all.find(t) % 4: t.mat.set_shader_parameter("shade", road.light(t.s, clampf(t.d, -road.half, road.half)).r * race.world.look.shade); t.mat.set_shader_parameter("street", Vector4(t.s, t.d, road.half, 1.0)); t.mat.set_shader_parameter("ahead", road.vec(road.T, t.s))
 func place(t: Dictionary, ahead: float) -> void:
-	t.s = road.lap((race.me.s if race.me else 0.0) + ahead); t.dir = -1.0 if randf() < oncoming else 1.0; var h: float = road.half; var w := (h - 0.45) / 3.0; t.d = w * ([0.5, 1.5, 2.5][randi() % 3]) * (t.dir if oncoming > 0.0 or randf() < 0.6 else -1.0)          # three lanes each way
+	t.s = road.lap((race.me.s if race.me else 0.0) + ahead + (race.head() if race.me else 0.0)); t.dir = -1.0 if randf() < oncoming else 1.0; var h: float = road.half; var w := (h - 0.45) / 3.0; t.d = w * ([0.5, 1.5, 2.5][randi() % 3]) * (t.dir if oncoming > 0.0 or randf() < 0.6 else -1.0)          # three lanes each way
 	for turn in 6:          # not inside another one
 		if all.all(func(o: Dictionary) -> bool: return o == t or absf(o.d - t.d) > 2.3 or absf(road.gap(o.s, t.s)) > 16.0): break
 		t.s = road.lap(t.s + 19.0)
-	t.erase("stalled"); t.erase("ride"); t.erase("mine"); t.home = t.d; t.to = t.d; t.wait = 0.0; t.v = randf_range(20.0, 28.0) * brisk; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0); t.node.transform = Transform3D(frame(t), road.at(t.s, t.d))
+	t.gen = t.get("gen", 0) + 1; stand(t, t.s, t.d, randf_range(20.0, 28.0) * brisk, t.dir)
+func stand(t: Dictionary, s: float, d: float, v: float, dir: float) -> void:
+	t.s = s; t.d = d; t.v = v; t.dir = dir; t.erase("net"); t.erase("stalled"); t.erase("ride"); t.erase("mine"); t.erase("seen2"); t.erase("aside"); t.home = t.d; t.to = t.d; t.wait = 0.0; t.want = t.v; t.gone = 0.0; t.seen = false; t.wild = 0.0; t.shell = null; t.dents = []; t.shadow.visible = true; t.mat.set_shader_parameter("hurt", 0); t.mat.set_shader_parameter("lamps", 1.0); t.node.transform = Transform3D(frame(t), road.at(t.s, t.d))
 func dent(t: Dictionary, at: Vector3, way: Vector3, hard: float) -> void:
 	if hard < 1.5 or t.dents.size() >= 6: return
 	t.dents.append([at, way.normalized(), clampf(0.35 + hard * 0.03, 0.4, 1.1), clampf(hard * 0.022, 0.03, 0.5)]); var a: Array = []; var b: Array = []; for o: Array in t.dents: a.append(Vector4(o[0].x, o[0].y, o[0].z, o[2])); b.append(Vector4(o[1].x, o[1].y, o[1].z, o[3]))
@@ -42,14 +44,15 @@ func frame(t: Dictionary) -> Basis: var f: Basis = road.frame(t.s); return f if 
 func loosen(t: Dictionary, vel: Vector3, spin: Vector3) -> void:
 	var z: Array = SIZE[t.kind]; var h: float = tall[t.kind]; var q := Body.new().car({size = [-z[1] - 0.10, 0.2, -z[0], z[1] + 0.10, h, z[0]], track = [z[1] - 0.12, z[1] - 0.12], axles = [z[0] * 0.62, -z[0] * 0.62]}, z[2]) as RefCounted
 	q.heart = Vector3(0, 0.62 if not big(t.kind) else 1.1, 0); for i in q.pts.size(): q.pts[i] = q.pts[i] + Vector3(0, 0.50, 0) - q.heart
-	q.inv = Body.turning(Vector3(z[1], h * 0.45, z[0])); q.trip = 1.4; q.place(road, t.s, t.d, Transform3D(frame(t), road.at(t.s, t.d))); q.v = vel; q.w = spin; t.shell = q; t.gone = 1.0; t.shadow.visible = false; t.mat.set_shader_parameter("lamps", 0.0)
+	q.inv = Body.turning(Vector3(z[1], h * 0.45, z[0])); q.trip = 1.4; q.place(road, t.s, t.d, Transform3D(frame(t), road.at(t.s, t.d))); q.v = vel; q.w = spin; if race.wire: race.wire.loosened(t, vel, spin)
+	t.shell = q; t.gone = 1.0; t.shadow.visible = false; t.mat.set_shader_parameter("lamps", 0.0)
 # What lies on the road ahead of you, and where the way past it is: [where, the middle of the free side, which side is shut].
 func look_ahead() -> void:
 	var me: RefCounted = race.me; var bits: Array = []; shut.clear(); if race.kind == "race": return
 	for h: Dictionary in race.hazards:
 		if h.get("soft", false) and not h.has("slag") or h.has("works") or h.get("u", 0.0) > 2.0 or h.d1 - h.d0 < 0.9: continue
-		var g: float = road.gap(me.s, h.s); if g > -25.0 and g < 340.0: bits.append([g, h.d0, h.d1])
-	for t: Dictionary in all: if t.gone > 0.0 and not t.has("ride") and t.shell and t.shell.v.length() < 6.0: var g: float = road.gap(me.s, t.s); if g > -25.0 and g < 340.0: bits.append([g, t.d - 1.5, t.d + 1.5])
+		var g: float = road.gap(me.s, h.s); if g > -25.0 and g < 340.0 + race.head(): bits.append([g, h.d0, h.d1])
+	for t: Dictionary in all: if t.gone > 0.0 and not t.has("ride") and t.shell and t.shell.v.length() < 6.0: var g: float = road.gap(me.s, t.s); if g > -25.0 and g < 340.0 + race.head(): bits.append([g, t.d - 1.5, t.d + 1.5])
 	bits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); var i := 0
 	while i < bits.size():
 		var here: Array = [bits[i]]; i += 1
@@ -74,24 +77,35 @@ func beside(t: Dictionary, d: float) -> bool:          # nobody next to it on th
 	for c: RefCounted in race.racers + race.cops: if absf(road.gap(t.s, c.s) * t.dir) < 7.0 + SIZE[t.kind][0] and (c.d - t.d) * (d - t.d) > 0.0: return false
 	for o: Dictionary in all: if o != t and absf(road.gap(t.s, o.s)) < SIZE[o.kind][0] + SIZE[t.kind][0] + 1.5 and (o.d - t.d) * (d - t.d) > 0.0 and absf(o.d - t.d) < absf(d - t.d) + 2.2: return false
 	return true
+# One that has been knocked over goes on by itself until it lies still.
+func tumbling(t: Dictionary, dt: float) -> void:
+	var q: RefCounted = t.shell
+	if q.v.length() > 0.7 and absf(t.d) < road.half - 1.5 and not (race.drama and t in race.drama.o.get("cars", [])): q.v += road.vec(road.R, t.s) * (1.0 if t.d >= 0.0 else -1.0) * 6.5 * dt          # it runs out towards the edge, not in the middle
+	q.step(dt); t.s = road.lap(q.s); t.d = q.d; t.node.transform = q.where()
+	for n: Array in q.news:
+		dent(t, n[0], n[1], n[2]); if n[2] > 5.0: race.fx.sparks(n[3], q.v * 0.5, 6, 4.0)
+		if n[2] > 4.0: race.fx.scrap.burst(n[3], q.v * 0.7, clampi(int(n[2] * 0.35), 1, 5), t.hue, [1.0, -1.0, 0.0][randi() % 3], t.s, t.d)
+		if n[2] > 7.0: race.fx.shards(n[3], q.v * 0.6, 8)
+	q.news.clear(); for x: Vector3 in q.rubs: if randf() < dt * 30.0: race.fx.sparks(x, q.v * 0.7, 2, 2.5)
+# Two computers, and the other one leads the traffic: here everybody only drives where they are said to be.
+func follow(dt: float) -> void:
+	for t: Dictionary in all:
+		if t.gone > 0.0: tumbling(t, dt); continue
+		t.s = road.lap(t.s + t.dir * t.v * dt / maxf(0.4, 1.0 - road.num(road.k, t.s) * t.d)); if t.has("net"): t.net = road.lap(t.net + t.dir * t.v * dt); var g: float = road.gap(t.s, t.net); t.s = road.lap(t.s + (g if absf(g) > 30.0 else g * (1.0 - exp(-dt * 4.0))))
+		shine(t, dt, race.near_to(t.s)); drift(t, dt); meetings(t, road.gap(race.me.s, t.s), dt)
+func drift(t: Dictionary, dt: float) -> void:
+	t.wild = move_toward(t.wild, 0.0, dt * 0.8); var f := frame(t); var was: float = t.d; t.d = move_toward(t.d, t.to, dt * clampf(0.3 + t.v * 0.5, 0.0, 3.0)); t.lean = lerpf(t.get("lean", 0.0), clampf(atan2((t.d - was) / dt * t.dir, maxf(t.v, 2.0)), -0.45, 0.45), 1.0 - exp(-dt * 6.0)); t.turn = t.lean - sin(race.show_t * 9.0) * t.wild * 0.10; t.node.transform = Transform3D(f * Basis(Vector3.UP, -t.turn), road.at(t.s, t.d))
 func step(dt: float) -> void:
+	if race.wire and not race.wire.keeper: follow(dt); return
 	var me: RefCounted = race.me; beat += 1; if beat % 6 == 0: look_ahead()
 	for t: Dictionary in all:
 		if t.has("ride"): continue          # it stands on the car carrier
 		if t.gone > 0.0:
-			var q: RefCounted = t.shell
-			if q.v.length() > 0.7 and absf(t.d) < road.half - 1.5 and not (race.drama and t in race.drama.o.get("cars", [])): q.v += road.vec(road.R, t.s) * (1.0 if t.d >= 0.0 else -1.0) * 6.5 * dt          # it runs out towards the edge, not in the middle
-			q.step(dt); t.s = road.lap(q.s); t.d = q.d; t.node.transform = q.where()
-			for n: Array in q.news:
-				dent(t, n[0], n[1], n[2]); if n[2] > 5.0: race.fx.sparks(n[3], q.v * 0.5, 6, 4.0)
-				if n[2] > 4.0: race.fx.scrap.burst(n[3], q.v * 0.7, clampi(int(n[2] * 0.35), 1, 5), t.hue, [1.0, -1.0, 0.0][randi() % 3], t.s, t.d)
-				if n[2] > 7.0: race.fx.shards(n[3], q.v * 0.6, 8)
-			q.news.clear(); for x: Vector3 in q.rubs: if randf() < dt * 30.0: race.fx.sparks(x, q.v * 0.7, 2, 2.5)
-			var g: float = road.gap(me.s, t.s); if g < -170.0: place(t, randf_range(520.0, 900.0))
+			tumbling(t, dt); var g: float = road.gap(me.s, t.s); if g < -170.0 + race.tail(): place(t, randf_range(520.0, 900.0))
 			continue
-		t.s = road.lap(t.s + t.dir * t.v * dt / maxf(0.4, 1.0 - road.num(road.k, t.s) * t.d)); var g: float = road.gap(me.s, t.s); if g < -160.0: place(t, randf_range(520.0, 900.0)); continue
-		shine(t, dt, absf(g))
-		t.wild = move_toward(t.wild, 0.0, dt * 0.8); var f := frame(t); var was: float = t.d; t.d = move_toward(t.d, t.to, dt * clampf(0.3 + t.v * 0.5, 0.0, 3.0)); t.lean = lerpf(t.get("lean", 0.0), clampf(atan2((t.d - was) / dt * t.dir, maxf(t.v, 2.0)), -0.45, 0.45), 1.0 - exp(-dt * 6.0)); t.turn = t.lean - sin(race.show_t * 9.0) * t.wild * 0.10; t.node.transform = Transform3D(f * Basis(Vector3.UP, -t.turn), road.at(t.s, t.d))
+		t.s = road.lap(t.s + t.dir * t.v * dt / maxf(0.4, 1.0 - road.num(road.k, t.s) * t.d)); var g: float = road.gap(me.s, t.s); if g < -160.0 + race.tail(): place(t, randf_range(520.0, 900.0)); continue
+		shine(t, dt, race.near_to(t.s))
+		drift(t, dt)
 		if t.has("stalled"): t.v = move_toward(t.v, 0.0, dt * 6.0); meetings(t, g, dt); continue
 		var slow: float = t.want; var on := INF          # brakes for what stands in its lane
 		for o: Dictionary in all: if o != t and absf(o.d - t.d) < 2.0: var q: float = road.gap(t.s, o.s) * t.dir; if q > 0.0 and q < (16.0 if o.gone <= 0.0 else 55.0): slow = minf(slow, minf(o.v + 1.0 if o.dir == t.dir else 0.0, maxf(0.0, (q - SIZE[o.kind][0] - SIZE[t.kind][0] - 2.5) * 0.9)) if o.gone <= 0.0 else maxf(0.0, (q - 12.0) * 0.6)); on = o.d if o.gone > 0.0 else on
@@ -130,16 +144,18 @@ func clear(t: Dictionary, d: float, far: float) -> bool:
 func meetings(t: Dictionary, _g: float, _dt: float) -> void:
 	var z: Array = SIZE[t.kind]; var m: float = z[2]
 	for c: RefCounted in race.racers + race.cops:
-		if c.d > 500.0 or c.y > road.at(t.s, t.d).y + tall[t.kind]: continue
+		if c.d > 500.0 or c.y > road.at(t.s, t.d).y + tall[t.kind] or race.wire and c == race.wire.other: continue
 		var q: float = road.gap(c.s, t.s); var side: float = absf(c.d - t.d); if absf(q) > z[0] + 3.0 or side > 4.0: continue
 		if c == race.me and not t.seen and c.wrecked <= 0.0 and q < 0.0:
-			t.seen = true; var rush: float = c.v - t.v * t.dir; if side < 3.1 and rush > 12.0: race.close_call(t.dir < 0.0, side)
+			t.seen = true; var rush: float = c.v - t.v * t.dir; if side < 3.1 and rush > 12.0: race.close_call(t.dir < 0.0, side, c)
+		if c == race.them and not t.has("seen2") and c.wrecked <= 0.0 and q < 0.0:
+			t.seen2 = true; if side < 3.1 and c.v - t.v * t.dir > 12.0: race.close_call(t.dir < 0.0, side, c)
 		var o: Array = race.contact.between(race.contact.thing(0, c), race.contact.thing(2, t)); if o.is_empty(): continue
 		var n: Vector2 = o[0]; var ma: float = c.spec.kg; var close: float = (race.speed_of(c) - Vector2(t.v * t.dir, 0.0)).dot(n); var at: Vector3 = road.at(c.s + o[2].x, o[2].y, 0.6)
 		if c.wrecked <= 0.0: c.s = road.lap(c.s - n.x * o[1]); c.d -= n.y * o[1]
 		if close < 0.3: continue
 		if c.ghost > 0.0: c.take(-n.x * close, -n.y * close, 0.0, 0.0); continue
-		if (c == race.me or race.hunt and c in race.hunt.gang) and race.street and not big(t.kind) and t.dir > 0.0 and absf(n.x) > 0.6 and close > 8.0 and close < 48.0 and c.u > 14.0 and road.gap(c.s, t.s) > 0.0: race.contact.launch(c, t, close, at); continue
+		if (race.human(c) or race.hunt and c in race.hunt.gang) and race.street and not big(t.kind) and t.dir > 0.0 and absf(n.x) > 0.6 and close > 8.0 and close < 48.0 and c.u > 14.0 and road.gap(c.s, t.s) > 0.0: race.contact.launch(c, t, close, at); continue
 		var j: float = close * 1.12 / (1.0 / ma + 1.0 / m); var way: Vector3 = road.vec(road.T, t.s) * n.x + road.vec(road.R, t.s) * n.y; var arm: Vector2 = o[2] - Vector2(q, t.d)
 		race.shove(c, o[2] - Vector2(0.0, c.d), -n * j / ma, close * m / (ma + m) * 1.25); dent(t, Vector3(-arm.y * t.dir, 0.7, arm.x * t.dir), Vector3(-n.y * t.dir, 0.0, n.x * t.dir), close * ma / (ma + m) * 1.25)
 		if close > 3.0: race.fx.scrap.burst(at, road.vec(road.T, t.s) * t.v * t.dir * 0.6 + way * 2.0, clampi(int(close * 0.6), 1, 9), t.hue, signf(arm.x * t.dir), t.s, t.d)

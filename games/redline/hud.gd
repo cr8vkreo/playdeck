@@ -3,7 +3,7 @@ extends Control
 const Kit := preload("kit.gd"); const Signs := preload("signs.gd"); const Chrome := preload("chrome.gd"); const ShopHud := preload("shop_hud.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Shop := preload("shop.gd"); const Slide := preload("slide_hud.gd")
 const RED := Color("ff2f3a"); const ICE := Color("eef3f8"); const DIM := Color("9aa6b5"); const DARK := Color(0.025, 0.032, 0.048, 0.72); const BLUE := Color("2fb6ff"); const GOLD := Color("ffc02e"); const GREEN := Color("3df08a");
 var ring: Node; var k := 1.0; var w := 1920.0; var clock := 0.0; var big_ := {text = "", sub = "", age = 9.0, c = RED}; var path := PackedVector2Array(); var path_of := ""; var box := Rect2(); var show_nitro := 0.0; var flash_ := 0.0; var needle := 0.0; var count := 0; var count_age := 9.0; var red_ := 0.0; var feed: Array = []; var place_seen := 0; var place_age := 9.0; var split := {text = "", age = 9.0, good = true}; var swing_ := 0.0; var plate_ := StyleBoxFlat.new(); var gone_ := 0.0; var slide := Slide.new()
-var shop_ := ShopHud.new(); var tally := preload("tally.gd").new(); var isle := preload("isle_hud.gd").new()
+var shop_ := ShopHud.new(); var tally := preload("tally.gd").new(); var isle := preload("isle_hud.gd").new(); var two := preload("two_hud.gd").new(); var base_ := Transform2D.IDENTITY
 var chrome := Chrome.new(); var picked := 9.0; var page_t := 9.0; var was_page := ""; var was_at := -1
 func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; add_child(chrome)
 func start() -> void: slide.start(); isle.start(); gone_ = 0.0; cut_t = -9.0; tally.start(ring.race.score if ring.race else 0.0); feed.clear(); big_.age = 9.0; count_age = 9.0; split.age = 9.0; place_seen = 0
@@ -89,8 +89,9 @@ func edge(s: String, p: Vector2, sz: int, c: Color, align := 0, thick := 8, f: F
 func long(s: String, sz: int, f: Font = null) -> float: return (Kit.bold() if f == null else f).get_string_size(s, 0, -1, sz).x
 func flow(s: String, p: Vector2, wide: float, sz: int, c: Color, lines := 3) -> void: draw_multiline_string(Kit.plain(), p, s, HORIZONTAL_ALIGNMENT_LEFT, wide, sz, lines, c)
 func lean(on: bool, y := 540.0) -> void:            # everything after this leans, round the height y
-	if on: draw_set_transform_matrix(Transform2D(Vector2(k, 0), Vector2(-0.22 * k, k), Vector2(0.22 * y * k, 0)))
-	else: draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
+	draw_set_transform_matrix(Transform2D(Vector2(k, 0), Vector2(0, k), Vector2.ZERO) * base_ * (Transform2D(Vector2(1, 0), Vector2(-0.22, 1), Vector2(0.22 * y, 0)) if on else Transform2D.IDENTITY))
+# From here on p is the corner above left, and everything is q times as big.
+func frame_(p := Vector2.ZERO, q := 1.0) -> void: base_ = Transform2D(Vector2(q, 0), Vector2(0, q), p); lean(false)
 var cut_t := -9.0
 func slab(r: Rect2, c: Color) -> void: plate_.bg_color = c; plate_.border_color = Color(0, 0, 0, 0); plate_.set_border_width_all(0); plate_.set_corner_radius_all(int(minf(12.0, r.size.y * 0.24))); plate_.shadow_size = 0; draw_style_box(plate_, r)
 func rim(r: Rect2, c: Color, t := 2.0) -> void: plate_.bg_color = Color(0, 0, 0, 0); plate_.border_color = c; plate_.set_border_width_all(int(t)); plate_.set_corner_radius_all(int(minf(12.0, r.size.y * 0.24))); draw_style_box(plate_, r)
@@ -116,6 +117,7 @@ func _draw() -> void:
 # ---- racing
 func field() -> void:
 	var race: Node3D = ring.race; var me: RefCounted = race.me; if me == null: return
+	if race.duo: two.field(self); return
 	var hot: float = race.tinted; if race.chase and hot > 0.02: var b := fmod(clock * 2.4, 1.0) < 0.5; fade_(Rect2(0, 0, 260, 1600), Color(RED if b else BLUE, 0.30 * hot), Color(0, 0, 0, 0)); fade_(Rect2(w - 260, 0, 260, 1600), Color(0, 0, 0, 0), Color(BLUE if b else RED, 0.30 * hot))
 	if flash_ > 0.0: draw_rect(Rect2(0, 0, w, 1600), Color(1, 1, 1, flash_ * 0.30))
 	if red_ > 0.0: draw_rect(Rect2(0, 0, w, 1600), Color(0.6, 0.0, 0.02, red_ * 0.30))
@@ -294,9 +296,11 @@ func page() -> void:
 	if turn:
 		if n == "main": chrome.logo(Vector2(92, 232), 150); txt("BETA", Vector2(96, 48), 27, DIM); notice()
 		else: chrome.add(t[0], Vector2(96, 212), 92, 1.0); txt(t[1], Vector2(100, 262), 29, DIM, 0, Kit.plain())
+		if n in ["net", "mates", "lobbies", "stranger"]: two.net_side(self, n)
 		reel(all); hint(); return
 	if t[0] != "": chrome.add(t[0], Vector2(w * 0.5 - 780, 164), 84, 1.0); txt(t[1], Vector2(w * 0.5 - 774, 204), 32, DIM, 0, Kit.plain())
 	if n == "guide": guide()
+	if n == "pair": two.sit(self, all); hint(); return
 	if n == "spots": isle.spots(self, all); hint(); return
 	if n == "rides": shop_.draw(self, n, all); hint(); return
 	if n == "bends": slide.bends_page(self)
@@ -330,6 +334,7 @@ func done() -> void:
 		var i: int = ring.test; var e: Dictionary = race.test; var m := School.medal(i, me.time) if ring.why_lost == "" else 0; edge("NOT THIS TIME" if ring.why_lost != "" else School.MEDALS[m] if m > 0 else "TOO SLOW", Vector2(x, 150), 110, Color(School.COLOURS[m]) if m > 0 else ICE, 0, 0); if ring.why_lost != "": txt(ring.why_lost, Vector2(x + 4, 206), 34, DIM)
 		facts(Vector2(x, 260), [["YOUR TIME", ring.clocked(me.time) if ring.why_lost == "" else "--:--"], ["YOUR BEST", ring.clocked(ring.medals.get(e.id, 0.0))]]); for q in 3: slab(Rect2(x + 700, 260 + q * 122, 550, 110), DARK); draw_circle(Vector2(x + 780, 315 + q * 122), 30, Color(School.COLOURS[3 - q])); edge(ring.clocked(e.times[2 - q]), Vector2(x + 840, 335 + q * 122), 54, ICE, 0, 0)
 	elif ring.kind == "tandem": slide.done(self, race, x)
+	elif race.duo: two.done(self, x)
 	elif ring.kind == "race":
 		edge(["YOU WON", "SECOND", "THIRD"][me.place - 1] if me.place < 4 else "PLACE %d" % me.place, Vector2(x, 150), 110, GOLD if me.place == 1 else ICE, 0, 0)
 		for i in race.order.size():
@@ -349,7 +354,7 @@ func done() -> void:
 		edge("THREE LAPS", Vector2(x, 150), 110, ICE, 0, 0); var a: Array = []; for i in me.laps_t.size(): a.append(["LAP %d" % (i + 1), ring.clocked(me.laps_t[i])])
 		a.append(["BEST ON THIS ROAD", ring.clocked(ring.best.get("time_" + ring.track, 0.0))]); facts(Vector2(x, 260), a)
 	if ring.kind == "run": shop_.strip(self, x + 720.0, 835.0)
-	elif ring.kind != "tandem" or ring.duel.run > 1: shop_.strip(self, x, 1560.0)
+	elif (ring.kind != "tandem" or ring.duel.run > 1) and race.duo == null: shop_.strip(self, x, 1560.0)
 	if ring.prize_car != "": txt("THE %s IS YOURS" % Menu.NAMES[ring.prize_car], Vector2(w * 0.5 + 780, 150), 60, GOLD, 2, Kit.big())
 	elif ring.fresh_best: txt("NEW BEST", Vector2(w * 0.5 + 780, 150), 54, GOLD, 2, Kit.big())
 	for i in all.size(): var r: Rect2 = all[i]; var on: bool = i == ring.menu.at; plate(r, on, false); txt(ring.menu.rows[i].name, r.get_center() + Vector2(0, 14), 38, ICE, 1, Kit.big())
