@@ -48,7 +48,7 @@ const KEEPS := {
 		3: ["hoops", "legend", "Beat the hardest crew"],
 		4: ["recoil", "elite", "Run the course in under 31 seconds"],
 		5: ["scraps", "every_world", "Finish every level of the story"],
-		6: ["redline", "every_track", "Win on all three tracks"],
+		6: ["redline", "every_track", "Win on three different tracks"],
 		7: ["wheelies", "all_won", "Win on all four tracks"],
 		8: ["vigil", "dawn", "Bring the lamp back"]},
 	BESIDE: {
