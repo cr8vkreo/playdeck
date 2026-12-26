@@ -31,6 +31,8 @@ buf=io.BytesIO()
 with zipfile.ZipFile(buf,'w') as z:
  for f in sorted(args.game.rglob('*')):
   name=f.relative_to(args.game).as_posix()
+  # A file that would be left out without a word is a game that breaks only for the players.
+  if f.is_file() and f.suffix not in ('.gd','.tscn','.gdshader','.tres','.json','.txt','.ogg','.jpg','.woff2','.import','.uid','.md') and not f.name.startswith('.') and '/.' not in '/'+name: raise SystemExit(f'{name} cannot travel in a package: use .jpg, .ogg, .woff2 or .txt')
   if not f.is_file() or f.suffix not in ('.gd','.tscn','.gdshader','.tres','.json','.txt','.ogg','.jpg','.woff2') or name=='game.json' or f.name.startswith('check_') or name.startswith('.'):continue
   if name==entry: name="Ring.tscn"
   # Sounds are stored as they are; the game loads them at run time.

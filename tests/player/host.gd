@@ -25,5 +25,11 @@ func _ready():
 	elif bad.is_empty():
 		add_child(game)
 		await get_tree().create_timer(float(args[1]) if args.size() > 1 else 3.0).timeout
+		for step: String in args.slice(2):          # then into every way of playing: "g.begin('roam')"
+			var e := Expression.new(); var wrong := e.parse(step, ["g"]) != OK
+			if not wrong: e.execute([game], self); wrong = e.has_execute_failed()
+			if wrong: bad.append(step)
+			await get_tree().create_timer(float(args[1])).timeout
+			print("Been in ", step)
 	print("Game ready: %d scripts" % list.size() if bad.is_empty() and list.size() > 3 else "Game broken: %d scripts, %s" % [list.size(), bad])
 	get_tree().quit(0 if bad.is_empty() else 1)
