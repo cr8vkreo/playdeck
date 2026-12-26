@@ -85,13 +85,27 @@ func knock(a: Array, b: Array) -> void:
 	var o := between(a, b); if o.is_empty(): return
 	var n: Vector2 = o[0]; var close: float = (speed(a) - speed(b)).dot(n); if close < 0.4: return
 	var la := light(a); var lb := light(b); var j := close * 1.15 / maxf(la + lb, 1e-6); var at: Vector2 = o[2]
+	var me_: RefCounted = race.me; var hunted: Array = a if a[0] == DRIVES and a[1] == me_ else b if b[0] == DRIVES and b[1] == me_ else []; var other: Array = b if hunted == a else a
+	if not hunted.is_empty() and other[0] == LOOSE and race.clock - other[1].get("mine", -99.0) < 6.0:
+		if hunted == a: la *= 0.25
+		else: lb *= 0.25
+		j = close * 1.3 / maxf(la + lb, 1e-6)
 	give(a, at - Vector2(0.0, a[3]), -n * j * la, close * lb / (la + lb) * 1.2); give(b, at - Vector2(b[2] - a[2], b[3]), n * j * lb, close * la / (la + lb) * 1.2)
 	var s: float = road.lap(race.me.s + a[2] + at.x); var p: Vector3 = road.at(s, at.y, 0.6); race.fx.sparks(p, road.vec(road.T, s) * speed(a).x * 0.5, int(clampf(close * 1.5, 3.0, 20.0)), 5.0); if close > 5.0: race.fx.shards(p, road.vec(road.T, s) * speed(a).x * 0.5, 9)
 	for q: Array in [[a, lb], [b, la]]:
 		var c: Array = q[0]; if c[0] != DRIVES: continue
 		var hard: float = close * (la if c == a else lb) / (la + lb); var id: int = c[1].get_instance_id(); var again: bool = steps - knocks.get(id, -999) < 24 and close < 4.0; knocks[id] = steps          # leaning on it is one crash, not sixty a second
 		if not again: race.told.emit("traffic" if c[1] == race.me else "other_wall", [c[1], p if c[1] == race.me else close, close])
+		var hit_: Array = b if c == a else a; if c[1] == race.me and hit_[0] == LOOSE and race.clock - hit_[1].get("mine", -99.0) < 6.0: continue          # the one you have just sent flying: it is bumped along, it does not stop you
 		if hard > 13.0 and race.street and c[1].ghost <= 0.0: c[1].tell_(); c[1].wreck(Vector3(0, minf(close * 0.06, 2.4), 0), "Into a wreck", null, Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.2, 1.2)))
+# You run into the back of somebody slower: the small car takes off, end over end or off to the side it was hit on, and you drive on with a bent nose.
+func launch(c: RefCounted, x: Dictionary, close: float, p: Vector3) -> void:
+	var T: Vector3 = road.vec(road.T, x.s); var R: Vector3 = road.vec(road.R, x.s); var off := clampf((x.d - c.d) / 1.6, -1.0, 1.0); var side := signf(off) if absf(off) > 0.12 else (1.0 if x.d > 0.0 else -1.0)
+	var hard := clampf(close / 34.0, 0.35, 1.3); var go: Vector3 = T * (x.v + close * 1.12) + R * side * (3.5 + 7.5 * hard * maxf(0.4, absf(off))) + Vector3.UP * (3.4 + 8.0 * hard)
+	x.mine = race.clock; race.score += 300.0; c.nitro = minf(1.0, c.nitro + 0.08); race.others.loosen(x, go, R * (2.6 + 3.4 * hard) * (1.0 if randf() < 0.8 else -0.6) + Vector3.UP * side * (1.0 + 2.2 * hard) - T * side * 2.4 * hard); race.others.dent(x, Vector3(-off * 0.6, 0.1, -SIZE_Z), Vector3(0, 0, 1), close)
+	c.take(-close * 0.20, -side * 0.5, 0.6, 0.0); c.dent(2.1, off * 0.6, Vector2(-1, 0), close * 0.30); c.tell_(); c.bodyv.y += 1.2
+	race.fx.sparks(p, T * c.v * 0.6, 18, 6.0); race.fx.shards(p, T * c.v * 0.7, 10); race.told.emit("traffic", [c, p, close]); knocks[c.get_instance_id()] = steps
+const SIZE_Z := 2.2
 func give(a: Array, arm: Vector2, dv: Vector2, hard: float) -> void:
 	var x: Variant = a[1]
 	if a[0] <= WRECK: race.shove(x, arm, dv, hard if x.ghost <= 0.0 else 0.0); return

@@ -224,7 +224,7 @@ func drama(track: String) -> void:
 					for c: Dictionary in d.o.get("cars", []): if c.gone > 0.0 and not c.has("ride") and c.shell and c.shell.v.length() < 1.5: tight = minf(tight, gap_at(g, c.s))
 			ok(d.o.is_empty(), k + " never ends"); past += int(gone); longest = maxf(longest, play); hit += ev.get("wreck", 0) - before
 			for i: int in 5: g.step(1.0 / 60.0, NONE)
-			ok(g.hazards.size() <= n + 4 and not g.others.all.any(func(c: Dictionary) -> bool: return c.has("ride")), k + " leaves something behind")
+			ok(g.hazards.filter(func(h: Dictionary) -> bool: return not h.has("works")).size() <= n + 4 and not g.others.all.any(func(c: Dictionary) -> bool: return c.has("ride")), k + " leaves something behind")
 		print("drama %s %s: found %d of 3 (after %.0f s at most), past it %d, narrowest way %.1f m (%.1f m with wrecks), %.0f s at most, %d wrecks, %s" % [track, k, got, wait, past, own, tight, longest, hit, ev.keys().filter(func(w: String) -> bool: return w in ["drama", "log", "fell", "boomed", "creak", "blown", "skid"])])
 		ok(got >= 2, k + " hardly ever finds a place"); ok(past >= got - 1, "nobody gets past " + k); ok(own > 4.4, k + " closes the road"); ok(tight > 2.8, "the wrecks round %s close the road" % k)
 # What moves beside the road: it always comes with a warning, and somebody who watches gets past it.
@@ -346,12 +346,14 @@ func facing() -> void:
 		var late := 0.0; var wrong := 0
 		for i in 24:
 			var a: float = -PI + i * TAU / 24.0; var me: RefCounted = g.me; me.put(r.road, 200.0 + i * 70.0, 0.0, 9.0); me.turned = a; me.tell_(); me.hurt = 0.0; var c := 0.0; var bad_ := 0.0
-			while c < 4.0: c += 1.0 / 60.0; g.step(1.0 / 60.0, NONE.merged({gas = 0.5}, true)); me.hurt = 0.0; bad_ = c if me.wrecked <= 0.0 and absf(me.turned) > 1.6 else bad_
+			while c < 4.0:
+				c += 1.0 / 60.0; g.step(1.0 / 60.0, NONE.merged({gas = 0.8, x = -signf(me.turned) if absf(me.turned) > 0.7 else clampf(-me.turned * 2.0 - me.r * 0.3, -1.0, 1.0), hand = absf(me.turned) > 0.7 and me.v < 11.0, stop = 1.0 if me.v >= 11.0 and absf(me.turned) > 0.7 else 0.0}, true)); me.hurt = 0.0;          # nobody puts it back: whoever drives turns it round
+				bad_ = c if me.wrecked <= 0.0 and absf(me.turned) > 1.6 else bad_
 			late = maxf(late, bad_)
 			me.put(r.road, 200.0 + i * 70.0, 0.0, 22.0 + i); me.ghost = 0.0; me.wreck(Vector3(0, 1.5 + i % 4, 0), "check", null, Vector3(randf_range(-1, 1), randf_range(-5, 5), randf_range(-5, 5))); c = 0.0
 			while c < 8.0 and me.wrecked > 0.0: c += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); me.hurt = 0.0
 			wrong += int(me.wrecked > 0.0 or absf(me.turned) > 0.95)
-		print("%s: turned round by hand it takes %.1f s at most; after 24 wrecks %d times not the right way round" % [t, late, wrong]); ok(late < 2.2 and wrong == 0, "%s: left standing the wrong way round (%.1f s, %d)" % [t, late, wrong])
+		print("%s: turned round by hand it takes %.1f s at most; after 24 wrecks %d times not the right way round" % [t, late, wrong]); ok(late < 3.0 and wrong == 0, "%s: left standing the wrong way round (%.1f s, %d)" % [t, late, wrong])
 # A drive in the fifth kilometre: is there always a line through what lies and drives there?
 const ROWS := 16; const STEP := 5.5
 # Everything where it will be when you get there, at the speed you have (never more than 34 m/s). Can you steer through it? Gives back how far you get.

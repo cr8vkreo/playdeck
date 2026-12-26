@@ -286,8 +286,9 @@ func sprint_step() -> void:
 		told.emit("sprint_won", won)
 	if sprint_to == 0 and absf(road.gap(me.s, sprint.s)) > 170.0: racers.erase(sprint); order.erase(sprint); rest(sprint); sprint = null
 func harder() -> void:
-	var n := mini(6 + stage, 15); while others.all.size() < n and busy: others.more(640.0 + randf() * 200.0)
-	others.oncoming = 0.0; others.brisk = 1.0 + minf(stage * 0.012, 0.2); events.odds = minf(0.95, 0.45 + stage * 0.05); law_.most = clampi(stage / 2, 1, 4); if stage >= 2: heat = maxf(heat, minf(2.4, 0.6 + stage * 0.09))
+	var n := mini(6 + stage, 18); while others.all.size() < n and busy: others.more(640.0 + randf() * 200.0)
+	others.oncoming = 0.0; others.brisk = 1.0 + minf(stage * 0.012, 0.16); events.odds = minf(0.80, 0.45 + stage * 0.04); law_.most = clampi(stage / 2, 1, 4); law_.keen = clampf((stage - 1) / 13.0, 0.0, 1.0);          # everything here stops growing: from the fourteenth on it stays as hard as it is
+	if stage >= 2: heat = maxf(heat, minf(2.4, 0.6 + stage * 0.09))
 # ---- showing it
 func draw(dt: float) -> void:
 	show_t += dt; var blink := int(show_t * 5.0) % 2; var pools: Array = []; pass

@@ -3,7 +3,7 @@ extends RefCounted
 # nothing: whoever chases you has pulled out of one of these places, and a roadblock is made of the cars from the next one.
 const Racer := preload("racer.gd"); const Mind := preload("mind.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd")
 const HOLD := 5.0          # that long you have to stand among them before they have you
-var race: Node3D; var road: RefCounted; var posts: Array = []; var chase := false; var lost := 0.0; var close := 999.0; var calm := 12.0; var next_unit := 0.0; var next_block := 14.0; var busted := 0.0; var busts := 0; var felled := 0; var caught := false; var seen_t := 0.0; var most := 4
+var race: Node3D; var road: RefCounted; var posts: Array = []; var chase := false; var lost := 0.0; var close := 999.0; var calm := 12.0; var next_unit := 0.0; var next_block := 14.0; var busted := 0.0; var busts := 0; var felled := 0; var caught := false; var seen_t := 0.0; var most := 4; var keen := 0.5          # how good they are by now, 0 to 1
 func build(r: Node3D) -> void:
 	race = r; road = r.road; if not race.police: return
 	for q: Dictionary in road.info.posts:
@@ -38,7 +38,7 @@ func in_the_way(u: Dictionary) -> bool:
 	for o: Dictionary in posts: for v: Dictionary in o.units: if v != u and v.state in ["rolling", "there"] and v.has("at") and v.t > u.t and absf(road.gap(u.at[0], v.at[0]) - nose.x) < 3.6 and absf(v.at[1] - u.at[1] - nose.y) < 2.4: return true
 	return false
 func join(u: Dictionary) -> void:          # from here it is a driver like the others
-	var c := Racer.new(); var heavy: bool = u.heavy; c.who = "cop"; c.name = "Police"; c.spec = Racer.SPECS["bruiser" if heavy else "mako"].duplicate(); c.spec.top = 88.0; c.spec.kg = 2150.0 if heavy else 1550.0; c.spec.hp = 720.0 if heavy else 560.0; c.spec.grip = 1.46; c.spec.front = 0.35; c.tough = 1.4; c.assist = 0.94; c.wet = race.slick; c.nitro = 1.0; var free: Vector2 = road.room(u.at[0], 0.0); c.put(road, u.at[0], clampf(u.at[1], free.x, free.y), u.v); c.turned = u.at[2]; c.tell_(); c.info = u.car.info
+	var c := Racer.new(); var heavy: bool = u.heavy; c.who = "cop"; c.name = "Police"; c.spec = Racer.SPECS["bruiser" if heavy else "mako"].duplicate(); c.spec.top = 88.0; c.spec.kg = 2150.0 if heavy else 1550.0; c.spec.hp = 720.0 if heavy else 560.0; c.spec.grip = 1.36 + 0.18 * keen; c.spec.hp *= 0.90 + 0.22 * keen; c.spec.front = 0.35; c.tough = 1.25 + 0.35 * keen; c.assist = 0.94; c.wet = race.slick; c.nitro = 1.0; var free: Vector2 = road.room(u.at[0], 0.0); c.put(road, u.at[0], clampf(u.at[1], free.x, free.y), u.v); c.turned = u.at[2]; c.tell_(); c.info = u.car.info
 	race.cops.append(c); var m := Mind.new(); m.race = race; race.minds[c] = m; u.car.get_meta("under").visible = false; race.adopt(c, u.car); c.set_meta("unit", u); u.state = "out"
 func block_here(u: Dictionary) -> void: var x: float = u.at[1]; u.car.get_meta("bar").set_shader_parameter("bright", 6.0); race.hazards.append({s = u.at[0], long = 2.6, d0 = x - 2.3, d1 = x + 2.3, high = 1.3, until = race.clock + 40.0, law = true, why = "Roadblock", unit = u, glow = road.at(u.at[0], x, 1.6)})
 func refill(u: Dictionary) -> void:

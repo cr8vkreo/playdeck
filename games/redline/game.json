@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.14.0",
-  "build": 21,
+  "version": "0.15.0",
+  "build": 22,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "The car answers the stick at once and grips far harder, so you can weave through lanes and take a bend without drifting. Roadworks only ever close the far left or far right lane, with orange signs, cones, a lit arrow and a digger to warn you. No more oncoming cars or cars parked in the road, and the traffic is back to how full it was. The slag now pours out of a tipping kettle in front of you and glows on the road. You stay longer on each map before the next. Cars take a little more damage. The clock stops when your run ends. The game pauses by itself when your controller drops out or its battery dies. Lighter graphics: much less work for the computer, also on very sharp screens.\nNew menus: your car on a wet city street at night, filmed like a music video, with the camera cutting to the beat. Three lanes each way on every road but the mountain pass, so there is room to cut through the traffic.",
+  "notes": "Drifting in a run now feels exactly like drift mode: pull the hand brake into a bend and it slides, let go of the stick and it grips again for fast weaving. Hold the hand brake and full stick to pull off a 360. Ramming the back of a slower car sends it flying and you drive on. Wheels bite right away when you pull off. Reverse is quicker and steers cleanly. If the police spin you, nothing resets your car: hand brake, gas and stick turn you round on the spot, or back out of it. Traffic and police get tougher with distance, then stay level. The car answers the stick at once and grips far harder, so you can weave through lanes and take a bend without drifting. Roadworks only ever close the far left or far right lane, with orange signs, cones, a lit arrow and a digger to warn you. No more oncoming cars or cars parked in the road, and the traffic is back to how full it was. The slag now pours out of a tipping kettle in front of you and glows on the road.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, D-pad up calls a roadblock when you are the police, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, E roadblock, Esc pauses."
 }
