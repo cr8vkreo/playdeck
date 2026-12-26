@@ -139,7 +139,7 @@ func meetings(t: Dictionary, _g: float, _dt: float) -> void:
 		if c.wrecked <= 0.0: c.s = road.lap(c.s - n.x * o[1]); c.d -= n.y * o[1]
 		if close < 0.3: continue
 		if c.ghost > 0.0: c.take(-n.x * close, -n.y * close, 0.0, 0.0); continue
-		if c == race.me and race.street and not big(t.kind) and t.dir > 0.0 and absf(n.x) > 0.6 and close > 8.0 and close < 48.0 and c.u > 14.0 and road.gap(c.s, t.s) > 0.0: race.contact.launch(c, t, close, at); continue
+		if (c == race.me or race.hunt and c in race.hunt.gang) and race.street and not big(t.kind) and t.dir > 0.0 and absf(n.x) > 0.6 and close > 8.0 and close < 48.0 and c.u > 14.0 and road.gap(c.s, t.s) > 0.0: race.contact.launch(c, t, close, at); continue
 		var j: float = close * 1.12 / (1.0 / ma + 1.0 / m); var way: Vector3 = road.vec(road.T, t.s) * n.x + road.vec(road.R, t.s) * n.y; var arm: Vector2 = o[2] - Vector2(q, t.d)
 		race.shove(c, o[2] - Vector2(0.0, c.d), -n * j / ma, close * m / (ma + m) * 1.25); dent(t, Vector3(-arm.y * t.dir, 0.7, arm.x * t.dir), Vector3(-n.y * t.dir, 0.0, n.x * t.dir), close * ma / (ma + m) * 1.25)
 		if close > 3.0: race.fx.scrap.burst(at, road.vec(road.T, t.s) * t.v * t.dir * 0.6 + way * 2.0, clampi(int(close * 0.6), 1, 9), t.hue, signf(arm.x * t.dir), t.s, t.d)

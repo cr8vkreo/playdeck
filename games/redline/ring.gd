@@ -368,7 +368,7 @@ func wages() -> void:
 		elif me.place != 1: shop.pay("For showing up", 600)
 	elif kind == "race" and me.done: shop.pay(["First", "Second", "Third"][me.place - 1] if me.place < 4 else "Place %d" % me.place, int([5000, 3200, 2200, 1500, 1100, 800, 600, 500][clampi(me.place - 1, 0, 7)] * [0.7, 1.0, 1.5][level]))
 	elif kind == "run": shop.pay("%.1f km" % (me.total * 0.001), int(me.total * 0.001 * 340.0)); shop.pay("Points", int(race.score / 30.0))
-	elif kind == "hunt": var n: int = race.hunt.got.size(); shop.pay("%d arrests" % n if n != 1 else "1 arrest", 600 * n + 75 * n * (n - 1)); shop.pay("Points", int(race.score / 30.0))
+	elif kind == "hunt": var n: int = race.hunt.got.size(); shop.pay("%d taken down" % n, 600 * n + 75 * n * (n - 1)); shop.pay("Points", int(race.score / 30.0))
 	elif test_on(): var m := School.medal(test, me.time) if why_lost == "" else 0; if m > paid_medal: shop.pay(School.MEDALS[m].capitalize(), [0, 800, 2000, 4500][m] - [0, 800, 2000, 4500][paid_medal])
 	elif kind == "time" and fresh_best: shop.pay("New best lap", 1200)
 	elif kind == "tandem": shop.pay("Won" if duel.sums[0] > duel.sums[1] else "Good company", 1500 + 700 * duel.local if duel.sums[0] > duel.sums[1] else 500)

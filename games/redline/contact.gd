@@ -102,7 +102,7 @@ func knock(a: Array, b: Array) -> void:
 func launch(c: RefCounted, x: Dictionary, close: float, p: Vector3) -> void:
 	var T: Vector3 = road.vec(road.T, x.s); var R: Vector3 = road.vec(road.R, x.s); var off := clampf((x.d - c.d) / 1.6, -1.0, 1.0); var side := signf(off) if absf(off) > 0.12 else (1.0 if x.d > 0.0 else -1.0)
 	var hard := clampf(close / 34.0, 0.35, 1.3); var go: Vector3 = T * (x.v + close * 1.12) + R * side * (3.5 + 7.5 * hard * maxf(0.4, absf(off))) + Vector3.UP * (3.4 + 8.0 * hard)
-	x.mine = race.clock; race.score += 300.0; c.nitro = minf(1.0, c.nitro + 0.08); race.others.loosen(x, go, R * (2.6 + 3.4 * hard) * (1.0 if randf() < 0.8 else -0.6) + Vector3.UP * side * (1.0 + 2.2 * hard) - T * side * 2.4 * hard); race.others.dent(x, Vector3(-off * 0.6, 0.1, -SIZE_Z), Vector3(0, 0, 1), close)
+	x.mine = race.clock; race.score += 300.0 if c == race.me else 0.0; c.nitro = minf(1.0, c.nitro + 0.08); race.others.loosen(x, go, R * (2.6 + 3.4 * hard) * (1.0 if randf() < 0.8 else -0.6) + Vector3.UP * side * (1.0 + 2.2 * hard) - T * side * 2.4 * hard); race.others.dent(x, Vector3(-off * 0.6, 0.1, -SIZE_Z), Vector3(0, 0, 1), close)
 	c.take(-close * 0.20, -side * 0.5, 0.6, 0.0); c.dent(2.1, off * 0.6, Vector2(-1, 0), close * 0.30); c.tell_(); c.bodyv.y += 1.2
 	race.fx.sparks(p, T * c.v * 0.6, 18, 6.0); race.fx.shards(p, T * c.v * 0.7, 10); race.told.emit("traffic", [c, p, close]); knocks[c.get_instance_id()] = steps
 const SIZE_Z := 2.2
@@ -116,11 +116,24 @@ func give(a: Array, arm: Vector2, dv: Vector2, hard: float) -> void:
 		else: x.v = maxf(0.0, x.v + dv.x * x.dir); x.wild = 1.0
 	else: x.shell.push(x.shell.p + T * arm.x + R * arm.y - Vector3.UP * 0.15, way)
 	if a[0] == LOOSE: race.others.dent(x, x.shell.heart + x.shell.b.transposed() * (T * arm.x + R * arm.y), x.shell.b.transposed() * way.normalized(), hard)
-# A place for somebody who comes back onto the road: the nearest one with nobody in it.
+# A place for somebody who comes back onto the road: past whatever stopped them if there is room, otherwise well before it; always with a clear lane in front.
+const CLEAR := 95.0
 func free_place(c: RefCounted) -> Vector2:
-	var all := near_me().filter(func(a: Array) -> bool: return not is_same(a[1], c)); var g0: float = road.gap(race.me.s, c.s); var best := Vector2(0.0, c.d)
-	for back in 14:
+	var all := near_me().filter(func(a: Array) -> bool: return not is_same(a[1], c)); var g0: float = road.gap(race.me.s, c.s); var best := Vector2(0.0, c.d); var most := -INF
+	for on: float in [0.0, 8.0, 16.0, 24.0, 34.0, 46.0, 60.0, -10.0, -20.0, -32.0, -46.0, -62.0, -80.0]:
 		for side: float in ([c.d, 0.0, 3.4, -3.4, road.half - 2.0, 2.0 - road.half] if c.d < 500.0 else [c.d]):
-			var g := g0 - back * 6.0
-			if all.all(func(a: Array) -> bool: return absf(a[3] - side) > a[6] + 1.6 or absf(a[2] - g) > a[5] + 5.0) and race.hazards.all(func(h: Dictionary) -> bool: return h.get("soft", false) or side < h.d0 - 1.4 or side > h.d1 + 1.4 or absf(road.gap(road.lap(race.me.s + g), h.s)) > h.long * 0.5 + 8.0): return Vector2(-back * 6.0, side)
+			if c.d < 500.0 and absf(side) > road.half - 1.6: continue
+			var free_ := lane(all, g0 + on, side); if free_ < 0.0: continue
+			var worth := minf(free_, CLEAR) - (on * 0.25 if on >= 0.0 else -on * 0.6) - absf(side - c.d) * 0.4; if worth > most: most = worth; best = Vector2(on, side)
 	return best
+# How far a lane is open from there on; less than nothing: somebody is standing right there.
+func lane(all: Array, g: float, side: float) -> float:
+	var free_ := CLEAR
+	for a: Array in all: if absf(a[3] - side) < a[6] + 1.7: var f: float = a[2] - g - a[5] - 2.6; if f > -a[5] * 2.0 - 8.5: free_ = minf(free_, f if f >= 4.0 else -1.0)
+	if free_ < 0.0: return free_
+	for h: Dictionary in race.hazards:
+		var f: float = road.gap(road.lap(race.me.s + g), h.s) - h.long * 0.5 - 2.6; if f > CLEAR or f < -h.long - 10.0: continue
+		if absf(h.get("v", 0.0)) < 0.6 and (side < h.d0 - 1.6 or side > h.d1 + 1.6): continue
+		if f < 6.0: return -1.0
+		free_ = minf(free_, f)
+	return free_

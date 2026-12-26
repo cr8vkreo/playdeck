@@ -259,8 +259,11 @@ func tumble(dt: float) -> void:
 	if who == "me" and crash.t > 0.5 and shell.rolling >= 3 and shell.upright > 0.93 and absf(shell.w.dot(shell.b.y)) < 2.6 and hurt < 1.0 and not spent and absf(faces()) > 0.85:          # on its wheels, but looking somewhere else: put back the right way round
 		if crash.t > 0.9 and v < 12.0: back(); return
 	elif who == "me" and crash.t > 0.5 and shell.rolling >= 3 and shell.upright > 0.93 and absf(shell.w.dot(shell.b.y)) < 2.6 and hurt < 1.0 and not spent:
-		if crash.get("over", false): say("rolled")
-		drive_on(); return
+		if v < 9.0: # it stopped against something: from there nobody can simply drive off
+			if crash.t > 0.8: back(); return
+		else:
+			if crash.get("over", false): say("rolled")
+			drive_on(); return
 	if spent: return
 	if shell.still > 0.45 or crash.t > (4.6 if who == "me" else 4.0): back()
 func faces() -> float: return atan2(shell.b.z.dot(road.across(s, d)), shell.b.z.dot(road.along(s, d)))

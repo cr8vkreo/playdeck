@@ -56,11 +56,11 @@ func heard(what: String, more: Variant) -> void:
 		"chase": shout("POLICE", "They are pulling out", BLUE)
 		"clear": shout("YOU LOST THEM", "Time to straighten the worst of it" if ring.kind == "run" and me.hurt > 0.05 else "", GREEN)
 		"block": shout("ROADBLOCK AHEAD", "Find the gap", BLUE)
-		"h_call": shout("SPEEDING", "%s, coming up behind you" % more[1], GOLD)
+		"h_call": shout("SPEEDERS AHEAD" if more[1].begins_with("Crew") else "SPEEDER AHEAD", "%s, %d m up the road" % [more[1], more[2]], GOLD)
 		"h_rob": shout("GAS STATION ROBBED", "%s at the pumps, straight ahead" % more[1], GOLD)
-		"h_flee": shout("THERE THEY GO", "Foot down. Catch them", BLUE)
+		"h_flee": shout("THERE THEY GO", "Foot down. Run them off the road", BLUE)
 		"h_go": shout("GO GET THEM", "Clocked at %s" % pace_(more[1]), BLUE)
-		"h_got": shout("ARRESTED", "%s   +%d" % [more[1], more[2]], GREEN)
+		"h_got": shout("TAKEN DOWN" if more[3] == 0 else "%d STILL RUNNING" % more[3], "%s   +%d" % [more[1], more[2]], GREEN if more[3] == 0 else GOLD)
 		"h_gone": shout("GOT AWAY", ("Out of time. " if more[1] else "") + ("%d more and the shift is over" % more[0] if more[0] > 0 else "That was the third"), RED)
 		"h_block": say("ROADBLOCK IN %d m" % more, BLUE)
 		"h_no": say(more, DIM)
@@ -72,7 +72,7 @@ func heard(what: String, more: Variant) -> void:
 		"finish": shout(["WINNER", "SECOND", "THIRD"][more - 1] if more < 4 else "FINISHED", "" if ring.kind != "race" else "Place %d of %d" % [more, ring.race.racers.size()], GOLD if more == 1 else ICE)
 func chained(q: Node3D) -> void:          # the chain, and how long it still holds
 	if q == null or q.mult() < 2: return
-	slab(Rect2(496, 36, 132, 76), DARK); edge("x%d" % q.mult(), Vector2(562, 86), 46, GOLD, 1, 0); draw_rect(Rect2(512, 98, 100.0 * clampf(q.chain_t / q.LAST, 0.0, 1.0), 5), GOLD)
+	edge("x%d" % q.mult(), Vector2(384, 90), 42, GOLD, 1, 4); draw_rect(Rect2(352, 104, 64.0 * clampf(q.chain_t / q.LAST, 0.0, 1.0), 5), GOLD)
 func near_(t: String, p: float) -> void: var x: int = ring.race.way.mult() if ring.race.way else 1; say(t + "+%d" % p + ("  x%d" % x if x > 1 else ""), GOLD if x > 1 else ICE)
 # ---- letters and glass
 func txt(s: String, p: Vector2, sz: int, c: Color, align := 0, f: Font = null) -> void:
@@ -122,7 +122,7 @@ func field() -> void:
 	if race.judge: slide.field(self, race, me)
 	else: corner(race, me); board(race, me); law(race)
 	dial(me); map(race, me); prompt(race, me); banner(); lights()
-	for i in calls.size(): var c: Dictionary = calls[calls.size() - 1 - i]; var a := clampf(minf(c.age * 9.0, (1.7 - c.age) * 4.0), 0.0, 1.0); edge(c.text, Vector2(w * 0.5 + (1.0 - clampf(c.age * 8.0, 0.0, 1.0)) * 60.0, 540 - i * 44), 34, Color(c.c, a * (1.0 if i == 0 else 0.6)), 1, 8)
+	for i in calls.size(): var c: Dictionary = calls[calls.size() - 1 - i]; var a := clampf(minf(c.age * 9.0, (1.7 - c.age) * 4.0), 0.0, 1.0); edge(c.text, Vector2(w * 0.5 + (1.0 - clampf(c.age * 8.0, 0.0, 1.0)) * 60.0, 540 - i * 36), 28, Color(c.c, a * (1.0 if i == 0 else 0.6)), 1, 8)
 func streaks(me: RefCounted) -> void:
 	var a := clampf((me.v - 58.0) / 80.0, 0.0, 0.22) + 0.30 * float(me.burn); if a < 0.03 or me.wrecked > 0.0: return
 	var c := Vector2(w * 0.5, 470); for i in 26: var q := fmod(i * 0.618 + floorf(clock * 24.0) * 0.377, 1.0); var t := q * TAU; var d := Vector2(cos(t) * w * 0.62, sin(t) * 640.0); var u := 0.80 + 0.25 * fmod(i * 0.37 + clock * 3.0, 1.0); draw_line(c + d * u, c + d * (u + 0.20), Color(1, 1, 1, a * 0.22), 2.0 + 2.0 * fmod(i * 0.71, 1.0), true)
@@ -135,14 +135,24 @@ func film(t: float) -> void:
 	draw_rect(Rect2(122, 922, (x - 137) * clampf(t * 0.5 - 0.3, 0.0, 1.0), 2), Color(RED, a)); txt("GAS TO DRIVE", Vector2(w - 120, 1030), 26, Color(DIM, clampf(t - 0.8, 0.0, 0.8)), 2)
 func intro() -> void:
 	var u := clampf((ring.race.go + 3.6) * 2.2, 0.0, 1.0); var x := lerpf(-900.0, 90.0, 1.0 - pow(1.0 - u, 3.0)); draw_rect(Rect2(0, 0, w, 76), Color(0, 0, 0, 0.9)); draw_rect(Rect2(0, 1004, w, 640), Color(0, 0, 0, 0.9)); slab(Rect2(x, 700, 860, 190), DARK); draw_rect(Rect2(x + 40, 726, 8, 140), RED); edge(ring.where_text().to_upper(), Vector2(x + 76, 806), 92, ICE, 0, 0); txt({race = "STREET RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], clean = "CIRCUIT RACE  ·  %d LAPS  ·  %s" % [ring.race.laps, Menu.LEVELS[ring.level][0]], run = "THE RUN  ·  AS FAR AS IT GOES", versus = "ONE AGAINST ONE  ·  %s" % ("" if ring.foe < 0 else Shop.RIVALS[ring.foe].name), hunt = "ON PATROL", time = "TIME TRIAL", drift = "PRACTICE  ·  40 BENDS, NO CLOCK", tandem = ("YOU FOLLOW " if ring.duel.run == 0 else "YOU LEAD, BEHIND YOU ") + Slide.Tandem.LOCALS[ring.duel.local].name}[ring.key_()], Vector2(x + 80, 858), 34, DIM)
+func shade_(r: Rect2) -> void: draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.end.x - 90, r.end.y), Vector2(r.position.x, r.end.y + 40)]), PackedColorArray([Color(0, 0, 0, 0.72), Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0)]))
+func bar_(p: Vector2, long_: float, u: float, c: Color, t := 5.0) -> void: draw_rect(Rect2(p, Vector2(long_, t)), Color(1, 1, 1, 0.20)); draw_rect(Rect2(p, Vector2(long_ * clampf(u, 0.0, 1.0), t)), c)
+# What is left of the car: a little car and ten slanted cells.
+func health(me: RefCounted, p: Vector2) -> void:
+	var good: float = 1.0 - me.hurt; var c := GREEN if good > 0.55 else GOLD if good > 0.28 else RED; if good < 0.28 and fmod(clock * 3.0, 1.0) < 0.4: c = Color(c, 0.35)
+	var a := PackedVector2Array(); for q: Vector2 in [Vector2(0, 10), Vector2(1, 6), Vector2(8, 5), Vector2(13, 0), Vector2(23, 0), Vector2(29, 5), Vector2(34, 7), Vector2(34, 11)]: a.append(p + q)
+	draw_colored_polygon(a, c); draw_circle(p + Vector2(8, 11), 3.6, c); draw_circle(p + Vector2(27, 11), 3.6, c)
+	for i in 10: var x := p.x + 48 + i * 23.6; draw_colored_polygon(PackedVector2Array([Vector2(x + 3, p.y + 2), Vector2(x + 23, p.y + 2), Vector2(x + 20, p.y + 11), Vector2(x, p.y + 11)]), c if good > (i + 0.05) / 10.0 else Color(1, 1, 1, 0.17))
+# From here on everything is smaller, seen from the point p.
+func small(p := Vector2.ZERO, q := 1.0) -> void: draw_set_transform(p * k * (1.0 - q), 0, Vector2(k, k) * q)
 func corner(race: Node3D, me: RefCounted) -> void:
 	if ring.kind == "run":          # how far, how far to the next gate, what is left of the car
-		slab(Rect2(40, 36, 440, 188), DARK); rim(Rect2(40, 36, 440, 188), Color(1, 1, 1, 0.10)); var km: float = maxf(0.0, me.total) * 0.001; var whole := "%.2f" % km; edge(whole, Vector2(64, 122), 84, GOLD if ring.record_ > 0.0 and me.total > ring.record_ else ICE, 0, 0); txt("KM", Vector2(76 + long(whole, 84, Kit.big()), 122), 32, DIM); txt("%d" % int(race.score), Vector2(456, 84), 30, ICE, 2); txt("POINTS", Vector2(456, 112), 18, DIM, 2); chained(race.way)
-		var u := fmod(maxf(0.0, me.total), 1000.0) / 1000.0; draw_rect(Rect2(64, 142, 392, 6), Color(1, 1, 1, 0.15)); draw_rect(Rect2(64, 142, 392 * u, 6), GOLD); for i in 11: draw_rect(Rect2(63 + i * 39.2, 150, 2, 6 if i % 5 else 11), Color(1, 1, 1, 0.35))
-		var good: float = 1.0 - me.hurt; var c := GREEN if good > 0.55 else GOLD if good > 0.28 else RED; if good < 0.28 and fmod(clock * 3.0, 1.0) < 0.4: c = Color(c, 0.35)
-		txt("CAR", Vector2(64, 204), 24, DIM); for i in 14: slab(Rect2(122 + i * 24, 184, 20, 20), c if good > (i + 0.05) / 14.0 else Color(1, 1, 1, 0.12))
+		var km: float = maxf(0.0, me.total) * 0.001; var whole := "%.2f" % km; shade_(Rect2(0, 0, 470, 150)); lean(true, 90.0); edge(whole, Vector2(48, 90), 58, GOLD if ring.record_ > 0.0 and me.total > ring.record_ else ICE, 0, 4); lean(false); txt("KM", Vector2(60 + long(whole, 58, Kit.big()), 90), 22, Color(ICE, 0.8)); txt("%d" % int(race.score), Vector2(330, 74), 26, ICE, 2); txt("PTS", Vector2(330, 92), 14, Color(ICE, 0.8), 2); chained(race.way)
+		bar_(Vector2(48, 104), 282.0, fmod(maxf(0.0, me.total), 1000.0) / 1000.0, GOLD, 3.0); health(me, Vector2(48, 118))
 		return
-	if race.hunt: beat(race, me); return
+	if race.hunt: beat(race, me); small(); return
+	small(Vector2(36, 28), 0.72); instruments(race, me); small()
+func instruments(race: Node3D, me: RefCounted) -> void:
 	if ring.test_on():
 		var e: Dictionary = race.test; var i: int = ring.test; slab(Rect2(40, 36, 620, 180), DARK); txt("TEST %d  ·  %s" % [i + 1, e.name], Vector2(84, 82), 30, GOLD); edge(ring.clocked(maxf(0.0, me.time) if race.go > 0.0 else 0.001), Vector2(72, 150), 62, ICE, 0, 0); txt("%d m" % int(maxf(0.0, e.run - me.total)), Vector2(610, 148), 44, ICE, 2)
 		for q in 3: draw_circle(Vector2(86 + q * 185, 186), 10, Color(School.COLOURS[3 - q])); txt(ring.clocked(e.times[2 - q]), Vector2(104 + q * 185, 196), 26, ICE if me.time < e.times[2 - q] else Color(DIM, 0.5))
@@ -155,67 +165,69 @@ func corner(race: Node3D, me: RefCounted) -> void:
 		var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - place_age * 4.0); edge(str(me.place), Vector2(118, 146), int(122 * pop), ICE if me.place > 1 else GOLD, 1, 0); txt("/%d" % race.racers.size(), Vector2(166, 146), 44, DIM)
 	else: edge(str(clampi(me.lap + 1, 1, race.laps)), Vector2(118, 146), 122, ICE, 1, 0); txt("/%d" % race.laps, Vector2(166, 146), 44, DIM)
 	txt("LAP" if ring.kind == "race" else "BEST", Vector2(262, 84), 26, DIM); txt("%d/%d" % [clampi(me.lap + 1, 1, race.laps), race.laps] if ring.kind == "race" else ring.clocked(ring.best.get("time_" + ring.track, 0.0)), Vector2(338, 86), 34, ICE); txt("TIME", Vector2(254, 138), 26, DIM); txt(ring.clocked(maxf(0.0, race.clock if ring.kind == "race" else race.clock - me.lap_from) if race.go > 0.0 else 0.001), Vector2(332, 140), 34, ICE)
-	if ring.kind == "time" and ring.old.size() > 20 and race.go > 1.0 and not me.done: var g: float = ring.gap_; slab(Rect2(w * 0.5 - 110, 36, 220, 62), DARK); txt("%+.2f" % g, Vector2(w * 0.5, 82), 44, GREEN if g <= 0.0 else RED, 1)
-	if split.age < 3.0: edge(split.text, Vector2(w * 0.5, 250), 44, Color(GREEN if split.good else GOLD, clampf((3.0 - split.age) * 2.0, 0.0, 1.0)), 1)
+	if ring.kind == "time" and ring.old.size() > 20 and race.go > 1.0 and not me.done: var g: float = ring.gap_; slab(Rect2(580, 36, 180, 62), DARK); txt("%+.2f" % g, Vector2(670, 82), 44, GREEN if g <= 0.0 else RED, 1)
+	small(); if split.age < 3.0: edge(split.text, Vector2(w * 0.5, 250), 36, Color(GREEN if split.good else GOLD, clampf((3.0 - split.age) * 2.0, 0.0, 1.0)), 1)
 func pace_(v: float) -> String: return "%d km/h" % int(v * 3.6) if ring.set_.kmh else "%d mph" % int(v * 2.237)
 # On patrol: your shift on the left, the one you are after in the middle.
 func beat(race: Node3D, me: RefCounted) -> void:
-	var q: RefCounted = race.hunt; slab(Rect2(40, 36, 440, 188), DARK); rim(Rect2(40, 36, 440, 188), Color(1, 1, 1, 0.10)); edge(str(q.got.size()), Vector2(64, 122), 84, ICE, 0, 0); txt("ARRESTS", Vector2(80 + long(str(q.got.size()), 84, Kit.big()), 122), 30, DIM); txt(str(int(race.score)), Vector2(456, 84), 30, ICE, 2); txt("POINTS", Vector2(456, 112), 18, DIM, 2)
-	txt("GOT AWAY", Vector2(64, 166), 22, DIM); for i in 3: draw_circle(Vector2(192 + i * 34, 158), 10, RED if i < q.gone else Color(1, 1, 1, 0.16))
-	var good: float = 1.0 - me.hurt; var c := GREEN if good > 0.55 else GOLD if good > 0.28 else RED; txt("CAR", Vector2(64, 204), 24, DIM); for i in 14: slab(Rect2(122 + i * 24, 184, 20, 20), c if good > (i + 0.05) / 14.0 else Color(1, 1, 1, 0.12))
+	var q: RefCounted = race.hunt; var whole := str(q.got.size()); shade_(Rect2(0, 0, 470, 150)); lean(true, 90.0); edge(whole, Vector2(48, 90), 58, ICE, 0, 4); lean(false); txt("TAKEN DOWN", Vector2(62 + long(whole, 58, Kit.big()), 90), 19, Color(ICE, 0.85)); txt(str(int(race.score)), Vector2(330, 66), 26, ICE, 2); for i in 3: draw_rect(Rect2(270 + i * 21, 80, 17, 6), RED if i < q.gone else Color(1, 1, 1, 0.22))
+	bar_(Vector2(48, 104), 282.0, 1.0 if q.state != "chase" else q.left / 90.0, GOLD if q.left > 15.0 or q.state != "chase" else RED, 3.0); health(me, Vector2(48, 118))
+	for c: RefCounted in q.gang if q.state in ["chase", "coming"] else []: point(c, q.gap(c), RED if c == q.sus else GOLD)
+	small(Vector2(w * 0.5, 22), 0.72); target(race, q); small()
+func point(c: RefCounted, g: float, col: Color) -> void:          # over the roof of everybody who runs
+	if c.wrecked > 0.0 or absf(g) > 420.0: return
+	var p: Vector3 = ring.race.looks[c].car.global_position + Vector3.UP * 2.1; var cam: Camera3D = ring.cam; if cam.is_position_behind(p): return
+	var v: Vector2 = cam.unproject_position(p) / k * (size / get_viewport_rect().size); var r := clampf(13.0 - absf(g) * 0.016, 7.0, 13.0); draw_colored_polygon(PackedVector2Array([v, v + Vector2(-r, -r * 1.3), v + Vector2(r, -r * 1.3)]), col); if g > 60.0 and col == RED: txt("%d m" % int(g), v + Vector2(0, -r * 1.3 - 6), 16, Color(ICE, 0.85), 1)
+func target(race: Node3D, q: RefCounted) -> void:
 	var x := w * 0.5; var s: RefCounted = q.sus
-	if q.state == "wait" and q.gone < 3: slab(Rect2(x - 250, 34, 500, 62), DARK); txt("RADAR ON  ·  ROAD CLEAR", Vector2(x, 76), 30, Color(GREEN, 0.6 + 0.4 * sin(clock * 3.0)), 1); return
+	if q.state == "wait" and q.gone < 3: txt("RADAR ON  ·  ROAD CLEAR", Vector2(x, 66), 26, Color(GREEN, 0.6 + 0.4 * sin(clock * 3.0)), 1); return
 	if s == null: return
-	if q.state == "coming" and not q.pump.is_empty(): slab(Rect2(x - 300, 34, 600, 118), DARK); txt("ROBBERY AHEAD" if not q.ride.away else "PULLING OUT", Vector2(x - 270, 74), 24, RED); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 270, 122), 36, ICE); edge("%d m" % int(maxf(0.0, q.gap())), Vector2(x + 272, 122), 62, GOLD if fmod(clock * 3.0, 1.0) < 0.7 else ICE, 2, 0); return
-	if q.state == "coming": slab(Rect2(x - 300, 34, 600, 118), DARK); txt("BEHIND YOU", Vector2(x - 270, 74), 24, RED); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 270, 122), 36, ICE); edge(pace_(s.v), Vector2(x + 272, 122), 62, GOLD if fmod(clock * 3.0, 1.0) < 0.7 else ICE, 2, 0); return
+	var name_: String = "%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()]
+	if q.state == "coming": slab(Rect2(x - 270, 30, 540, 74), DARK); txt(("ROBBERY AHEAD" if not q.away_ else "PULLING OUT") if not q.pump.is_empty() else "AHEAD OF YOU", Vector2(x - 246, 58), 19, RED); txt(name_ if q.crew == 1 else "Crew of %d" % q.crew, Vector2(x - 246, 92), 30, ICE); edge("%d m" % int(maxf(0.0, q.gap())), Vector2(x + 246, 86), 48, GOLD if fmod(clock * 3.0, 1.0) < 0.7 else ICE, 2, 0); return
 	if q.state != "chase": return
-	var b := fmod(clock * 2.4, 1.0) < 0.5; slab(Rect2(x - 330, 34, 660, 128), DARK); fade_(Rect2(x - 330, 156, 330, 6), RED if b else Color(RED, 0.2), RED if b else Color(RED, 0.2)); fade_(Rect2(x, 156, 330, 6), BLUE if not b else Color(BLUE, 0.2), BLUE if not b else Color(BLUE, 0.2)); txt("%s %s" % [s.get_meta("tone"), s.get_meta("car").capitalize()], Vector2(x - 304, 78), 34, ICE); var g: float = q.gap(); txt("%d m %s" % [int(absf(g)), "ahead" if g > 0.0 else "behind you"], Vector2(x + 304, 78), 32, RED if g > 280.0 and b else ICE, 2)
-	var h: float = q.good(); for i in 22: slab(Rect2(x - 304 + i * 22.4, 96, 19, 18), (GOLD if h > 0.35 else RED) if h > (i + 0.05) / 22.0 else Color(1, 1, 1, 0.12))
-	txt("%d s" % ceili(q.left), Vector2(x + 304, 116), 30, RED if q.left < 15.0 else GOLD, 2); txt("THEY ARE STOPPING" if s.hurt >= 1.0 else "HOLD THEM THERE" if q.boxed > 0.2 else "THEY ARE GETTING AWAY" if g > 280.0 else "Hit them, turn them round, or box them in", Vector2(x - 304, 146), 21, DIM, 0, Kit.plain())
-	var on: bool = q.calls > 0 and q.due.is_empty(); txt("%s  ROADBLOCK  %s" % ["D-PAD UP" if ring.lately_pad else "E", "ON ITS WAY" if not q.due.is_empty() else "x%d" % q.calls], Vector2(x, 196), 25, BLUE if not on else ICE, 1)
-	if s.wrecked <= 0.0: var p: Vector3 = s.where().origin + Vector3.UP * 2.1; var cam: Camera3D = ring.cam; if not cam.is_position_behind(p) and absf(g) < 420.0: var v: Vector2 = cam.unproject_position(p) / k * (size / get_viewport_rect().size); var r := clampf(16.0 - absf(g) * 0.02, 8.0, 16.0); draw_colored_polygon(PackedVector2Array([v, v + Vector2(-r, -r * 1.3), v + Vector2(r, -r * 1.3)]), RED)
+	var b := fmod(clock * 2.4, 1.0) < 0.5; slab(Rect2(x - 300, 30, 600, 98), DARK); fade_(Rect2(x - 288, 122, 288, 4), RED if b else Color(RED, 0.2), RED if b else Color(RED, 0.2)); fade_(Rect2(x, 122, 288, 4), BLUE if not b else Color(BLUE, 0.2), BLUE if not b else Color(BLUE, 0.2)); txt(name_, Vector2(x - 276, 68), 30, ICE); var g: float = q.gap(); txt("%d m %s" % [int(absf(g)), "ahead" if g > 0.0 else "behind you"], Vector2(x + 276, 68), 27, RED if g > 340.0 and b else ICE, 2)
+	var h_: float = q.good(); for i in 20: slab(Rect2(x - 276 + i * 23.6, 82, 20, 12), (GOLD if h_ > 0.35 else RED) if h_ > (i + 0.05) / 20.0 else Color(1, 1, 1, 0.14))
+	txt("%d s" % ceili(q.left), Vector2(x + 276, 98), 26, RED if q.left < 15.0 else GOLD, 2); txt("THE CAR IS DONE FOR" if s.hurt >= 1.0 else "THEY ARE GETTING AWAY" if g > 340.0 else "Ram them, wreck them, or spin them to a dead stop", Vector2(x - 276, 116), 18, DIM, 0, Kit.plain())
+	if q.crew > 1: for i in q.crew: var c := GREEN if i < q.down else Color(1, 1, 1, 0.25) if i < q.down + q.fled else RED; draw_colored_polygon(PackedVector2Array([Vector2(x + 312 + i * 30, 52), Vector2(x + 334 + i * 30, 52), Vector2(x + 326 + i * 30, 76), Vector2(x + 304 + i * 30, 76)]), c)
+	var on: bool = q.calls > 0 and q.due.is_empty(); txt("%s  ROADBLOCK  %s" % ["D-PAD UP" if ring.lately_pad else "E", "ON ITS WAY" if not q.due.is_empty() else "x%d" % q.calls], Vector2(x, 156), 22, BLUE if not on else ICE, 1)
 func board(race: Node3D, me: RefCounted) -> void:
+	small(Vector2(36, 28), 0.74)
 	if ring.kind == "race":
 		for i in race.order.size():
 			var c: RefCounted = race.order[i]; var y = 186.0 + i * 37.0; var mine := c == me; slab(Rect2(36 - i * 0.0, y, 300 if not mine else 330, 34), Color(RED, 0.88) if mine else DARK); txt(str(i + 1), Vector2(62, y + 26), 23, ICE if mine else DIM, 1); txt(c.name, Vector2(88, y + 26), 23, ICE)
 			var g: float = (c.total - me.total) / maxf(20.0, me.v); txt("OUT" if c.wrecked > 0.0 else "" if mine else "%+.1f" % -g, Vector2(322 if mine else 300, y + 26), 21, DIM if c.wrecked <= 0.0 else GOLD, 2, Kit.plain())
+	small(Vector2(w - 40, 420), 0.82)
 	for i in feed.size():
 		var f: Dictionary = feed[feed.size() - 1 - i]; var a := clampf((4.5 - f.age) * 2.0, 0.0, 1.0); var x := w - 50.0; var y := 420.0 + i * 38.0; txt(f.b, Vector2(x, y), 25, Color(RED if f.me else ICE, a), 2); x -= long(f.b, 25) + 12.0; txt("wrecked" if f.a != "" else "", Vector2(x, y), 22, Color(DIM, a), 2, Kit.plain()); x -= long("wrecked", 22, Kit.plain()) + 12.0 if f.a != "" else 0.0; txt(f.a if f.a != "" else "crashed:", Vector2(x, y), 25 if f.a != "" else 22, Color(BLUE if f.cop else ICE if f.a != "" else DIM, a), 2, Kit.bold() if f.a != "" else Kit.plain())
+	small()
 func arc(c: Vector2, r: float, a0: float, a1: float, col: Color, t: float) -> void: draw_arc(c, r, a0, a1, maxi(3, int(absf(a1 - a0) * 16.0)), col, t, true)
-# The rev counter: the needle, the red end, what gear, how fast; and what your feet and the helpers are doing.
+# The rev counter and the bottle are drawn in gauge.gd.
+const Gauge := preload("gauge.gd"); var gauge := Gauge.new()
 func dial(me: RefCounted) -> void:
-	var v: float = me.v * (3.6 if ring.set_.kmh else 2.237); var c := Vector2(w - 220, 860); var a0 := PI * 0.78; var a1 := PI * 2.12; var top := lerpf(a0, a1, 0.92); draw_circle(c, 176, Color(0.02, 0.026, 0.04, 0.66)); arc(c, 160, a0, top, Color(1, 1, 1, 0.22), 8.0); arc(c, 160, top, a1, Color(RED, 0.95), 8.0); needle = lerpf(needle, clampf(ring.sounds.rpm, 0.0, 1.06) * 0.92, 0.45); var u := lerpf(a0, a1, needle); arc(c, 160, a0, u, RED if needle > 0.89 else ICE, 8.0)
-	for i in 9: var q := lerpf(a0, a1, i / 8.0); var d := Vector2(cos(q), sin(q)); draw_line(c + d * 142, c + d * 154, Color(RED if i == 8 else ICE, 0.9), 3.5, true); txt(str(i), c + d * 121 + Vector2(0, 8), 22, RED if i == 8 else DIM, 1)
-	var d := Vector2(cos(u), sin(u)); draw_line(c + d * 104, c + d * 162, RED, 6.0, true); var hot: bool = needle > 0.875 and me.gear < 6 and me.gear > 0
-	edge("R" if me.gear < 0 else str(me.gear) if ring.race.go > 0.0 else "N", c + Vector2(0, -16), 84, (RED if fmod(clock * 12.0, 1.0) < 0.5 else GOLD) if hot and me.manual else ICE, 1, 0); edge(str(int(v)), c + Vector2(0, 74), 92, ICE, 1, 0); txt("KM/H" if ring.set_.kmh else "MPH", c + Vector2(0, 108), 24, DIM, 1)
-	# feet
-	var y := 990.0; for q: Array in [[me.gas, GREEN, -164.0], [me.stop, RED, 4.0]]: draw_rect(Rect2(c.x + q[2], y + 52, 160, 10), Color(1, 1, 1, 0.14)); draw_rect(Rect2(c.x + q[2], y + 52, 160 * clampf(q[0], 0.0, 1.0), 10), q[1])
-	for q: Array in [["ABS", me.abs_on > 0.0, -116.0], ["TCS", me.tcs_on > 0.0 and not me.slide, 116.0]]: if q[1]: txt(q[0], c + Vector2(q[2], 152), 24, GOLD, 1)
+	var v: float = me.v * (3.6 if ring.set_.kmh else 2.237); needle = lerpf(needle, clampf(ring.sounds.rpm, 0.0, 1.06) * 0.92, 0.45); gauge.revs(self, Vector2(w - 172, 914), me, needle, int(v), "KM/H" if ring.set_.kmh else "MPH", ring.race.go > 0.0)
+	if ring.street: gauge.nitro(self, Vector2(w - 640, 984), me, 1.0 / 60.0)
 	if ring.wrong > 1.0 and big_.age > 2.3 and fmod(clock * 2.0, 1.0) < 0.7: edge("WRONG WAY", Vector2(w * 0.5, 330), 80, RED, 1, 12)
 	elif me.lost_for > 4.0: txt(Signs.say("Hold BACK to be put on the road") if ring.lately_pad else "Hold R to be put on the road", Vector2(w * 0.5, 330), 32, ICE, 1)
-	if not ring.street: return
-	show_nitro = lerpf(show_nitro, me.nitro, 0.3); var r := Rect2(w - 910, 968, 470, 30); slab(r.grow(5), DARK); var n := BLUE if me.burn != 2 else Color("ff7a2a"); if me.burn > 0: n = n.lerp(Color.WHITE, 0.35 + 0.25 * sin(clock * 40.0))
-	for i in 20: var f := (i + 1) / 20.0; slab(Rect2(r.position.x + i * 23.5, r.position.y, 20.5, 30), n if show_nitro >= f - 0.025 else Color(1, 1, 1, 0.10))
-	txt("NITRO", Vector2(r.position.x - 22, 992), 24, n if me.nitro > 0.05 else DIM, 2)
 func map(race: Node3D, me: RefCounted) -> void:
 	var road: RefCounted = race.road
 	if path_of != road.id + str(road.flip):
 		path_of = road.id + str(road.flip); path = PackedVector2Array(); var i := 0; while i < road.n: path.append(Vector2(road.P[i].x, road.P[i].z) * Vector2(-1, -1)); i += 4
 		path.append(path[0]); box = Rect2(path[0], Vector2.ZERO); for p: Vector2 in path: box = box.expand(p)
-	var s := 230.0 / maxf(box.size.x, box.size.y); var o := Vector2(180, 910) - box.get_center() * s; var t := PackedVector2Array(); for p: Vector2 in path: t.append(p * s + o)
+	var s := 168.0 / maxf(box.size.x, box.size.y); var o := Vector2(136, 944) - box.get_center() * s; var t := PackedVector2Array(); for p: Vector2 in path: t.append(p * s + o)
 	for l: Dictionary in road.lanes if ring.street else []:
 		var z := PackedVector2Array(); for j in range(0, l.n, 3): z.append(Vector2(-l.P[j].x, -l.P[j].z) * s + o)
 		draw_polyline(z, Color(GREEN, 0.75), 2.5, true)
-	draw_polyline(t, Color(0, 0, 0, 0.55), 12.0, true); draw_polyline(t, Color(1, 1, 1, 0.80), 4.5, true)
+	draw_polyline(t, Color(0, 0, 0, 0.50), 8.0, true); draw_polyline(t, Color(1, 1, 1, 0.85), 3.0, true)
 	if race.police and ring.street: for e: Dictionary in road.info.posts: var q: Vector3 = road.at(e.s, e.side * 40.0); draw_circle(Vector2(-q.x, -q.z) * s + o, 5.0, BLUE)
 	for c: RefCounted in race.cops + race.racers: if c != me and c.wrecked <= 0.0: var q: Vector3 = road.at(c.s, c.d); var p := Vector2(-q.x, -q.z) * s + o; draw_circle(p, 7.0, Color(0, 0, 0, 0.6)); draw_circle(p, 5.5, (BLUE if fmod(clock * 4.0, 1.0) < 0.5 else RED) if c.who == "cop" else Color("c9d2dc"))
 	var m: Vector3 = road.at(me.s, me.d); var h: Vector3 = road.along(me.s, me.d); var d := Vector2(-h.x, -h.z).normalized(); var p := Vector2(-m.x, -m.z) * s + o; var n := Vector2(-d.y, d.x); draw_colored_polygon(PackedVector2Array([p + d * 17, p - d * 10 + n * 11, p - d * 10 - n * 11]), Color.BLACK); draw_colored_polygon(PackedVector2Array([p + d * 13, p - d * 7 + n * 8, p - d * 7 - n * 8]), RED)
 func law(race: Node3D) -> void:
 	if not race.chase: return
-	var b := fmod(clock * 2.4, 1.0) < 0.5; var x := w * 0.5; slab(Rect2(x - 230, 34, 460, 74), DARK); fade_(Rect2(x - 214, 98, 214, 5), RED if b else Color(RED, 0.2), RED if b else Color(RED, 0.2)); fade_(Rect2(x, 98, 200, 5), BLUE if not b else Color(BLUE, 0.2), BLUE if not b else Color(BLUE, 0.2)); txt("PURSUIT", Vector2(x - 190, 84), 40, ICE, 0, Kit.big())
+	small(Vector2(w * 0.5, 20), 0.66); var b := fmod(clock * 2.4, 1.0) < 0.5; var x := w * 0.5; slab(Rect2(x - 230, 34, 460, 74), DARK); fade_(Rect2(x - 214, 98, 214, 5), RED if b else Color(RED, 0.2), RED if b else Color(RED, 0.2)); fade_(Rect2(x, 98, 200, 5), BLUE if not b else Color(BLUE, 0.2), BLUE if not b else Color(BLUE, 0.2)); txt("PURSUIT", Vector2(x - 190, 84), 40, ICE, 0, Kit.big())
 	for i in 3: star(Vector2(x + 96 + i * 46, 70), 19, GOLD if race.heat >= i + 0.98 or i == 0 else Color(1, 1, 1, 0.18))
 	if race.busted > 0.8: slab(Rect2(x - 160, 122, 320, 26), DARK); slab(Rect2(x - 160, 122, 320 * clampf(race.busted / race.law_.HOLD, 0.03, 1.0), 26), BLUE); txt("THEY HAVE YOU. DRIVE!", Vector2(x, 180), 28, ICE, 1)
 	elif race.lost > 0.2: slab(Rect2(x - 160, 122, 320, 26), DARK); slab(Rect2(x - 160, 122, 320 * clampf(race.lost / (5.0 if ring.kind == "race" else 7.0), 0.03, 1.0), 26), GREEN); txt("LOSING THEM", Vector2(x, 180), 28, ICE, 1)
+	small()
 func star(p: Vector2, r: float, c: Color) -> void:
 	var a := PackedVector2Array(); for i in 10: var q := r if i % 2 == 0 else r * 0.45; a.append(p + Vector2(sin(i * PI / 5.0), -cos(i * PI / 5.0)) * q)
 	draw_colored_polygon(a, c)
@@ -225,11 +237,11 @@ func prompt(race: Node3D, me: RefCounted) -> void:
 	if race.hunt: return
 	if ring.kind == "run" and ring.record_ <= 0.0: a = ["Red lamps that blink beside the road: something is about to move", "Near misses, cones and speed cameras pay. One after the other multiplies it", "Every kilometre repairs the car a little. Keep it in one piece"]
 	elif ring.kind == "race" and ring.wins == 0: a = ["Sliding, near misses and driving close behind others fill the nitro"] if ring.street else ["Brake in a straight line, then turn. Full brakes and full lock together push the nose wide"]
-	if i < a.size(): txt(a[i], Vector2(w * 0.5, 262), 30, ICE, 1)
+	if i < a.size(): txt(a[i], Vector2(w * 0.5, 262), 23, ICE, 1)
 func banner() -> void:
 	if big_.age > 2.3: return
-	var a := clampf(minf(big_.age * 8.0, (2.3 - big_.age) * 4.0), 0.0, 1.0); var y := 310.0 if ring.kind == "hunt" else 250.0; var wide := maxf(long(big_.text, 72, Kit.big()), long(big_.sub, 30)) + 130.0; var grow := lerpf(0.4, 1.0, 1.0 - pow(1.0 - clampf(big_.age * 5.0, 0.0, 1.0), 3.0)); var r := Rect2(w * 0.5 - wide * 0.5 * grow, y - 78, wide * grow, 104 if big_.sub == "" else 146)
-	slab(r, Color(0.02, 0.024, 0.034, 0.80 * a)); rim(r, Color(big_.c, 0.9 * a), 3.0); txt(big_.text, Vector2(w * 0.5, y), 72, Color(ICE.lerp(big_.c, 0.12), a), 1, Kit.big()); if big_.sub != "": txt(big_.sub, Vector2(w * 0.5, y + 44), 30, Color(DIM, a), 1)
+	var a := clampf(minf(big_.age * 8.0, (2.3 - big_.age) * 4.0), 0.0, 1.0); var y := 226.0 if ring.kind == "hunt" else 214.0; var wide := maxf(long(big_.text, 46, Kit.big()), long(big_.sub, 21)) + 90.0; var grow := lerpf(0.4, 1.0, 1.0 - pow(1.0 - clampf(big_.age * 5.0, 0.0, 1.0), 3.0)); var r := Rect2(w * 0.5 - wide * 0.5 * grow, y - 50, wide * grow, 68 if big_.sub == "" else 98)
+	slab(r, Color(0.02, 0.024, 0.034, 0.80 * a)); rim(r, Color(big_.c, 0.8 * a), 2.0); txt(big_.text, Vector2(w * 0.5, y), 46, Color(ICE.lerp(big_.c, 0.12), a), 1, Kit.big()); if big_.sub != "": txt(big_.sub, Vector2(w * 0.5, y + 32), 21, Color(DIM, a), 1)
 # ---- the pages
 func logo(p: Vector2, s: float) -> void: var x := p.x; edge("RED", Vector2(x, p.y), int(120 * s), RED, 0, 0); x += long("RED", int(120 * s), Kit.big()); edge("LINE", Vector2(x, p.y), int(120 * s), ICE, 0, 0)
 # The menu is a film with credits. What you can choose stands on the left, the chosen line in chrome on a red cut, its name huge and hollow behind everything, and
@@ -306,7 +318,7 @@ func done() -> void:
 			var c: RefCounted = race.order[i]; var y = 210.0 + i * 74.0; var a := clampf(ring.since * 6.0 - i * 0.5, 0.0, 1.0); var mine := c == me; slab(Rect2(x - 60.0 * (1.0 - a), y, 960, 66), Color(RED, 0.9 * a) if mine else Color(DARK, 0.82 * a)); edge(str(i + 1), Vector2(x + 70, y + 50), 46, Color(ICE, a), 1, 0); draw_rect(Rect2(x + 120, y + 17, 32, 32), Color(Car.PAINTS[race.looks[c].car.look.paint], a)); txt(c.name, Vector2(x + 180, y + 46), 36, Color(ICE, a)); txt(Menu.NAMES[race.looks[c].car.look.car], Vector2(x + 440, y + 45), 27, Color(ICE if mine else DIM, a), 0, Kit.plain()); txt(ring.clocked(c.time) if c.done else "still driving", Vector2(x + 900, y + 46), 32 if c.done else 26, Color(ICE, a), 2)
 		facts(Vector2(x + 1010, 210), ([["TAKEDOWNS", str(race.felled)], ["PATROL CARS", str(race.cop_felled)]] if ring.street else []) + [["BEST LAP", ring.clocked(me.laps_t.min() if not me.laps_t.is_empty() else 0.0)], ["RACES WON", str(ring.wins)]])
 	elif race.hunt:
-		var q: RefCounted = race.hunt; edge("CAR IN THE WORKSHOP" if me.hurt >= 1.0 else "END OF SHIFT", Vector2(x, 150), 96, BLUE, 0, 0); facts(Vector2(x + 1010, 210), [["ARRESTS", str(q.got.size())], ["GOT AWAY", str(q.gone)], ["POINTS", str(int(race.score))], ["BEST SHIFT", "%d arrests" % int(ring.best.get("hunt", 0.0))]])
+		var q: RefCounted = race.hunt; edge("CAR IN THE WORKSHOP" if me.hurt >= 1.0 else "END OF SHIFT", Vector2(x, 150), 96, BLUE, 0, 0); facts(Vector2(x + 1010, 210), [["TAKEN DOWN", str(q.got.size())], ["GOT AWAY", str(q.gone)], ["POINTS", str(int(race.score))], ["BEST SHIFT", "%d down" % int(ring.best.get("hunt", 0.0))]])
 		if q.got.is_empty(): plate(Rect2(x, 210, 960, 120), false, false); txt("Nobody in the cells tonight", Vector2(x + 40, 282), 34, DIM, 0, Kit.plain())
 		for i in mini(8, q.got.size()): var o: Dictionary = q.got[q.got.size() - mini(8, q.got.size()) + i]; var y := 210.0 + i * 78.0; slab(Rect2(x, y, 960, 70), DARK); txt(o.name, Vector2(x + 34, y + 46), 34, ICE); txt("%s %s" % [o.tone, o.car.capitalize()], Vector2(x + 230, y + 45), 26, DIM, 0, Kit.plain()); txt(o.why, Vector2(x + 500, y + 45), 25, ICE, 0, Kit.plain()); txt(pace_(o.fast), Vector2(x + 926, y + 46), 28, GOLD, 2)
 	elif ring.kind == "run":

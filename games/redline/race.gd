@@ -147,7 +147,7 @@ func touch(a: RefCounted, b: RefCounted) -> void:
 	var p: Vector3 = road.at(a.s + at.x, at.y, 0.6); if hit > 6.0: fx.shards(p, road.along(a.s, a.d) * a.v * 0.7, int(clampf(hit, 5.0, 14.0)))
 	fx.sparks(p, road.along(a.s, a.d) * a.v * 0.8, int(clampf(hit * 2.0, 3.0, 14.0)), 5.0); a.bodyv.z -= n.y * minf(hit, 10.0) * 0.08; b.bodyv.z += n.y * minf(hit, 10.0) * 0.08; if hit > 1.0: told.emit("thump", [atk, vic, hit, p])
 	if street and (hit > 17.0 or atk.burn == 2 and hit > 8.0) and absf(n.x) > 0.7: vic.shover = atk; vic.tell_(); vic.wreck(road.across(vic.s, vic.d) * randf_range(-2, 2) + Vector3(0, minf(hit * 0.10, 2.4), 0), "Hit from behind" if from.x < 0.0 else "Head on", atk, Vector3(randf_range(-0.8, 0.8), 0, randf_range(-1.6, 1.6)))
-	elif street and hit > 11.0 and absf(n.y) > 0.7 and vic.who != "me": vic.shover = atk; vic.tell_(); vic.wreck(Vector3(0, minf(hit * 0.13, 2.6), 0), "Hit from the side", atk, Vector3(0, 0, signf(n.y) * (1.0 if vic == b else -1.0) * 2.2))
+	elif street and hit > 11.0 and not (hunt and a in hunt.gang and b in hunt.gang) and absf(n.y) > 0.7 and vic.who != "me": vic.shover = atk; vic.tell_(); vic.wreck(Vector3(0, minf(hit * 0.13, 2.6), 0), "Hit from the side", atk, Vector3(0, 0, signf(n.y) * (1.0 if vic == b else -1.0) * 2.2))
 # Touching in a tandem: the one behind has to look out.
 func touch_fault(a: RefCounted, b: RefCounted, hit: float) -> bool:
 	if hit < 1.2 or tandem.touch_t > 0.0 or go < 1.0 or me.done: return false
@@ -194,8 +194,9 @@ func tell(c: RefCounted) -> void:
 		if n[0] == "wreck": fallen(c)
 		if n[0] == "wall" and n[1] > 1.5 or n[0] == "crunch": var p: Vector3 = node.global_position; var hard: float = n[1]; fx.sparks(p + Vector3(0, 0.4, 0), (c.shell.v if c.shell else T * c.v) * 0.7, int(clampf(hard * 1.6, 5.0, 24.0)), 6.0); if hard > 6.0: fx.debris(p, Vector3(0, 2, 0) + T * c.v * 0.5, int(clampf(hard * 0.3, 2.0, 7.0)), node.look.paint)
 		if judge and n[0] == "wall" and n[1] > 1.2: (judge if c == me else judge2).hit(n[1], c)
+		if n[0] == "saved" and c == me and contact.lane(contact.near_me().filter(func(q: Array) -> bool: return not is_same(q[1], me)), 0.0, me.d) < 12.0: c.back()          # rolling, but straight into the next thing
 		if n[0] == "back": var free_: Vector2 = contact.free_place(c); c.s = road.lap(c.s + free_.x); c.was_s = c.s; c.total += free_.x; c.d = free_.y; c.gy = c.floor_(); c.y = c.gy; node.heal(0.55 if kind in ["run", "hunt"] and c == me else 1.0); c.info = node.info
-		if hunt and n[0] == "wall" and c == hunt.sus: hunt.wall(n[1])
+		if hunt and n[0] == "wall": hunt.wall(c, n[1])
 		if n[0] == "saved" and c == me: score += 500.0
 		if n[0] == "snap" and c == me: best_drift = maxf(best_drift, n[1])
 		if c == me or n[0] in ["wreck", "wall", "crunch"]: told.emit(n[0] if c == me else "other_" + n[0], [c, n[1]])
@@ -294,7 +295,7 @@ func draw(dt: float) -> void:
 	show_t += dt; var blink := int(show_t * 5.0) % 2; var pools: Array = []; pass
 	for h: Dictionary in hazards: if h.has("glow") and pools.size() < 4 and absf(road.gap(me.s, h.s)) < 220.0: pools.append(Vector4(h.glow.x, h.glow.y, h.glow.z, 1.1 if (blink + pools.size()) % 2 else -1.1))
 	for c: RefCounted in looks.keys():
-		if hunt and hunt.ride.get("car") == looks[c].car: continue          # still at the pumps: the hunt drives it
+		if hunt and hunt.riding(c): continue          # still at the pumps: the hunt drives it
 		if c == rival and c != sprint: continue
 		var l: Dictionary = looks[c]; var n: Node3D = l.car; var t: Transform3D = c.where(); n.global_transform = t; var far: float = absf(road.gap(me.s, c.s)); if far > 600.0: n.visible = false; l.shadow.visible = false; continue
 		n.visible = c.ghost <= 0.0 or fmod(show_t, 0.16) < 0.10; n.pitch = c.body.x if c.wrecked <= 0.0 else 0.0; n.roll = c.body.z if c.wrecked <= 0.0 else 0.0; n.heave = clampf(c.body.y, -0.07, 0.12) if c.wrecked <= 0.0 else 0.0; for q: String in n.shaking(dt, c.v, c.ay if c.wrecked <= 0.0 else 0.0, c.bodyv.y): fx.q_s = c.s; fx.q_d = c.d; fx.throw(n, q, t * n.body.transform, (c.shell.v if c.shell else road.along(c.s, c.d) * c.v) * 0.8 + Vector3(randf_range(-1.5, 1.5), randf_range(2.0, 5.0) if q in ["bonnet", "boot", "spoiler"] else 1.0, 0.0), Vector3(randf_range(-6, 6), randf_range(-3, 3), randf_range(-3, 3))); told.emit("torn", [c, q])

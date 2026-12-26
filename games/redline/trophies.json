@@ -26,7 +26,7 @@
   {"id": "keys", "name": "Pink Slip", "how": "Win a rival's car.", "tier": "silver"},
   {"id": "built", "name": "Nothing Left to Fit", "how": "Fit every part to one car.", "tier": "gold"},
   {"id": "all_keys", "name": "Full House", "how": "Beat all four rivals.", "tier": "gold"},
-  {"id": "arrest", "name": "Pull Over", "how": "Arrest a suspect on patrol.", "tier": "bronze"},
-  {"id": "sheriff", "name": "Long Arm", "how": "Arrest ten suspects in one shift.", "tier": "gold"},
+  {"id": "arrest", "name": "Pull Over", "how": "Take down a suspect on patrol.", "tier": "bronze"},
+  {"id": "sheriff", "name": "Long Arm", "how": "Take down ten suspects in one shift.", "tier": "gold"},
   {"id": "everything", "name": "Untouchable", "how": "Win every other trophy.", "tier": "crown"}
 ]
