@@ -30,7 +30,11 @@ var curtain := 1.0                   # black over everything
 var then := Callable()
 var areas: Array = []                # already named since you woke
 var tune := ""
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "game": pause()
 func _ready() -> void:
+	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d
 	scale_before = get_viewport().scaling_3d_scale
 	keep_load()

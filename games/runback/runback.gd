@@ -52,7 +52,11 @@ var loop_ := 0.0                     # over the tracks, the job goes round and r
 var checking := -1                   # playing the tracks through after a change
 var used := 0                        # takes recorded for this job
 var result := {}
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode in ["rec", "count", "final", "arm"]: pause()
 func _ready() -> void:
+	Input.joy_connection_changed.connect(unplugged)
 	var v := get_viewport()
 	before = [v.msaa_3d, v.scaling_3d_scale, v.mesh_lod_threshold]
 	Moves.open("res://moves.txt")

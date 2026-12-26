@@ -57,7 +57,12 @@ var dummy_plan := 0
 var smooth_before := Viewport.MSAA_DISABLED
 var scale_before := 1.0
 
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "fight": pause()
+func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "fight" and DisplayServer.get_name() != "headless": pause()
 func _ready():
+	Input.joy_connection_changed.connect(unplugged)
 	luck.randomize()
 	smooth_before = get_viewport().msaa_3d
 	scale_before = get_viewport().scaling_3d_scale

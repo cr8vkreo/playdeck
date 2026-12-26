@@ -1,10 +1,10 @@
 {
   "id": "post",
-  "version": "0.2.1",
-  "build": 5,
+  "version": "0.2.2",
+  "build": 6,
   "title": "Off the Block",
   "genre": "PLATFORMER",
   "players": "1 PLAYER",
-  "notes": "The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens.\nAll new: Night Post is now Knox's own adventure, and it is called Off the Block. No more parcels. Lights out in a giant bedroom: the cardboard Block on the rug wakes up, but its song is gone. Eight gold records are hidden in the room, find them in any order you like, and each one brings an instrument back into the music. Climb the drawers, the curtain and the quilt, get thrown to the ceiling by the big speaker, ride the toy train, slide along the string of lights, bowl with your horns. Everything about how he moves is new and made for his own body: hands and feet hold on to exactly what they touch, three jumps in a row, rolling and long jumps, wall kicks, a horn ram and a ground slam.",
+  "notes": "The game pauses by itself when your controller drops out or its battery dies. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens.\nAll new: Night Post is now Knox's own adventure, and it is called Off the Block. No more parcels. Lights out in a giant bedroom: the cardboard Block on the rug wakes up, but its song is gone. Eight gold records are hidden in the room, find them in any order you like, and each one brings an instrument back into the music. Climb the drawers, the curtain and the quilt, get thrown to the ceiling by the big speaker, ride the toy train, slide along the string of lights, bowl with your horns.",
   "controls": "Left stick runs, right stick looks. A jumps, higher the longer you hold it; three in a row go higher each time, against a wall it kicks off, at an edge it pulls you up. B rolls, faster downhill, and A out of a roll is a long jump. B in the air slams down. X rams, horns first, on the ground and in the air. Edges, cloth and posts: just go up to them. LT looks where he looks. Start pauses and shows the track list. On keyboard: WASD and mouse, Space jumps, E or left button rams, Shift or right button rolls and slams, Q looks where he looks, Esc pauses."
 }

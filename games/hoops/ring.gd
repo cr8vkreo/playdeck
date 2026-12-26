@@ -60,7 +60,12 @@ var bounce_low := false
 var clock := 0.0
 var hand_back := 0
 
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "game": pause()
+func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "game" and DisplayServer.get_name() != "headless": pause()
 func _ready():
+	Input.joy_connection_changed.connect(unplugged)
 	luck.randomize(); smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(faces); add_child(men_node); add_child(eye); eye.near = 0.12; eye.far = 420.0; eye.make_current()
 	var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; dress_court(); apply(); cups.wake(self); to_menu()
 func _exit_tree(): get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Engine.time_scale = 1.0

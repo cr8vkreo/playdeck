@@ -11,7 +11,11 @@ var mode := "menu"; var job := "demo"; var levels: Array = []; var level := 0; v
 var seats: Array = [{dev = -1, cpu = false, look = {kind = 0, tone = 0, hat = 0}}]; var spare: Array = [{kind = 1, tone = 1, hat = 3}, {kind = 2, tone = 2, hat = 8}, {kind = 3, tone = 3, hat = 1}, {kind = 0, tone = 4, hat = 2}]
 var cups := Cups.new(); var curs := {}; var last := -1; var stage: Variant; var show_ := Show.new(); var board: Variant = null; var party: Variant = null; var maker := Maker.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new(); var icons := Icons.new()
 var wipe := 0.0; var then := Callable(); var since := 0.0; var took := 0.0; var record := ""; var nav := {}; var lately_pad := false; var filled := 0; var smooth_before := 0; var scale_before := 1.0; var laggy := 0.0; var mouse_down := 0; var foot := 0.0; var held := {}; var last_mini := "rain"
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "game" and job != "demo": pause()
 func _ready() -> void:
+	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale
 	for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://levels.json")): levels.append(Tiles.check(d)); gold.append([false, false, false]); best.append(0.0)
 	for i in SLOTS: mine.append({})

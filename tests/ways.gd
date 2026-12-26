@@ -29,6 +29,13 @@ func lie() -> Array:
 	if not all.any(func (r: Variant) -> bool: return r != null) and g.menu.has_method("places"): return g.menu.places(w)
 	return all
 func shared(a0: float, a1: float, b0: float, b1: float) -> float: return (minf(a1, b1) - maxf(a0, b0)) / maxf(1.0, minf(a1 - a0, b1 - b0))
+# A controller nobody plays with may go; when the one in hand goes, the game waits.
+func unplug() -> void:
+	var was: String = g.mode; Input.joy_connection_changed.emit(7, false); await wait(2)
+	if g.mode != was: print("WRONG  paused for a controller nobody held"); bad += 1
+	var e := InputEventJoypadMotion.new(); e.device = 3; e.axis = JOY_AXIS_RIGHT_Y; e.axis_value = 0.7; Input.parse_input_event(e); await wait(1); e = e.duplicate(); e.axis_value = 0.0; Input.parse_input_event(e); await wait(2)
+	Input.joy_connection_changed.emit(3, false); await wait(2)
+	if g.mode != "pause": print("WRONG  no pause without the controller, mode ", g.mode); bad += 1; g.pause()
 func _initialize() -> void: go.call_deferred()
 func go() -> void:
 	Engine.max_fps = 0
@@ -37,7 +44,7 @@ func go() -> void:
 	for p: String in OS.get_environment("PAGES").split(" ", false):
 		var live := p.begins_with("*"); p = p.trim_prefix("*")
 		if live and g.mode != "pause":
-			var x := Expression.new(); x.parse(OS.get_environment("SETUP"), ["g"]); x.execute([g]); await wait(40); g.pause()
+			var x := Expression.new(); x.parse(OS.get_environment("SETUP"), ["g"]); x.execute([g]); await wait(40); await unplug()
 		g.menu.open(p); g.menu.at = 0; await wait(20)
 		var l := lie(); seen += 1
 		if l.size() == 0 or l[0] == null: print("WRONG  ", p, ": nothing lies anywhere"); bad += 1; continue

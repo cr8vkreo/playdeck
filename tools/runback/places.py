@@ -65,10 +65,10 @@ class Job(Place):
         a, b = np.array(a, float), np.array(b, float); s.box("glow", np.minimum(a, b) - w / 2, np.maximum(a, b) + w / 2, tint=hexc(col), emit=emit); [s.light(a + (b - a) * (i + .5) / n, hexc(col), e / n, .15) for i in range(n)]
     def sofa(s, x, z, face, w=2.0, tint=(.45, .10, .08)):   # face +x or -x
         q = 1 if face == "+x" else -1; f = lambda a, b, y, v, z0, z1: s.box("cloth", [x + a * q, y, z + z0], [x + b * q, v, z + z1], tint=tint); f(-.45, .45, .12, .42, -w / 2, w / 2); f(-.45, -.2, .42, .86, -w / 2, w / 2); [f(-.45, .45, .12, .62, z0, z0 + .2) for z0 in (-w / 2, w / 2 - .2)]; [f(-.18, .44, .42, .50, -w / 2 + .22 + i * (w - .44) / 2, -w / 2 + .2 + (i + 1) * (w - .44) / 2) for i in range(2)]; [s.lathe("chrome", [x + a, 0, z + b], [[.03, 0], [.03, .12]], 8) for a in (-.38, .38) for b in (-w / 2 + .1, w / 2 - .1)]; s.solids.append([x - .45, z - w / 2, x + .45, z + w / 2, .86])
-    def palm(s, x, z, k=1.):
+    def palm(s, x, z, k=1., wall=-99.):       # no leaf goes behind z = wall
         s.lathe("paint", [x, 0, z], [[.20 * k, 0], [.26 * k, .42 * k], [.23 * k, .42 * k], [.22 * k, .36 * k], [0, .36 * k]], 16, tint=(.85, .83, .78)); r = s.rng; s.rounds.append([x, z, .26 * k, 1.0]); s.tube("wood", [[x, .3 * k, z], [x + .03, .9 * k, z], [x, 1.25 * k, z]], .03 * k, 6, tint=(.5, .4, .3))
         for i in range(15):
-            a = i * 2.4 + r.uniform(-.2, .2); L = r.uniform(.6, .95) * k; up = r.uniform(.25, .75) * k; q = np.linspace(0, 1, 6); P = np.stack([x + np.cos(a) * L * q, 1.2 * k + up * q * 1.6 - 1.15 * L * q ** 2, z + np.sin(a) * L * q], 1); n = np.array([-math.sin(a), 0, math.cos(a)]); W = .13 * k * np.sin(np.pi * np.clip(q * .9 + .08, 0, 1)); A, B = P + n * W[:, None], P - n * W[:, None]
+            a = i * 2.4 + r.uniform(-.2, .2); L = r.uniform(.6, .95) * k; up = r.uniform(.25, .75) * k; q = np.linspace(0, 1, 6); P = np.stack([x + np.cos(a) * L * q, 1.2 * k + up * q * 1.6 - 1.15 * L * q ** 2, z + np.sin(a) * L * q], 1); n = np.array([-math.sin(a), 0, math.cos(a)]); W = .13 * k * np.sin(np.pi * np.clip(q * .9 + .08, 0, 1)); A, B = P + n * W[:, None], P - n * W[:, None]; A[:, 2] = np.maximum(A[:, 2], wall); B[:, 2] = np.maximum(B[:, 2], wall)
             for j in range(5): s.poly("cloth2", [A[j], B[j], B[j + 1], A[j + 1]], tint=np.array([.10, .32, .14]) * r.uniform(.7, 1.3))
 def job():
     s = Job(23); r = np.random.default_rng(9); s.bound = [-12.2, 16.4, 12.2, -11.4]; s.ys = (.5, 1.6)
@@ -82,7 +82,7 @@ def job():
     for x, c in ((-9.5, "ffae5a"), (8.6, "ffae5a")): s.tube("iron", [[x, 3.7, 10.1], [x, 4.0, 10.6], [x, 3.9, 11.1]], .03, 6); s.lathe("paint", [x, 3.62, 11.1], [[.26, 0], [.2, .14], [.06, .26], [0, .27]], 16, tint=(.10, .22, .20)); s.lathe("glow", [x, 3.62, 11.1], [[0, 0], [.2, .02]], 14, tint=hexc(c), emit=2.4); s.light([x, 3.45, 11.1], hexc(c), 95, .14)
     van(s, -5.2, 13.7)
     for x, z in ((6.4, 15.6), (7.5, 15.7)): s.box("paint", [x - .48, .1, z - .45], [x + .48, 1.05, z + .45], tint=(.10, .24, .17), solid=True); s.box("black", [x - .5, 1.05, z - .48], [x + .5, 1.12, z + .48])
-    [s.crate(*q) for q in ((10.8, 11.0, .6, .5, .4), (11.2, 11.7, .5, .4, .35))]; s.drum(-11.6, 11.0, (.4, .12, .08)); s.sack(8.6, 15.8, tint=(.05, .05, .06)); s.sack(9.1, 15.9, tint=(.05, .05, .06)); s.sack(8.9, 15.4, tint=(.06, .06, .07)); s.palm(1.75, 10.55, .7); s.palm(-1.75, 10.55, .7)
+    [s.crate(*q) for q in ((10.8, 11.0, .6, .5, .4), (11.2, 11.7, .5, .4, .35))]; s.drum(-11.6, 11.0, (.4, .12, .08)); s.sack(8.6, 15.8, tint=(.05, .05, .06)); s.sack(9.1, 15.9, tint=(.05, .05, .06)); s.sack(8.9, 15.4, tint=(.06, .06, .07)); s.palm(1.75, 10.55, .7, 10.125); s.palm(-1.75, 10.55, .7, 10.125)
     for i, x in enumerate((3.2, 4.1, 5.0, 5.9)): s.hang(posters[i], (x, 1.1, 10.1), .78, 1.15, "+z", .12, None, .012)
     s.hang(posters[2], (-3.4, 1.1, 10.1), .78, 1.15, "+z", .12, None, .012); s.tube("iron", [[-11.9, 0, 10.2], [-11.9, 5.6, 10.2]], .05, 8); s.tube("iron", [[11.4, 0, 10.2], [11.4, 5.6, 10.2]], .05, 8)
     for x in (-6, -2.5, 3, 7.5): s.window(-1, 0, 0, 0, 0, 0) if False else None
@@ -135,8 +135,8 @@ def job():
     for x in (-2.4, 2.4): bars(s, x, -10.3)
     s.lathe("marble", [0, 0, -9], [[.55, 0], [.55, .10], [.36, .14], [.32, .9], [.44, .96], [.44, 1.0], [0, 1.0]], 28, tint=(.12, .10, .12), solid=True); s.lathe("gold", [0, 0, -9], [[.445, .97], [.455, .985], [.445, 1.0]], 28); s.lathe("glow", [0, .02, -9], [[.62, 0], [.66, .01], [.70, 0]], 32, tint=hexc("ffd24a"), emit=2.0); s.down(0, -9, "fff2cc", 44, r=.05); [s.down(x, z, "ffcf7a", 9) for x in (-2.4, 2.4) for z in (-5.6, -7.6, -10)]; s.strip([-3.9, H - .08, -11.05], [3.9, H - .08, -11.05], "ffb21a", 14, .03, 1.2)
     # the vault's own door: round, thick, on a hinge
-    s.group = "gate0"; z = -4.0; [s.lathe("steel", [0, 1.22, z], p, 40, tint=t, axis="z") for p, t in (([[0, .17], [.80, .17], [.80, .13], [1.02, .13], [1.02, -.12], [0, -.12]], (.62, .62, .66)),)]; s.box("steel", [-1.04, .0, z - .09], [1.04, 2.44, z + .09], tint=(.42, .42, .46)); s.lathe("gold", [0, 1.22, z], [[.80, .175], [.86, .185], [.90, .175]], 40, axis="z"); [s.lathe("chrome", [.66 * math.cos(a), 1.22 + .66 * math.sin(a), z], [[0, .21], [.05, .21], [.05, .16]], 10, axis="z") for a in np.arange(0, 6.2, math.pi / 5)]
-    s.lathe("chrome", [0, 1.22, z], [[0, .30], [.07, .30], [.07, .16]], 14, axis="z"); [s.tube("chrome", [[0, 1.22, z + .27], [.40 * math.cos(a), 1.22 + .40 * math.sin(a), z + .27]], .018, 6) for a in np.arange(.3, 6.4, math.pi / 2.5)]; s.group = "set"
+    s.group = "gate0"; z = -4.0; [s.lathe("steel", [0, 1.22, z], p[::-1], 40, tint=t, axis="z") for p, t in (([[0, .17], [.80, .17], [.80, .13], [1.02, .13], [1.02, -.12], [0, -.12]], (.62, .62, .66)),)]; s.box("steel", [-1.04, .0, z - .09], [1.04, 2.44, z + .09], tint=(.42, .42, .46)); s.lathe("gold", [0, 1.22, z], [[.90, .175], [.86, .185], [.80, .175]], 40, axis="z"); [s.lathe("chrome", [.66 * math.cos(a), 1.22 + .66 * math.sin(a), z], [[.05, .16], [.05, .21], [0, .21]], 10, axis="z") for a in np.arange(0, 6.2, math.pi / 5)]
+    s.lathe("chrome", [0, 1.22, z], [[.07, .16], [.07, .30], [0, .30]], 14, axis="z"); [s.tube("chrome", [[0, 1.22, z + .27], [.40 * math.cos(a), 1.22 + .40 * math.sin(a), z + .27]], .018, 6) for a in np.arange(.3, 6.4, math.pi / 2.5)]; s.group = "set"
     s.gates = [{"box": [-1.05, -4.15, 1.05, -3.8, 2.5], "up": 0, "hinge": [1.04, -4.0], "turn": 1.75}]
     # the sky and the houses behind the wall
     for i in range(16):

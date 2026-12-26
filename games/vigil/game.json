@@ -1,10 +1,10 @@
 {
   "id": "vigil",
-  "version": "0.5.1",
-  "build": 7,
+  "version": "0.5.2",
+  "build": 8,
   "title": "Vigil",
   "genre": "SOULS-LIKE",
   "players": "1 PLAYER",
-  "notes": "Low graphics: lighter still on very sharp screens.\nFights read better: enemies stand out from the dark, cuts show on the body where the blade went in, and nobody somersaults when they fall any more. The roll goes low along the ground instead of diving. Being hit throws you back so you feel it. Drinking has a real gesture: the shield goes on your back and the flask comes up. Posts and railings between you and the camera are cut away. A new, much lighter graphics setting for older computers. The buttons shown are those of the controller in your hands: Xbox, PlayStation or Nintendo.",
+  "notes": "The game pauses by itself when your controller drops out or its battery dies. Low graphics: lighter still on very sharp screens.\nFights read better: enemies stand out from the dark, cuts show on the body where the blade went in, and nobody somersaults when they fall any more. The roll goes low along the ground instead of diving. Being hit throws you back so you feel it. Drinking has a real gesture: the shield goes on your back and the flask comes up. Posts and railings between you and the camera are cut away. A new, much lighter graphics setting for older computers. The buttons shown are those of the controller in your hands: Xbox, PlayStation or Nintendo.",
   "controls": "Left stick moves, right stick looks. RB quick cut, RT heavy blow (hold for more), LB shield: raise it late to throw a blow back, then RB goes deep. Come up behind one softly and RB goes deep too. LT keeps your eyes on one foe, flick the right stick for the next. B rolls, hold it to run. X drinks, Y changes weapon, A rests, takes and opens. On keyboard: WASD and mouse, left button cuts, F heavy, right button shield, Q looks at a foe, Space rolls, Shift runs, R drinks, Tab weapon, E uses, Esc pauses."
 }

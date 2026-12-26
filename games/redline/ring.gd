@@ -13,7 +13,11 @@ var beat_ := "interceptor"; var shop := Shop.new(); var foe := -1; var prize_car
 var mode := "menu"; var world: Node3D; var road: RefCounted; var race: Node3D; var stand_at := 0.0; var stand: Node3D; var stage: Node3D; var stand_shadow: MeshInstance3D; var cam := Cam.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new()
 var wipe := 1.0; var then := Callable(); var since := 0.0; var nav := {}; var lately_pad := false; var smooth_before := 0; var scale_before := 1.0; var laggy := 0.0; var orbit := 0.6
 var cups := Cups.new(); var wrecks := 0; var downs := 0; var watch: RefCounted; var watch_t := 0.0; var watched := 9.0; var slow := 1.0; var held := 0.0; var told_first := false; var fresh_best := false; var last_kind := ""; var looked := false; var stop_ := 0.0; var gone := 0.0; var street := true; var test := 0; var moved := false; var hunted := 0.0; var record_ := 0.0; var medals := {}; var why_lost := ""; var tape: Array = []; var old := []; var old_look := {}; var shade_car: Node3D; var gap_ := 0.0; var gap_age := 9.0; var wrong := 0.0; var slid := {}; var beat := {}; var duel := {local = 0, run = 0, runs = [], sums = [0.0, 0.0]}; var pass_bends: Array = []
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "race": pause()
 func _ready() -> void:
+	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); if DisplayServer.get_name() != "headless" and box.wake(): set_.safe = mini(2, set_.safe + 1); keep_save()
 	box.safe = set_.safe; Shade.safe = set_.safe; add_child(sounds); add_child(cam); cam.make_current(); cam.far = 4200.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; lay(HOME); show_car(); apply(); cups.wake(self); menu.open("main"); sounds.tune("song_menu")
 func _exit_tree() -> void:

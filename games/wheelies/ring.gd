@@ -61,7 +61,11 @@ var scale_before := 1.0
 var feats := {}                  # what each person did in this race
 var clock := 0.0
 var look_t := 0.0
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "race": pause()
 func _ready() -> void:
+	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d
 	scale_before = get_viewport().scaling_3d_scale
 	keep_load()

@@ -53,7 +53,11 @@ var near := ""                   # the weapon on the wall in front of you
 var smooth_before := 0
 var scale_before := 1.0
 var foes := 0
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "game": pause()
 func _ready() -> void:
+	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(lane); lane.build(); yard = lane; man.yard = yard; man.fx = fx; man.sounds = sounds; add_child(man); man.role = set_.role; man.slots = [set_.one, set_.two]; man.build(); add_child(fx); fx.build(yard, man.cam, man.view, sounds); man.did.connect(note)
 	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; add_child(war); war.build(self, lane); add_child(tale); apply(); cups.wake(self); to_menu()
 func _exit_tree() -> void: let_go(); get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

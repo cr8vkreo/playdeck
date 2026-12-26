@@ -1,10 +1,10 @@
 {
   "id": "recoil",
-  "version": "0.8.1",
-  "build": 14,
+  "version": "0.8.2",
+  "build": 15,
   "title": "Recoil",
   "genre": "FIRST-PERSON SHOOTER",
   "players": "1 PLAYER",
-  "notes": "The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens.\nLAST FERRY, a new way to play: survive the night on Halcyon Pier, 1962. The storm took the way back to the beach, and the sea is sending people up. They climb the rail, tear the boards off the windows and come in after you, round after round. Every hit earns tickets. Tickets open the arcade, the ballroom, the dodgems and the pier head, buy guns, work the claw machine and pay the fortune teller, whose five cards each change how you play. Turn the power on, ring the high striker to turn a gun into something it was never meant to be, switch on the live floor, and nail the windows shut between rounds. Every fifth round the tide comes up with something heavy in it.",
+  "notes": "The game pauses by itself when your controller drops out or its battery dies. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens.\nLAST FERRY, a new way to play: survive the night on Halcyon Pier, 1962. The storm took the way back to the beach, and the sea is sending people up. They climb the rail, tear the boards off the windows and come in after you, round after round. Every hit earns tickets. Tickets open the arcade, the ballroom, the dodgems and the pier head, buy guns, work the claw machine and pay the fortune teller, whose five cards each change how you play. Turn the power on, ring the high striker to turn a gun into something it was never meant to be, switch on the live floor, and nail the windows shut between rounds.",
   "controls": "Left stick moves and runs, right stick looks. L2 aims, R2 fires, X reloads, buys or takes what you look at, and boards up a window while you hold it, Y switches, A jumps or goes over whatever is in front of you, B crouches or slides, L1 runs flat out and holds your breath in the scope, R1 uses the knife, D-pad up looks the weapon over, Back shows who is ahead. On keyboard: WASD and mouse, Shift runs, Space jumps, C crouches, R or E reloads and buys, Q switches, V uses the knife, T looks it over, Tab shows who is ahead. Esc pauses."
 }

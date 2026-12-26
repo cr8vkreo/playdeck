@@ -39,7 +39,11 @@ var taught := {}                     # hints you have already followed
 var armed := false                   # picked something up in this chapter
 var told_falls := 0
 var lesson := {}                     # {id, t}
+# A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
+func unplugged(device: int, here: bool) -> void:
+	if not here and Pads.met.erase(device) and mode == "game": pause()
 func _ready() -> void:
+	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d
 	scale_before = get_viewport().scaling_3d_scale
 	detail_before = get_viewport().mesh_lod_threshold

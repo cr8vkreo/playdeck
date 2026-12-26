@@ -1,10 +1,10 @@
 {
   "id": "lantern",
-  "version": "0.2.1",
-  "build": 4,
+  "version": "0.2.2",
+  "build": 5,
   "title": "Lantern Row",
   "genre": "MARTIAL ARTS",
   "players": "1 PLAYER",
-  "notes": "The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens, and no lamp glares off the wet street.\nNew in 0.2.0: stick fighting. In a fight the right stick picks who you hit: flick it at somebody in front, beside or behind you and you strike that way, keep it there and a hard one follows, roll it round to go from one to the next. A ring on the ground shows who you mean. On keyboard the arrow keys do the same. Prefer the old way? Settings, Right stick. 0.1.1: a shop awning or a pole in front of the camera no longer covers the fight, you see through it. The first night on the Row. Five lanterns hung in the street, one for each family. Tonight somebody took them.",
+  "notes": "The game pauses by itself when your controller drops out or its battery dies. The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The lighter picture is a good deal lighter, also on very sharp screens, and no lamp glares off the wet street.\nNew in 0.2.0: stick fighting. In a fight the right stick picks who you hit: flick it at somebody in front, beside or behind you and you strike that way, keep it there and a hard one follows, roll it round to go from one to the next. A ring on the ground shows who you mean. On keyboard the arrow keys do the same. Prefer the old way? Settings, Right stick. 0.1.1: a shop awning or a pole in front of the camera no longer covers the fight, you see through it. The first night on the Row. Five lanterns hung in the street, one for each family. Tonight somebody took them.",
   "controls": "Left stick moves. Right stick looks, and in a fight it strikes: flick it at whoever you want to hit, keep it there for a hard one. X quick hit, Y hard hit: mix them. LB covers, pressed just before a blow lands it turns the blow aside. A steps away, also from the red blows no cover stops. B throws somebody who has lost their balance, or pushes them off. RB open palm when a ring is full. RT picks up and throws things, LT keeps your eyes on one of them. On keyboard: WASD and mouse, left button hits, F hits hard, right button covers, Space steps away, C throws, R open palm, E picks up, Q looks at one of them, arrow keys strike that way, Esc pauses."
 }
