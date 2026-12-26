@@ -1,6 +1,7 @@
 extends Control
 # Everything flat: percents, stocks, the clock, words over the fighters, the
 # menus and the training sheet. Knows nothing about rules; ring.gd fills it.
+const Signs := preload("res://signs.gd")
 const F = preload("fighter.gd")
 const Kit = preload("kit.gd")
 const SEATS := [Color("ff5a5f"), Color("4aa8ff"), Color("ffd23f"), Color("54d98c")]
@@ -158,7 +159,7 @@ func title():
 	shade_(Rect2(0, 0, size.x, 300), Color(INK, 0.55), Color(INK, 0))
 	shade_(Rect2(0, size.y - 190, size.x, 190), Color(INK, 0), Color(INK, 0.85))
 	logo(Vector2(size.x * 0.5, 178), lerpf(1.5, 1.0, k), k)
-	if t > 0.8: text(Vector2(0, size.y - 52), "PRESS  ✕  OR  ENTER", 30, Color(PAPER, 0.55 + 0.45 * sin(t * 4.0)), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 8)
+	if t > 0.8: text(Vector2(0, size.y - 52), "PRESS  %s  OR  ENTER" % Signs.b("A"), 30, Color(PAPER, 0.55 + 0.45 * sin(t * 4.0)), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 8)
 	text(Vector2(0, size.y - 20), "Original fighters, stages and code by CR8V Games", 14, Color(PAPER, 0.5), Kit.plain(), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 # Before the fight: who this is.
@@ -175,7 +176,7 @@ func presented(f):
 	solid(Vector2(px, y + 78), f.kit.name, 86, PAPER, c, 1.0, 6)
 	text(Vector2(px, y + 112), f.kit.line, 21, PAPER, Kit.bold())
 	text(Vector2(px + 330, y + 40), ring.tag(f.seat), 24, c, Kit.big(), HORIZONTAL_ALIGNMENT_RIGHT, 150)
-	text(Vector2(0, size.y - 22), "✕ / Enter  skip", 14, Color(PAPER, 0.5), Kit.plain(), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	text(Vector2(0, size.y - 22), Signs.b("A") + " / Enter  skip", 14, Color(PAPER, 0.5), Kit.plain(), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 func panel(f, at: Vector2):
 	var c: Color = SEATS[f.seat]
@@ -245,7 +246,7 @@ func sheet():
 			draw_circle(q[0], 34, Color(INK, 0.7)); draw_arc(q[0], 34, 0, TAU, 28, Color(PAPER, 0.4), 2)
 			draw_circle(q[0] + Vector2(q[1].x, -q[1].y).limit_length(1.0) * 28.0, 9, q[2])
 		var i := 0
-		for b in [[F.A, "A"], [F.B, "B"], [F.JUMP, "JUMP"], [F.GUARD, "SHIELD"], [F.Z, "GRAB"]]:
+		for b in [[F.A, Signs.b("A")], [F.B, Signs.b("B")], [F.JUMP, "JUMP"], [F.GUARD, "SHIELD"], [F.Z, "GRAB"]]:
 			text(o + Vector2(-36 + i * 58, 56), b[1], 14, HOT if p.held & b[0] else Color(PAPER, 0.6), Kit.bold(), HORIZONTAL_ALIGNMENT_LEFT, -1, 5)
 			i += 1
 
@@ -376,7 +377,7 @@ func first_page(m):
 	draw_rect(Rect2(0, y, W, 54), INK)
 	draw_rect(Rect2(0, y, W, 3), HOT)
 	text(Vector2(34, y + 36), m.rows[m.at].hint, 22, PAPER, Kit.bold())
-	text(Vector2(0, y + 35), "✕ / Enter  choose", 16, Color(PAPER, 0.55), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, W - 34)
+	text(Vector2(0, y + 35), Signs.b("A") + " / Enter  choose", 16, Color(PAPER, 0.55), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, W - 34)
 func shade_poly(poly: PackedVector2Array, b: Rect2, up: Color, low: Color):
 	for part in Geometry2D.intersect_polygons(poly, slab(b.position.x - 400, b.end.x + 400, b.position.y + b.size.y * 0.55, b.end.y + 10, b.end.y)):
 		var c := PackedColorArray()
@@ -460,7 +461,7 @@ func chips(m):
 			var px := 27
 			while px > 12 and Kit.big().get_string_size(m.rows[most + i].name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > wide - 40: px -= 1
 			text(Vector2(poly[3].x + 7, y + 40), m.rows[most + i].name, px, PAPER.lerp(INK, g), Kit.big(), HORIZONTAL_ALIGNMENT_CENTER, wide - 10)
-	footer(m.rows[m.at].get("hint", ""), "‹ ›  change        ○ / Esc  back")
+	footer(m.rows[m.at].get("hint", ""), "‹ ›  change        %s / Esc  back" % Signs.b("B"))
 func headline(s: String, c: Color):
 	var poly := PackedVector2Array([Vector2(-10, -10), Vector2(560, -10), Vector2(530, 112), Vector2(-10, 112)])
 	draw_colored_polygon(poly, c.darkened(0.15))
@@ -491,7 +492,7 @@ func guide(m):
 		2:
 			faces(m)
 			reading(m, 262.0)
-	footer("", "L1  R1  or  Q  E   turn the page        ○ / Esc  back")
+	footer("", Signs.say("L1  R1  or  Q  E   turn the page        B / Esc  back"))
 func controls(m):
 	var n: int = m.rows.size()
 	var gap := (size.y - 240.0) / (n + 1)
@@ -509,7 +510,7 @@ func controls(m):
 		draw_colored_polygon(slab(b + 6, size.x - 30, y, y + gap - 6, y + gap), Color(PAPER, 0.08 + 0.05 * g))
 		var ty := y + gap * 0.5 + 5
 		text(Vector2(60, ty), q.name, 21, PAPER.lerp(INK, g), Kit.bold())
-		text(Vector2(a + 28, ty), q.pad, 21, PAPER, Kit.bold())
+		text(Vector2(a + 28, ty), Signs.say(q.pad), 21, PAPER, Kit.bold())
 		text(Vector2(b + 28, ty), q.keys, 21, PAPER, Kit.bold())
 		hits.append([Rect2(40, y, size.x - 80, gap), i])
 func reading(m, top: float):
@@ -533,7 +534,7 @@ func reading(m, top: float):
 		hits.append([Rect2(40, y, wide, tall - 4), n])
 		if g > 0.0: draw_colored_polygon(slab(44, 44 + wide * lerpf(0.6, 1.0, g), y, y + tall - 4, y + tall), Color(HOT, g))
 		text(Vector2(66, y + 25), q.name, 20, PAPER.lerp(INK, g), Kit.bold())
-		if q.has("press"): text(Vector2(66, y + 25), q.press, 20, Color(PAPER, 0.75).lerp(INK, g), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, wide - 52)
+		if q.has("press"): text(Vector2(66, y + 25), Signs.say(q.press), 20, Color(PAPER, 0.75).lerp(INK, g), Kit.bold(), HORIZONTAL_ALIGNMENT_RIGHT, wide - 52)
 	if count > room:
 		var r := Rect2(26, top, 5, room * tall)
 		draw_rect(r, Color(PAPER, 0.15))
@@ -547,7 +548,7 @@ func reading(m, top: float):
 	if m.tab == 2: pictured(card, ring.faces.of(m.Moves.ORDER[m.study_of]), Rect2(size.x - 330, size.y - 74 - 366, 300, 366), Color(1, 1, 1, 0.9))
 	var ww := w - (250.0 if m.tab == 2 else 40.0)
 	text(Vector2(x + 56, top + 62), now.name, 46 if now.name.length() < 18 else 36, HOT, Kit.big())
-	draw_multiline_string(Kit.bold(), Vector2(x + 50, top + 116), now.get("how", ""), HORIZONTAL_ALIGNMENT_LEFT, ww, 24, 4, PAPER)
+	draw_multiline_string(Kit.bold(), Vector2(x + 50, top + 116), Signs.say(now.get("how", "")) if m.tab == 1 else now.get("how", ""), HORIZONTAL_ALIGNMENT_LEFT, ww, 24, 4, PAPER)
 	draw_multiline_string(Kit.plain(), Vector2(x + 40, top + 246), now.get("why", ""), HORIZONTAL_ALIGNMENT_LEFT, ww, 22, 6, Color(PAPER, 0.8))
 # Whose moves these are: everybody side by side.
 func faces(m):
@@ -592,4 +593,4 @@ func results():
 			text(r.position + Vector2(170 + n * w, 100), q[0], 14, Color(PAPER, 0.6 * a), Kit.plain())
 			n += 1
 		y += 134
-	text(Vector2(x + 30, size.y - 34), "✕ / Enter  again          ○ / Esc  change fighters", 20, Color(PAPER, a), Kit.bold())
+	text(Vector2(x + 30, size.y - 34), Signs.say("A / Enter  again          B / Esc  change fighters"), 20, Color(PAPER, a), Kit.bold())

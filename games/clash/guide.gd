@@ -13,7 +13,7 @@ const TECH := [
 	["WAVEDASH", "Jump, then at once air dodge into the floor at an angle", "Slide with every ground move ready. The core of the footwork."],
 	["Waveland", "Air dodge into a platform as you reach it", "Lands you there at once."],
 	["ATTACKING", "", ""],
-	["Tilt and smash", "Tilt the stick with A, or snap it with A", "Hold A to charge a smash up to a second. The right stick smashes at once."],
+	["Tilt and smash", "Tilt the stick with A, or snap it with A", "Hold it to charge a smash up to a second. The right stick smashes at once."],
 	["Jump cancelled grab", "Jump, then R1 before you leave the floor", "The standing grab, at full running speed."],
 	["Jump cancelled up smash", "Jump, then up and A before you leave the floor", "An up smash out of a run or a shield."],
 	["Quick landing", "Nothing to press", "Landing in the middle of an aerial is always the short one. There is no L-cancel to learn."],
@@ -41,13 +41,13 @@ const TECH := [
 	["Edge hog", "Be on the ledge first", "Only one can hold it."],
 	["Ledge dash", "Drop, jump and air dodge onto the stage", "Back on your feet while still untouchable."],
 	["GRABBING", "", ""],
-	["Grab", "R1, or A while shielding", "Beats a shield. A beats them up, a direction throws."],
+	["Grab", "R1, or A while shielding", "Beats a shield. Attack beats them up, a direction throws."],
 	["Chain grab", "Throw, follow the DI, grab again", "Better at low percent on somebody who falls fast."],
 	["Break free", "Mash everything", "The more you are hurt, the longer it takes."],
 	["Bench press", "BRICK: grab, then forward", "He carries you off."]]
 const CONTROLS := [
-	["Move", "Left stick", "W A S D  (Shift: gently)"], ["Attack", "A / Cross", "J"], ["Special", "B / Circle", "K"], ["Jump", "X or Y / Square or Triangle", "Space or I"],
-	["Shield, dodge, tech", "L1 / LB, or L2 / R2 lightly", "L"], ["Grab", "R1 / RB", "U"], ["Smash and aerials", "Right stick", "Arrow keys"], ["Taunt", "D-pad up or down", "T"],
-	["Pause", "Options / Menu", "Esc"], ["Training: freeze, next frame", "D-pad left, right", "F, G"], ["Training: start over", "D-pad right", "R"]]
+	["Move", "Left stick", "W A S D  (Shift: gently)"], ["Attack", "A", "J"], ["Special", "B", "K"], ["Jump", "X or Y", "Space or I"],
+	["Shield, dodge, tech", "L1, or L2 / R2 lightly", "L"], ["Grab", "R1", "U"], ["Smash and aerials", "Right stick", "Arrow keys"], ["Taunt", "D-pad up or down", "T"],
+	["Pause", "Start", "Esc"], ["Training: freeze, next frame", "D-pad left, right", "F, G"], ["Training: start over", "D-pad right", "R"]]
 const MOVES := [["jab1", "A", "Jab"], ["ftilt", "Tilt + A", "Side tilt"], ["utilt", "Up + A", "Up tilt"], ["dtilt", "Down + A", "Down tilt"], ["dash", "Dash + A", "Dash attack"], ["fsmash", "Snap side + A", "Side smash"], ["usmash", "Snap up + A", "Up smash"], ["dsmash", "Snap down + A", "Down smash"],
 	["nair", "Air A", "Neutral air"], ["fair", "Air forward + A", "Forward air"], ["bair", "Air back + A", "Back air"], ["uair", "Air up + A", "Up air"], ["dair", "Air down + A", "Down air"], ["nb", "B", ""], ["sb", "Side + B", ""], ["ub", "Up + B", ""], ["db", "Down + B", ""]]

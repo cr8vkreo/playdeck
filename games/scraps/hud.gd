@@ -1,5 +1,6 @@
 extends Control
 # Everything flat on the screen, cut from felt and sewn on. Drawn for a height of 1080 and scaled.
+const Signs := preload("res://signs.gd")
 const Kit := preload("kit.gd"); const Doll := preload("doll.gd"); const Tiles := preload("tiles.gd"); const Games := preload("games.gd"); const Pads := preload("pads.gd")
 const INK := Color("33263a"); const PAPER := Color("fff6e4"); const HOT := Color("ff5d5d"); const GOLD := Color("ffc53d"); const TEAL := Color("35b8a0"); const PLUM := Color("7a5cff")
 const THEMES := {"meadow": ["6cc04a", "8a5a3c", "8fd3f7"], "canyon": ["f0a04b", "a8553a", "ffd9a0"], "night": ["6f63c9", "3a3560", "2b2856"], "snow": ["f4f8ff", "6f8db5", "a9c8ee"], "": ["d9cfbd", "c9bda8", "efe6d6"]}
@@ -131,7 +132,7 @@ func bench() -> void:
 	else: icon(m.hand, r.get_center(), r.size.x * 1.1, Color(1, 1, 1, 0.7))
 	draw_rect(r.grow(5), INK, false, 9.0); draw_rect(r.grow(4), GOLD, false, 5.0)
 	patch(Rect2(30, 26, 470, 84), PAPER, Color(INK, 0.25)); txt(m.data.name, Vector2(58, 80), fit(m.data.name, 290, 40), INK); txt("" if m.saved else "not saved", Vector2(480, 78), 24, HOT, 2)
-	var pad: bool = ring.lately_pad; var help := "A  put down    X  rub out    B  undo    Y  everything    L1 R1  next    Start  menu" if pad else "Left mouse or Space  put down    Right mouse or X  rub out    Z  undo    Tab  everything    T  try it    Esc  menu"; if m.hand.begins_with("st"): help = "A  put down    X  rub out    L2 R2  size    L1 R1  turn    Y  everything and colours" if pad else "Wheel  size    Q E  turn    Tab  everything and colours    Right mouse  rub out"
+	var pad: bool = ring.lately_pad; var help := Signs.say("A  put down    X  rub out    B  undo    Y  everything    L1 R1  next    Start  menu") if pad else "Left mouse or Space  put down    Right mouse or X  rub out    Z  undo    Tab  everything    T  try it    Esc  menu"; if m.hand.begins_with("st"): help = Signs.say("A  put down    X  rub out    L2 R2  size    L1 R1  turn    Y  everything and colours") if pad else "Wheel  size    Q E  turn    Tab  everything and colours    Right mouse  rub out"
 	var hw := Kit.plain().get_string_size(help, 0, -1, 24).x + 60.0; patch(Rect2(30, 122, hw, 54), Color(INK, 0.8), Color(1, 1, 1, 0.25), 18, 0.0); txt(help, Vector2(60, 157), 24, PAPER, 0, Kit.plain())
 	for q: Array in bar():
 		match q[1]:
@@ -242,7 +243,7 @@ func answers(q: Dictionary, r: Rect2, on: bool) -> void:
 	txt(q.value.trim_suffix("%"), Vector2(t.position.x - 34, r.position.y + 76), 42, INK, 2); button(Vector2(t.position.x + t.size.x * u, t.get_center().y), 34, HOT if on else TEAL, u * 6.0)
 func move_card(q: Dictionary, r: Rect2, i: int, on: bool) -> void:
 	patch(r, PAPER, Color(INK, 0.25), 18); var c := Color(CLOTHS[i]); var a := Rect2(r.position + Vector2(24, 24), Vector2(122, r.size.y - 48)); draw_style_box(skin(c, 14), a); sewn(q.sewn, a.get_center(), 40.0, PAPER); if on: draw_style_box(edge(GOLD), r)
-	var x := a.end.x + 24.0; var wide := r.end.x - x - 22.0; txt(q.name, Vector2(x, r.position.y + 62), fit(q.name, wide, 38), INK); txt(q.pad, Vector2(x, r.position.y + 104), fit(q.pad, wide, 27), Color("d63c3c")); txt(q.board, Vector2(x, r.position.y + 140), fit(q.board, wide, 27), Color("1f8a76"))
+	var x := a.end.x + 24.0; var wide := r.end.x - x - 22.0; txt(q.name, Vector2(x, r.position.y + 62), fit(q.name, wide, 38), INK); txt(Signs.say(q.pad), Vector2(x, r.position.y + 104), fit(Signs.say(q.pad), wide, 27), Color("d63c3c")); txt(q.board, Vector2(x, r.position.y + 140), fit(q.board, wide, 27), Color("1f8a76"))
 	draw_multiline_string(Kit.plain(), Vector2(x, r.position.y + 178), q.hint, HORIZONTAL_ALIGNMENT_LEFT, wide, 24, 3, Color(INK, 0.8))
 func crowd() -> void:
 	for i in 4:

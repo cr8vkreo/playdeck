@@ -1,5 +1,6 @@
 extends Node3D
 # Redline. One endless run over three roads, and races beside it. Nine cars, a garage, rivals, and the police.
+const Light := preload("res://light.gd")
 const Road := preload("road.gd"); const Signs := preload("signs.gd"); const Stage := preload("stage.gd"); const HOME := "neon"          # the menu plays in the city at night
 const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
 const Cups := preload("cups.gd"); const School := preload("school.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Box := preload("box.gd"); const Shop := preload("shop.gd"); const Den := preload("den.gd")
@@ -48,9 +49,9 @@ func keep_save() -> void:
 	for k: String in beat: f.set_value("slide", "beat_" + k, beat[k])
 	f.set_value("play", "track", track); f.set_value("play", "level", level); f.set_value("play", "build", Box.BUILD); f.set_value("play", "wins", wins); f.save(SAVE)
 func apply() -> void:
-	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low or set_.safe > 1 else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; laggy = 0.0
+	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low or set_.safe > 1 else Viewport.MSAA_4X; v.scaling_3d_scale = Light.scale(v, scale_before) if set_.low else scale_before; laggy = 0.0
 	box.safe = set_.safe; Shade.safe = set_.safe
-	if world: world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0)
+	if world: world.env.glow_enabled = not set_.low and set_.safe < 2; world.thin(set_.low); world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0)
 	if race: race.fx.low = set_.low; race.aid(aids()); race.police = set_.police if kind == "race" else kind in ["run", "hunt"]
 func aids() -> Dictionary: return {steer = set_.assist, tcs = set_.tcs, esc = int(set_.esc), brakes = set_.stops, manual = set_.manual}
 func key_() -> String: return "versus" if foe >= 0 else "clean" if kind == "race" and not street else kind
@@ -76,7 +77,7 @@ func lay(id: String, over := false) -> void:
 	den_out()
 	if world and road.id == id and road.flip == over: return
 	stage = null; if world: world.shade.all.clear(); world.free()
-	road = Road.new().read(id, over); world = World.new(); add_child(world); world.build(road); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
+	road = Road.new().read(id, over); world = World.new(); add_child(world); world.build(road); world.thin(set_.low); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
 func show_car() -> void:
 	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.9945, hollow = 0.10, works = 0.10}.get(road.id, 0.1) * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 	if road.id == HOME: stage = Stage.new(); world.add_child(stage); stage.build(self, stand)

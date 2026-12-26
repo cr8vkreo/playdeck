@@ -72,6 +72,7 @@ void fragment() {
 			}
 			extra *= fc * (0.25 + 2.5 * fr);
 		}
+		if (!has_mirror && !has_bump && wet > 0.0 && gw.y > 0.8) extra *= 0.28;          // the lighter picture: a lamp on ground without grain would be one glaring patch
 		if (has_mirror && wet > 0.0 && gw.y > 0.8) {
 			vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y); vec3 nv = (VIEW_MATRIX * vec4(nw - vec3(0.0, 1.0, 0.0), 0.0)).xyz; uv += nv.xy * vec2(0.10, 0.30); float j = hash(FRAGCOORD.xy) - 0.5; vec3 m = vec3(0.0); float sp = mix(0.055, 0.006, max(pool, gloss * gloss));
 			for (int i = 0; i < 4; i++) m += texture(mirror, uv + vec2(0.18, 1.0) * sp * (float(i) - 1.5 + j)).rgb; m *= 0.25; m = m * m;

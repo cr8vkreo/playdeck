@@ -1,10 +1,10 @@
 {
   "id": "hoops",
-  "version": "0.5.0",
-  "build": 7,
+  "version": "0.5.1",
+  "build": 8,
   "title": "Hoops",
   "genre": "STREET BASKETBALL",
   "players": "1 – 2 PLAYERS",
-  "notes": "Hands that hold the ball: every finger has its own joints now and closes until it touches the leather, on the dribble, the hold, the jump shot, the layup and the dunk. The ball no longer spins by itself. It stays still in the hand, turns a little off the floor, leaves a jump shot with real backspin and changes its spin on the rim, the glass and the ground. A new jump shot from the feet up: dip, rise, set over the brow with the elbow underneath, and the wrist held through until you land. Crossovers are lower, wider and pushed off the outside foot. Bodies are solid: shoulders, arms, legs and heads find their way round each other, a drive into a set defender is met with the chest and ridden to the hoop, and his own legs make room for the ball. Pump fakes go up like the real shot, and the ball no longer jumps between moves.",
+  "notes": "The game now shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. LIGHT picture: about half the work, also on very sharp screens.\nHands that hold the ball: every finger has its own joints now and closes until it touches the leather, on the dribble, the hold, the jump shot, the layup and the dunk. The ball no longer spins by itself. It stays still in the hand, turns a little off the floor, leaves a jump shot with real backspin and changes its spin on the rim, the glass and the ground. A new jump shot from the feet up: dip, rise, set over the brow with the elbow underneath, and the wrist held through until you land. Crossovers are lower, wider and pushed off the outside foot.",
   "controls": "Left stick moves. Right stick: flick to dribble, hold to shoot and let go at the top. On a drive the side you hold is the hand you finish with. X shoots or steals, A passes or switches, Y lobs or jumps, R2 sprints, and with the stick at the hoop it is a dunk, L2 does street tricks or guards, L1 calls a pick, R1 turns the lights out, D-pad sets the camera. On keyboard: WASD, arrows for the stick, J shoot, K pass, L lob, Shift sprint, Space tricks, U pick, I lights out. Esc pauses."
 }

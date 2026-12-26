@@ -1,5 +1,6 @@
 extends Control
 # Everything drawn flat, for a picture 1080 high: a record sleeve with your choices on its back, the record turning behind it, and little while you play.
+const Signs := preload("res://signs.gd")
 const Kit := preload("res://kit.gd")
 const Menu := preload("res://menu.gd")
 const INK := Color(0.085, 0.045, 0.17)
@@ -135,7 +136,7 @@ func plate(r: Rect2, c: Color, round_ := 14.0) -> void:
 func key_(p: Vector2, w: String, s: int, a := 1.0) -> float:       # one button, drawn; how wide it was
 	var n: String = ring.pads.key(w)
 	if ring.pads.by_pad and n.length() == 1:
-		var c: Color = {A = Color("3f9a4a"), B = Color("c8382c"), X = Color("2f6fc4"), Y = Color("d9a21f")}.get(n, INK)
+		var c: Color = Color("55505f") if Signs.maker == "nintendo" else Signs.hue(ring.Pads.PAD[w]).darkened(0.18)
 		var r := s * 0.62
 		draw_circle(p + Vector2(r, -s * 0.34), r, Color(0, 0, 0, 0.35 * a))
 		draw_circle(p + Vector2(r, -s * 0.38), r, Color(c, a))
@@ -358,7 +359,7 @@ func controls(r: Rect2, y: float) -> void:
 	txt(Vector2(b, y - 52), "Keyboard", 28, Color(CREAM, 0.6), plain())
 	for q: Array in SHEET:
 		txt(Vector2(x, y), q[0], 33, CREAM, plain())
-		txt(Vector2(a, y), q[1], 33, GOLD, strong())
+		txt(Vector2(a, y), Signs.say(q[1]), 33, GOLD, strong())
 		txt(Vector2(b, y), q[2], 31, TEAL, strong())
 		draw_line(Vector2(x, y + 15), Vector2(r.end.x - 60, y + 15), Color(1, 1, 1, 0.10), 2.0)
 		y += 52.0

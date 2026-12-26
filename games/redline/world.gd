@@ -197,6 +197,14 @@ func fields() -> void:
 	if road.info.theme == "canyon": var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); var e := show_mesh(pm, shade.mat(Shade.LAND, "", {ground = Shade.pic("art/ground"), rock = Shade.pic("art/rock"), kind = 1})); e.position = Vector3(road.P[0].x, 6.0, road.P[0].z)
 func sea() -> void: var pm := PlaneMesh.new(); pm.size = Vector2(9000, 9000); var m: ShaderMaterial = shade.mat(Shade.SEA, "", {waves = Shade.pic("art/water")}); clocked.append(m); var e := show_mesh(pm, m); e.position = Vector3(road.P[0].x, -0.4 if road.info.theme == "coast" else -3.0, road.P[0].z)
 # many of the same thing, in patches so that what lies behind you is not drawn
+# The lighter picture: what stands beside the road shows up later. The road, the hills and the cars stay as they are.
+func thin(on: bool) -> void:
+	for n: Node in get_children() if on or thinned else []:
+		if not n is GeometryInstance3D: continue
+		if not n.has_meta("far"): n.set_meta("far", n.visibility_range_end)
+		var far: float = n.get_meta("far"); if far > 0.0: n.visibility_range_end = maxf(70.0, far * 0.55) if on else far
+	thinned = on
+var thinned := false
 func crowd(mesh: Mesh, places: Array, tints: Array, mat: Material, tint := Color.WHITE, custom: Array = [], reach := 0.0, spread := 0.0) -> void:
 	var bins := {}
 	for i in places.size():

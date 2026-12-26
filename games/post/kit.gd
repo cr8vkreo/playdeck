@@ -1,4 +1,5 @@
 extends RefCounted
+const Signs := preload("res://signs.gd")
 # Letters and pictures, loaded the same way inside a package and in the editor.
 static var fonts := {}
 static var pictures := {}
@@ -10,7 +11,7 @@ static func font(file: String) -> Font:
 			made = FontFile.new()
 			made.data = FileAccess.get_file_as_bytes(path)
 		elif ResourceLoader.exists(path): made = load(path)
-		fonts[file] = made if made else ThemeDB.fallback_font
+		fonts[file] = Signs.into(made if made else ThemeDB.fallback_font)
 	return fonts[file]
 static func picture(path: String) -> Texture2D:
 	if not pictures.has(path):

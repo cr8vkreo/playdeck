@@ -1,5 +1,7 @@
 extends Node3D
 # CR8V Scraps. A world of felt, cardboard and thread for one to four: ten levels, a board game, and a table to build your own.
+const Light := preload("res://light.gd")
+const Signs := preload("res://signs.gd")
 const Tiles := preload("tiles.gd"); const Stage := preload("stage.gd"); const Brain := preload("brain.gd"); const Show := preload("show.gd"); const Board := preload("board.gd"); const Party := preload("party.gd"); const Games := preload("games.gd"); const Maker := preload("maker.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Icons := preload("icons.gd"); const Doll := preload("doll.gd"); const Props := preload("props.gd")
 const Cups := preload("cups.gd")
 const SAVE := "user://scraps.cfg"; const MINE := "user://scraps_levels.cfg"; const TONES := Props.TONES; const SLOTS := 11
@@ -38,7 +40,7 @@ func keep_levels() -> void:
 	var f := ConfigFile.new(); for i in SLOTS: if not mine[i].is_empty(): f.set_value("levels", str(i), Tiles.to_code(mine[i]))
 	f.save(MINE)
 func apply() -> void:
-	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; show_.low = set_.low; show_.scene.sun.shadow_enabled = not set_.low; if board: board.sun.shadow_enabled = not set_.low
+	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); Light.picture(v, set_.low, scale_before); show_.low = set_.low; show_.scene.lighter(set_.low); if board: board.sun.shadow_enabled = not set_.low
 func leave() -> void:
 	keep_save(); if launcher.has("home"): launcher.home.call()
 	else: get_tree().quit()
@@ -213,6 +215,7 @@ func build_step(dt: float) -> void:
 # ---- Pressing things outside play
 func _input(e: InputEvent) -> void:
 	Pads.meet(e)
+	Signs.meet(e)
 	if e is InputEventKey or e is InputEventMouseButton: last = -1
 	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: last = e.device
 	if e is InputEventJoypadButton and e.pressed or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: lately_pad = true

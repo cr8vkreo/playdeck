@@ -507,7 +507,7 @@ func seat_card(i: int):
 func ready_band():
 	var on := ready() and phase == "fighters"
 	if not on:
-		text(Vector2(0, 470), "✕  put down or pick up a coin        □  colours        ○  take your coin back", 18, Color(PAPER, 0.62), Kit.bold(), HORIZONTAL_ALIGNMENT_CENTER, 1280)
+		text(Vector2(0, 470), Signs.say("A  put down or pick up a coin        X  colours        B  take your coin back"), 18, Color(PAPER, 0.62), Kit.bold(), HORIZONTAL_ALIGNMENT_CENTER, 1280)
 		return
 	var k := 1.0 - pow(1.0 - clampf(ready_for / 0.22, 0, 1), 3.0)
 	var r := Rect2(640 - 420 * k, 434, 840 * k, 50)

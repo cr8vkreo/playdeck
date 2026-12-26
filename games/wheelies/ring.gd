@@ -1,5 +1,7 @@
 extends Node3D
 # CR8V Wheelies. Knox and seven more in a shoe, a stereo, a skateboard and a hot rod: a cup of four races, single races, the clock, and up to four people on one screen.
+const Light := preload("res://light.gd")
+const Signs := preload("res://signs.gd")
 const Road := preload("road.gd")
 const Show := preload("show.gd")
 const Race := preload("race.gd")
@@ -146,7 +148,7 @@ func apply() -> void:
 	if show_.race: for c: RefCounted in show_.race.racers: c.helped = c.seat >= 0 and set_.help and mode != "menu"
 	show_.beside = set_.beside
 	show_.smooth = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
-	show_.scale_ = minf(scale_before, 0.7) if set_.low else scale_before
+	show_.scale_ = Light.scale(v, scale_before) if set_.low else scale_before
 	v.msaa_3d = show_.smooth
 	v.scaling_3d_scale = show_.scale_
 	show_.quality()
@@ -563,6 +565,7 @@ func finish() -> void:
 # ---- Pressing things outside a race
 func _input(e: InputEvent) -> void:
 	Pads.meet(e)
+	Signs.meet(e)
 	if e is InputEventKey or e is InputEventMouseButton: last = -1
 	elif e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: last = e.device
 	if then.is_valid() or e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return

@@ -1,6 +1,7 @@
 extends Control
 # Everything drawn flat, for a picture 1080 high. The pages are paper: scrolls
 # that hang in the street, ink on them, and a red brush stroke for your choice.
+const Signs := preload("res://signs.gd")
 const Kit := preload("kit.gd")
 const Menu := preload("menu.gd")
 const Story := preload("story.gd")
@@ -224,7 +225,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, W, h), Color.BLACK)
 		draw_rect(Rect2(0, 1080 - h, W, h), Color.BLACK)
 	if not said.is_empty() and ring.mode == "scene": speech()
-	if ring.mode == "scene" and said_t > 1.0: txt(Vector2(W - 60, 64), "A  skip" if ring.pads.by_pad else "Space  skip", 24, Color(PALE, 0.42), null, 2)
+	if ring.mode == "scene" and said_t > 1.0: txt(Vector2(W - 60, 64), Signs.say("A  skip") if ring.pads.by_pad else "Space  skip", 24, Color(PALE, 0.42), null, 2)
 	if veil > 0.0: draw_rect(Rect2(0, 0, W, 1080), Color(NIGHT, minf(1.0, veil)))
 	if ring.mode in ["menu", "pause", "over", "result", "gift", "end"]: page()
 	if not ban.is_empty() and ring.mode == "game": big_word()
@@ -330,7 +331,7 @@ func page() -> void:
 		"ease", "chapters", "gift": side_by_side(m, a)
 		_: across(m, a)
 	if m.name() != "main": foot(a)
-func foot(a: float) -> void: txt(Vector2(W * 0.5, 1056), "A  choose        B  back" if ring.pads.by_pad else "Enter  choose        Esc  back", 24, Color(PALE, 0.42 * a), null, 1)
+func foot(a: float) -> void: txt(Vector2(W * 0.5, 1056), Signs.say("A  choose        B  back") if ring.pads.by_pad else "Enter  choose        Esc  back", 24, Color(PALE, 0.42 * a), null, 1)
 func title(m: RefCounted, a: float) -> void:
 	shade_(Rect2(0, 620, W, 460), 0.0, 0.72)
 	var x := 96.0

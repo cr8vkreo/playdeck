@@ -9,11 +9,16 @@ const LOOKS := {
 var sun := DirectionalLight3D.new(); var env := WorldEnvironment.new(); var made: Array = []; var look := {}; var drift: Array = []; var clock := 0.0; var sky: MeshInstance3D; var orb: Node3D
 func _ready() -> void: add_child(sun); add_child(env); env.environment = Environment.new()
 func solid(mesh: Mesh, p: Vector3, on: Node3D = self) -> MeshInstance3D: var n := MeshInstance3D.new(); n.mesh = mesh; n.material_override = Make.stuff(); n.position = p; on.add_child(n); return n
+# Without shadows the renderer adds the sun in one go with the rest, which comes out darker: made up for here, so both pictures have the same colours.
+func lighter(low: bool) -> void:
+	sun.shadow_enabled = not low; if look.is_empty(): return
+	sun.light_energy = look.power * (2.1 if low else 1.0); env.environment.ambient_light_energy = look.fill * (1.7 if low else 1.0)
 func build(theme: String, w: float, h: float, low := false, bare := false) -> void:
 	for n: Node in made: n.queue_free()
 	made.clear(); drift.clear(); sky = null; orb = null; look = LOOKS[theme]; var luck := RandomNumberGenerator.new(); luck.seed = hash(theme) + int(w); var e := env.environment
 	e.background_mode = Environment.BG_COLOR; e.background_color = look.low; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = look.sky.lerp(Color.WHITE, 0.45); e.ambient_light_energy = look.fill; e.fog_enabled = true; e.fog_light_color = look.fog; e.fog_density = 0.0; e.fog_mode = Environment.FOG_MODE_DEPTH; e.fog_depth_begin = 46.0; e.fog_depth_end = 150.0; e.fog_depth_curve = 0.8; e.fog_density = 0.86; e.fog_sky_affect = 0.0; e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; e.tonemap_exposure = 1.0; e.tonemap_white = 5.0
 	sun.light_color = look.sun; sun.light_energy = look.power; sun.rotation_degrees = look.from; sun.shadow_enabled = not low; sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.directional_shadow_max_distance = 72.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.shadow_opacity = 0.72; sun.shadow_blur = 1.6
+	lighter(low)
 	if bare: return
 	var q := QuadMesh.new(); q.size = Vector2(520, 240); sky = MeshInstance3D.new(); sky.mesh = q; var m := ShaderMaterial.new(); m.shader = preload("sky.gdshader"); m.set_shader_parameter("high", look.high); m.set_shader_parameter("low", look.low); m.set_shader_parameter("noise", Make.noise()); sky.material_override = m; sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sky); made.append(sky)
 	# Hills in four depths, each a sheet with a seam along its edge.

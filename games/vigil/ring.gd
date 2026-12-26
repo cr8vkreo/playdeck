@@ -1,5 +1,6 @@
 extends Node3D
 # Vigil. A keeper, a drowned town, three who will not lie down, and a lamp to light again.
+const Light := preload("res://light.gd")
 const Play := preload("play.gd")
 const Menu := preload("menu.gd")
 const Hud := preload("hud.gd")
@@ -87,7 +88,7 @@ func apply() -> void:
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0)
 	var v := get_viewport()
 	v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
-	v.scaling_3d_scale = minf(scale_before, 0.6) if set_.low else scale_before
+	v.scaling_3d_scale = Light.scale(v, scale_before, 480.0) if set_.low else scale_before
 	play.world.light = set_.low
 	play.world.moon.shadow_enabled = not set_.low
 	play.world.moon.light_energy = 0.28 if set_.low else 0.95          # without shadows it would shine into every street

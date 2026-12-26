@@ -1,6 +1,8 @@
 extends Node3D
 # Clash. Puts the pieces together sixty times a second: hands to rules
 # (world.gd, fighter.gd), rules to pictures (body.gd, fx.gd, place.gd, hud.gd).
+const Light := preload("res://light.gd")
+const Signs := preload("res://signs.gd")
 const World = preload("world.gd")
 const Brain = preload("brain.gd")
 const F = preload("fighter.gd")
@@ -108,8 +110,7 @@ func keep_save():
 func apply():
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0)
 	callouts = set_.callouts
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
-	get_viewport().scaling_3d_scale = minf(scale_before, 0.75) if set_.low else scale_before
+	Light.picture(get_viewport(), set_.low, scale_before)
 	if fx: fx.low = set_.low
 	if world and mode != "menu":
 		for f in world.fighters:
@@ -276,6 +277,7 @@ func tag(seat: int) -> String:
 # ---- Input -----------------------------------------------------------------
 func _input(e):
 	Pads.meet(e)
+	Signs.meet(e)
 	if mode == "select": return choice.handle(e)
 	if not e.is_pressed() or e.is_echo(): 
 		if not e is InputEventMouseMotion: return

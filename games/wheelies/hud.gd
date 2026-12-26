@@ -1,5 +1,6 @@
 extends Control
 # Everything flat on the screen: wheels, slanted plates and road signs, night violet with fire on it. Drawn for a height of 1080 and scaled.
+const Signs := preload("res://signs.gd")
 const Kit := preload("kit.gd")
 const Doll := preload("doll.gd")
 const Items := preload("items.gd")
@@ -512,7 +513,7 @@ func wheels() -> void:
 		txt(q.name, tag.get_center() + Vector2(0, sz * 0.36), sz, PAPER, 1)
 	var h: String = m.rows[m.at].get("hint", "")
 	txt(h, Vector2(w * 0.5, 962), 32, PAPER, 1, Kit.plain())
-	txt("A / Enter  choose", Vector2(w - 50, 1050), 24, Color(PAPER, 0.6), 2, Kit.plain())
+	txt(Signs.b("A") + " / Enter  choose", Vector2(w - 50, 1050), 24, Color(PAPER, 0.6), 2, Kit.plain())
 func oval(c: Vector2, a: float, b: float) -> PackedVector2Array:
 	var p := PackedVector2Array()
 	for i in 28: p.append(c + Vector2(cos(i * TAU / 28.0) * a, sin(i * TAU / 28.0) * b))
@@ -635,7 +636,7 @@ func story() -> void:
 	txt("DRIVES THE %s" % str(Race.KARTS[q.kart][0]).to_upper(), Vector2(x + 128, r.position.y + 744), 32, GOLD)
 	txt(Race.KARTS[q.kart][1], Vector2(x + 128, r.position.y + 774), 24, Color(PAPER, 0.8), 0, Kit.plain())
 	if not ring.hud.radio.is_empty() and radio.who == i and radio.age < 3.6: speech(Rect2(w * 0.5 - 380, 868, 460, 122))
-	txt("A / Enter  a word from %s" % q.name, Vector2(w * 0.5 - 150, 1036), 26, Color(PAPER, 0.85), 1, Kit.plain())
+	txt("%s / Enter  a word from %s" % [Signs.b("A"), q.name], Vector2(w * 0.5 - 150, 1036), 26, Color(PAPER, 0.85), 1, Kit.plain())
 func crowd() -> void:
 	for i in 4:
 		var x := w * 0.5 - 700 + i * 352
@@ -647,7 +648,7 @@ func crowd() -> void:
 			txt(Pads.named(s.dev), Vector2(x + 171, 256), 19, INK if s.look.tone == 8 else PAPER, 1, Kit.firm())
 		else:
 			patch(r, Color(INK, 0.60), Color(1, 1, 1, 0), 22, 0.0)
-			txt("PRESS A TO JOIN", Vector2(x + 171, 244), 34, Color(PAPER, 0.8), 1)
+			txt("PRESS %s TO JOIN" % Signs.b("A"), Vector2(x + 171, 244), 34, Color(PAPER, 0.8), 1)
 func rows_() -> void:
 	var m: Variant = ring.menu
 	var p: String = m.name()
@@ -680,8 +681,8 @@ func rows_() -> void:
 				txt(str(i + 1), c + Vector2(0, 14), 42, PAPER, 1)
 				txt(q.name, r.position + Vector2(160, 54), 48, GOLD if on else PAPER)
 				var pad: bool = ring.last >= 0
-				txt(q.pad, Vector2(r.position.x + 160, r.position.y + 92), 32, PAPER if pad else Color(PAPER, 0.5))
-				if q.keys != q.pad: txt(q.keys, Vector2(r.position.x + 200 + wide(q.pad, 32), r.position.y + 92), 32, PAPER if not pad else Color(PAPER, 0.5))
+				txt(Signs.say(q.pad), Vector2(r.position.x + 160, r.position.y + 92), 32, PAPER if pad else Color(PAPER, 0.5))
+				if q.keys != q.pad: txt(q.keys, Vector2(r.position.x + 200 + wide(Signs.say(q.pad), 32), r.position.y + 92), 32, PAPER if not pad else Color(PAPER, 0.5))
 				txt(q.hint, r.position + Vector2(160, 129), 24, Color(PAPER, 0.8), 0, Kit.plain())
 			"options": setting(r, q, on)
 			_:

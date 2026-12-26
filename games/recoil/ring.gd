@@ -1,5 +1,7 @@
 extends Node3D
 # CR8V Recoil. A town to fight in, a yard to practise in, and a clock for those who want one.
+const Light := preload("res://light.gd")
+const Signs := preload("res://signs.gd")
 const Yard := preload("yard.gd")
 const Town := preload("town.gd")
 const War := preload("war.gd")
@@ -89,7 +91,7 @@ func keep_save() -> void:
 	f.save(SAVE)
 func apply() -> void:
 	for k: String in man.set_: man.set_[k] = set_[k]
-	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before; fx.low = set_.low; if yard: yard.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if set_.low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; yard.sun.directional_shadow_max_distance = 22.0 if set_.low else 46.0
+	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); Light.picture(v, set_.low, scale_before); fx.low = set_.low; if yard: yard.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if set_.low else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; yard.sun.directional_shadow_max_distance = 22.0 if set_.low else 46.0
 func leave() -> void:
 	keep_save(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if launcher.has("home"): launcher.home.call()
@@ -276,6 +278,7 @@ func play(dt: float, wish: Dictionary) -> void:
 # ---- Pressing things outside play
 func _input(e: InputEvent) -> void:
 	Pads.meet(e)
+	Signs.meet(e)
 	if e is InputEventMouseMotion and mode == "game": if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: pads.mouse += e.relative
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1; var btn: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1

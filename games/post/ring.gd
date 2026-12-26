@@ -1,5 +1,7 @@
 extends Node3D
 # Off the Block. A child's bedroom at night, a toy as big as your hand, and eight gold records to find.
+const Light := preload("res://light.gd")
+const Signs := preload("res://signs.gd")
 const Play := preload("res://play.gd")
 const Menu := preload("res://menu.gd")
 const Hud := preload("res://hud.gd")
@@ -74,8 +76,7 @@ func keep_save() -> void:
 func apply() -> void:
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0)
 	var v := get_viewport()
-	v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
-	v.scaling_3d_scale = minf(scale_before, 0.65) if set_.low else scale_before
+	Light.picture(v, set_.low, scale_before)
 	play.room.lighter(set_.low)
 	play.fx.few = set_.low
 # A computer that cannot keep up gets a softer picture, not a slower game.
@@ -224,6 +225,7 @@ func title(dt: float) -> void:
 # ---- pressing things outside play
 func _input(e: InputEvent) -> void:
 	Pads.meet(e)
+	Signs.meet(e)
 	if e is InputEventMouseMotion and mode == "game" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: pads.mouse += e.relative
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1

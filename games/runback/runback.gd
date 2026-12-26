@@ -1,5 +1,7 @@
 extends Node3D
 # Run It Back. A break-in that lasts sixteen bars, by a crew of one: every take you record plays beside you.
+const Light := preload("res://light.gd")
+const Signs := preload("res://signs.gd")
 const Job := preload("job.gd")
 const Tape := preload("tape.gd")
 const Cass := preload("cass.gd")
@@ -106,9 +108,7 @@ func apply() -> void:
 	band.loud = set_.sound / 100.0
 	band.song = set_.music / 100.0
 	var v := get_viewport()
-	v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
-	v.scaling_3d_scale = minf(before[1], 0.65) if set_.low else before[1]
-	v.mesh_lod_threshold = 4.0 if set_.low else 1.5
+	Light.picture(v, set_.low, before[1], 1.5)
 	job.stage.lighter(set_.low)
 func ease_off(dt: float) -> void:
 	if DisplayServer.get_name() == "headless" or dt > 0.4: return
@@ -617,6 +617,7 @@ func advice() -> Array:
 # ---- pressing things
 func _input(e: InputEvent) -> void:
 	Pads.meet(e)
+	Signs.meet(e)
 	if e is InputEventMouseMotion and mode in ["rec", "count"] and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: pads.mouse += e.relative
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1

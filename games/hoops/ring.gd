@@ -1,6 +1,8 @@
 extends Node3D
 # Hoops. Sixty times a second: hands to rules (world.gd, baller.gd), rules
 # to pictures (body.gd, place.gd, hud.gd) and to sound.
+const Light := preload("res://light.gd")
+const Signs := preload("res://signs.gd")
 const World = preload("world.gd")
 const Brain = preload("brain.gd")
 const Body = preload("body.gd")
@@ -81,7 +83,7 @@ func keep_save():
 	for k in eye.o: f.set_value("eye", k, eye.o[k])
 	f.save(SAVE)
 func apply():
-	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X; v.scaling_3d_scale = minf(scale_before, 0.75) if set_.low else scale_before; pads.people = 1 if set_.second == 0 else 2
+	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); Light.picture(v, set_.low, scale_before); pads.people = 1 if set_.second == 0 else 2
 	if place: place.sun.directional_shadow_max_distance = 16.0 if set_.low else 24.0
 	if world: world.rules.window = [0.7, 1.0, 1.4][set_.green]
 func leave():
@@ -305,6 +307,7 @@ func under(dt: float):
 # ---- Pressing things outside play
 func _input(e):
 	Pads.meet(e)
+	Signs.meet(e)
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1; var btn: int = e.button_index if e is InputEventJoypadButton and e.pressed else -1
 	if mode == "game":

@@ -1,5 +1,6 @@
 extends Control
 # Everything flat on the screen. Drawn for a height of 1080 and scaled.
+const Signs := preload("res://signs.gd")
 const Kit := preload("kit.gd")
 const Arsenal := preload("arsenal.gd")
 const Menu := preload("menu.gd")
@@ -56,12 +57,12 @@ func field(fight := false) -> void:
 	var y := 470.0
 	for q: Array in words: var t: float = q[2]; var a := clampf(minf(t * 14.0, (1.6 - t) * 3.0), 0, 1); out(q[0], Vector2(c.x + 96 - 24 * exp(-t * 18.0), y), q[3], Color(q[1], a), Kit.bold(), 0, 6); y -= q[3] * 1.25
 	weapon(m); quiet = quiet + 1 if (fight or ring.tale.on) and m.hold_.is_empty() and m.view.clip != "takedown" and m.from_behind() != null else 0
-	if quiet > 2: prompt("%s   KNIFE" % ("R1" if m.o.pad else "V"), HOT)
+	if quiet > 2: prompt("%s   KNIFE" % (Signs.b("R1") if m.o.pad else "V"), HOT)
 	elif ring.tale.on and ring.tale.ask != "": asks(m)
 	elif ring.nightly() and not ring.night.ask.is_empty(): offer_(ring.night.ask, m)
-	elif ring.near != "": prompt("%s   TAKE THE %s" % ["X" if m.o.pad else "E", Arsenal.ALL[ring.near].name])
+	elif ring.near != "": prompt("%s   TAKE THE %s" % [Signs.b("X") if m.o.pad else "E", Arsenal.ALL[ring.near].name])
 	elif m.ammo[m.id()] == 0 and not m.loading(): prompt("NOT A ROUND LEFT FOR IT" if m.spare.get(m.id(), 1) <= 0 else "RELOADING" if m.idle_empty > 0.0 else "EMPTY", BAD)
-	elif m.view.clip == "" and m.ammo[m.id()] <= int(m.gun().mag * 0.25) and m.gun().mag > 5: prompt("%s   RELOAD" % ("X" if m.o.pad else "R"))
+	elif m.view.clip == "" and m.ammo[m.id()] <= int(m.gun().mag * 0.25) and m.gun().mag > 5: prompt("%s   RELOAD" % (Signs.b("X") if m.o.pad else "R"))
 	if m.scoped > 0.5 and m.breath < 3.95: var v: float = m.breath / 4.0; draw_rect(Rect2(c.x - 90, 1010, 180, 5), Color(1, 1, 1, 0.2)); draw_rect(Rect2(c.x - 90, 1010, 180 * v, 5), BAD if m.gasp > 0.0 else PAPER)
 	var r: Dictionary = ring.run
 	if r.state in ["on", "done"]:
@@ -73,7 +74,7 @@ func field(fight := false) -> void:
 	if legend > 0.0: keys(clampf(legend, 0, 1))
 # ---- the story: what is said, where to go, and black where there is nothing to see
 const ON_KEY := {JUMP = ["A", "SPACE"], SKIP = ["A", "SPACE"]}
-func asks(m: Node3D) -> void: var q: Array = ON_KEY.get(ring.tale.ask, ["X", "E"]); prompt("%s   %s" % [q[0] if m.o.pad else q[1], ring.tale.ask], HOT)
+func asks(m: Node3D) -> void: var q: Array = ON_KEY.get(ring.tale.ask, ["X", "E"]); prompt("%s   %s" % [Signs.b(q[0]) if m.o.pad else q[1], ring.tale.ask], HOT)
 func opening() -> void: draw_rect(Rect2(0, 0, w, 1080), Color.BLACK); txt("NIGHT FREIGHT" if ring.bound_ == "tale" else "LAST FERRY", Vector2(w / 2, 530), 64, Color(PAPER, 0.85), Kit.big(), 1); draw_rect(Rect2(w / 2 - 95, 556, 190, 5), HOT); txt("One moment", Vector2(w / 2, 606), 24, SOFT, Kit.plain(), 1)
 func story() -> void:
 	var s: Node = ring.tale; var m: Node3D = ring.man; var c := Vector2(w / 2, 540); var calm: bool = s.film or s.locked; var bars_: float = 118.0 * smoothstep(0.0, 1.0, s.bars)
@@ -88,7 +89,7 @@ func story() -> void:
 		var text: String = s.lines[i]; var n := mini(text.length(), int(t)); txt(text.left(n) + ("_" if n < text.length() or i == s.lines.size() - 1 and fmod(clock, 0.8) < 0.4 else ""), Vector2(150, y), 46 if i == 0 else 30, PAPER if i == 0 else SOFT, Kit.big() if i == 0 else Kit.bold()); y += 58 if i == 0 else 46
 	if s.card != "" and s.card_t < 5.0: var a := clampf(minf(s.card_t * 1.6, (5.0 - s.card_t) * 1.2), 0, 1); var wide: float = Kit.big().get_string_size(s.card, 0, -1, 128).x; var gap_: float = 1.0 + 0.02 * s.card_t; txt(s.card, Vector2(c.x - wide * 0.5 * gap_, 470), int(128 * gap_), Color(PAPER, a), Kit.big()); draw_rect(Rect2(c.x - 180 * minf(1.0, s.card_t * 1.4), 500, 360 * minf(1.0, s.card_t * 1.4), 7), Color(HOT, a))
 	if s.cap.age < s.cap.long and s.cap.text != "": said(c, s)
-	if calm and s.ask != "": var q: Array = ON_KEY.get(s.ask, ["X", "E"]); txt("%s   %s" % [q[0] if m.o.pad else q[1], s.ask], Vector2(w - 72, 1048), 22, Color(PAPER, 0.6), Kit.bold(), 2)
+	if calm and s.ask != "": var q: Array = ON_KEY.get(s.ask, ["X", "E"]); txt("%s   %s" % [Signs.b(q[0]) if m.o.pad else q[1], s.ask], Vector2(w - 72, 1048), 22, Color(PAPER, 0.6), Kit.bold(), 2)
 	if not ring.war.me.live and s.dead_wait > 0.5: var a := clampf((s.dead_wait - 0.5) * 2.0, 0, 1); out("YOU WENT DOWN", Vector2(c.x, 560), 92, Color(BAD, a), Kit.big(), 1, 10); out("Back to %s" % s.BEATS[s.beat].to_lower(), Vector2(c.x, 606), 27, Color(PAPER, a), Kit.bold(), 1, 6)
 func said(c: Vector2, s: Node) -> void:
 	var a := clampf(minf(s.cap.age * 9.0, (s.cap.long - s.cap.age) * 5.0), 0, 1); var f := Kit.bold(); var tone: Color = {MARLOW = Color("8fc1ff"), TALLY = HOT, GUARD = Color("ff9a5c")}.get(s.cap.who, SOFT); var l0 := f.get_string_size(s.cap.who, 0, -1, 25).x + 22.0; var l1 := f.get_string_size(s.cap.text, 0, -1, 31).x; var x := c.x - (l0 + l1) * 0.5; var y := 1022.0 if s.bars > 0.5 else 948.0
@@ -129,7 +130,7 @@ func card_(id: String, r: Rect2, name_ := false) -> void:
 	var q: Dictionary = ring.night.CARDS[id] if ring.night else ring.Night.CARDS[id]; draw_rect(r.grow(2), Color(INK, 0.8)); draw_rect(r, Color("efe6cf")); draw_rect(r.grow(-r.size.x * 0.07), Color("1c2430")); draw_rect(r.grow(-r.size.x * 0.10), Color(q.tone, 0.55), false, 1.5); sign_of(id, r.get_center() - Vector2(0, r.size.y * 0.06 if name_ else 0.0), r.size.x * 0.72, q.tone)
 	if name_: txt(q.name, Vector2(r.get_center().x, r.end.y - r.size.y * 0.09), int(r.size.x * 0.125), Color("efe6cf"), Kit.big(), 1)
 func offer_(a: Dictionary, m: Node3D) -> void:
-	var can: bool = a.cost >= 0; var short_: bool = a.cost > ring.night.tickets; var s: String = ("%s   " % ("X" if m.o.pad else "E") if can else "") + a.text; var wide := Kit.bold().get_string_size(s, 0, -1, 28).x; var x := w / 2 - (wide + (150.0 if a.cost > 0 else 0.0)) / 2; out(s, Vector2(x, 690), 28, SOFT if not can else PAPER, Kit.bold(), 0, 8)
+	var can: bool = a.cost >= 0; var short_: bool = a.cost > ring.night.tickets; var s: String = ("%s   " % (Signs.b("X") if m.o.pad else "E") if can else "") + a.text; var wide := Kit.bold().get_string_size(s, 0, -1, 28).x; var x := w / 2 - (wide + (150.0 if a.cost > 0 else 0.0)) / 2; out(s, Vector2(x, 690), 28, SOFT if not can else PAPER, Kit.bold(), 0, 8)
 	if a.cost > 0: var r := Rect2(x + wide + 24, 660, 126, 42); ticket(r, BAD if short_ else HOT); txt(str(a.cost), Vector2(r.get_center().x, 691), 28, INK, Kit.big(), 1)
 	if a.has("hold"): var u: float = clampf(ring.night.held / a.hold, 0, 1); draw_rect(Rect2(w / 2 - 130, 712, 260, 8), Color(INK, 0.6)); draw_rect(Rect2(w / 2 - 130, 712, 260 * u, 8), HOT)
 func nights() -> void:
@@ -274,7 +275,7 @@ func weapon(m: Node3D) -> void:
 	for i in full: draw_rect(Rect2(x - 176 - i * step, 1004, step * 0.55, 16), Color(HOT if not low else BAD, 0.95) if i < n else Color(1, 1, 1, 0.16))
 func keys(a: float) -> void:
 	var pad: bool = ring.man.o.pad or not ring.Pads.all().is_empty(); var y := 640.0; box(Rect2(48, y - 44, 470, 372), Color(INK, 0.66 * a))
-	for q: Array in Menu.KEYS.slice(0, 10): txt(q[0] if pad else q[1], Vector2(74, y), 21, Color(HOT, a), Kit.bold()); txt(q[2].split("  /  ")[0].split(". ")[0], Vector2(270, y), 21, Color(PAPER, a), Kit.bold()); y += 33
+	for q: Array in Menu.KEYS.slice(0, 10): txt(Signs.say(q[0]) if pad else q[1], Vector2(74, y), 21, Color(HOT, a), Kit.bold()); txt(q[2].split("  /  ")[0].split(". ")[0], Vector2(270, y), 21, Color(PAPER, a), Kit.bold()); y += 33
 
 # ---- pages
 func logo(p: Vector2) -> void: txt("RECOIL", p, 168, PAPER, Kit.big()); tape(Rect2(p + Vector2(4, 24), Vector2(330, 14)), 1.0); out("HALCYON LANE  ·  BETA", p + Vector2(352, 41), 24, PAPER, Kit.bold(), 0, 8)
@@ -332,12 +333,12 @@ func page() -> void:
 			continue
 		bar_button(r, q.name, sel, q.key in ["leave_now", "quit"]); txt(q.name, Vector2(r.get_center().x, r.get_center().y + 13), 36 if r.size.x > 230 else 28, INK if sel else PAPER, Kit.big(), 1)
 	if n in ["set", "settings"]: txt(m.rows[m.at].get("hint", ""), Vector2(72, 1000 if n == "settings" else 960), 26, SOFT, Kit.plain())
-	txt("A  choose      B  " + ("back" if n != "pause" else "go on"), Vector2(w - 72, 1040), 22, SOFT, Kit.plain(), 2)
+	txt(Signs.say("A  choose      B  ") + ("back" if n != "pause" else "go on"), Vector2(w - 72, 1040), 22, SOFT, Kit.plain(), 2)
 func fade_down(r: Rect2, a: float, up := false) -> void: var c0 := Color(INK, a if up else 0.0); var c1 := Color(INK, 0.0 if up else a); draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([c0, c0, c1, c1]))
 func guide() -> void:      # everything worth knowing on one page: buttons on the left, habits on the right
 	var pad: bool = ring.pads.by_pad or not ring.Pads.all().is_empty(); var y := 262.0; var half := w * 0.44
 	for q: Array in Menu.KEYS:
-		var s: String = q[0] if pad else q[1]; var wide := maxf(66.0, Kit.bold().get_string_size(s, 0, -1, 22).x + 30.0); box(Rect2(72, y - 29, wide, 42), Color(1, 1, 1, 0.14), 9); txt(s, Vector2(72 + wide / 2, y), 22, HOT, Kit.bold(), 1); txt(q[2], Vector2(330, y), 24, PAPER, Kit.plain()); y += 55
+		var s: String = Signs.say(q[0]) if pad else q[1]; var wide := maxf(66.0, Kit.bold().get_string_size(s, 0, -1, 22).x + 30.0); box(Rect2(72, y - 29, wide, 42), Color(1, 1, 1, 0.14), 9); txt(s, Vector2(72 + wide / 2, y), 22, HOT, Kit.bold(), 1); txt(q[2], Vector2(330, y), 24, PAPER, Kit.plain()); y += 55
 	var x := half + 90.0; y = 262.0; for q: Array in Menu.TIPS: txt(q[0], Vector2(x, y), 30, PAPER, Kit.big()); draw_multiline_string(Kit.plain(), Vector2(x, y + 32), q[1], HORIZONTAL_ALIGNMENT_LEFT, w - x - 72, 22, 2, SOFT); y += 92
 func guns(ti: Array) -> void:
 	var m: RefCounted = ring.menu; draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.66)); var all := 1500.0; var x0 := (w - all) / 2; txt(ti[0], Vector2(x0 - 3, 130), 74, PAPER, Kit.big()); txt(ti[1], Vector2(x0, 170), 25, SOFT, Kit.plain()); draw_rect(Rect2(x0, 186, 120, 6), HOT); var cw := 484.0; var ch := 336.0

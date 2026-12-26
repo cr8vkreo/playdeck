@@ -1,5 +1,6 @@
 extends Control
 # Everything drawn flat, for a picture 1080 high: an old tape machine and the sleeve of a record.
+const Signs := preload("res://signs.gd")
 const Kit := preload("kit.gd")
 const Story := preload("story.gd")
 const Tape := preload("tape.gd")
@@ -112,13 +113,13 @@ func slab(x: float, y: float, w: float, h: float, c: Color, r := 10.0, edge := C
 # A button as it is on what you hold.
 func key(what: String, x: float, y: float, z := 34.0) -> float:
 	var pad: bool = ring.pads.by_pad
-	var s: String = (Pads.PAD if pad else Pads.KEYS)[what]
+	var s: String = ring.pads.key(what)
 	var f := Kit.bold()
 	var w := maxf(z * 1.25, wide(s, f, z * 0.78) + z * 0.6)
 	if pad and s.length() == 1:
 		w = z * 1.25
 		draw_circle(v(x + w * 0.5, y - z * 0.34), w * 0.5 * k, INK)
-		draw_circle(v(x + w * 0.5, y - z * 0.34), (w * 0.5 - 3.0) * k, {A = Color("2fae5a"), B = Color("d8323c"), X = Color("2f74d8"), Y = Color("e6b021")}.get(s, INK))
+		draw_circle(v(x + w * 0.5, y - z * 0.34), (w * 0.5 - 3.0) * k, Color("55505f") if Signs.maker == "nintendo" else Signs.hue(Pads.PAD[what]).darkened(0.18))
 		tx(s, x + w * 0.5 - z * 0.03, y - z * 0.05, z * 0.82, Color.WHITE, f, 1)
 	else:
 		slab(x, y - z * 0.90, w, z * 1.14, CREAM, 7, INK, 2.5)
@@ -345,7 +346,7 @@ func _prompt() -> void:
 		slab(W - 262, h - 216, 300, 246, Color(INK, 0.62), 16)
 		for q: Array in [["BACK", "RUN IT BACK"], ["SNEAK", "STAND" if y.low else "SNEAK"], ["RUN", "RUN"], ["DANCE", "DANCE"], ["SPOOL", "WAIT FASTER"]]:
 			tx(q[1], x, h, 28, Color(CREAM, 0.92), Kit.bold(), 2, 0.9)
-			var n := wide((Pads.PAD if ring.pads.by_pad else Pads.KEYS)[q[0]], Kit.bold(), 28 * 0.78) + 28 * 0.6
+			var n := wide(ring.pads.key(q[0]), Kit.bold(), 28 * 0.78) + 28 * 0.6
 			key(q[0], x - wide(q[1], Kit.bold(), 28) - maxf(n, 35.0) - 12, h, 28)
 			h -= 44
 	if y.carry_ >= 0:
@@ -581,7 +582,7 @@ func _guide() -> void:
 		tx("KEYBOARD", 1060, 206, 30, Color(CREAM, 0.6), Kit.mono())
 		for q: Array in [["MOVE", "Walk"], ["LOOK", "Look round"], ["USE", "Take, turn, hold, let go, tap"], ["RUN", "Run. He hears you when you are close"], ["SNEAK", "Go low, stand up"], ["DANCE", "Dance"], ["BACK", "Run it back: end this take"], ["SPOOL", "Let time go faster while you wait"]]:
 			tx(q[1], 100, y, 40, CREAM, Kit.plain())
-			tx(Pads.PAD[q[0]].to_upper(), 760, y, 38, TONES[0], Kit.bold())
+			tx(Signs.say(Pads.PAD[q[0]]).to_upper(), 760, y, 38, TONES[0], Kit.bold())
 			tx(Pads.KEYS[q[0]].to_upper(), 1060, y, 38, TONES[1], Kit.bold())
 			box(100, y + 18, minf(W - 200, 1240), 2, Color(CREAM, 0.12))
 			y += 68
@@ -606,7 +607,7 @@ func _open() -> void:
 	var s := "SKIP"
 	var x := W - 60 - wide(s, Kit.bold(), 28)
 	tx(s, x, 60, 28, Color(CREAM, 0.7), Kit.bold())
-	var b := "START" if ring.pads.by_pad else "ESC"
+	var b := Signs.b("START") if ring.pads.by_pad else "ESC"
 	tx(b, x - 16, 60, 28, GOLD, Kit.bold(), 2)
 func _result() -> void:
 	var r: Dictionary = ring.result

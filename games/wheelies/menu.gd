@@ -1,5 +1,6 @@
 extends RefCounted
 # The pages: what stands on them, where, and what a press does. hud.gd draws them. Everything to choose lies open in a grid.
+const Signs := preload("res://signs.gd")
 const Doll := preload("doll.gd")
 const Road := preload("road.gd")
 const Race := preload("race.gd")
@@ -48,7 +49,7 @@ func title() -> Array:
 	match name():
 		"tracks": return ["PICK A TRACK", "Beat the clock, alone with your own ghost" if ring.job == "trial" else "One race, eight karts"]
 		"pace": return ["HOW FAST?", "Four tracks. Points for every place, most points take the cup" if ring.job == "cup" else ring.road_name(ring.track)]
-		"who": return ["WHO IS DRIVING", "Press A, Space or Enter to join. Everybody picks at the same time"]
+		"who": return ["WHO IS DRIVING", "Press %s, Space or Enter to join. Everybody picks at the same time" % Signs.b("A")]
 		"crew": return ["THE CREW", "Whoever wins the Cup holds the keys to every road on the Block for a year"]
 		"guide": return ["GUIDE", "Two can share a keyboard: WASD with Space and F, arrows with Enter and Shift"]
 		"options": return ["SETTINGS", ""]

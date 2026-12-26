@@ -1,5 +1,6 @@
 extends Control
 # Everything flat on the screen. Drawn for a height of 1080 and scaled.
+const Signs := preload("res://signs.gd")
 const Kit = preload("kit.gd")
 const People = preload("people.gd")
 const Faces = preload("faces.gd")
@@ -90,7 +91,7 @@ func board(a: float):
 			var bw := 178.0; var b0 := bx if left else bx - bw; var v: float = bar[t] / 100.0; draw_rect(Rect2(b0, y + 44, bw, 15), Color(1, 1, 1, 0.12 * a)); var ready: bool = v >= 0.995; var col := c if not ready else NEON.lerp(PAPER, 0.5 + 0.5 * sin(clock * 9.0))
 			var f1 := bw * clampf(v, 0, 1); draw_rect(Rect2(b0 if left else b0 + bw - f1, y + 44, f1, 15), Color(col, a)); if v > 1.0: var f2 := bw * clampf(v - 1.0, 0, 1); draw_rect(Rect2(b0 if left else b0 + bw - f2, y + 44, f2, 6), Color(PAPER, a))
 			var pot: float = clampf(wo.pot[t] / 100.0, 0, 1) * bw; var room: float = clampf(bw - f1, 0, pot); if room > 1: draw_rect(Rect2(b0 + f1 if left else b0 + bw - f1 - room, y + 44, room, 15), Color(col, 0.35 * a))
-			if ready and wo.lights.team < 0: txt("R1  LIGHTS OUT" if t == 0 else "READY", Vector2(b0 if left else b0 + bw, y + 76), 16, Color(col, a), Kit.bold(), 0 if left else 2)
+			if ready and wo.lights.team < 0: txt(Signs.b("R1") + "  LIGHTS OUT" if t == 0 else "READY", Vector2(b0 if left else b0 + bw, y + 76), 16, Color(col, a), Kit.bold(), 0 if left else 2)
 		var sec: int = ceili(wo.clock / 60.0); tape(Rect2(x + 292, y + 8, 76, 56), Color(YELLOW if sec > 5 or wo.phase != "live" else HOT, a), -0.03, 3); pen(str(sec), Vector2(x + 330, y + 36), 40, Color(PEN, a), -0.03, 1)
 	if wo.lights.team >= 0:
 		var v: float = float(wo.lights.t) / wo.LIGHTS; var c := NEON; out("LIGHTS OUT" + ("  x2" if wo.lights.level == 2 else ""), Vector2(w / 2, 76), 52, Color(c, a), Kit.big(), 1, 12); draw_rect(Rect2(w / 2 - 170, 92, 340, 7), Color(1, 1, 1, 0.16 * a)); draw_rect(Rect2(w / 2 - 170 * v, 92, 340 * v, 7), Color(c, a)); txt(Menu.CREWS[ring.set_.mine if wo.lights.team == 0 else ring.set_.theirs].name, Vector2(w / 2, 126), 22, Color(PAPER, 0.8 * a), Kit.bold(), 1)
@@ -101,7 +102,7 @@ func dunk_call():
 		var b = ring.world.men[ring.mine[seat]]; var on_: bool = b.dunk_on(); var soon: bool = b.has() and b.state in ["move", "dribble"] and not b.picked_up and ring.world.phase == "live" and (ring.world.cleared or ring.world.practice) and b.dist() < b.dunk_from() + 1.8
 		if not on_ and not soon: continue
 		var n := on(Vector3(b.pos.x, b.tall + b.air + 0.28, b.pos.y)); if n.x < -500: continue
-		var pad_: bool = ring.pads.device(seat) >= 0; var run: String = "R2" if pad_ else "SHIFT"; var go: String = "X" if pad_ else "J"; var word: String = "%s   DUNK" % go if b.pad.turbo else "%s + %s   DUNK" % [run, go]
+		var pad_: bool = ring.pads.device(seat) >= 0; var run: String = Signs.b("R2") if pad_ else "SHIFT"; var go: String = Signs.b("X") if pad_ else "J"; var word: String = "%s   DUNK" % go if b.pad.turbo else "%s + %s   DUNK" % [run, go]
 		var sz := 30 if on_ else 24; var wide: float = Kit.marker().get_string_size(word, 0, -1, sz).x + 44; var c := HOT if on_ else Color(INK, 0.72); var y := n.y - 78.0 - (5.0 * absf(sin(clock * 9.0)) if on_ else 0.0)
 		tape(Rect2(n.x - wide / 2, y - sz * 0.5 - 12, wide, sz + 20), YELLOW if on_ else Color(TAPE, 0.55), 0.0, 8); pen(word, Vector2(n.x, y - 2), sz, PEN, 0.0, 1)
 
@@ -111,8 +112,8 @@ func lessons():
 	var pad_: bool = ring.pads.device(0) >= 0; var y := 44.0; draw_rect(Rect2(40, y, 660, 84 + 62 * FIRST.size()), Color(0.03, 0.03, 0.035, 0.82)); draw_rect(Rect2(46, y + 6, 648, 72 + 62 * FIRST.size()), Color(PAPER, 0.22), false, 3.0); pen("FIRST THINGS FIRST", Vector2(66, y + 42), 36, YELLOW, -0.01); y += 86
 	for q in FIRST:
 		var ok: bool = ring.first.has(q[0]); var s: String = q[1]
-		if q[0] == "dunk": s = s % (["R2", "X"] if pad_ else ["Shift", "J"])
-		elif q[0] == "green": s = s % ("X" if pad_ else "J")
+		if q[0] == "dunk": s = s % ([Signs.b("R2"), Signs.b("X")] if pad_ else ["Shift", "J"])
+		elif q[0] == "green": s = s % (Signs.b("X") if pad_ else "J")
 		draw_arc(Vector2(80, y), 11, 0, TAU, 24, GREEN if ok else SOFT, 3.0, true)
 		if ok: draw_circle(Vector2(80, y), 6, GREEN)
 		txt(s, Vector2(106, y + 6), 24, GREEN if ok else PAPER, Kit.bold()); txt(q[2], Vector2(106, y + 28), 17, SOFT, Kit.plain()); y += 62
@@ -129,14 +130,14 @@ func shot_meter():
 
 func legend(a: float):
 	var l := [["R stick", "dribble, hold to shoot"], ["X", "shoot / steal"], ["A", "pass / switch"], ["Y", "lob / jump"], ["R2", "sprint, + X at the rim: dunk"], ["L2", "tricks / guard"], ["L1", "pick"]]; var x := 60.0
-	slab(Rect2(36, 40, 1230, 46), Color(INK, 0.6 * a)); for q in l: txt(q[0], Vector2(x, 71), 21, Color(HOT, a), Kit.bold()); x += Kit.bold().get_string_size(q[0], 0, -1, 21).x + 8; txt(q[1], Vector2(x, 71), 21, Color(PAPER, 0.9 * a), Kit.plain()); x += Kit.plain().get_string_size(q[1], 0, -1, 21).x + 24
+	slab(Rect2(36, 40, 1230, 46), Color(INK, 0.6 * a)); for q in l: q = [Signs.say(q[0]) if q[0].length() < 3 else q[0], q[1].replace("+ X at", "+ %s at" % Signs.b("X"))]; txt(q[0], Vector2(x, 71), 21, Color(HOT, a), Kit.bold()); x += Kit.bold().get_string_size(q[0], 0, -1, 21).x + 8; txt(q[1], Vector2(x, 71), 21, Color(PAPER, 0.9 * a), Kit.plain()); x += Kit.plain().get_string_size(q[1], 0, -1, 21).x + 24
 
 func ticks():
 	var x := w - 470; fade(Rect2(x - 110, 0, 110, 1080), Color(INK, 0), Color(INK, 0.80)); draw_rect(Rect2(x, 0, 480, 1080), Color(INK, 0.80)); pen("TRY THEM ALL", Vector2(x, 76), 36, YELLOW, -0.01); var y := 132.0
 	for q in Menu.STICK:
-		var done: bool = ring.done.has(q[0]); arrow(Vector2(x + 14, y - 8), q[0], GREEN if done else HOT, 13); txt(H.ALL[q[0]].name, Vector2(x + 44, y), 22, GREEN if done else PAPER, Kit.bold()); txt(q[1], Vector2(x + 44, y + 21), 16, SOFT, Kit.plain()); y += 53
+		var done: bool = ring.done.has(q[0]); arrow(Vector2(x + 14, y - 8), q[0], GREEN if done else HOT, 13); txt(H.ALL[q[0]].name, Vector2(x + 44, y), 22, GREEN if done else PAPER, Kit.bold()); txt(Signs.say(q[1]), Vector2(x + 44, y + 21), 16, SOFT, Kit.plain()); y += 53
 	txt("%d of %d" % [ring.done.size(), Menu.STICK.size()], Vector2(w - 60, 86), 26, GREEN, Kit.bold(), 2)
-	txt("Start: pause     Shots made %d of %d     Greens %d" % [ring.world.men[0].stats.made, ring.world.men[0].stats.taken, ring.world.men[0].stats.greens], Vector2(60, 1030), 24, PAPER, Kit.bold())
+	txt(Signs.b("START") + ": pause     Shots made %d of %d     Greens %d" % [ring.world.men[0].stats.made, ring.world.men[0].stats.taken, ring.world.men[0].stats.greens], Vector2(60, 1030), 24, PAPER, Kit.bold())
 # The flick as a small picture; the ball is in the right hand.
 func arrow(p: Vector2, m: String, c: Color, r: float):
 	draw_arc(p, r, 0, TAU, 28, Color(c, 0.35), 2.0, true); if m in ["spin", "half"]: draw_arc(p, r * 0.62, -PI / 2, (PI * 0.75 if m == "spin" else 0.35), 18, c, 3.0, true); return
@@ -183,8 +184,8 @@ func strips(l: Array, m, e: float):
 func page():
 	var m = ring.menu; var n: String = m.name(); var l: Array = m.places(w); var e := 1.0 - pow(1.0 - slide, 3)
 	match n:
-		"main": fade(Rect2(0, 0, w * 0.55, 1080), Color(INK, 0.55), Color(INK, 0.0)); fade(Rect2(w * 0.5, 0, w * 0.5, 1080), Color(INK, 0.0), Color(INK, 0.60)); machine("PLAY", 0); logo(Vector2(110, 470), 1.0); strips(l, m, e); foot("A  choose")
-		"pause": draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.50)); machine("PAUSE", 1); logo(Vector2(110, 250), 0.62); strips(l, m, e); foot("A  choose      B  go on")
+		"main": fade(Rect2(0, 0, w * 0.55, 1080), Color(INK, 0.55), Color(INK, 0.0)); fade(Rect2(w * 0.5, 0, w * 0.5, 1080), Color(INK, 0.0), Color(INK, 0.60)); machine("PLAY", 0); logo(Vector2(110, 470), 1.0); strips(l, m, e); foot(Signs.say("A  choose"))
+		"pause": draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.50)); machine("PAUSE", 1); logo(Vector2(110, 250), 0.62); strips(l, m, e); foot(Signs.say("A  choose      B  go on"))
 		"leave": draw_rect(Rect2(0, 0, w, 1080), Color(INK, 0.72)); pen(m.title(), Vector2(w / 2, 440), 92, PAPER, -0.02, 1); strips(l, m, 1.0)
 		"over": strips(l, m, 1.0)
 		_:
@@ -192,7 +193,7 @@ func page():
 			draw_rect(Rect2(0, 0, w, 1080), Color(0.045, 0.047, 0.055, 0.55 if n == "settings" and m.tab.settings == 1 else 0.93)); var line := Color(PAPER, 0.16); draw_rect(Rect2(60, 200, w - 120, 830), line, false, 5.0); draw_arc(Vector2(w - 60, 615), 250, PI / 2, PI * 1.5, 60, Color(PAPER, 0.07), 5.0, true); draw_arc(Vector2(w - 60, 615), 90, PI / 2, PI * 1.5, 40, Color(PAPER, 0.07), 5.0, true)
 			pen(m.title(), Vector2(110, 112), 84, PAPER, -0.02); var tw := Kit.marker().get_string_size(m.title(), 0, -1, 84).x; draw_polyline(PackedVector2Array([Vector2(114, 172), Vector2(110 + tw * 0.45, 162), Vector2(118 + tw, 166)]), HOT, 9.0, true); answers(l, m, e)
 			if n == "guide": guide(int(m.tab.guide))
-			foot("L1  R1  next page      B  back" if m.TABS.has(n) else "Left, right  change      A  choose      B  back")
+			foot(Signs.say("L1  R1  next page      B  back") if m.TABS.has(n) else Signs.say("Left, right  change      A  choose      B  back"))
 func foot(t: String): txt(t, Vector2(110, 1064), 22, SOFT, Kit.bold())
 func answers(l: Array, m, e: float):
 	for i in m.rows.size():
@@ -227,14 +228,14 @@ func guide(t: int):
 	match t:
 		0:
 			txt("Flick the right stick and let it spring back. Pictures show the ball in the right hand; in the left everything is mirrored.", Vector2(110, y0), 24, SOFT, Kit.bold()); var n := Menu.STICK.size(); var cols := 3; var each := (w - 220.0) / cols
-			for i in n: var q: Array = Menu.STICK[i]; var p := Vector2(132 + (i / 6) * each, y0 + 66 + (i % 6) * 100); arrow(p, q[0], YELLOW, 26); pen(H.ALL[q[0]].name, p + Vector2(48, -12), 30, PAPER); txt(q[1], p + Vector2(50, 27), 21, SOFT, Kit.plain())
-			var p := Vector2(132 + 2 * each, y0 + 66 + 5 * 100); arrow(p, "size", HOT, 26); pen("HIS OWN SIZE-UPS", p + Vector2(48, -12), 30, PAPER); txt("Stand still, hold R2 and keep flicking", p + Vector2(50, 27), 21, SOFT, Kit.plain())
+			for i in n: var q: Array = Menu.STICK[i]; var p := Vector2(132 + (i / 6) * each, y0 + 66 + (i % 6) * 100); arrow(p, q[0], YELLOW, 26); pen(H.ALL[q[0]].name, p + Vector2(48, -12), 30, PAPER); txt(Signs.say(q[1]), p + Vector2(50, 27), 21, SOFT, Kit.plain())
+			var p := Vector2(132 + 2 * each, y0 + 66 + 5 * 100); arrow(p, "size", HOT, 26); pen("HIS OWN SIZE-UPS", p + Vector2(48, -12), 30, PAPER); txt(Signs.say("Stand still, hold R2 and keep flicking"), p + Vector2(50, 27), 21, SOFT, Kit.plain())
 		1:
 			txt("Hold the right stick to finish, seen from behind the ball. The side you hold is the hand he uses.", Vector2(110, y0), 24, SOFT, Kit.bold()); var each := (w - 220.0) / 3
 			for i in Menu.FINISH.size(): var q: Array = Menu.FINISH[i]; var p := Vector2(150 + (i % 3) * each, y0 + 100 + (i / 3) * 145); held_(p, q[0], 44, YELLOW); pen(q[1], p + Vector2(66, -14), 33, PAPER); draw_multiline_string(Kit.plain(), p + Vector2(68, 28), q[2], HORIZONTAL_ALIGNMENT_LEFT, each - 140, 21, 2, SOFT)
 		2:
 			txt("CONTROLLER", Vector2(130, y0), 22, HOT, Kit.bold()); txt("KEYBOARD", Vector2(430, y0), 22, HOT, Kit.bold())
-			for i in Menu.KEYS.size(): var q: Array = Menu.KEYS[i]; var y := y0 + 52 + i * 56; pen(q[0], Vector2(130, y), 32, YELLOW); pen(q[1], Vector2(430, y), 28, Color(PAPER, 0.8)); txt(q[2], Vector2(740, y + 9), 26, PAPER, Kit.bold())
+			for i in Menu.KEYS.size(): var q: Array = Menu.KEYS[i]; var y := y0 + 52 + i * 56; pen(Signs.say(q[0]), Vector2(130, y), 32, YELLOW); pen(q[1], Vector2(430, y), 28, Color(PAPER, 0.8)); txt(q[2], Vector2(740, y + 9), 26, PAPER, Kit.bold())
 		3:
 			var each := (w - 220.0) / 2
 			for i in Menu.TIPS.size(): var q: Array = Menu.TIPS[i]; var p := Vector2(130 + (i % 2) * each, y0 + 20 + (i / 2) * 212); pen(q[0], p, 38, YELLOW, -0.012); draw_multiline_string(Kit.plain(), p + Vector2(2, 52), q[1], HORIZONTAL_ALIGNMENT_LEFT, each - 90, 25, 5, PAPER)
@@ -254,7 +255,7 @@ func choose():
 		if sel: draw_rect(r, YELLOW, false, 6.0)
 		if used >= 0: var t: Color = tone_of(0 if used < ring.set_.per or s.practice else 1); circled(Rect2(r.position + Vector2(8, 8), Vector2(58, 44)), t); pen("P%d" % (used + 1), r.position + Vector2(37, 30), 24, t, 0.0, 1)
 		hits.append([r, i])
-	txt("A  choose      B  back      X  fill the rest at random      Y  any player", Vector2(w / 2, 1056), 22, SOFT, Kit.plain(), 1)
+	txt(Signs.say("A  choose      B  back      X  fill the rest at random      Y  any player"), Vector2(w / 2, 1056), 22, SOFT, Kit.plain(), 1)
 
 # ---- after the game
 func table():
