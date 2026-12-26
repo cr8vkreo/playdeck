@@ -295,9 +295,11 @@ void fragment() {
 """
 static var made := {}; static var reach := 1.0; static var safe := 0
 var all: Array[ShaderMaterial] = []; var set_ := {}
+# A picture that must stay exact travels as text: a finished game carries no .png.
+static func sharp(file: String) -> Image: var im := Image.new(); im.load_png_from_buffer(Marshalls.base64_to_raw(FileAccess.get_file_as_string("res://" + file + ".png.txt"))); return im
 static func pic(file: String, mip := true, over := 0) -> Texture2D:          # over: as in a mirror, 1 side to side, 2 top to bottom, 3 the two halves change places
 	var word := file if over == 0 else "%s~%d" % [file, over]; if made.has(word): return made[word]
-	var im := Image.new(); if FileAccess.file_exists("res://" + file + ".png"): im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".png"))
+	var im := Image.new(); if FileAccess.file_exists("res://" + file + ".png.txt"): im = sharp(file)
 	else: im.load_jpg_from_buffer(FileAccess.get_file_as_bytes("res://" + file + ".jpg"))
 	if over == 1: im.flip_x()
 	elif over == 2: im.flip_y()

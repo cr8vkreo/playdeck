@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.17.0",
-  "build": 24,
+  "version": "0.17.1",
+  "build": 25,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "FREE ROAM: Solano Island, all to yourself. A runway, slalom cones, a harbour to slide in, a banked bowl, a winding concrete channel, an old town, mountain hairpins, a dirt loop and a broken bridge to clear. Every car is open there. Pause to go anywhere, change car or switch between grip and slide (D-pad up or E).\n\nEIGHT NEW CARS: Kite, Ronin, Heron and Kaito for the mountain; Regent, Cassius, Mammoth and Lumen for the money. Kite and Regent are yours, the rest are for sale in the garage.\n\nPOLICE: one partner car rides with you. Lose it and a new one joins at the next police post. Suspects who get too far ahead slow down, slide about, refill their nitro and raise the price on their head until you are close.\n\nPOINTS build up at the left edge, out of your view of the road: a growing pot, a multiplier up to x5 with a rising note, then it all drops into your score.",
+  "notes": "FIXED: free roam closed the game as soon as it opened. It works now.\n\nFREE ROAM: Solano Island, all to yourself. A runway, slalom cones, a harbour to slide in, a banked bowl, a winding concrete channel, an old town, mountain hairpins, a dirt loop and a broken bridge to clear. Every car is open there. Pause to go anywhere, change car or switch between grip and slide (D-pad up or E).\n\nEIGHT NEW CARS: Kite, Ronin, Heron and Kaito for the mountain; Regent, Cassius, Mammoth and Lumen for the money. Kite and Regent are yours, the rest are for sale in the garage.\n\nPOLICE: one partner car rides with you. Lose it and a new one joins at the next police post. Suspects who get too far ahead slow down, slide about, refill their nitro and raise the price on their head until you are close.\n\nPOINTS build up at the left edge, out of your view of the road: a growing pot, a multiplier up to x5 with a rising note, then it all drops into your score.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, D-pad up calls a roadblock when you are the police, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, E roadblock, Esc pauses."
 }

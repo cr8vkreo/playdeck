@@ -4,7 +4,7 @@ const Kit := preload("kit.gd"); const Menu := preload("menu.gd"); const Play := 
 const RED := Color("ff2f3a"); const ICE := Color("eef3f8"); const DIM := Color("9aa6b5"); const DARK := Color(0.025, 0.032, 0.048, 0.72); const GOLD := Color("ffc02e"); const GREEN := Color("3df08a"); const BLUE := Color("2fb6ff")
 var plan: ImageTexture; var name_age := 9.0; var name_ := ""; var speed_ := 0.0
 func picture() -> Texture2D:
-	if plan == null: var im := Image.load_from_file("res://world/roam_plan.png") if FileAccess.file_exists("res://world/roam_plan.png") else null; plan = ImageTexture.create_from_image(im) if im else null
+	if plan == null: plan = ImageTexture.create_from_image(preload("shade.gd").sharp("world/roam_plan"))
 	return plan
 static func spot(p: Vector2) -> Vector2: return Vector2((p.x + 480.0) * 0.5, (2560.0 - p.y) * 0.5)          # metres right and up the island, to a place in the picture
 func start() -> void: name_ = ""; name_age = 9.0
