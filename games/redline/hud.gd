@@ -1,17 +1,20 @@
 extends Control
 # Everything flat on the screen: instruments. Dark dials, lit numbers, a red needle. Drawn for a height of 1080 and scaled.
-const Kit := preload("kit.gd"); const Signs := preload("signs.gd"); const ShopHud := preload("shop_hud.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Shop := preload("shop.gd"); const Slide := preload("slide_hud.gd")
+const Kit := preload("kit.gd"); const Signs := preload("signs.gd"); const Chrome := preload("chrome.gd"); const ShopHud := preload("shop_hud.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const Menu := preload("menu.gd"); const School := preload("school.gd"); const Shop := preload("shop.gd"); const Slide := preload("slide_hud.gd")
 const RED := Color("ff2f3a"); const ICE := Color("eef3f8"); const DIM := Color("9aa6b5"); const DARK := Color(0.025, 0.032, 0.048, 0.72); const BLUE := Color("2fb6ff"); const GOLD := Color("ffc02e"); const GREEN := Color("3df08a");
 var ring: Node; var k := 1.0; var w := 1920.0; var clock := 0.0; var calls: Array = []; var big_ := {text = "", sub = "", age = 9.0, c = RED}; var path := PackedVector2Array(); var path_of := ""; var box := Rect2(); var show_nitro := 0.0; var flash_ := 0.0; var needle := 0.0; var count := 0; var count_age := 9.0; var red_ := 0.0; var feed: Array = []; var place_seen := 0; var place_age := 9.0; var split := {text = "", age = 9.0, good = true}; var swing_ := 0.0; var plate_ := StyleBoxFlat.new(); var gone_ := 0.0; var slide := Slide.new()
 var shop_ := ShopHud.new()
-func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE
+var chrome := Chrome.new(); var picked := 9.0; var page_t := 9.0; var was_page := ""; var was_at := -1
+func _ready() -> void: mouse_filter = MOUSE_FILTER_IGNORE; add_child(chrome)
 func start() -> void: slide.start(); gone_ = 0.0; cut_t = -9.0; calls.clear(); feed.clear(); big_.age = 9.0; count_age = 9.0; split.age = 9.0; place_seen = 0
 func tick(dt: float) -> void:
 	size = get_viewport_rect().size; position = Vector2.ZERO; k = maxf(0.01, minf(size.y / 1080.0, size.x / 1660.0)); w = size.x / k; clock += dt; big_.age += dt; count_age += dt; slide.tick(dt); place_age += dt; split.age += dt; red_ = maxf(0.0, red_ - dt * 1.6); flash_ = maxf(0.0, flash_ - dt * 6.0)
 	for c: Dictionary in calls + feed: c.age += dt
 	while not calls.is_empty() and calls[0].age > 1.7: calls.pop_front()
 	while not feed.is_empty() and feed[0].age > 4.5: feed.pop_front()
-	queue_redraw()
+	picked += dt; page_t += dt; if ring.mode != "race": var n: String = ring.mode + ring.menu.name(); if n != was_page: was_page = n; page_t = 0.0; picked = 0.0; was_at = ring.menu.at; swing_ = was_at
+	if ring.menu.at != was_at: was_at = ring.menu.at; picked = 0.0
+	queue_redraw(); chrome.tick(dt, k)
 func say(t: String, c := ICE) -> void: calls.append({text = t, age = 0.0, c = c}); if calls.size() > 4: calls.pop_front()
 func shout(t: String, sub := "", c := RED) -> void: big_ = {text = t, sub = sub, age = 0.0, c = c}
 func heard(what: String, more: Variant) -> void:
@@ -88,10 +91,14 @@ func slab(r: Rect2, c: Color) -> void: plate_.bg_color = c; plate_.border_color 
 func rim(r: Rect2, c: Color, t := 2.0) -> void: plate_.bg_color = Color(0, 0, 0, 0); plate_.border_color = c; plate_.set_border_width_all(int(t)); plate_.set_corner_radius_all(int(minf(12.0, r.size.y * 0.24))); draw_style_box(plate_, r)
 # A plate of the instrument board: dark glass, a thin edge, scale marks along the bottom; the chosen one is lit from behind.
 func plate(r: Rect2, on: bool, marks := true) -> void:
+	if ring.mode != "race" or ring.stage:
+		draw_rect(r, Color(0.0, 0.0, 0.008, 0.80)); if on: fade_(r, Color(RED, 0.62), Color(RED, 0.10)); draw_rect(Rect2(r.position, Vector2(8, r.size.y)), ICE)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 2)), Color(1, 1, 1, 0.75 if on else 0.20)); draw_rect(Rect2(r.position.x, r.end.y - 2, r.size.x, 2), Color(RED, 0.95) if on else Color(1, 1, 1, 0.08)); return
 	slab(r, Color(0.020, 0.024, 0.034, 0.93)); if on: slab(Rect2(r.position + Vector2(3, 3), r.size - Vector2(6, 6)), Color(RED, 0.20)); draw_rect(Rect2(r.position + Vector2(9, 12), Vector2(5, r.size.y - 24)), RED)
 	rim(r, Color(RED, 0.95) if on else Color(1, 1, 1, 0.13), 3.0 if on else 2.0); if marks: for i in int(r.size.x / 15.0) - 2: draw_rect(Rect2(r.position.x + 20 + i * 15.0, r.end.y - (13 if i % 5 == 0 else 9), 2, 9 if i % 5 == 0 else 5), Color(RED, 0.9) if on else Color(1, 1, 1, 0.13))
 func fade_(r: Rect2, a: Color, b: Color, flat := true) -> void: draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedColorArray([a, b, b, a] if flat else [a, a, b, b]))
 func _draw() -> void:
+	chrome.items.clear()
 	if ring == null or size.y < 10: return
 	lean(false)
 	match ring.mode:
@@ -225,31 +232,42 @@ func banner() -> void:
 	slab(r, Color(0.02, 0.024, 0.034, 0.80 * a)); rim(r, Color(big_.c, 0.9 * a), 3.0); txt(big_.text, Vector2(w * 0.5, y), 72, Color(ICE.lerp(big_.c, 0.12), a), 1, Kit.big()); if big_.sub != "": txt(big_.sub, Vector2(w * 0.5, y + 44), 30, Color(DIM, a), 1)
 # ---- the pages
 func logo(p: Vector2, s: float) -> void: var x := p.x; edge("RED", Vector2(x, p.y), int(120 * s), RED, 0, 0); x += long("RED", int(120 * s), Kit.big()); edge("LINE", Vector2(x, p.y), int(120 * s), ICE, 0, 0)
-# The menu is a rev counter. What you can choose stands round it, the needle points at it, and the first thing is where the red begins.
-func revs(all: Array) -> void:
-	var rows: Array = ring.menu.rows; var n := rows.size(); var c := Vector2(Menu.HUB.x, Menu.HUB.y); var r: float = Menu.HUB.z; var to: float = Menu.turn_of(ring.menu.at, n); swing_ = lerpf(swing_, to, 1.0 - exp(-get_process_delta_time() * 15.0)); var a := swing_ + sin(clock * 31.0) * 0.004
-	draw_circle(c, r + 26, Color(0.008, 0.010, 0.015, 0.96)); arc(c, r + 25, 0, TAU, Color(1, 1, 1, 0.10), 3.0); arc(c, r + 14, 0, TAU, Color(0.10, 0.11, 0.14), 14.0); draw_circle(c, r - 40, Color(0.018, 0.021, 0.030)); var lo := -1.22; var hi := PI * 1.30; var red_to: float = Menu.turn_of(0, n) + 0.146
-	for i in 121:
-		var q := lerpf(lo, hi, i / 120.0); var d := Vector2(cos(q), sin(q)); var big := i % 10 == 0; draw_line(c + d * (r - (40 if big else 22)), c + d * (r - 4), RED if q < red_to else Color(ICE, 0.75 if big else 0.30), 5.0 if big else 2.5, true)
-	arc(c, r - 2, lo, red_to, RED, 9.0); arc(c, r - 2, red_to, hi, Color(ICE, 0.35), 3.0)
-	for i in n: var q: float = Menu.turn_of(i, n); var d := Vector2(cos(q), sin(q)); var on: bool = i == ring.menu.at; draw_line(c + d * (r - 8), c + d * (r + 30), RED if on else Color(ICE, 0.7), 7.0 if on else 4.0, true); txt(str(n - i), c + d * (r - 72) + Vector2(0, 14), 40, RED if on else Color(DIM, 0.8), 1, Kit.big())
-	# what the car has done so far, on rolling numbers
-	var far := int(ring.best.get("run", 0.0) / 100.0); var digits := "%05d" % mini(far, 99999); txt("BEST RUN", c + Vector2(-40, 150), 24, DIM, 1); for i in 5: var q := Rect2(c.x - 40 - 116 + i * 47, c.y + 168, 42, 58); draw_rect(q, Color("0b0d12") if i < 4 else RED); draw_rect(Rect2(q.position + Vector2(0, 27), Vector2(42, 2)), Color(0, 0, 0, 0.6)); txt(digits[i], q.get_center() + Vector2(0, 16), 44, ICE, 1, Kit.big())
-	txt("KM", c + Vector2(100, 214), 24, DIM); var low: float = 0.5 + 0.5 * sin(clock * 1.7); for i in 3: draw_circle(c + Vector2(-90 + i * 50, 262), 7, [Color(GREEN, 0.9), Color(GOLD, 0.25 + 0.3 * low), Color(RED, 0.25)][i])
-	var d := Vector2(cos(a), sin(a)); var s := Vector2(-d.y, d.x); draw_colored_polygon(PackedVector2Array([c - d * 62 + s * 9, c + d * (r - 30), c - d * 62 - s * 9]), Color(0, 0, 0, 0.5)); draw_colored_polygon(PackedVector2Array([c - d * 60 + s * 8, c + d * (r - 26) + s * 1.5, c + d * (r - 26) - s * 1.5, c - d * 60 - s * 8]), RED); draw_circle(c, 40, Color("14171d")); arc(c, 38, 0, TAU, Color(1, 1, 1, 0.16), 3.0)
-	for i in n:
-		var q: Rect2 = all[i]; var on: bool = i == ring.menu.at; var p := q.position + Vector2(22, 60); edge(rows[i].name, p, 60 if on else 46, ICE if on else Color(0.74, 0.79, 0.85), 0, 6); if on and rows[i].hint != "": txt(rows[i].hint, p + Vector2(3, 30), 25, Color(ICE, 0.75), 0, Kit.plain())
+# The menu is a film with credits. What you can choose stands on the left, the chosen line in chrome on a red cut, its name huge and hollow behind everything, and
+# below on the right what it is, like the line under a music video.
+func reel(all: Array) -> void:
+	var rows: Array = ring.menu.rows; var on_: int = clampi(ring.menu.at, 0, rows.size() - 1); var q: Dictionary = rows[on_]
+	if ring.mode == "menu" and not ring.set_.low: ghost(q.name)
+	swing_ = lerpf(swing_, on_, 1.0 - exp(-get_process_delta_time() * 22.0)); if absf(swing_ - on_) > 6.0: swing_ = on_
+	var y0: float = Menu.REEL.y + swing_ * Menu.REEL.z; var wide := long(q.name, 78, Kit.big()) + 92.0; var hit := clampf(1.0 - picked * 5.0, 0.0, 1.0)
+	cut_(Rect2(Menu.REEL.x - 36, y0 + 5, wide * (1.0 - 0.35 * hit * hit) + 20, 78), Color(RED, 0.96)); cut_(Rect2(Menu.REEL.x - 60, y0 + 5, 14, 78), ICE); if hit > 0.0: cut_(Rect2(Menu.REEL.x - 36, y0 + 5, wide + 20, 78), Color(1, 1, 1, hit * 0.55))
+	for i in all.size():
+		var r: Rect2 = all[i]; var late := clampf(page_t * 5.0 - i * 0.22, 0.0, 1.0); var x := r.position.x - (1.0 - late) * (1.0 - late) * 260.0; var on := i == on_
+		if on: chrome.add(rows[i].name, Vector2(x + 10, r.position.y + 71), 78, late)
+		else: edge(rows[i].name, Vector2(x + 4, r.position.y + 62), 48, Color(ICE, 0.62 * late), 0, 6)
+	credit(q)
+# A slanted cut of colour, the shape of everything here.
+func cut_(r: Rect2, c: Color) -> void: var s := r.size.y * 0.20; draw_colored_polygon(PackedVector2Array([r.position + Vector2(s, 0), Vector2(r.end.x + s, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), c)
+func ghost(name: String) -> void: var wide := long(name, 400, Kit.big()); var x := w * 0.5 - fmod(clock * 46.0, wide + 220.0); for i in 1 + int(ceil(w / wide)): draw_string_outline(Kit.big(), Vector2(x + i * (wide + 220.0), 900), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 400, 3, Color(1, 1, 1, 0.13))
+func credit(q: Dictionary) -> void:
+	if q.hint == "" or ring.box.found != "" and ring.menu.name() == "main": return
+	var u := 1.0 - pow(1.0 - clampf(picked * 3.0, 0.0, 1.0), 3.0); var x := w - 96.0; var y := 880.0; draw_rect(Rect2(x - 640.0 * u, y - 62, 640.0 * u, 3), RED); txt(q.name, Vector2(x, y - 16), 44, Color(ICE, u), 2, Kit.big()); txt(q.hint, Vector2(x, y + 22), 27, Color(0.86, 0.89, 0.94, u), 2, Kit.plain()); var b: String = {run = "BEST RUN  " + ring.far_text(ring.best.get("run", 0.0)) if ring.best.get("run", 0.0) > 0.0 else "", hunt = "BEST SHIFT  %d ARRESTS" % int(ring.best.get("hunt", 0.0)) if ring.best.get("hunt", 0.0) > 0.0 else "", garage = Shop.money(ring.shop.cash)}.get(q.key, ""); if b != "": txt(b, Vector2(x, y + 60), 26, Color(GOLD, u), 2)
+func bars(title: String) -> void:          # the black of a wide film, and what is written on it
+	draw_rect(Rect2(0, 0, w, 76), Color.BLACK); draw_rect(Rect2(0, 990, w, 640), Color.BLACK); draw_rect(Rect2(0, 76, w, 2), Color(1, 1, 1, 0.10)); draw_rect(Rect2(0, 988, w, 2), Color(1, 1, 1, 0.10))
+	if title != "": txt("RED", Vector2(96, 50), 34, RED, 0, Kit.big()); txt("LINE", Vector2(96 + long("RED", 34, Kit.big()), 50), 34, ICE, 0, Kit.big())
+	var t := Time.get_time_dict_from_system(); txt("%d:%02d %s" % [(int(t.hour) + 11) % 12 + 1, t.minute, "AM" if t.hour < 12 else "PM"], Vector2(w - 96, 48), 27, DIM, 2); txt("%s   /   %s" % [Menu.NAMES[ring.look.car], Shop.money(ring.shop.cash)], Vector2(w - 260, 48), 27, ICE, 2)
 func page() -> void:
 	var n: String = ring.menu.name(); var all: Array = ring.menu.rects(w); var t: Array = ring.menu.title(); var turn: bool = ring.menu.dial()
 	if ring.mode == "menu":
 		if n in Menu.DEN: shop_.draw(self, n, all); hint(); return
-		if turn: draw_rect(Rect2(0, 0, 420, 1600), Color(0.01, 0.012, 0.02, 0.92)); fade_(Rect2(420, 0, 900, 1600), Color(0.01, 0.012, 0.02, 0.92), Color(0.01, 0.012, 0.02, 0.0)); fade_(Rect2(w - 700, 0, 700, 1600), Color(0, 0, 0, 0), Color(0.01, 0.015, 0.03, 0.30))
-		else: draw_rect(Rect2(0, 0, w, 1600), Color(0.01, 0.012, 0.02, 0.74))
+		if turn: fade_(Rect2(0, 0, 1000, 1600), Color(0.0, 0.0, 0.01, 0.88), Color(0.0, 0.0, 0.01, 0.0)); fade_(Rect2(w - 820, 0, 820, 1600), Color(0, 0, 0, 0), Color(0.0, 0.0, 0.01, 0.55))
+		else: draw_rect(Rect2(0, 0, w, 1600), Color(0.005, 0.006, 0.012, 0.66))
+		if ring.stage and ring.stage.cut < 0.07: draw_rect(Rect2(0, 0, w, 1600), Color(1, 1, 1, 0.10) if ring.stage.cut < 0.03 else Color(0, 0, 0, 0.35))
+	bars("" if n == "main" else "RED")
 	if turn:
-		if n == "main": logo(Vector2(70, 142), 1.0); txt("BETA", Vector2(w - 70, 90), 30, DIM, 2); notice()
-		else: edge(t[0], Vector2(70, 142), 88, ICE, 0, 0); txt(t[1], Vector2(78, 186), 30, DIM, 0, Kit.plain())
-		revs(all); hint(); return
-	if t[0] != "": edge(t[0], Vector2(w * 0.5 - 780, 150), 88, ICE, 0, 0); txt(t[1], Vector2(w * 0.5 - 774, 200), 32, DIM, 0, Kit.plain())
+		if n == "main": chrome.logo(Vector2(92, 232), 150); txt("BETA", Vector2(96, 48), 27, DIM); notice()
+		else: chrome.add(t[0], Vector2(96, 212), 92, 1.0); txt(t[1], Vector2(100, 262), 29, DIM, 0, Kit.plain())
+		reel(all); hint(); return
+	if t[0] != "": chrome.add(t[0], Vector2(w * 0.5 - 780, 164), 84, 1.0); txt(t[1], Vector2(w * 0.5 - 774, 204), 32, DIM, 0, Kit.plain())
 	if n == "guide": guide()
 	if n == "bends": slide.bends_page(self)
 	if n == "locals": slide.locals_(self, all); hint(); return

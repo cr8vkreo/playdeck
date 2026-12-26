@@ -53,6 +53,7 @@ func tick(dt: float, turn: Vector2) -> void:
 	position = p
 	basis = b
 	fov = lerpf(fov, wide + clampf((y.vel.length() - 4.5) * 3.0, 0.0, 5.0), minf(1.0, dt * 4.0))
+	game.world.clear(maxf(0.0, now - 0.75) if scene.is_empty() else 0.0)
 	if not scene.is_empty():
 		scene.time += dt
 		var g: float = clampf(scene.time / scene.long, 0.0, 1.0)

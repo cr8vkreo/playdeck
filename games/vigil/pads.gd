@@ -1,5 +1,6 @@
 extends RefCounted
 # Controller, keyboard and mouse as one set of wishes. Nothing sits on the stick clicks: they get pressed by accident.
+const Signs := preload("res://signs.gd")
 const DEAD := 0.15
 const PAD := {MOVE = "the left stick", LOOK = "the right stick", LIGHT = "RB", HEAVY = "RT", GUARD = "LB", LOCK = "LT", ROLL = "B", HEAL = "X", SWAP = "Y", USE = "A"}
 const KEYS := {MOVE = "W A S D", LOOK = "the mouse", LIGHT = "Left mouse button", HEAVY = "F", GUARD = "right mouse button", LOCK = "Q", ROLL = "Space", HEAL = "R", SWAP = "Tab", USE = "E"}
@@ -18,7 +19,7 @@ var flick := 0.0
 var hands := Callable()             # somebody else at the controls: checks and the film
 func words(t: String) -> String:
 	var k := PAD if by_pad else KEYS
-	for w: String in k: t = t.replace("[" + w + "]", k[w])
+	for w: String in k: t = t.replace("[" + w + "]", Signs.say(k[w]) if by_pad else k[w])
 	return t[0].to_upper() + t.substr(1)
 static func clean(v: Vector2) -> Vector2:
 	var n := v.length()

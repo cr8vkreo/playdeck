@@ -38,7 +38,7 @@ func heading() -> Array:
 		"rest": return [str(p.lamps[p.here].name).to_upper(), "Those you put down have risen again"]
 		"levels": return ["GIVE LIGHT", "%d light. The next step takes %d" % [p.you.light, p.cost()]]
 		"travel": return ["OTHER LANTERNS", "Close your eyes at one, open them at another"]
-		"arms": return ["WEAPONS", "Change any time with %s" % ("Y" if ring.pads.by_pad else "Tab")]
+		"arms": return ["WEAPONS", "Change any time with %s" % (ring.Signs.b("Y") if ring.pads.by_pad else "Tab")]
 		"lost": return ["YOU FELL", ""]
 		"won": return ["DONE", ""]
 		"end": return ["THE LAMP BURNS", "Thank you for keeping the vigil"]

@@ -85,6 +85,8 @@ func tick(dt: float) -> void:
 		draw_(0.0)
 		return
 	st += dt
+	if state != "roll": fig.low = 0.0
+	fig.drinking = state == "drink" and st < 0.92
 	want_t -= dt
 	if want_t <= 0.0: want = ""
 	chain_t -= dt
@@ -349,6 +351,7 @@ func rolling(dt: float) -> void:
 	if c[0] != fig.clip: fig.play(c[0], c[1] - c[2] * dt, 0.07, c[2])
 	else: fig.seek(c[1], c[2], dt)
 	loose = move == Moves.ROLL and mt < move.time * 0.85
+	if move == Moves.ROLL: fig.low = -0.42 * smoothstep(0.0, 0.09, mt) * smoothstep(0.32, 0.17, mt)          # low over the ground, not a dive
 	var g := clampf(mt / (move.time * 0.92), 0.0, 1.0)
 	var far: float = (1.0 - pow(1.0 - g, 1.7)) * move.far
 	slide(dir * (far - gone))
@@ -409,9 +412,9 @@ func struck(by: Node3D, dmg: float, _shake: float, p: Vector3, m := {}) -> Strin
 			if taken_as != "": fig.actor.over(taken_as, {again = true, rate = 1.3, join = 0.06})
 		return "block"
 	hp -= dmg
-	game.hurt(dmg, p)
-	flash = 0.6
-	jolted(from, 3.5 + minf(4.0, dmg * 0.12))
+	game.hurt(dmg, on_body(p))
+	flash = 0.85
+	jolted(from, 10.0 + minf(6.0, dmg * 0.2))
 	hit_from = from
 	if hp <= 0.0:
 		die("blow")
@@ -421,7 +424,7 @@ func struck(by: Node3D, dmg: float, _shake: float, p: Vector3, m := {}) -> Strin
 	guard = false
 	still()
 	fig.layer("", false)
-	if knock < 2: shoved(-from.normalized() * 3.4, 16.0)
+	if knock < 2: shoved(-from.normalized() * 4.0, 15.0)
 	else:
 		fig.tread.stop(fig)
 		vel = -from.normalized() * 7.0

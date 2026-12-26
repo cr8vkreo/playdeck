@@ -20,6 +20,10 @@ var light := false                          # lighter graphics
 var fog_goal := 1.0
 var great: MeshInstance3D
 var beam: MeshInstance3D
+func plain(on: bool) -> void:
+	for m: ShaderMaterial in mats: m.set_shader_parameter("plain", on)
+func clear(d: float) -> void:          # nothing thin between the eye and you
+	for m: ShaderMaterial in mats: m.set_shader_parameter("clear", d)
 func setup(l: RefCounted, lighter := false) -> void:
 	land = l
 	light = lighter
@@ -162,7 +166,7 @@ func step(dt: float, eye: Vector3) -> void:
 			o.light_energy = 0.0
 		var full := float(l[3]) * 1.5 * (0.93 + 0.07 * sin(Time.get_ticks_msec() * 0.011 + i * 2.0))
 		o.light_energy = move_toward(o.light_energy, full, dt * 6.0)
-	for i in chunks.size(): chunks[i].visible = eye.distance_to(middles[i]) < (150.0 if light else 230.0)
+	for i in chunks.size(): chunks[i].visible = eye.distance_to(middles[i]) < (95.0 if light else 230.0)
 	for i in 6:
 		if rings[i].w > 0.0:
 			rings[i].z += dt * 5.0

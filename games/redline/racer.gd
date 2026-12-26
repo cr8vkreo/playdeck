@@ -79,7 +79,7 @@ func whirl_round(way: float) -> void:
 func whirling(dt: float) -> void:
 	var c := cos(turned); var n := sin(turned); var a := u * c - w * n; var o := u * n + w * c; var long_ := clampf(0.95 + v * 0.013, 1.1, 1.75); whirl += dt / long_
 	a = move_toward(a, 9.0 if a > 9.0 else a, dt * 9.5); o *= 1.0 - dt * 1.3; var q := minf(whirl, 1.0); var e := q * (2.0 - q) * 0.6 + smoothstep(0.0, 1.0, q) * 0.4; var was := turned
-	turned = whirl_from + (whirl_way * TAU - whirl_from) * e; r = (turned - was) / dt; if absf(r) > 20.0: r = signf(whirl_way) * 6.0
+	turned = whirl_from + (whirl_way * TAU - whirl_from) * e; r = (turned - was) / dt; r = clampf(r, -6.2, 6.2)
 	c = cos(turned); n = sin(turned); u = a * c + o * n; w = -a * n + o * c; skid = 1.0; sing = 1.0; skid_rear = true; delta = lerpf(delta, -whirl_way * 0.4, 1.0 - exp(-dt * 6.0)); kr = 0.0
 	s += a / maxf(0.35, road.flow(s, d).y) * dt; d += o * dt; hop(); var spun := turned; walls(); turned = spun if wrecked <= 0.0 else turned
 	if whirl >= 1.0: whirl = 0.0; turned = wrapf(turned, -PI, PI); r = 0.0; u = maxf(u, 0.0)

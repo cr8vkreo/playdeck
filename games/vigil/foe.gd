@@ -43,7 +43,9 @@ func setup(g: Node, what: String, at: Vector3, y: float, more := {}) -> void:
 	body(what, k.size)
 	fig.hold("r", k.right)
 	fig.hold("l", k.left)
-	if boss: fig.shine("fill", 1.25)
+	fig.shine("fill", 1.5 if boss else 1.9)
+	fig.shine("rim", 1.6)
+	fig.shine("lift", 0.5 if boss else 1.0)
 	back_home()
 func back_home() -> void:
 	hp_max = k.hp
@@ -88,7 +90,7 @@ func wake(loud := true) -> void:
 	for f: Node3D in game.folk: if f != self and f.team == 1 and not f.boss and f.position.distance_to(position) < 5.0 and f.alive(): f.awake = true
 func tick(dt: float) -> void:
 	frame = dt
-	fig.visible = position.distance_squared_to(game.cam.position) < 3000.0
+	fig.visible = position.distance_squared_to(game.cam.position) < (1300.0 if game.world.light else 3000.0)
 	if state == "dead":
 		st += dt
 		if vel.length_squared() > 0.01:
@@ -353,6 +355,7 @@ func struck(by: Node3D, dmg: float, shake: float, p: Vector3, deep := false) -> 
 		elif hp <= 0.0: fall_()
 		return "block"
 	if opened and not deep: dmg *= 1.25
+	p = on_body(p)
 	hp -= dmg
 	poise_t = 0.5
 	flash = 1.0
@@ -431,7 +434,7 @@ func fall_() -> void:
 		loose = true
 		var behind := absf(wrapf(turned(hit_from) - yaw, -PI, PI)) > 1.8
 		vel = -hit_from.normalized() * (2.6 if not boss else 0.0)
-		fig.play("fall_face" if behind and not boss else "die_back" if boss or game.luck.randf() < 0.55 else ["knock_back", "fall_back"][game.luck.randi() % 2], 0.0, 0.10, 1.0 if not boss else 0.75)
+		fig.play("fall_face" if behind and not boss else "die_back" if boss or game.luck.randf() < 0.55 else "fall_back", 0.0, 0.10, 1.0 if not boss else 0.75)
 	if off_ground: position.y = game.land.ground(position.x, position.z, position.y)
 	off_ground = false
 	game.slain(self)

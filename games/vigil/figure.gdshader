@@ -10,11 +10,15 @@ uniform float heat = 0.0;           // the king's blade
 uniform vec3 fire : source_color = vec3(1.0, 0.45, 0.15);
 uniform float glow = 1.0;
 uniform float wet = 0.0;
+uniform float rim = 0.45;           // the edge against the dark
+uniform float lift = 0.0;           // black cloth and iron, but never so black that you lose them at night
+uniform bool plain = false;         // a slow computer: one look at the grain instead of three
 varying vec3 at;
 varying flat float what;
 varying vec3 nn;
 void vertex() { at = CUSTOM0.xyz; what = CUSTOM0.w; nn = abs(NORMAL); }
 vec3 tri(vec3 p) {
+	if (plain) return texture(grain, nn.x > nn.z ? p.zy : p.xy).rgb;
 	vec3 w = nn * nn; w /= max(w.x + w.y + w.z, 0.001);
 	return texture(grain, p.zy).rgb * w.x + texture(grain, p.xz).rgb * w.y + texture(grain, p.xy).rgb * w.z;
 }
@@ -57,6 +61,7 @@ void fragment() {
 		col *= 0.62 + 0.75 * big.g; col = mix(col * 0.5, col * 1.25, smoothstep(0.35, 0.68, wear));
 		ROUGHNESS = clamp(r + (fine.r - 0.5) * 0.3, 0.2, 1.0); bump = (fine.g - 0.5) * 0.14;
 	}
+	col += vec3(0.060, 0.072, 0.085) * lift * (0.6 + 0.8 * big.r) * smoothstep(0.14, 0.02, max(col.r, max(col.g, col.b)));
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((fine - 0.5) * bump * 3.0, 0.0)).xyz);
 	ALBEDO = col;
 	if (heat > 0.0 && k == 2) {
@@ -64,6 +69,7 @@ void fragment() {
 		EMISSION += fire * smoothstep(0.75 - heat * 0.42, 0.85, run) * 3.5 * heat;
 	}
 	EMISSION += col * vec3(0.62, 0.74, 0.95) * (0.10 + 0.55 * pow(max(NORMAL.z, 0.0), 1.5)) * fill * (k == 2 || k == 3 ? 1.25 : 1.0);     // always a little light from where you look
+	EMISSION += (col * 0.8 + 0.035) * vec3(0.55, 0.78, 1.0) * rim * pow(1.0 - clamp(NORMAL.z, 0.0, 1.0), 2.5) * smoothstep(-0.3, 0.6, NORMAL.y) * 1.6;
 	EMISSION += vec3(1.0, 0.88, 0.70) * flash * (0.05 + 0.55 * pow(1.0 - clamp(NORMAL.z, 0.0, 1.0), 2.0));
 	if (fade > 0.0) {
 		float n = big.r * 0.6 + fine.g * 0.4; float gone = fade * 1.3 - 0.15;

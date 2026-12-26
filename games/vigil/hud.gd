@@ -229,7 +229,7 @@ func game_() -> void:
 	if boss_in > 0.0 and p.boss: big_bar(p.boss)
 	if ring.mode == "game" and show_:
 		if not p.near.is_empty() and y.state == "stand":
-			var t := "%s   %s" % ["A" if ring.pads.by_pad else "E", p.near.text]
+			var t := "%s   %s" % [ring.Signs.b("A") if ring.pads.by_pad else "E", p.near.text]
 			var w := wide(t, 32, Kit.bold()) + 120
 			fadebar(Rect2(W * 0.5 - w * 0.5, 806, w, 54), Color(0, 0, 0, 0.72))
 			txt(Vector2(W * 0.5, 843), t, 32, PALE, Kit.bold(), 1)
@@ -358,7 +358,7 @@ func head(m: RefCounted, a: float, y: float) -> void:
 	spaced(Vector2(W * 0.5, y), nice(h[0]), 92, Color(PALE, a), Kit.big(), 5.0)
 	if h[1] != "": txt(Vector2(W * 0.5, y + 48), h[1], 30, Color(PALE, a * 0.62), null, 1)
 	if m.name() == "levels": flame(Vector2(W * 0.5, y - 96), 44, Color(GOLD, a))
-func foot(a: float) -> void: txt(Vector2(W * 0.5, 1040), "A  choose        B  back" if ring.pads.by_pad else "Enter  choose        Esc  back", 24, Color(DIM, 0.45 * a), null, 1)
+func foot(a: float) -> void: txt(Vector2(W * 0.5, 1040), ring.Signs.say("A  choose        B  back") if ring.pads.by_pad else "Enter  choose        Esc  back", 24, Color(DIM, 0.45 * a), null, 1)
 # The title: a stone ledge with one candle for every choice. Yours is the one that burns.
 const TALL := [168.0, 214.0, 142.0, 188.0, 120.0, 72.0]
 func ledge(m: RefCounted, a: float) -> void:
@@ -540,7 +540,7 @@ func guide(m: RefCounted, a: float) -> void:
 	for i in HANDS.size():
 		var y := 204.0 + i * 46.0
 		txt(Vector2(c - 34, y), HANDS[i][0], 31, Color(PALE, 0.85 * a), Kit.bold(), 2)
-		txt(Vector2(c + 34, y), HANDS[i][1 if pad else 2], 31, Color(GOLD, 0.95 * a))
+		txt(Vector2(c + 34, y), ring.Signs.say(HANDS[i][1]) if pad else HANDS[i][2], 31, Color(GOLD, 0.95 * a))
 	var w := minf(400.0, (W - 160.0) / 4.0)
 	for i in 4:
 		var x := c + (i - 1.5) * w

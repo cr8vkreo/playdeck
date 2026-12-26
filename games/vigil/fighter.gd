@@ -41,6 +41,11 @@ func body(who: String, s: float) -> void:
 # The ground under a foot, for the feet: near the height the body stands on.
 func under(x: float, z: float, y: float) -> float: return game.land.ground(x, z, y + 0.05) if game else y
 func ahead() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
+# Where a blow meets the body: a blade reaches past it, but what flies off comes from the body itself.
+func on_body(p: Vector3) -> Vector3:
+	var o := p - position
+	var flat := Vector2(o.x, o.z).limit_length(0.24 * size)
+	return position + Vector3(flat.x, clampf(o.y, 0.45 * size, 1.45 * size), flat.y)
 func chest() -> Vector3: return position + Vector3(0, 1.25 * size, 0)
 # A big one takes up more room while it swings: arms, knees and the turning hip, not only the trunk.
 func girth() -> float: return (0.30 if state == "act" else 0.12) if size > 1.3 else 0.0

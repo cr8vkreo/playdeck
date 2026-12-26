@@ -40,6 +40,7 @@ var aim := 0.0                  # the right hand's weapon points straight ahead
 var both := 0.0                 # how firmly the left hand holds on as well
 var both_goal := 1.0
 var stuck_ := false             # somebody is in the way
+var low := 0.0                  # nearer to the ground than the movement says
 var dip := 0.0                  # the hips go down before and after a hop
 var trod := false               # a foot came down
 static func noise() -> ImageTexture:
@@ -131,12 +132,13 @@ func on_ground(p: Vector3, up: float) -> Vector3:
 	return Vector3(p.x, y + (0.077 + actor.raise) * actor.leg / 0.9 * big + up, p.z)
 func step(dt: float) -> void:
 	if dt <= 0.0: return
+	slung = move_toward(slung, 1.0 if drinking else 0.0, dt * 6.0)
 	bend_v += (-bend * 210.0 - bend_v * 17.0) * dt
 	bend = (bend + bend_v * dt).clamp(Vector3(-0.55, -0.45, -0.6), Vector3(0.6, 0.45, 0.6))
 	actor.lean = Vector2(bend.x, bend.y)
 	actor.twist = bend.z
 	actor.look = actor.look.lerp(look, minf(1.0, dt * 8.0))
-	body.position.y = dip
+	body.position.y = dip + low
 	actor.place = body.global_transform * Transform3D(Basis(Body.ROUND), Vector3.ZERO)
 	actor.step(dt)
 	two_hands(dt)
@@ -160,13 +162,45 @@ func two_hands(dt: float) -> void:
 	actor._hand("l", r)
 	actor.q[9] = (actor.turn[8].inverse() * actor.turn[9].slerp(t, w)).normalized()
 	actor.turn[9] = (actor.turn[8] * actor.q[9]).normalized()
+# The flask, and the shield on the back while the hand is busy with it.
+var slung := 0.0
+var drinking := false
+var flask: Node3D
+func bottle() -> void:
+	flask = Node3D.new()
+	bones.add_child(flask)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.55, 0.26, 0.06)
+	glass.emission_enabled = true
+	glass.emission = Color(1.0, 0.55, 0.16)
+	glass.emission_energy_multiplier = 1.6
+	glass.roughness = 0.15
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.10, 0.08, 0.06)
+	for q: Array in [[0.034, 0.044, 0.10, 0.0, glass], [0.012, 0.032, 0.035, 0.067, glass], [0.015, 0.015, 0.03, 0.098, dark]]:
+		var m := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = q[0]
+		c.bottom_radius = q[1]
+		c.height = q[2]
+		c.radial_segments = 10
+		c.rings = 1
+		m.mesh = c
+		m.position.y = q[3]
+		m.material_override = q[4]
+		flask.add_child(m)
 func place() -> void:
+	if drinking and not flask: bottle()
+	if flask:
+		flask.visible = drinking and slung > 0.5
+		if flask.visible: flask.transform = bones.get_bone_global_pose(9) * Transform3D(Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0)) * FLASK, Vector3(0.0, 0.09, 0.03))
 	for side: String in hands:
 		var i := 13 if side == "r" else 9
 		var h: Node3D = hands[side][0]
 		var thing: String = hands[side][3]
 		if side == "l" and thing in ["shield", "plank"]:
 			h.transform = bones.get_bone_global_pose(8) * SHIELD
+			if slung > 0.0: h.transform = h.transform.interpolate_with(bones.get_bone_global_pose(3) * BACK, smoothstep(0.0, 1.0, slung))
 		elif side == "l": h.transform = bones.get_bone_global_pose(i) * Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0)), Vector3(0, 0.085, 0.0)) if thing != "lamp" else Transform3D(Basis(), bones.get_bone_global_pose(i) * Vector3(0, 0.10, 0) - Vector3(0, 0.17, 0))
 		else:
 			h.transform = bones.get_bone_global_pose(i) * GRIP
@@ -174,6 +208,8 @@ func place() -> void:
 			if aim > 0.0:
 				var t := h.transform.basis.orthonormalized().get_rotation_quaternion().slerp(Quaternion(Vector3.RIGHT, -PI * 0.5 + 0.06), smoothstep(0.0, 1.0, aim))
 				h.transform = Transform3D(Basis(t), h.transform.origin)
+static var FLASK := Basis(Vector3.RIGHT, -PI * 0.5)
+static var BACK := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -0.20))
 static var SHIELD := Transform3D(Basis(Vector3(-0.168, -0.967, -0.190), Vector3(-0.007, -0.191, 0.982), Vector3(-0.986, 0.166, 0.025)).orthonormalized(), Vector3(-0.075, 0.17, 0.0))
 # Where something in the hand is, in the world: from the hilt to the point.
 func blade(side := "r", low := 0.15, high := 1.0) -> Array[Vector3]:

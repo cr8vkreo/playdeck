@@ -3,6 +3,7 @@ extends Node3D
 const Play := preload("play.gd")
 const Menu := preload("menu.gd")
 const Hud := preload("hud.gd")
+const Signs := preload("res://signs.gd")
 const Pads := preload("pads.gd")
 const Sounds := preload("sounds.gd")
 const Cups := preload("cups.gd")
@@ -86,11 +87,15 @@ func apply() -> void:
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0)
 	var v := get_viewport()
 	v.msaa_3d = Viewport.MSAA_DISABLED if set_.low else Viewport.MSAA_4X
-	v.scaling_3d_scale = minf(scale_before, 0.7) if set_.low else scale_before
+	v.scaling_3d_scale = minf(scale_before, 0.6) if set_.low else scale_before
 	play.world.light = set_.low
 	play.world.moon.shadow_enabled = not set_.low
+	play.world.moon.light_energy = 0.28 if set_.low else 0.95          # without shadows it would shine into every street
+	play.world.moon.light_specular = 0.12 if set_.low else 1.0
 	play.world.env.glow_enabled = not set_.low
 	play.fx.few = set_.low
+	play.world.plain(set_.low)
+	for f: Node3D in play.foes + [play.you]: f.fig.shine("plain", set_.low)
 	play.ease_ = set_.ease
 	play.hard()
 # A computer that cannot keep up gets a softer picture, not a slower game.
@@ -279,6 +284,7 @@ func title(dt: float) -> void:
 # ---- pressing things outside play
 func _input(e: InputEvent) -> void:
 	Pads.meet(e)
+	Signs.meet(e)
 	if e is InputEventMouseMotion and mode == "game": if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: pads.mouse += e.relative
 	if e is InputEventJoypadMotion or (e.is_pressed() and e.is_echo()): return
 	var key: int = e.physical_keycode if e is InputEventKey and e.pressed else -1

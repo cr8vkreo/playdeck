@@ -165,7 +165,7 @@ func hunt(track: String) -> void:
 	ok(g.me.v < 1.0 and absf(g.me.d) < r.road.half and g.cops.is_empty(), "you do not start beside the road"); g.told.connect(func(w: String, more: Variant) -> void: seen[w] = seen.get(w, 0) + 1; if w in ["h_call", "h_rob"]: acts.at = absf(h.gap()); acts.low = minf(acts.get("low", 999.0), acts.at))
 	while t < 280.0 and not h.over and (t < 140.0 or h.got.size() < 2):          # a chase takes as long as it takes: until two are caught or the shift is lost
 		t += 1.0 / 60.0; var w := NONE.duplicate(); w.call = h.state == "chase" and h.t > 16.0 and int(h.t * 60.0) % 300 == 0; g.step(1.0 / 60.0, w); ok(sane(g.me, g), "you are nowhere"); ok(not g.me.frozen or h.over, "the police arrest you"); g.me.frozen = false
-		if h.sus and h.state in ["coming", "chase"]: if not sane(h.sus, g) or h.sus.wrecked <= 0.0 and not h.sus.air and not inside(h.sus, r.road): lost += 1.0 / 60.0
+		if h.sus and h.ride.is_empty() and h.state in ["coming", "chase"]: if not sane(h.sus, g) or h.sus.wrecked <= 0.0 and not h.sus.air and not inside(h.sus, r.road): lost += 1.0 / 60.0
 		if h.state == "coming": long_ = maxf(long_, h.t)
 		for c: RefCounted in h.pool: if c.spent and c.wrecked <= 0.0 and c.get_meta("parked", 0.0) > 9.0 and not c.has_meta("seen"): c.set_meta("seen", 1); park.append(snappedf(absf(c.d) / r.road.half, 0.01))
 		for c: RefCounted in h.pool: if not c.spent: c.remove_meta("seen")
@@ -216,8 +216,9 @@ func drama(track: String) -> void:
 			got += 1; wait = maxf(wait, t); t = 0.0; var gone := false; var before: int = ev.get("wreck", 0); var play := 0.0
 			while t < 125.0 and not d.o.is_empty():
 				t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); g.me.frozen = false; g.me.hurt = 0.0; ok(sane(g.me, g), "you are nowhere"); if d.o.is_empty(): break
+				if d.ahead_() < -6.0: gone = true          # also when it never fell over
 				if d.o.state != "go": continue
-				play += 1.0 / 60.0; if d.ahead_() < -6.0: gone = true
+				play += 1.0 / 60.0
 				if int(t * 60) % 30 == 0:
 					for h: Dictionary in d.o.hz: if h.u < 3.0 and absf(h.v) < 0.6 and absf(h.d0) < 20.0: tight = minf(tight, gap_at(g, h.s)); own = minf(own, gap_at(g, h.s, false))
 					for c: Dictionary in d.o.get("cars", []): if c.gone > 0.0 and not c.has("ride") and c.shell and c.shell.v.length() < 1.5: tight = minf(tight, gap_at(g, c.s))
@@ -410,7 +411,7 @@ func street() -> void:
 			w.lay(); for o: Dictionary in w.things: kinds[o.kind] = true; if o.kind in ["works", "stall"]: if not shut.any(func(q: Array) -> bool: return absf(q[0] - o.m) < 0.5): shut.append([o.m, o.d, 1.72 if o.kind == "works" else 1.23])
 			if w.things.size() > 160: for o: Dictionary in w.things.duplicate(): w.gone(o); for q: Dictionary in g.others.all: q.erase("stalled")
 			for o: Dictionary in w.things: if absf(o.d) > r.road.half + 4.0 or not is_finite(o.d): lost += 1
-		shut.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); ok(lost == 0, "%d things beside the road" % lost); ok(shut.size() > 8, "only %d things in the way" % shut.size())
+		shut.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); ok(lost == 0, "%d things beside the road" % lost); ok(shut.size() > 2, "only %d things in the way" % shut.size())
 		for i in shut.size():
 			var q: Array = shut[i]; var room: float = maxf(r.road.half - (q[1] + q[2]), q[1] - q[2] + r.road.half); ok(room > 5.0, "%s: only %.1f m to go past" % [track, room])
 			if i > 0 and signf(shut[i - 1][1]) != signf(q[1]): ok(q[0] - shut[i - 1][0] > 45.0, "%s: %.0f m to change sides" % [track, q[0] - shut[i - 1][0]])

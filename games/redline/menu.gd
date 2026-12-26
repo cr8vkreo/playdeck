@@ -7,7 +7,7 @@ const NAMES := {vesper = "VESPER", mako = "MAKO", bruiser = "BRUISER", wasp = "W
 const DEN := ["garage", "cars", "parts", "colours", "rivals"]          # the pages that stand in the garage
 const KEYS := [["Left stick", "A D or arrows", "Steer"], ["R2", "W or up", "Gas. Press it on ONE for a fast start"], ["L2", "S or down", "Brake. Standing still, it backs up"], ["B or X", "Space", "Hand brake: the back lets go"], ["A or R1", "Shift", "Nitro. On the pass: kick the clutch"], ["R1 and L1", "X and Z", "Gear up and down, when you shift yourself"], ["L1", "Q", "Look behind you"], ["Back, held", "R, held", "Back on the road, or before the last bend"], ["Y", "C", "Change the view"], ["D-pad up", "E", "Police: call a roadblock"], ["Start", "Esc", "Pause"]]
 const TIPS := [
-	["THE RUN", "No finish line. Each kilometre it gets harder. A service lane, taken slowly, repairs the car. It ends when the car does, or when they hold you."],
+	["THE RUN", "No finish line, and harder each kilometre. A service lane, taken slowly, repairs the car."],
 	["WATCH THE ROADSIDE", "Blinking red lamps: something will move. Cones or a red triangle: that lane is closed. There is always a way past."],
 	["THE POLICE", "They wait at their stations and beside blue lamps. Out of their sight they lose you, and they turn back where a road ends."],
 	["NITRO AND POINTS", "Near misses fill the nitro and build a chain that multiplies your points. Tight gaps, cones and speed cameras pay too."],
@@ -29,7 +29,7 @@ func back() -> void:
 		"pause": ring.resume()
 		"over": ring.to_menu()
 		"menu": go("leave")
-# Pages that are a rev counter with a needle; the others are plates.
+# Pages that are a list beside the film; the others are plates.
 func dial() -> bool: return name() in ["main", "drives", "slide", "pause", "leave"]
 func title() -> Array:
 	match name():
@@ -87,11 +87,11 @@ func fill() -> void:
 func rects(w: float) -> Array:
 	var o: Array = []; var n := rows.size(); var mid := w * 0.5
 	match name():
-		"main", "drives", "pause", "leave", "slide": for i in n: var a := turn_of(i, n); o.append(Rect2(HUB.x + cos(a) * (HUB.z + 44.0), HUB.y + sin(a) * (HUB.z + 70.0) - 44.0, 660, 88))
-		"tracks": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 244 + (i / 3) * 386, 500, 372))
+		"main", "drives", "pause", "leave", "slide": for i in n: o.append(Rect2(REEL.x, REEL.y + i * REEL.z, 700, REEL.z))
+		"tracks": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 232 + (i / 3) * 374, 500, 362))
 		"school": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 260 + (i / 3) * 330, 500, 306))
 		"locals": for i in n: o.append(Rect2(mid - 780 + i * 315, 270, 300, 580))
-		"bends": o.append(Rect2(mid - 780, 930, 300, 70))
+		"bends": o.append(Rect2(mid - 780, 914, 300, 64))
 		"levels", "beats": for i in n: o.append(Rect2(mid - 780 + i * 530, 380, 500, 260))
 		"garage":
 			var q := (w - 140.0 - 72.0) / 5.0; for i in n: o.append(Rect2(70 + i * (q + 18.0), 880, q, 118))
@@ -103,13 +103,12 @@ func rects(w: float) -> Array:
 			for i in 6: o.append(Rect2(70 + (i % 2) * 237, 466 + (i / 2) * 68, 228, 60))
 			for i in 12: o.append(Rect2(70 + (i % 6) * 79, 726 + (i / 6) * 79, 70, 70))
 			o.append(Rect2(70, 962, 210, 60))
-		"guide": o.append(Rect2(mid - 780, 930, 300, 70))
-		"options": for i in n: o.append(Rect2(mid - 780 + (i / 9) * 790, 236 + (i % 9) * 88, 770, 80))
+		"guide": o.append(Rect2(mid - 780, 914, 300, 64))
+		"options": for i in n: o.append(Rect2(mid - 780 + (i / 9) * 790, 228 + (i % 9) * 83, 770, 76))
 		"over": for i in n: o.append(Rect2(mid - 780 + i * 526, 960, 508, 70))
 		_: for i in n: o.append(Rect2(mid - 300, 380 + i * 84, 600, 72))
 	return o
-const HUB := Vector3(300, 590, 360)          # the rev counter of the menu: middle and radius
-static func turn_of(i: int, n: int) -> float: return asin((i - (n - 1) * 0.5) * minf(0.285, 1.50 / maxf(1.0, n - 1.0)))          # evenly spaced from top to bottom
+const REEL := Vector3(96, 296, 82)          # the lines of the menu: left, top, how far apart
 func near(from: int, d: Vector2i, w: float) -> int:
 	var all := rects(w); if from >= all.size(): return 0
 	var c: Vector2 = all[from].get_center(); var best := from; var low := 1e9; var v := Vector2(d); var side := Vector2(v.y, v.x).abs()

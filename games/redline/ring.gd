@@ -1,6 +1,7 @@
 extends Node3D
 # Redline. One endless run over three roads, and races beside it. Nine cars, a garage, rivals, and the police.
-const Road := preload("road.gd"); const Signs := preload("signs.gd"); const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
+const Road := preload("road.gd"); const Signs := preload("signs.gd"); const Stage := preload("stage.gd"); const HOME := "neon"          # the menu plays in the city at night
+const World := preload("world.gd"); const Race := preload("race.gd"); const Car := preload("car.gd"); const Shade := preload("shade.gd"); const Mind := preload("mind.gd"); const Cam := preload("cam.gd"); const Menu := preload("menu.gd"); const Hud := preload("hud.gd"); const Pads := preload("pads.gd"); const Sounds := preload("sounds.gd"); const Kit := preload("kit.gd")
 const Cups := preload("cups.gd"); const School := preload("school.gd"); const Drift := preload("drift.gd"); const Tandem := preload("tandem.gd"); const Box := preload("box.gd"); const Shop := preload("shop.gd"); const Den := preload("den.gd")
 const SAVE := "user://redline.cfg"
 var launcher := {}               # filled by CR8V Station: {home = Callable, ...}
@@ -8,12 +9,12 @@ var set_ := {sound = 90, music = 60, rumble = true, low = false, line = 2, assis
 var box := Box.new(); var card := ("%s, OpenGL %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version()]).left(110)
 var look := {car = "vesper", paint = 0, livery = 0, mark = 9}; var track := "coast"; var level := 1; var kind := "race"; var best := {}; var won := {}; var wins := 0
 var beat_ := "interceptor"; var shop := Shop.new(); var foe := -1; var prize_car := ""; var den: Node3D; var den_look := {}; var den_wait := 0.0; var paid_medal := 0
-var mode := "menu"; var world: Node3D; var road: RefCounted; var race: Node3D; var stand_at := 0.0; var stand: Node3D; var stand_shadow: MeshInstance3D; var cam := Cam.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new()
+var mode := "menu"; var world: Node3D; var road: RefCounted; var race: Node3D; var stand_at := 0.0; var stand: Node3D; var stage: Node3D; var stand_shadow: MeshInstance3D; var cam := Cam.new(); var menu := Menu.new(); var hud := Hud.new(); var pads := Pads.new(); var sounds := Sounds.new()
 var wipe := 1.0; var then := Callable(); var since := 0.0; var nav := {}; var lately_pad := false; var smooth_before := 0; var scale_before := 1.0; var laggy := 0.0; var orbit := 0.6
 var cups := Cups.new(); var wrecks := 0; var downs := 0; var watch: RefCounted; var watch_t := 0.0; var watched := 9.0; var slow := 1.0; var held := 0.0; var told_first := false; var fresh_best := false; var last_kind := ""; var looked := false; var stop_ := 0.0; var gone := 0.0; var street := true; var test := 0; var moved := false; var hunted := 0.0; var record_ := 0.0; var medals := {}; var why_lost := ""; var tape: Array = []; var old := []; var old_look := {}; var shade_car: Node3D; var gap_ := 0.0; var gap_age := 9.0; var wrong := 0.0; var slid := {}; var beat := {}; var duel := {local = 0, run = 0, runs = [], sums = [0.0, 0.0]}; var pass_bends: Array = []
 func _ready() -> void:
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); if DisplayServer.get_name() != "headless" and box.wake(): set_.safe = mini(2, set_.safe + 1); keep_save()
-	box.safe = set_.safe; Shade.safe = set_.safe; add_child(sounds); add_child(cam); cam.make_current(); cam.far = 4200.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; lay(track); show_car(); apply(); cups.wake(self); menu.open("main"); sounds.tune("song_menu")
+	box.safe = set_.safe; Shade.safe = set_.safe; add_child(sounds); add_child(cam); cam.make_current(); cam.far = 4200.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; lay(HOME); show_car(); apply(); cups.wake(self); menu.open("main"); sounds.tune("song_menu")
 func _exit_tree() -> void:
 	box.close()
 	clear_race(); if is_instance_valid(world) and world.shade: world.shade.all.clear()
@@ -74,10 +75,11 @@ func clear_race() -> void: shade_car = null; watch = null; slow = 1.0; if race: 
 func lay(id: String, over := false) -> void:
 	den_out()
 	if world and road.id == id and road.flip == over: return
-	if world: world.shade.all.clear(); world.free()
+	stage = null; if world: world.shade.all.clear(); world.free()
 	road = Road.new().read(id, over); world = World.new(); add_child(world); world.build(road); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
 func show_car() -> void:
-	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.12, hollow = 0.10, works = 0.10}[road.id] * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.9945, hollow = 0.10, works = 0.10}.get(road.id, 0.1) * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	if road.id == HOME: stage = Stage.new(); world.add_child(stage); stage.build(self, stand)
 func redress() -> void: if stand: stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand.light("gain", world.look.gain); stand.light("lamps", 1.0); stand.pose()
 # The garage is a place of its own: the road is put away while you are in it.
 func den_in() -> void:
@@ -105,7 +107,7 @@ func den_step(dt: float) -> void:
 # One against one, on their road. Win, and the keys are yours.
 func versus(i: int) -> void: foe = i; track = Shop.RIVALS[i].track; start("versus")
 func to_menu() -> void: through(back_now)
-func back_now() -> void: box.close(); clear_race(); lay(track); show_car(); mode = "menu"; menu.open("main"); sounds.tune("song_menu"); since = 0.0; keep_save()
+func back_now() -> void: box.close(); clear_race(); lay(HOME); show_car(); mode = "menu"; menu.open("main"); sounds.tune("song_menu"); since = 0.0; keep_save()
 func start(k: String) -> void:
 	if k != "versus": foe = -1
 	through(begin.bind(k))
@@ -119,7 +121,7 @@ func begin(k: String, carry := {}, place := "") -> void:
 	else: foe = -1
 	shop.got.clear(); prize_car = ""; paid_medal = School.medal(test, medals.get(School.TESTS[test].id, 0.0)); street = k in ["race", "run", "hunt"]; if carry.is_empty(): hunted = 0.0; record_ = best.get("run", 0.0); moved = false
 	kind = "race" if k == "clean" else k; var slides := kind in ["drift", "tandem"]; var exam: Dictionary = School.TESTS[test] if k == "test" else {}; if k == "test": kind = "time"
-	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; deal(); lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track, kind in ["run", "hunt"] and route % 2 == 1); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null
+	box.begin("%s on %s" % [key_() if k != "test" else "test %d" % test, "pass" if slides else place if place != "" else track]); clear_race(); why_lost = ""; tape.clear(); old.clear(); gap_age = 9.0; wrong = 0.0; deal(); lay("pass" if slides else place if place != "" else track if exam.is_empty() else exam.track, kind in ["run", "hunt"] and route % 2 == 1); if stand: stand.queue_free(); stand_shadow.queue_free(); stand = null; if stage: stage.queue_free(); stage = null
 	if carry.is_empty(): wrecks = 0
 	downs = 0; race = Race.new(); add_child(race); race.told.connect(heard); var how := {kind = kind, spot = route / 2, street = street, test = exam, laps = (2 if street else 3) if kind == "race" else 3, look = look if exam.is_empty() else {car = exam.car, paint = look.paint, livery = look.livery, mark = look.mark}, level = level, police = set_.police if kind == "race" else kind in ["run", "hunt"], traffic = (set_.traffic or kind in ["run", "hunt"]) and street, aid = aids(), carry = carry, scores = slid, local = duel.local, first = duel.run == 0}
 	if exam.is_empty(): how.spec = shop.spec(look.car)
@@ -275,6 +277,7 @@ func showroom(dt: float) -> void:
 	if inside != (den != null) and not then.is_valid(): through(den_in if inside else den_out)
 	if den: den_step(dt); return
 	orbit += dt * 0.10; world.tick(dt); if stand == null: return
+	if stage: stage.look(cam, dt, menu.rows[menu.at].key if menu.dial() and menu.at < menu.rows.size() else "", menu.dial()); return
 	var a := orbit; var p: Vector3 = stand.global_position + Vector3.UP * 0.55; cam.global_position = p + Vector3(sin(a), 0, cos(a)) * 6.4 + Vector3.UP * (0.55 + 0.35 * sin(a * 0.7)); cam.fov = 44.0; cam.near = 0.1; cam.look_at(p); cam.h_offset = lerpf(cam.h_offset, -1.75 if menu.dial() else 0.0, 1.0 - exp(-dt * 5.0)); cam.v_offset = lerpf(cam.v_offset, 0.1, 1.0 - exp(-dt * 5.0))
 func drive(dt: float) -> void:
 	box.beat(dt); cam.h_offset = 0.0; cam.v_offset = 0.0; var me: RefCounted = race.me; watched += dt; var w: Dictionary = pads.drive(dt, set_.auto, set_.manual, street or race.judge != null) if mode == "race" else {x = 0.0, gas = 0.0, brake = false, stop = 0.0, hand = false, shift = 0, again = false, boost = 0, view = false, look = false, call = false}

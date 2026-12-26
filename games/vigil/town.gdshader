@@ -8,6 +8,8 @@ uniform int kind = 0;               // 0 brick 1 stone 2 cobble 3 tile 4 wood 5 
 uniform float wet = 0.75;
 uniform float depth = 1.1;
 uniform float lamps = 1.0;
+uniform float clear = 0.0;          // how far you stand from the eye: posts and railings in between are cut away
+uniform bool plain = false;         // a slow computer
 varying vec3 at;
 varying vec3 nw;
 varying vec4 lit;
@@ -19,13 +21,17 @@ void vertex() {
 	if (kind == 7) VERTEX += NORMAL * 0.0 + vec3(sin(TIME * 1.3 + at.y * 1.1 + at.x), 0.0, cos(TIME * 1.1 + at.y * 1.3)) * 0.05 * smoothstep(0.0, 1.0, UV.y);
 }
 void fragment() {
+	if (clear > 0.0 && -VERTEX.z < clear) {
+		float off = length(VERTEX.xy - vec2(-0.32, -0.1) * (-VERTEX.z / clear)) / (0.55 + 0.25 * step(-VERTEX.z, 1.2));
+		if (off < 0.55 + 0.45 * fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.00584))))) discard;
+	}
 	vec3 tint = COLOR.rgb * COLOR.rgb * 4.0;
 	vec3 light = lit.rgb * lit.rgb * 4.0 * lamps;
 	float shown = smoothstep(-0.05, 0.30, dot(normalize(nw), normalize(vec3(0.22, 0.567, -0.88))));   // turned to the moon at all
 	float bumps = 1.0;
 	float dep = depth * mix(0.12, 1.0, shown) * smoothstep(70.0, 15.0, -VERTEX.z);
 	vec3 big = texture(grain, at.xz * 0.045 + at.yy * 0.05).rgb;
-	vec3 mid = texture(grain, (at.xz + at.yy * vec2(0.7, 0.4)) * 0.23).rgb;
+	vec3 mid = plain ? big.gbr : texture(grain, (at.xz + at.yy * vec2(0.7, 0.4)) * 0.23).rgb;
 	vec3 c = vec3(0.5);
 	float r = 0.8;
 	if (kind == 5 || kind == 7 || kind == 9) {
@@ -34,7 +40,7 @@ void fragment() {
 		if (kind == 9) { r = 0.12; }
 	} else {
 		c = texture(skin, UV).rgb;
-		vec3 n = texture(relief, UV).rgb; NORMAL_MAP = n; NORMAL_MAP_DEPTH = dep; bumps = 0.62 + 0.75 * n.g;
+		if (!plain) { vec3 n = texture(relief, UV).rgb; NORMAL_MAP = n; NORMAL_MAP_DEPTH = dep; bumps = 0.62 + 0.75 * n.g; }
 		r = 0.92 - c.r * 0.25;
 	}
 	c *= tint;

@@ -91,9 +91,9 @@ func rnd(k := 1.0) -> Vector3: return Vector3(luck.randf_range(-1, 1), luck.rand
 func sparks(at: Vector3, n := 16, col := Color(1.0, 0.75, 0.38)) -> void:
 	for i in (n / 2 if few else n): one(at, rnd(4.5) + Vector3(0, 1.5, 0), col, luck.randf_range(0.18, 0.45), luck.randf_range(0.035, 0.06), 0.0, 1.5, 12.0, false, true)
 	one(at, Vector3.ZERO, Color(col, 0.9), 0.12, 0.7, 2.0)
-func cut(at: Vector3, dir: Vector3, wet: bool) -> void:            # what the drowned are full of: brine and dark
-	for i in (5 if few else 10): one(at, dir * luck.randf_range(1, 4) + rnd(1.6) + Vector3(0, 1.0, 0), Color(0.035, 0.06, 0.08, 0.9) if wet else Color(0.35, 0.02, 0.02, 0.9), luck.randf_range(0.3, 0.6), luck.randf_range(0.05, 0.12), 0.0, 1.0, 11.0, true)
-	for i in 2: one(at + rnd(0.1), dir * 1.2 + rnd(0.4), Color(0.05, 0.08, 0.10, 0.55) if wet else Color(0.28, 0.03, 0.03, 0.5), 0.5, 0.35, 1.2, 3.0, 0.0, true)
+func cut(at: Vector3, dir: Vector3, wet: bool) -> void:            # dark and red: it has to be seen at night
+	for i in (5 if few else 10): one(at, dir * luck.randf_range(1, 4) + rnd(1.6) + Vector3(0, 1.0, 0), Color(0.30, 0.025, 0.03, 0.95) if wet else Color(0.35, 0.02, 0.02, 0.9), luck.randf_range(0.3, 0.6), luck.randf_range(0.05, 0.12), 0.0, 1.0, 11.0, true)
+	for i in 2: one(at + rnd(0.1), dir * 1.2 + rnd(0.4), Color(0.24, 0.03, 0.04, 0.50) if wet else Color(0.28, 0.03, 0.03, 0.5), 0.5, 0.35, 1.2, 3.0, 0.0, true)
 	one(at, Vector3.ZERO, Color(1.0, 0.92, 0.75, 0.8), 0.10, 0.55, 3.0)
 func dust(at: Vector3, big := 1.0, col := Color(0.32, 0.36, 0.40, 0.30)) -> void:
 	for i in int((4 if few else 8) * minf(2.0, big + 0.4)):
