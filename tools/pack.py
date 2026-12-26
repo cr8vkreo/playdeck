@@ -1,5 +1,5 @@
 """Build a signed, namespaced Playdeck module from a trusted game folder."""
-import argparse, base64, hashlib, io, json, os, pathlib, re, subprocess, zipfile
+import argparse, base64, hashlib, shutil, tempfile, json, os, pathlib, re, subprocess, zipfile
 P=pathlib.Path
 ap=argparse.ArgumentParser()
 ap.add_argument('game',type=P)
@@ -27,25 +27,78 @@ assert not (args.game/"Ring.tscn").exists() or entry=="Ring.tscn"
 for field in ['title','genre','players','controls','notes','version']: assert isinstance(d[field],str)
 d['format']=1
 base=f"games/{d['id']}/{d['build']}/"
-buf=io.BytesIO()
-with zipfile.ZipFile(buf,'w') as z:
- for f in sorted(args.game.rglob('*')):
-  name=f.relative_to(args.game).as_posix()
-  # A file that would be left out without a word is a game that breaks only for the players.
-  if f.is_file() and f.suffix not in ('.gd','.tscn','.gdshader','.tres','.json','.txt','.ogg','.jpg','.woff2','.import','.uid','.md') and not f.name.startswith('.') and '/.' not in '/'+name: raise SystemExit(f'{name} cannot travel in a package: use .jpg, .ogg, .woff2 or .txt')
-  if not f.is_file() or f.suffix not in ('.gd','.tscn','.gdshader','.tres','.json','.txt','.ogg','.jpg','.woff2') or name=='game.json' or f.name.startswith('check_') or name.startswith('.'):continue
-  if name==entry: name="Ring.tscn"
-  # Sounds are stored as they are; the game loads them at run time.
-  if f.suffix in ('.ogg','.jpg','.woff2'):
-   z.writestr(zipfile.ZipInfo(base+name),f.read_bytes(),compress_type=zipfile.ZIP_STORED)
-   continue
-  text=f.read_text().replace('res://','res://'+base).replace('user://','user://saves/'+d['id']+'/')
-  z.writestr(zipfile.ZipInfo(base+name),text,compress_type=zipfile.ZIP_DEFLATED)
-raw=buf.getvalue()
-d.update(size=len(raw),sha256=hashlib.sha256(raw).hexdigest())
-meta=json.dumps(d,separators=(',',':'),sort_keys=True).encode()
-sig=subprocess.run(['openssl','dgst','-sha256','-sign',str(args.key)],input=meta,stdout=subprocess.PIPE,check=True).stdout
-header=base64.b64encode(meta)+b'.'+base64.b64encode(sig)+b'\n'
-assert len(header)<8192 and len(raw)<32*1024*1024
-args.output.write_bytes(header+raw)
-print(args.output, d['version'],len(raw))
+MAX = 512 * 1024**2
+TEXT = {'.gd', '.tscn', '.gdshader', '.gdshaderinc', '.tres', '.json', '.txt'}
+MEDIA = {'.ogg', '.jpg', '.jpeg', '.woff2', '.png', '.webp', '.glb', '.wav', '.ttf', '.otf', '.bin'}
+BLOCK = 1024**2
+# These fields must always be derived from the package, never the project.
+d.pop('extra', None)
+d.pop('delivery', None)
+if entry.startswith('optional/') or not (args.game/entry).resolve().is_relative_to(args.game.resolve()):
+    raise SystemExit('The entry scene must be inside the base game.')
+def fingerprint(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as src:
+        for piece in iter(lambda: src.read(BLOCK), b''):
+            digest.update(piece)
+    size = path.stat().st_size
+    if not 0 < size <= MAX:
+        raise SystemExit(f'{path.name} exceeds 512 MiB or is empty')
+    return dict(size=size, sha256=digest.hexdigest())
+
+with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+    tmp = P(temp).resolve()
+    archive = tmp / 'module.zip'
+    extras = []
+    with zipfile.ZipFile(archive, 'w') as z:
+        for f in sorted(args.game.rglob('*')):
+            rel = f.relative_to(args.game)
+            name = rel.as_posix()
+            if not f.is_file() or any(x.startswith('.') for x in rel.parts):
+                continue
+            if name in ('game.json', 'project.godot', 'STARTED-FROM.json', 'READ ME FIRST.txt') or f.name.startswith('check_') or f.suffix in ('.import', '.uid', '.md'):
+                continue
+            if ':' in name or chr(92) in name:
+                raise SystemExit(f'Invalid resource path: {name}')
+            if name.startswith('optional/'):
+                if f.suffix not in MEDIA:
+                    raise SystemExit(f'{name}: optional packs are data only')
+                extras.append([base + name, str(f.resolve())])
+                continue
+            item = zipfile.ZipInfo(base + ('Ring.tscn' if name == entry else name))
+            if f.suffix in MEDIA:
+                # Match writestr's deterministic file metadata on old packages.
+                item.file_size = f.stat().st_size
+                if item.file_size > MAX: raise SystemExit(f'{name} exceeds 512 MiB')
+                with f.open('rb') as src, z.open(item, 'w') as out:
+                    shutil.copyfileobj(src, out, BLOCK)
+            elif f.suffix in TEXT:
+                text = f.read_text().replace('res://','res://'+base).replace('user://','user://saves/'+d['id']+'/')
+                z.writestr(item, text, compress_type=zipfile.ZIP_DEFLATED)
+            else:
+                raise SystemExit(f'{name} cannot travel in a package. Convert it to a supported resource.')
+    d.update(fingerprint(archive))
+    if d['size'] >= 32 * BLOCK:
+        d['delivery'] = 'parts-v1'
+    if extras:
+        if sum(P(path).stat().st_size for _, path in extras) > MAX:
+            raise SystemExit('Optional media exceed 512 MiB')
+        pack = tmp / 'media.pck'
+        spec = tmp / 'files.json'
+        spec.write_text(json.dumps(extras))
+        script = P(__file__).resolve().with_name('media_pack.gd')
+        # Do not open the supplied game as a project or inherit signing secrets.
+        env = {k: os.environ[k] for k in ('PATH','HOME','LANG') if k in os.environ}
+        subprocess.run(['godot','--headless','--script',str(script),'--',str(spec),str(pack)],
+                       cwd=tmp, env=env, check=True, timeout=300)
+        d['extra'] = fingerprint(pack)
+    meta=json.dumps(d,separators=(',',':'),sort_keys=True).encode()
+    sig=subprocess.run(['openssl','dgst','-sha256','-sign',str(args.key)],input=meta,stdout=subprocess.PIPE,check=True).stdout
+    header=base64.b64encode(meta)+b'.'+base64.b64encode(sig)+bytes([10])
+    if len(header)>=8192: raise SystemExit('Package metadata exceeds the header limit')
+    with (tmp/'signed').open('wb') as out, archive.open('rb') as src:
+        out.write(header)
+        shutil.copyfileobj(src,out,BLOCK)
+    if extras: pack.replace(args.output.with_suffix('.pck'))
+    (tmp/'signed').replace(args.output)
+print(args.output, d['version'],d['size'])

@@ -1,5 +1,9 @@
 extends RefCounted
-const LIMIT=32*1024*1024+8192
+const MAX_BODY := 512 * 1024 * 1024
+const LIMIT := MAX_BODY + 8192
+const BLOCK := 256 * 1024
+const RESERVE := 16 * 1024 * 1024
+var media_mounted := {}
 const ROOT="user://modules/"
 # Games that were withdrawn. Copies already on a device are left alone but
 # never listed, offered or installed again.
@@ -42,8 +46,13 @@ func metadata(line:String)->Dictionary:
 	if not crypto.verify(HashingContext.HASH_SHA256,sha(data),signature,key): return {}
 	var d=JSON.parse_string(data.get_string_from_utf8())
 	if not d is Dictionary or d.get("format")!=1: return {}
+	if not valid_content(d) or (d.has("extra") and not valid_content(d.extra)): return {}
+	if not RegEx.create_from_string("^[a-z][a-z0-9_]{0,31}$").search(str(d.get("id",""))): return {}
+	if not d.has("build") or int(d.build) < 1 or int(d.build) >= 2147483648: return {}
+	if d.get("delivery", "") not in ["", "parts-v1"]: return {}
 	d.build=int(d.build)
 	d.size=int(d.size)
+	d.erase("media_ready")
 	d.header=line
 	d.title=plain(str(d.get("title","")))
 	return d
@@ -72,37 +81,132 @@ func read(path:String)->PackedByteArray:
 	if not f or f.get_length()>LIMIT: return PackedByteArray()
 	return f.get_buffer(f.get_length())
 
-func register(path:String):
-	var d=parse(read(path))
+static func valid_content(d: Variant) -> bool:
+	if not d is Dictionary or int(d.get("size", 0)) <= 0 or int(d.size) > MAX_BODY: return false
+	return RegEx.create_from_string("^[a-f0-9]{64}$").search(str(d.get("sha256", ""))) != null
+
+static func room(amount: int) -> bool:
+	var dir := DirAccess.open("user://")
+	if not dir: return false
+	var left := dir.get_space_left()
+	# Zero is also returned when the platform cannot report free space.
+	return left <= 0 or left >= amount + RESERVE
+
+# Parse at most the header. A candidate is never installed or mounted on this alone.
+func inspect(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if not f or f.get_length() > LIMIT: return {}
+	var buf := f.get_buffer(mini(8192, f.get_length()))
+	var i := buf.find(10)
+	if i <= 0: return {}
+	var d := metadata(buf.slice(0, i).get_string_from_ascii())
+	if d.is_empty() or d.size + i + 1 != f.get_length(): return {}
+	return d
+
+static func transfer(src: FileAccess, dst: FileAccess, count: int, digest := "") -> bool:
+	var hash_ctx := HashingContext.new()
+	if digest != "": hash_ctx.start(HashingContext.HASH_SHA256)
+	while count > 0:
+		var n := mini(BLOCK, count)
+		var part := src.get_buffer(n)
+		if part.size() != n or (dst and not dst.store_buffer(part)): return false
+		if digest != "": hash_ctx.update(part)
+		count -= n
+	return digest == "" or hash_ctx.finish().hex_encode() == digest
+
+func verify_file(path: String, expected := "", extract := "") -> Dictionary:
+	var d := inspect(path)
+	if d.is_empty() or (expected != "" and d.header != expected): return {}
+	var src := FileAccess.open(path, FileAccess.READ)
+	if not src or src.get_length() != d.header.length() + 1 + d.size: return {}
+	src.seek(d.header.length() + 1)
+	var out: FileAccess
+	if extract != "":
+		out = FileAccess.open(extract, FileAccess.WRITE)
+		if not out: return {}
+	var ok := transfer(src, out, d.size, d.sha256)
+	if out:
+		out.close()
+		if not ok: DirAccess.remove_absolute(extract)
+	return d if ok else {}
+
+func register(path: String):
+	var d := verify_file(path)
 	if not d.is_empty() and newer(d):
-		d.path=path
-		installed[d.id]=d
+		d.path = path
+		installed[d.id] = d
 
 func newer(d:Dictionary):
 	return d.id not in RETIRED and (not installed.has(d.id) or installed[d.id].build<d.build)
 
-func install(bytes:PackedByteArray,expected:="")->bool:
-	var d=parse(bytes)
-	if d.is_empty() or (expected!="" and d.header!=expected):
-		error="Update rejected. Check the file or retry the transfer."
-		return false
-	if not newer(d):
-		error=d.title+(" is no longer part of CR8V Station." if d.id in RETIRED else " is already at this version or newer.")
-		return false
-	var file=ROOT+d.id+"-"+str(d.build)+".deck"
-	var tmp=file+".part"
-	var f=FileAccess.open(tmp,FileAccess.WRITE)
-	error="Could not save the update. Check free storage."
+# Keep byte-array callers working. Downloads and user folders use file paths.
+func install(bytes: PackedByteArray, expected := "") -> bool:
+	error = "Update rejected. Check the file or retry the transfer."
+	if bytes.size() > LIMIT or not room(bytes.size() * 2): return false
+	var tmp := ROOT + "memory.part"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if not f or not f.store_buffer(bytes): return false
 	f.close()
-	if parse(read(tmp)).is_empty() or DirAccess.rename_absolute(tmp,file)!=OK: return false
-	d.path=file
-	installed[d.id]=d
-	error=""
+	return install_staged(tmp, expected)
+
+func install_path(path: String) -> bool:
+	var d := inspect(path)
+	error = "Update rejected. Check the file or retry the transfer."
+	if d.is_empty(): return false
+	if not newer(d):
+		error = d.title + " is unavailable or already installed."
+		return false
+	error = "Not enough storage to install this game."
+	if not room(d.size * 2 + 8192): return false
+	var tmp := ROOT + "local.part"
+	if DirAccess.copy_absolute(path, tmp) != OK: return false
+	return install_staged(tmp, d.header)
+
+func install_staged(tmp: String, expected: String) -> bool:
+	return commit_staged(tmp, verify_file(tmp, expected))
+
+# The downloader verifies the staged body incrementally before calling this.
+func commit_staged(tmp: String, d: Dictionary) -> bool:
+	if d.is_empty() or not newer(d):
+		error = "Update rejected. Check the file or retry the transfer." if d.is_empty() else d.title + " is unavailable or already installed."
+		DirAccess.remove_absolute(tmp)
+		return false
+	var file: String = ROOT + d.id + "-" + str(d.build) + ".deck"
+	error = "Could not save the update. Check free storage."
+	if not room(d.size) or DirAccess.rename_absolute(tmp, file) != OK: return false
+	d.path = file
+	installed[d.id] = d
+	error = ""
+	return true
+
+static func media_path(d: Dictionary) -> String:
+	return ROOT + d.id + "-" + str(d.build) + ".pck"
+
+func has_media(d: Dictionary) -> bool:
+	return d.has("extra") and FileAccess.file_exists(media_path(d))
+
+func install_media(tmp: String, d: Dictionary) -> bool:
+	error = "Update rejected. Optional content did not match this game."
+	if not installed.has(d.id) or installed[d.id].header != d.header or not d.has("extra"): return false
+	var file := FileAccess.open(tmp, FileAccess.READ)
+	if not file or file.get_length() != int(d.extra.size): return false
+	file.close()
+	if FileAccess.get_sha256(tmp) != d.extra.sha256: return false
+	return commit_media(tmp, d)
+
+func commit_media(tmp: String, d: Dictionary) -> bool:
+	if not installed.has(d.id) or installed[d.id].header != d.header: return false
+	if DirAccess.rename_absolute(tmp, media_path(d)) != OK:
+		error = "Could not save the optional content. Check free storage."
+		return false
+	error = ""
 	return true
 
 func rollback(id:String):
 	if installed.has(id) and installed[id].path.begins_with(ROOT):
+		var d: Dictionary = installed[id]
+		if has_media(d): DirAccess.remove_absolute(media_path(d))
+		if not mounted.has(tag_of(id)) and FileAccess.file_exists(zip_of(id)): DirAccess.remove_absolute(zip_of(id))
 		DirAccess.remove_absolute(installed[id].path)
 		scan()
 
@@ -129,15 +233,20 @@ func unpack(id:String)->bool:
 		# Read the folder afresh, so an edit shows the next time it starts.
 		local[id].build=maxi(int(Time.get_unix_time_from_system()),local[id].build+1)
 		return preload("studio.gd").pack_folder(local[id],zip_of(id))
+	var d: Dictionary = installed[id]
+	d.erase("media_ready")
+	if has_media(d) and not media_mounted.has(tag_of(id)):
+		if FileAccess.get_sha256(media_path(d)) != d.extra.sha256:
+			DirAccess.remove_absolute(media_path(d))
+		else:
+			d.media_ready = true
 	if mounted.has(tag_of(id)): return true
-	var d=installed[id]
-	var bytes=read(d.path)
-	var info=parse(bytes)
-	if info.is_empty() or info.header!=d.header: return false
-	var f=FileAccess.open(zip_of(id),FileAccess.WRITE)
-	if not f or not f.store_buffer(bytes.slice(bytes.find(10)+1)): return false
-	f.close()
-	return true
+	var target := zip_of(id)
+	DirAccess.remove_absolute(target)
+	if not room(d.size):
+		error = "Not enough storage to open the game."
+		return false
+	return not verify_file(d.path, d.header, target).is_empty()
 
 # The path of the game's scene, or nothing.
 func mount(id:String)->String:
@@ -146,6 +255,10 @@ func mount(id:String)->String:
 	if not mounted.has(tag):
 		if not ProjectSettings.load_resource_pack(zip_of(id),false): return ""
 		mounted[tag]=true
+	var d: Dictionary = installed[id]
+	if d.get("media_ready", false) and has_media(d) and not media_mounted.has(tag):
+		if ProjectSettings.load_resource_pack(media_path(d), false): media_mounted[tag] = true
+		else: DirAccess.remove_absolute(media_path(d))
 	var saves="user://saves/"+id
 	if installed[id].has("beta") and not DirAccess.dir_exists_absolute(saves): begin_saves("user://saves/"+installed[id].base,saves)
 	DirAccess.make_dir_recursive_absolute(saves)

@@ -31,6 +31,10 @@ def sign(meta, key):
     sig = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(key)], input=data, stdout=subprocess.PIPE, check=True).stdout
     return (base64.b64encode(data) + b'.' + base64.b64encode(sig)).decode()
 
+def first_line(deck):
+    with deck.open('rb') as f:
+        return f.readline(8192).strip().decode()
+
 def opened(line):
     try: return json.loads(base64.b64decode(line.split('.')[0]))
     except Exception: return {}
@@ -106,12 +110,22 @@ def main():
         for folder, slug, label, at, only in found(tmp):
             try:
                 deck = tmp / f'{slug}.deck'; pack = lambda build: subprocess.run([sys.executable, str(ROOT / 'tools/pack.py'), str(folder), str(deck), '--key', str(a.key), '--beta', slug, '--label', label, '--build', str(build)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-                pack(at); line = deck.read_bytes().split(b'\n', 1)[0].decode(); m = opened(line); was = before.get(m['id'])
+                pack(at); line = first_line(deck); m = opened(line); was = before.get(m['id'])
                 if was and was[0]['build'] >= m['build']:
-                    if (decks / f"{m['id']}-{was[0]['build']}.deck").is_file() and was[0]['build'] == m['build'] and was[0]['sha256'] == m['sha256']: lines[m['id']] = was[1]; continue
-                    pack(was[0]['build'] + 1); line = deck.read_bytes().split(b'\n', 1)[0].decode(); m = opened(line)
+                    previous = was[0]
+                    if previous['build'] != m['build']:
+                        pack(previous['build'])
+                        line = first_line(deck)
+                        m = opened(line)
+                    if (previous['sha256'], previous.get('extra')) != (m['sha256'], m.get('extra')):
+                        pack(previous['build'] + 1)
+                        line = first_line(deck)
+                        m = opened(line)
                 if m['id'] in lines: print(f"::warning::Two betas are called {m['id']}. The first one stays."); continue
-                shutil.copy(deck, decks / f"{m['id']}-{m['build']}.deck"); lines[m['id']] = line; print(f"beta {m['title']} {m['version']} build {m['build']}")
+                target = decks / f"{m['id']}-{m['build']}.deck"
+                if 'extra' in m: shutil.copy(deck.with_suffix('.pck'), target.with_suffix('.pck'))
+                shutil.copy(deck, target)
+                lines[m['id']] = line; print(f"beta {m['title']} {m['version']} build {m['build']}")
             except subprocess.CalledProcessError as e: print(f'::warning::Could not pack the beta {slug}: {e.stderr.decode().strip().splitlines()[-1][:200] if e.stderr else ""}')
     finally:
         shutil.rmtree(tmp, ignore_errors=True); git('worktree', 'prune')

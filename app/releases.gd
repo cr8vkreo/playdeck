@@ -22,7 +22,7 @@ const PACKS := "user://launcher/"
 const FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64", "Windows": "Playdeck-Windows.zip", "macOS": "Playdeck-macOS.zip"}
 const EVERY := 10 * 60 * 1000
 const FEED_LIMIT := 262144
-const APP_LIMIT := 256 * 1024 * 1024
+const APP_LIMIT := 512 * 1024 * 1024
 var installed: String = ProjectSettings.get_setting("application/config/version")
 var info := "Updates are checked automatically when this device is online."
 var checked := ""
@@ -40,6 +40,9 @@ var light := false          # the offered launcher is a pack we can use
 var auto := true
 var next_check := 0
 var client := HTTPRequest.new()
+var parts := preload("parts.gd").new()
+var checking: FileAccess
+var digest: HashingContext
 var vault
 var studio
 var relay                    # relay.gd
@@ -66,6 +69,7 @@ func setup(cfg: ConfigFile, v):
 	vault = v
 	auto = settings.get_value("online", "auto", true)
 	client.timeout = 60
+	client.download_chunk_size = 512 * 1024
 
 	var proxy = OS.get_environment("https_proxy")
 	if proxy == "": proxy = OS.get_environment("HTTPS_PROXY")
@@ -95,6 +99,9 @@ func set_auto(value: bool):
 	changed.emit()
 
 func _process(_dt):
+	if checking:
+		verify_step()
+		return
 	if not online or busy or get_parent().table.on() or get_parent().playing or (restart_ready and offers.is_empty()): return
 	if Time.get_ticks_msec() >= next_check: check()
 
@@ -108,12 +115,14 @@ func check():
 func fetch(kind: String, url: String, limit: int, file := ""):
 	stage = kind
 	busy = true
+	client.timeout = 60 if kind == "feed" else 600
 	client.body_size_limit = limit
 	client.download_file = file
 	if client.request(url, ["User-Agent: Playdeck/" + installed]) != OK:
 		busy = false
 		stage = ""
 		info = "No connection. CR8V Station will try again later."
+		if kind == "game": interrupted()
 
 func done(result: int, status: int, _headers, body: PackedByteArray):
 	busy = false
@@ -124,8 +133,11 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 		changed.emit()
 		return
 	if result != HTTPRequest.RESULT_SUCCESS or status != 200:
-		info = "No connection. CR8V Station will try again later." if kind == "feed" else "Download interrupted. It will retry on the next check."
-		if kind == "game": give_up(current)
+		info = "No connection. CR8V Station will try again later."
+		if kind == "game": interrupted() if kind == "feed" else "Download interrupted. It will retry on the next check."
+		if kind == "game":
+			interrupted()
+			return
 		if not wanted.is_empty(): install_next()
 		changed.emit()
 		return
@@ -135,7 +147,14 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 				checked = preload("home.gd").clock_text()
 				read.emit()
 				install_next()
-		"game": got_game(body)
+		"game":
+			if not parts.accept():
+				interrupted()
+				return
+			if parts.done < parts.total:
+				request_part()
+				return
+			got_game()
 		"launcher":
 			got_launcher()
 			if not wanted.is_empty(): install_next()
@@ -237,6 +256,9 @@ func want(d: Dictionary):
 func unwant(id: String):
 	if stage == "game" and current == id:
 		client.cancel_request()
+		checking = null
+		digest = null
+		parts.interrupt()
 		busy = false
 		stage = ""
 		info = "Download stopped."
@@ -249,17 +271,113 @@ func give_up(id: String):
 
 func get_game(id: String):
 	if busy or not offers.has(id) or get_parent().playing or get_parent().wifi.peer != null: return
-	var d = offers[id]
-	current = id
-	info = "Downloading " + d.title + " " + d.version + "…"
-	fetch("game", base + "decks/" + id + "-" + str(d.build) + ".deck", vault.LIMIT)
+	begin(offers[id], false)
+
+func get_media(id: String):
+	if busy or get_parent().playing or get_parent().wifi.peer != null: return
+	var d: Dictionary = vault.installed.get(id, {})
+	if not d.has("extra") or vault.has_media(d): return
+	begin(d, true)
+
+func get_body_size() -> int:
+	return parts.total if stage == "game" else client.get_body_size()
+
+func get_downloaded_bytes() -> int:
+	if stage != "game": return client.get_downloaded_bytes()
+	if checking: return parts.total
+	return mini(parts.total, parts.done + maxi(0, client.get_downloaded_bytes()))
+
+func begin(d: Dictionary, optional: bool):
+	current = d.id
+	info = "Downloading " + d.title + (" extras…" if optional else " " + d.version + "…")
+	if not parts.start(d, optional, base, downloads):
+		interrupted("Cannot create a download. Check storage.")
+		return
+	var storage := parts.total - parts.done
+	if not optional: storage += int(d.size)
+	if parts.split: storage += parts.next_size()
+	if not vault.room(storage):
+		interrupted("Not enough storage. Free space and try again.")
+		return
+	if parts.done == parts.total: got_game()
+	else: request_part()
 	changed.emit()
 
-func got_game(body: PackedByteArray):
-	var d = offers.get(current, {})
-	if d.is_empty(): return
+func request_part():
+	fetch("game", parts.next_url(), parts.next_size(), parts.next_file())
+
+func interrupted(message := "Download interrupted. Retry to resume completed parts."):
+	busy = false
+	stage = ""
+	parts.interrupt()
+	info = message
+	if not parts.extra: give_up(current)
+	if not wanted.is_empty(): install_next()
+	changed.emit()
+
+func got_game():
+	var d: Dictionary = parts.spec
+	var off := 0
+	if not parts.extra:
+		var verified: Dictionary = vault.inspect(parts.file)
+		if verified.is_empty() or verified.header != d.header:
+			reject_file()
+			return
+		# Only use the freshly verified, signed fields for the commit.
+		parts.spec = verified
+		off = verified.header.length() + 1
+	checking = FileAccess.open(parts.file, FileAccess.READ)
+	var length := int(d.extra.size) if parts.extra else int(d.size)
+	if not checking or checking.get_length() != length + off:
+		reject_file()
+		return
+	checking.seek(off)
+	digest = HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	stage = "game"
+	busy = true
+	info = "Verifying " + d.title + "…"
+	changed.emit()
+
+func reject_file():
+	checking = null
+	digest = null
+	DirAccess.remove_absolute(parts.file)
+	interrupted("Update rejected. The file did not match its signature.")
+
+func verify_step():
+	# Slice the work across frames, especially on slow Android flash storage.
+	var until := Time.get_ticks_usec() + 4000
+	while checking.get_position() < checking.get_length():
+		var count := mini(262144, checking.get_length() - checking.get_position())
+		var buf := checking.get_buffer(count)
+		if buf.size() != count:
+			reject_file()
+			return
+		digest.update(buf)
+		if Time.get_ticks_usec() >= until: return
+	var d: Dictionary = parts.spec
+	checking = null
+	if digest.finish().hex_encode() != (d.extra.sha256 if parts.extra else d.sha256):
+		reject_file()
+		return
+	digest = null
+	stage = ""
+	busy = false
+	finish_install(d)
+	changed.emit()
+
+func finish_install(d: Dictionary):
+	if parts.extra:
+		if vault.commit_media(parts.file, d):
+			info = d.title + " extras are ready for the next launch."
+			install_next()
+		else:
+			DirAccess.remove_absolute(parts.file)
+			interrupted(vault.error)
+		return
 	var had = vault.installed.has(current)
-	if vault.install(body, d.header):
+	if vault.commit_staged(parts.file, d):
 		# Marks just this game as new on the home screen until it is played.
 		var fresh = settings.get_value("display", "fresh", [])
 		if had and not current in fresh: fresh.append(current)
@@ -277,6 +395,11 @@ func got_game(body: PackedByteArray):
 
 func download_launcher():
 	if busy or launcher.is_empty() or get_parent().playing or restart_ready: return
+	var required := int(launcher.pack.size) if light else int(launcher.files[platform].size)
+	if not vault.room(required * (2 if not light and platform == "Linux" else 1)):
+		info = "Not enough storage for the launcher update."
+		changed.emit()
+		return
 	info = "Downloading CR8V Station " + launcher.version + "…"
 	if light:
 		fetch("launcher", downloads + "v" + launcher.version + "/" + PACK, int(launcher.pack.size) + 1, PACKS + "part")

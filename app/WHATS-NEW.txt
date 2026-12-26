@@ -1,1 +1,1 @@
-The launcher shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The games do the same with their newest versions.
+Bigger games download in parts. If the connection drops, try again to keep finished parts. Games can offer extra art and sound separately in the store. Leave those off to save space. Existing games and saves stay in place.
