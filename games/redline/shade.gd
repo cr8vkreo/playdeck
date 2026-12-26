@@ -18,7 +18,7 @@ vec3 moonlit(vec3 p, vec3 N, float soft, float low) { vec3 m = textureLod(chart,
 """
 const ROAD := """
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D light : source_color, filter_linear, repeat_disable; uniform sampler2D glow : source_color, filter_linear_mipmap, repeat_enable;
-uniform float len = 1000.0; uniform float half_ = 8.0; uniform float lw = 10.0; uniform float wet = 0.0; uniform vec3 tone = vec3(0.05); uniform vec3 kerb = vec3(0.6, 0.03, 0.02); uniform float clock = 0.0; uniform vec4 cops[4];
+uniform float len = 1000.0; uniform float half_ = 8.0; uniform float lw = 10.0; uniform float wet = 0.0; uniform vec3 tone = vec3(0.05); uniform vec3 kerb = vec3(0.6, 0.03, 0.02); uniform float clock = 0.0; uniform float snow = 0.0; uniform vec4 cops[4];
 varying vec3 tr; varying vec3 tf;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; dome = above(normalize(wn)); tr = TANGENT.xyz; tf = BINORMAL; }
 vec3 mirror(vec3 r, float lod, vec2 at) {     // where the look, thrown back by the wet road, meets the houses
@@ -30,6 +30,7 @@ void fragment() {
 	vec3 base = tone * (0.66 + 0.5 * mix(0.5, g.r, crisp) + 0.42 * (big.g - 0.5)); float worn = exp(-pow((abs(UV2.x) - 0.85) / 0.42, 2.0)) * UV2.y; base *= 1.0 - 0.42 * worn * (0.7 + 0.6 * big.g); base = mix(base, base * 0.55, step(0.965, fract(UV.x / 37.0 + 0.3 * floor(d / 4.0))) * 0.5);
 	float aa = max(fwidth(d), 0.01); float line = smoothstep(0.09 + aa, 0.09, abs(a - half_ + 0.45)); line = max(line, smoothstep(0.07 + aa, 0.07, abs(d)) * step(fract(UV.x / 12.0), 0.42) * (1.0 - COLOR.r)); base = mix(base, vec3(0.55, 0.54, 0.50) * (0.75 + 0.4 * g.r), line * (0.72 + 0.3 * big.b)); float smooth_ = line * 0.3;
 	if (a > half_ - 0.05) { float k = step(0.5, fract(UV.x / 3.0)); vec3 kc = mix(vec3(0.62), kerb, k) * (0.8 + 0.3 * g.r); base = mix(base * 0.9, kc, COLOR.r * smoothstep(half_ - 0.05, half_, a) * step(a, half_ + 0.95)); }
+	if (snow > 0.0) { float q = smoothstep(half_ - 1.7, half_ + 0.15, a + 2.2 * (big.r - 0.5) + 1.2 * (g.r - 0.5)); q = max(q, smoothstep(0.52, 0.74, big.b + 0.30 * (g.g - 0.5)) * 0.42 * (1.0 - 0.85 * worn)); q = max(q, 0.10 * (1.0 - worn)); q *= 1.0 - COLOR.g; base = mix(base, vec3(0.60, 0.65, 0.74) * (0.9 + 0.2 * g.g), q * snow); }
 	vec3 N = normalize(wn); vec3 n2 = (texture(relief, UV * 0.33).rgb + texture(relief, UV.yx * 0.91).rgb) - 1.0; float puddle = wet * smoothstep(0.44, 0.60, big.b + 0.10 * (texture(grain, UV * 0.05).b - 0.5) - 0.16 * worn); vec3 Nb = normalize(N + (tf * n2.x + tr * n2.y) * mix(0.17, 0.10, max(puddle, wet * 0.62)) * crisp);
 	vec3 lm = textureLod(light, vec2(UV.x / len, clamp((d + lw) / (2.0 * lw), 0.02, 0.98)), 0.0).rgb; float nl = max(dot(Nb, sun_dir), 0.0); vec3 R = reflect(-V, Nb); R.y = abs(R.y); float nv = max(dot(Nb, V), 0.0); vec3 c;
 	float dry = 1.0 - wet * 0.35 - puddle * 0.25; float F = 0.03 + 0.97 * pow(1.0 - nv, 5.0);
@@ -42,16 +43,20 @@ void fragment() {
 	ALBEDO = far(c, wp, cam); }
 """
 const LAND := """
-uniform sampler2D ground : filter_linear_mipmap, repeat_enable; uniform sampler2D rock : filter_linear_mipmap, repeat_enable; uniform int kind = 0;
+uniform sampler2D ground : filter_linear_mipmap, repeat_enable; uniform sampler2D rock : filter_linear_mipmap, repeat_enable; uniform int kind = 0; uniform float lake = -99.0;
 varying float slope;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; dome = above(normalize(wn)); }
 void fragment() {
-	vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); float vis = COLOR.r; float ao = COLOR.g; float bio = COLOR.b; float dist = length(cam - wp); vec3 g = texture(ground, wp.xz * 0.11).rgb; vec3 g2 = texture(ground, wp.zx * 0.017).rgb; vec2 w = abs(N.x) > abs(N.z) ? wp.zy : wp.xy; vec3 r = texture(rock, w * 0.045).rgb; vec3 r2 = texture(rock, w * 0.010).rgb; float steep = smoothstep(0.80, 0.62, N.y + (g2.r - 0.5) * 0.25); vec3 c;
+	vec3 cam = CAMERA_POSITION_WORLD; vec3 N = normalize(wn); float vis = COLOR.r; float ao = COLOR.g; float bio = COLOR.b; float dist = length(cam - wp); vec3 g = texture(ground, wp.xz * 0.11).rgb; vec3 g2 = texture(ground, wp.zx * 0.017).rgb; vec2 w = abs(N.x) > abs(N.z) ? wp.zy : wp.xy; vec3 r = texture(rock, w * 0.045).rgb; vec3 r2 = texture(rock, w * 0.010).rgb; float steep = smoothstep(0.80, 0.62, N.y + (g2.r - 0.5) * 0.25); vec3 c; float ice = 0.0;
 	if (kind == 0) { vec3 grass = mix(vec3(0.155, 0.125, 0.050), vec3(0.072, 0.092, 0.030), clamp(bio * 1.1 + g2.g - 0.5, 0.0, 1.0)) * (0.55 + 0.9 * g.g); vec3 sand = vec3(0.42, 0.31, 0.20) * (0.8 + 0.4 * g.r); c = mix(sand, grass, smoothstep(2.2, 5.0, wp.y + g2.r * 2.0)); vec3 st = mix(vec3(0.23, 0.17, 0.125), vec3(0.33, 0.27, 0.21), r2.b) * (0.35 + 1.1 * r.r); c = mix(c, st, steep); c = mix(c, c * vec3(0.35, 0.40, 0.45), smoothstep(0.9, -0.4, wp.y)); }
 	else if (kind == 1) { float y = wp.y + (r2.b - 0.5) * 5.0; float s = fract(y / 7.3); float s2 = fract(y / 2.1 + 0.3); vec3 st = mix(vec3(0.36, 0.115, 0.050), vec3(0.50, 0.235, 0.115), smoothstep(0.2, 0.5, s) - smoothstep(0.75, 0.95, s)); st = mix(st, vec3(0.62, 0.40, 0.25), step(0.86, s2) * 0.45); st *= 0.38 + 1.05 * r.r; vec3 sand = mix(vec3(0.42, 0.185, 0.085), vec3(0.52, 0.29, 0.15), g2.r) * (0.72 + 0.5 * g.r); sand = mix(sand, vec3(0.16, 0.15, 0.06), smoothstep(0.55, 0.75, bio * g.g * 1.6) * 0.5); c = mix(sand, st, steep); }
+	else if (kind == 4) {     // snow; bare rock where it is too steep to lie; dark woods far off; and a lake under clear ice with snow blown over it
+		c = mix(vec3(0.60, 0.65, 0.75), vec3(0.74, 0.76, 0.82), g2.g) * (0.90 + 0.18 * g.r); vec3 st = mix(vec3(0.125, 0.130, 0.155), vec3(0.24, 0.24, 0.27), r2.b) * (0.35 + 1.1 * r.r); c = mix(c, st, smoothstep(0.74, 0.56, N.y + (r.g - 0.5) * 0.30) * 0.92);
+		float wood = smoothstep(0.42, 0.72, bio + 0.55 * (g2.r - 0.5)) * smoothstep(120.0, 420.0, dist) * smoothstep(0.52, 0.66, N.y); vec3 tree = mix(vec3(0.050, 0.080, 0.085), vec3(0.42, 0.47, 0.56), smoothstep(0.50, 0.72, texture(ground, wp.xz * 0.043).g)); c = mix(c, tree, wood * 0.85);
+		ice = smoothstep(lake + 0.45, lake + 0.05, wp.y) * smoothstep(0.62, 0.40, g2.b + 0.35 * (texture(ground, wp.xz * vec2(0.012, 0.004)).r - 0.5)); vec3 clear_ = mix(vec3(0.060, 0.135, 0.185), vec3(0.16, 0.27, 0.34), g2.r) + 0.20 * smoothstep(0.80, 0.92, r.g) * exp(-dist * 0.01); c = mix(c, clear_, ice); }
 	else if (kind == 3) { vec3 moss = mix(vec3(0.052, 0.050, 0.026), vec3(0.038, 0.062, 0.026), g2.g) * (0.5 + 1.1 * g.g); moss = mix(moss, vec3(0.13, 0.075, 0.045) * (0.4 + g.r), smoothstep(0.52, 0.70, g2.r + 0.2 * (g.b - 0.5)) * 0.7); vec3 st = mix(vec3(0.085, 0.084, 0.080), vec3(0.155, 0.150, 0.140), r2.b) * (0.3 + 1.15 * r.r); st = mix(st, vec3(0.040, 0.060, 0.028), smoothstep(0.5, 0.75, g2.g + 0.3 * (r.g - 0.5)) * 0.6); c = mix(moss, st, steep); }
 	else { c = vec3(0.020, 0.021, 0.025) * (0.7 + 0.6 * g.r); vec2 q = abs(fract(wp.xz / 1.2) - 0.5); c *= 1.0 - 0.35 * step(0.47, max(q.x, q.y)) * exp(-dist * 0.03); }
-	float nl = max(dot(N, sun_dir), 0.0); vec3 o = c * (amb * mix(ao, 1.0, 0.25) * (kind == 0 ? 1.45 : 1.12) * (0.72 + 0.35 * N.y) + sun * nl * vis); if (moon > 0.5) o = c * moonlit(wp, N, 0.2, 1.0) * mix(ao, 1.0, 0.45) * 2.6; else if (night > 0.5) o = c * (amb * 2.0 + vec3(0.5, 0.32, 0.22) * 0.25) + env(reflect(normalize(wp - cam), N), 4.0) * 0.10; ALBEDO = far(o, wp, cam); }
+	float nl = max(dot(N, sun_dir), 0.0); vec3 o = c * (amb * mix(ao, 1.0, 0.25) * (kind == 0 ? 1.45 : 1.12) * (0.72 + 0.35 * N.y) + sun * nl * vis); if (moon > 0.5) o = c * moonlit(wp, N, 0.2, 1.0) * mix(ao, 1.0, 0.45) * 2.6; else if (night > 0.5) o = c * (amb * 2.0 + vec3(0.5, 0.32, 0.22) * 0.25) + env(reflect(normalize(wp - cam), N), 4.0) * 0.10; if (ice > 0.0) { vec3 V = normalize(cam - wp); o += env(reflect(-V, N), 2.5) * ice * (0.06 + 0.80 * pow(1.0 - max(dot(N, V), 0.0), 4.0)); } ALBEDO = far(o, wp, cam); }
 """
 const PROP := """
 varying vec4 col; varying float tall; uniform vec4 tint = vec4(1.0);
@@ -144,6 +149,7 @@ uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable; unifo
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; col = COLOR; }
 void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 V = normalize(cam - wp); float dist = length(cam - wp); vec3 g = texture(ground, wp.xz * 0.23).rgb; vec3 g2 = texture(ground, wp.zx * 0.031).rgb; vec3 a = texture(grain, wp.xz * 0.21).rgb; float d = abs(UV.y); float rut = exp(-pow((d - 0.95 + 0.25 * (g2.g - 0.5)) / 0.42, 2.0)); vec3 c; vec3 N = vec3(0.0, 1.0, 0.0);
 	if (kind == 0) { c = mix(vec3(0.27, 0.19, 0.115), vec3(0.36, 0.27, 0.17), g2.r) * (0.55 + 0.85 * g.g); c *= 1.0 - 0.38 * rut; c = mix(c, vec3(0.12, 0.115, 0.04) * (0.5 + g.g), smoothstep(half_ - 0.6, half_ + 1.2, d + 1.6 * (g.r - 0.5)) + 0.35 * smoothstep(0.5, 0.0, d) * step(0.5, g.r)); }
+	else if (kind == 4) { c = mix(vec3(0.58, 0.63, 0.73), vec3(0.70, 0.73, 0.80), g2.r) * (0.86 + 0.24 * g.g); c = mix(c, vec3(0.30, 0.31, 0.35) * (0.7 + 0.5 * g.r), rut * 0.55); }
 	else if (kind == 1) { c = mix(vec3(0.44, 0.20, 0.095), vec3(0.56, 0.31, 0.165), g2.r) * (0.60 + 0.75 * g.g); c *= 1.0 - 0.30 * rut; }
 	else { c = vec3(0.036, 0.037, 0.043) * (0.6 + 0.8 * a.r); vec2 q = fract(vec2(UV.x / 2.4, UV.y / 1.2)); c *= 1.0 - 0.45 * step(min(q.x, q.y), 0.03) * exp(-dist * 0.03); c = mix(c, vec3(0.5, 0.36, 0.03), smoothstep(0.08, 0.05, abs(d - half_ + 0.25)) * 0.6); if (night < 0.5) c *= 3.0; }
 	vec3 o; if (night > 0.5) { float wet = smoothstep(0.35, 0.65, g2.b); o = c * (amb * 2.4 + vec3(1.0, 0.62, 0.38) * 0.55) + env(reflect(-V, N), mix(4.0, 1.5, wet)) * (0.05 + 0.75 * pow(1.0 - max(dot(N, V), 0.0), 3.5)) * (0.35 + 0.65 * wet); } else o = c * (amb * (0.6 + 0.4 * col.r) + sun * max(sun_dir.y, 0.0) * col.r);
@@ -152,6 +158,10 @@ void fragment() { vec3 cam = CAMERA_POSITION_WORLD; vec3 V = normalize(cam - wp)
 const PETAL := """
 uniform float clock = 0.0; varying vec2 at; void vertex() { vec4 c = INSTANCE_CUSTOM; vec3 box = vec3(26.0, 9.0, 26.0); vec3 cam = CAMERA_POSITION_WORLD; float t = clock * (0.5 + 0.5 * c.a); vec3 p = c.rgb * box + vec3(1.1 * t + sin(t * 1.3 + c.a * 40.0) * 0.6, -0.62 * t, 0.5 * t + cos(t * 1.1 + c.r * 30.0) * 0.6); p = mod(p - cam, box) - box * 0.5; float a = t * 2.2 + c.r * 20.0; float b = t * 1.6 + c.g * 20.0; at = UV; vec3 v = VERTEX; v = vec3(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a), 0.0); v = vec3(v.x * cos(b), v.y, v.x * sin(b)); wp = cam + p + v; VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; wn = vec3(0.0, 1.0, 0.0); dome = above(normalize(wn)); }
 void fragment() { vec2 q = at * 2.0 - 1.0; if (dot(q, q) > 1.0) discard; ALBEDO = vec3(0.86, 0.50, 0.60) * (moonlit(wp, vec3(0.0, 1.0, 0.0), 0.8, 1.0) + 0.03); }
+"""
+const FLAKE := """
+uniform float clock = 0.0; varying vec2 at; void vertex() { vec4 c = INSTANCE_CUSTOM; vec3 box = vec3(24.0, 10.0, 24.0); vec3 cam = CAMERA_POSITION_WORLD; float t = clock * (0.7 + 0.5 * c.a); vec3 p = c.rgb * box + vec3(1.6 * t + sin(t * 1.1 + c.a * 40.0) * 0.5, -1.05 * t, 0.7 * t + cos(t * 0.9 + c.r * 30.0) * 0.5); p = mod(p - cam, box) - box * 0.5; at = UV; vec3 v = (INV_VIEW_MATRIX * vec4(VERTEX.xy * (0.6 + 0.7 * c.r), 0.0, 0.0)).xyz; v *= step(1.6, length(p)); wp = cam + p + v; VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz; wn = vec3(0.0, 1.0, 0.0); }
+void fragment() { vec2 q = at * 2.0 - 1.0; if (dot(q, q) > 1.0) discard; ALBEDO = vec3(0.86, 0.89, 0.95) * (amb * 0.9 + sun * 0.30); }
 """
 const SHADOW := """
 uniform float dark = 0.75; void fragment() { vec2 p = abs(UV * 2.0 - 1.0); float d = length(max(p - vec2(0.62, 0.74), 0.0) / vec2(0.38, 0.26)); ALBEDO = vec3(0.0); ALPHA = min(1.0, dark * 1.25) * smoothstep(1.0, 0.0, d); }

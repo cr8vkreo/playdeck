@@ -1,4 +1,4 @@
-# The three skies, all round (x = direction, y = from the top down). skies.py OUT/
+# The skies, all round (x = direction, y = from the top down). skies.py OUT/
 import sys, math, numpy as np
 from PIL import Image
 from scipy.ndimage import map_coordinates, gaussian_filter
@@ -46,3 +46,33 @@ r = np.random.default_rng(2); st = np.zeros((H, W)); n = 700; st[(np.arccos(r.un
 x = 0; r = np.random.default_rng(7); row = np.arange(H)[:, None]
 while x < W: w_ = int(r.integers(10, 34)); top = int(H / 2 - r.gamma(2.2, 14) - 6); w_ = min(w_, W - x); b = np.zeros((H, w_, 3)) + [.018, .016, .030]; win = (r.random((H // 3 + 1, w_ // 3 + 1)) < 0.20).repeat(3, 0).repeat(3, 1)[:H, :w_] * (np.arange(H)[:, None] % 3 < 2) * (np.arange(w_)[None] % 3 < 2); b += win[..., None] * np.array([[1, .75, .45], [.6, .8, 1], [1, .5, .7]][r.integers(3)]) * 0.35; m = (row >= top) & (row < H // 2 + 12); c[:, x:x + w_] = np.where(m[..., None], b, c[:, x:x + w_]); x += w_
 out("neon", c)
+# night over the steelworks: low cloud, lit from below by the furnaces
+c = ramp(y, [(-1, (.020, .013, .010)), (-.02, (.10, .045, .022)), (0, (.40, .155, .055)), (.07, (.235, .088, .038)), (.22, (.085, .038, .028)), (.5, (.030, .019, .024)), (1, (.012, .010, .018))]); q = plane(tile(61, 1.9), 1, 70); q2 = plane(tile(62, 1.6), 1, 40); cl = ss(-0.6, 1.6, q + 0.35 * q2) * ss(0.0, 0.12, y); az = np.arange(W) / W * 2 * math.pi; hot = sum(k * np.exp(-((((az - p + math.pi) % (2 * math.pi)) - math.pi) / w_) ** 2) for p, w_, k in ((0.7, 0.30, 1.0), (2.3, 0.45, 0.7), (3.6, 0.25, 1.1), (5.2, 0.40, 0.8)))[None]
+c = c * (0.62 + 0.55 * hot[..., None] * np.exp(-np.maximum(y, 0) * 3)[..., None]) * (1 + cl[..., None] * 0.8) + np.array([.34, .125, .045]) * (cl * np.exp(-np.maximum(y, 0) * 3.6) * (0.25 + 0.75 * hot))[..., None]
+r = np.random.default_rng(12); row = np.arange(H)[:, None]; x = 0          # works all round, as far as one can see
+while x < W: kind = r.random(); w_ = min(int(r.integers(4, 7) if kind < 0.35 else r.integers(18, 60)), W - x); top = int(H / 2 - (r.uniform(26, 62) if kind < 0.35 else r.uniform(5, 20))); m = (row >= top) & (row < H // 2 + 12); b = np.zeros((H, w_, 3)) + [.011, .006, .005]; saw = (np.arange(w_)[None] % 9) * 0.6; m = m & ((row >= top + 5 - saw) if kind > 0.6 else m); win = (r.random((H // 3 + 1, w_ // 3 + 1)) < 0.10).repeat(3, 0).repeat(3, 1)[:H, :w_] * (np.arange(H)[:, None] % 3 < 2) * (np.arange(w_)[None] % 3 < 2); b += win[..., None] * np.array([1.0, .52, .20]) * (0.42 if kind >= 0.35 else 0.0); c[:, x:x + w_] = np.where(m[..., None], b, c[:, x:x + w_]); (c.__setitem__((slice(top, top + 2), slice(x + w_ // 2 - 1, x + w_ // 2 + 1)), np.array([1.0, .12, .06])) if kind < 0.35 else None); x += w_ + int(r.integers(0, 26))
+out("works", c)
+# first light over the snow: the sun just up, a clear cold blue above, and white ranges one behind the other
+g = sun([-0.70, 0.24, 0.30]); az = np.arctan2(D[:, :, 0], D[:, :, 2]); a0 = math.atan2(-0.70, 0.30); w = 0.5 + 0.5 * np.cos(az - a0); w3 = (w ** 2)[..., None]
+c = ramp(y, [(-1, (.42, .48, .60)), (-.02, (.56, .62, .76)), (0, (.60, .66, .82)), (.08, (.44, .56, .80)), (.25, (.19, .34, .66)), (.55, (.07, .17, .44)), (1, (.03, .09, .29))]); c = c * (1 - w3 * 0.9) + w3 * 0.9 * ramp(y, [(-1, (.60, .50, .48)), (-.02, (.95, .66, .48)), (0, (1.05, .70, .46)), (.08, (.98, .64, .50)), (.22, (.52, .48, .62)), (.5, (.13, .22, .47)), (1, (.04, .10, .30))])
+q = plane(tile(41, 1.7), 1, 34, 2.4); q2 = plane(tile(43, 1.55), 1, 20, 5.0); cl = np.maximum(ss(0.2, 1.8, q) * 0.75, ss(0.6, 2.0, q2) * 0.6) * ss(0.03, 0.18, y); c = c * (1 - cl[..., None] * 0.8) + mix((.52, .55, .72), (1.15, .70, .50), w ** 1.3) * (cl * 0.8)[..., None]
+c += np.array([1.0, .74, .46]) * (np.exp((g - 1) * 12) * 0.42 + np.exp((g - 1) * 150) * 0.7 + ss(0.99935, 0.9997, g))[..., None]
+# the ranges are real land: a height map of sharp ridges, looked at from the road in every direction, the near hiding the far
+N_ = 1024; r = np.random.default_rng(17)
+def rough(cell, seed):
+    q = np.random.default_rng(seed).normal(size=(N_ // cell, N_ // cell)); yy, xx = np.mgrid[0:N_, 0:N_] / cell; return map_coordinates(q, [yy, xx], order=3, mode="grid-wrap")
+def peaks():          # each finer layer only bites where the layer above it is high
+    h = np.zeros((N_, N_)); w_ = np.ones((N_, N_)); amp = 1.0
+    for k, cell in enumerate((128, 64, 32, 16, 8, 4)): z = (1 - np.minimum(np.abs(rough(cell, 60 + k)) * 0.80, 1)) ** 1.35; h += z * w_ * amp; w_ = np.clip(z * 1.5, 0, 1) * w_ ** 0.3; amp *= 0.50
+    h = (h - h.min()) / (h.max() - h.min()); return h ** 1.7
+HM = gaussian_filter(peaks(), 0.6, mode="wrap"); CELL = 42.0; TALL = 5200.0; az_ = u; sundir = np.array([-0.70, 0.24, 0.30]); sundir = sundir / np.linalg.norm(sundir); LIGHT = sundir * [1, 1.5, 1]; LIGHT /= np.linalg.norm(LIGHT)
+gx_ = (np.roll(HM, -1, 1) - np.roll(HM, 1, 1)) * TALL / (2 * CELL); gz_ = (np.roll(HM, -1, 0) - np.roll(HM, 1, 0)) * TALL / (2 * CELL); nn = 1 / np.sqrt(1 + gx_ ** 2 + gz_ ** 2); LIT = np.clip((-gx_ * LIGHT[0] + LIGHT[1] - gz_ * LIGHT[2]) * nn, 0, 1); STEEP = ss(0.60, 0.42, nn + 0.05 * rough(4, 90)); base_ = c.copy(); topmost = np.full(W, -1.0); horizon = H / 2
+R_ = np.geomspace(4300, 21000, 900); view = lambda M, x, z: map_coordinates(M, [(z / CELL) % N_, (x / CELL) % N_], order=1, mode="grid-wrap")
+for d_ in R_:          # near to far; every step paints only what stands above all that is nearer
+    x, z = np.sin(az_) * d_ + 9000, np.cos(az_) * d_ + 4000; hh = view(HM, x, z) * TALL * ss(3200, 9000, d_) * (0.55 + 0.45 * ss(9000, 17000, d_)) - 120 - (d_ / 21000) ** 2 * 120; el = np.arctan2(hh, d_) / math.pi * H; new = el > topmost
+    if not new.any(): continue
+    lit = view(LIT, x, z); st_ = view(STEEP, x, z); snow_ = np.array([.27, .37, .64]) + np.array([.95, .56, .30]) * (lit ** 1.1)[:, None]; rock_ = np.array([.12, .15, .25]) + np.array([.34, .19, .12]) * lit[:, None]; col = snow_ * (1 - 0.78 * st_[:, None]) + rock_ * 0.78 * st_[:, None]; f_ = (1 - np.exp(-(d_ / 19000) ** 1.6)) * 0.74 + 0.40 * np.exp(-np.maximum(el, 0) / 9.0); f_ = np.clip(f_, 0, 0.95)[:, None]; col = col * (1 - f_) + base_[int(H / 2) - 6] * f_
+    lo_ = np.maximum(topmost, -40)
+    for j in np.flatnonzero(new): y0, y1 = int(round(horizon - el[j])), int(round(horizon - lo_[j])); c[y0:max(y1, y0 + 1) if y1 > y0 else y0, j] = col[j]
+    topmost = np.maximum(topmost, el)
+m_ = (row >= H / 2 - np.maximum(topmost, 0)[None]) & (row < H / 2 + 20); sm_ = gaussian_filter(c, (0.55, 0.45, 0)); c = np.where(gaussian_filter(m_.astype(float), 0.8)[..., None] > 0.02, sm_, c); out("snow", c)

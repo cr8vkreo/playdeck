@@ -10,7 +10,7 @@
   {"id": "clean", "name": "Not a Scratch", "how": "Win a street race without a wreck.", "tier": "silver"},
   {"id": "ten_wins", "name": "Household Name", "how": "Win 10 races.", "tier": "silver"},
   {"id": "long_night", "name": "Long Night", "how": "Keep the police busy for four minutes in one run.", "tier": "gold"},
-  {"id": "every_track", "name": "Every Road", "how": "Win on all three tracks.", "tier": "gold"},
+  {"id": "every_track", "name": "Every Road", "how": "Win on three different tracks.", "tier": "gold"},
   {"id": "top_level", "name": "Redline", "how": "Win against the best drivers.", "tier": "gold"},
   {"id": "circuit", "name": "Clean Hands", "how": "Win a circuit race.", "tier": "silver"},
   {"id": "licence", "name": "Licensed", "how": "Earn a medal in every driving test.", "tier": "silver"},

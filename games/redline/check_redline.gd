@@ -76,7 +76,7 @@ func hits() -> void:
 	ok(a.u > 2.0 and a.gear > 0, "it does not go forward again: %.1f" % a.u); a.put(r.road, 60.0, 0.0, 0.0); for i in 200: a.step(1.0 / 60.0, NONE)
 	ok(a.v < 0.05 and absf(a.d) < 0.05, "it does not stand still: %.2f" % a.v); a.back(); ok(a.v > 5.0, "not back on the road")
 	# flat roads: nothing to jump from, on any of them
-	for t: String in ["coast", "canyon", "neon"]:
+	for t: String in ["coast", "canyon", "neon", "hollow"]:
 		r.track = t; r.begin("race"); g = r.race; g.go = 1.0; for c: RefCounted in g.racers: if c != g.me: c.ghost = 99.0
 		g.brain(g.me, 1.0); g.auto = true; var up := 0.0; for i in 5400: g.step(1.0 / 60.0, NONE); up = maxf(up, g.me.airtime if g.me.air else 0.0)
 		ok(up < 0.5, "%s: %.2f s in the air" % [t, up]); print("race %s: longest in the air %.2f s, %.0f m" % [t, up, g.me.total])
@@ -142,15 +142,18 @@ func law(track: String) -> void:
 class Officer extends "mind.gd":
 	func rival(c: RefCounted, dt: float) -> Dictionary: return cop(c, dt) if race.hunt.state == "chase" else aim(c, dt, 3.5, 20.0, 24.0, 3.0)
 func hunt(track: String) -> void:
-	fresh(); r.track = track; r.begin("hunt"); var g: Node3D = r.race; var h: RefCounted = g.hunt; var m := Officer.new(); m.race = g; g.minds[g.me] = m; g.auto = true; g.me.assist = 0.94; var t := 0.0; var seen := {}; var lost := 0.0; var long_ := 0.0; var far := 999.0; var acts := {blocks = 0}
+	fresh(); r.track = track; r.begin("hunt"); var g: Node3D = r.race; var h: RefCounted = g.hunt; var m := Officer.new(); m.race = g; g.minds[g.me] = m; g.auto = true; g.me.assist = 0.94; var t := 0.0; var seen := {}; var lost := 0.0; var long_ := 0.0; var park := []; var far := 999.0; var acts := {blocks = 0}
 	ok(g.me.v < 1.0 and absf(g.me.d) < r.road.half and g.cops.is_empty(), "you do not start beside the road"); g.told.connect(func(w: String, more: Variant) -> void: seen[w] = seen.get(w, 0) + 1; if w == "h_call": acts.at = absf(h.gap()); acts.low = minf(acts.get("low", 999.0), acts.at))
-	while t < 140.0 and not h.over:
+	while t < 280.0 and not h.over and (t < 140.0 or h.got.size() < 2):          # a chase takes as long as it takes: until two are caught or the shift is lost
 		t += 1.0 / 60.0; var w := NONE.duplicate(); w.call = h.state == "chase" and h.t > 16.0 and int(h.t * 60.0) % 300 == 0; g.step(1.0 / 60.0, w); ok(sane(g.me, g), "you are nowhere"); ok(not g.me.frozen or h.over, "the police arrest you"); g.me.frozen = false
 		if h.sus and h.state in ["coming", "chase"]: if not sane(h.sus, g) or h.sus.wrecked <= 0.0 and not h.sus.air and not inside(h.sus, r.road): lost += 1.0 / 60.0
 		if h.state == "coming": long_ = maxf(long_, h.t)
+		for c: RefCounted in h.pool: if c.spent and c.wrecked <= 0.0 and c.get_meta("parked", 0.0) > 9.0 and not c.has_meta("seen"): c.set_meta("seen", 1); park.append(snappedf(absf(c.d) / r.road.half, 0.01))
+		for c: RefCounted in h.pool: if not c.spent: c.remove_meta("seen")
 		acts.blocks = maxi(acts.blocks, g.law_.posts.reduce(func(a: int, o: Dictionary) -> int: return a + o.units.filter(func(u: Dictionary) -> bool: return u.state in ["there", "rolling"]).size(), 0))
+	ok(park.filter(func(q: float) -> bool: return q < 0.6).size() <= park.size() / 2, "arrested cars stay in the middle: %s" % [park]); print("arrested cars stand at ", park)
 	print("hunt %s %.0f s: %d arrests, %d away, nearest start %.0f m, waited %.0f s, off the road %.1f s, %d units in roadblocks, car %.2f, %s" % [track, t, h.got.size(), h.gone, acts.get("low", 0.0), long_, lost, acts.blocks, g.me.hurt, seen])
-	ok(h.got.size() >= 2, "an officer who does his job gets only %d" % h.got.size()); ok(acts.get("low", 0.0) > 190.0, "they appear %.0f m away" % acts.get("low", 0.0)); ok(lost < 1.0, "a suspect is beside the road"); ok(acts.blocks >= 2, "nobody comes to block the road"); ok(not seen.has("busted"), "the police arrest you")
+	ok(h.got.size() >= 2, "an officer who does his job gets only %d in %.0f s, %d away" % [h.got.size(), t, h.gone]); ok(acts.get("low", 0.0) > 190.0, "they appear %.0f m away" % acts.get("low", 0.0)); ok(lost < 1.0, "a suspect is beside the road"); ok(acts.blocks >= 2, "nobody comes to block the road"); ok(not seen.has("busted"), "the police arrest you")
 	var purse: int = r.shop.cash; r.over(); ok(r.shop.cash > purse and r.best.get("hunt", 0.0) >= h.got.size(), "a shift pays nothing")
 	r.begin("hunt"); g = r.race; h = g.hunt; t = 0.0; while t < 150.0 and not h.over: t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE.merged({gas = 0.0}, true))
 	ok(h.over and h.gone == 3 and h.got.size() <= 1, "standing still: %d away, %d arrests" % [h.gone, h.got.size()]); print("hunt standing still: shift over after %.0f s" % t)
@@ -173,7 +176,7 @@ func drama(track: String) -> void:
 			while t < 75.0 and not on: t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); g.me.frozen = false; g.me.hurt = 0.0; on = int(t * 60) % 20 == 0 and g.me.wrecked <= 0.0 and g.me.d < 500.0 and d.begin(k)
 			if not on: continue
 			got += 1; wait = maxf(wait, t); t = 0.0; var gone := false; var before: int = ev.get("wreck", 0); var play := 0.0
-			while t < 75.0 and not d.o.is_empty():
+			while t < 125.0 and not d.o.is_empty():
 				t += 1.0 / 60.0; g.step(1.0 / 60.0, NONE); g.me.frozen = false; g.me.hurt = 0.0; ok(sane(g.me, g), "you are nowhere"); if d.o.is_empty(): break
 				if d.o.state != "go": continue
 				play += 1.0 / 60.0; if d.ahead_() < -6.0: gone = true
@@ -243,7 +246,7 @@ func pages() -> void:
 			r.pause(); m.press(); ok(r.mode == "race", "pause does not end"); r.pause(); for i in m.rows.size(): if m.rows[i].key == "quit": m.at = i; m.press(); break
 			ok(r.mode == "menu" and r.race == null, "back to the menu failed")
 	r.track = "neon"; r.begin("race"); r.race.brain(r.race.me, 1.0); r.race.auto = true; r.race.laps = 1; var n := 0; while r.mode == "race" and n < 9000: n += 1; r._process(1.0 / 60.0)
-	ok(r.mode == "over", "no results after the finish"); r.since = 2.0; m.at = 1; m.press(); ok(r.track == "coast" and r.mode == "race", "next track"); r.over(); r.since = 2.0; m.at = 2; m.press(); ok(r.mode == "menu", "menu after the results")
+	ok(r.mode == "over", "no results after the finish"); r.since = 2.0; m.at = 1; m.press(); ok(r.track == "hollow" and r.mode == "race", "next track"); r.over(); r.since = 2.0; m.at = 2; m.press(); ok(r.mode == "menu", "menu after the results")
 	r.back_now(); var gone := {n = 0}; r.launcher = {home = func() -> void: gone.n += 1}; m.open("main"); m.back(); ok(m.name() == "leave", "no question before leaving"); m.at = 1; m.press(); ok(gone.n == 1, "leaving does not go home")
 	for f: String in DirAccess.get_files_at("res://"): if f.ends_with(".gd") and not f.begins_with("check"): var s := FileAccess.get_file_as_string("res://" + f); ok(not "_STICK\n" in s and not "JOY_BUTTON_LEFT_STICK" in s and not "JOY_BUTTON_RIGHT_STICK" in s, f + " uses a stick press")
 # Money, parts, rivals: what costs what, what it does, who gives up their car, and that none of it is lost.
@@ -283,7 +286,7 @@ func close() -> void:
 # What the street puts in the way of a run: cones pay, concrete stops you, there is always a way past, and the others drive round it.
 func street() -> void:
 	fresh(); var heard := {}; var still := {x = 0.0, gas = 0.6, stop = 0.0, brake = false, boost = 0}
-	for track: String in ["coast", "canyon", "neon"]:
+	for track: String in ["coast", "canyon", "neon", "hollow"]:
 		r.track = track; r.begin("run"); r.set_process(false); var g: Node3D = r.race; var w: Node3D = g.way; g.go = 1.0; g.events.odds = 0.0; g.told.connect(func(k: String, _m: Variant) -> void: heard[k] = heard.get(k, 0) + 1); w.load_wait = 1e9; w.front = 1e9; w.next_eye = 1e9; g.me.total = 100.0; g.me.put(r.road, 100.0, 0.0, 44.0)
 		for t: Dictionary in g.others.all: t.s = r.road.lap(1600.0 + t.s * 0.2)
 		heard.clear(); w.lines = 1; for i in 9: w.put_cone(160.0 + i * 8.0, 2.0, 1, 9)

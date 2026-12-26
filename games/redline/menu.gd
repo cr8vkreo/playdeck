@@ -1,7 +1,7 @@
 extends RefCounted
 # The pages: what stands on them, where, and what a press does. hud.gd draws them.
 const Shop := preload("shop.gd"); const Hunt := preload("hunt.gd"); const Car := preload("car.gd"); const Racer := preload("racer.gd"); const School := preload("school.gd"); const Tandem := preload("tandem.gd")
-const TRACKS := [["coast", "CAPE SOLANO", "Sunset on the island road. One long tunnel, open bends"], ["canyon", "RED MESA RUN", "Midday heat. Arches, long bends, falling rock"], ["neon", "NEON QUAY", "Night rain in the harbour. Tight corners, wet road"]]
+const TRACKS := [["coast", "CAPE SOLANO", "Sunset on the island road. One long tunnel, open bends"], ["canyon", "RED MESA RUN", "Midday heat. Arches, long bends, falling rock"], ["neon", "NEON QUAY", "Night rain in the harbour. Tight corners, wet road"], ["hollow", "WHITE HOLLOW", "First light over the snow. A frozen lake, long bends, avalanches"]]
 const LEVELS := [["ROOKIE", "They wait for you when you fall back"], ["STREET", "A fair fight to the line"], ["OUTLAW", "Quick, rude, and they lean on you"]]
 const NAMES := {vesper = "VESPER", mako = "MAKO", bruiser = "BRUISER", wasp = "WASP", halo = "HALO", comet = "COMET", rogue = "ROGUE", baron = "BARON", onyx = "ONYX"}
 const DEN := ["garage", "cars", "parts", "colours", "rivals"]          # the pages that stand in the garage
@@ -17,7 +17,7 @@ func name() -> String: return trail[-1]
 func open(p: String) -> void: trail = [p]; at = 0; fill()
 func go(p: String) -> void:
 	trail.append(p); at = 0; fill(); if p == "school": at = ring.test
-	if p == "tracks": for i in 3: if TRACKS[i][0] == ring.track: at = i
+	if p == "tracks": for i in TRACKS.size(): if TRACKS[i][0] == ring.track: at = i
 	if p == "cars": at = maxi(0, Shop.ALL.find(ring.look.car))
 	if p == "rivals": at = mini(3, ring.shop.beaten.size())
 	if p == "beats": at = maxi(0, ["interceptor", "heavy", "own"].find(ring.beat_))
@@ -88,7 +88,7 @@ func rects(w: float) -> Array:
 	var o: Array = []; var n := rows.size(); var mid := w * 0.5
 	match name():
 		"main", "drives", "pause", "leave", "slide": for i in n: var a := turn_of(i, n); o.append(Rect2(HUB.x + cos(a) * (HUB.z + 44.0), HUB.y + sin(a) * (HUB.z + 70.0) - 44.0, 660, 88))
-		"tracks": for i in n: o.append(Rect2(mid - 780 + i * 530, 260, 500, 560))
+		"tracks": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 244 + (i / 3) * 386, 500, 372))
 		"school": for i in n: o.append(Rect2(mid - 780 + (i % 3) * 530, 260 + (i / 3) * 330, 500, 306))
 		"locals": for i in n: o.append(Rect2(mid - 780 + i * 315, 270, 300, 580))
 		"bends": o.append(Rect2(mid - 780, 930, 300, 70))

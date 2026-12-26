@@ -265,8 +265,8 @@ func notice() -> void:
 	var x := w - 798.0; slab(Rect2(w - 830, 846, 760, 156), DARK); draw_rect(Rect2(w - 830, 846, 8, 156), GOLD); txt("The computer closed Redline during your last drive", Vector2(x, 888), 30, ICE); txt("It now draws a simpler picture (see SETTINGS). If it happens again, send this:", Vector2(x, 922), 20, DIM, 0, Kit.plain()); txt(ring.box.found.left(80), Vector2(x, 954), 22, GOLD, 0, Kit.plain()); txt(ring.card.left(80), Vector2(x, 982), 18, DIM, 0, Kit.plain())
 func hint() -> void: var a := ["A", "B"] if ring.lately_pad else ["ENTER", "ESC"]; var y := 1046.0; txt("%s  Choose      %s  Back" % a, Vector2(w - 70, y), 26, DIM, 2, Kit.plain())
 func card(r: Rect2, q: Dictionary, on: bool) -> void:
-	var p := Kit.picture("track_" + q.id); plate(r, on); if p: draw_texture_rect(p, Rect2(r.position + Vector2(10, 10), Vector2(r.size.x - 20, 318)), false, Color.WHITE if on else Color(0.62, 0.64, 0.70))
-	edge(q.name, r.position + Vector2(34, 404), 50, ICE, 0, 0); flow(q.hint, r.position + Vector2(34, 446), 430, 27, DIM, 2); txt(q.best, r.position + Vector2(34, 530), 28, GOLD)
+	var p := Kit.picture("track_" + q.id); plate(r, on); if p: draw_texture_rect(p, Rect2(r.position + Vector2(10, 10), Vector2(r.size.x - 20, 208)), false, Color.WHITE if on else Color(0.62, 0.64, 0.70), false)
+	edge(q.name, r.position + Vector2(26, 270), 42, ICE, 0, 0); flow(q.hint, r.position + Vector2(26, 304), 448, 24, DIM, 2); txt(q.best, r.position + Vector2(474, 268), 25, GOLD, 2)
 # ---- afterwards
 func done() -> void:
 	var race: Node3D = ring.race; var me: RefCounted = race.me; var x := w * 0.5 - 780.0; var all: Array = ring.menu.rects(w)

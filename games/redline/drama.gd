@@ -163,6 +163,8 @@ func pile(dt: float) -> void:
 		var t: Dictionary = o.cars[o.i]; o.i += 1; o.next = o.t + luck.randf_range(0.30, 0.55); if t.gone > 0.0 or t.has("stalled"): return
 		var T: Vector3 = road.vec(road.T, t.s); var R: Vector3 = road.vec(road.R, t.s); var q := 1.0 if o.i % 2 else -1.0; for i in 5: race.fx.puff(road.at(t.s, t.d, 0.2), T * 6.0 + Vector3.UP, 0.9, 3.4, 1.1, Color(0.7, 0.7, 0.72), 0.5)
 		race.others.loosen(t, T * t.v * 0.9 + R * o.side * q * 1.6, Vector3(0, q * luck.randf_range(1.0, 2.4), 0)); race.told.emit("skid", road.at(t.s, t.d, 0.4))
+	for t: Dictionary in o.cars:          # what slides rubs itself to a stop on the side it started from: one side of the road stays a way through
+		if t.gone > 0.0 and t.shell and t.shell.v.length() > 0.6: var over: float = -o.side * t.d - (road.half - 5.6); if over > 0.0: t.shell.v += road.vec(road.R, t.s) * o.side * minf(over, 2.0) * 11.0 * dt
 	if a.gone > 0.0 and o.t > 1.8:
 		if not o.has("lit"): o.lit = true; race.fx.boom(a.node.position + Vector3.UP * 0.6, 0.8); race.told.emit("boomed", a.node.position)
 		else: race.fx.burn(a.node.position + Vector3.UP * 0.5, dt * 0.6)

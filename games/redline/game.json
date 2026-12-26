@@ -1,10 +1,10 @@
 {
   "id": "redline",
-  "version": "0.10.0",
-  "build": 15,
+  "version": "0.11.0",
+  "build": 16,
   "title": "Redline",
   "genre": "ENDLESS DRIVING",
   "players": "1 PLAYER",
-  "notes": "The road of an endless run is alive now. A lorry loses its logs and they roll across your lane. A car carrier sheds its cars at full speed. Drivers lose control and pile up. Power poles pull each other down one after another. A tanker folds up, falls over and burns. And in the hills an aeroplane with a burning engine lands on the road right in front of you. Everything has a cause you can see coming, and there is always a way past. The further you get, the more often it happens.",
+  "notes": "A fourth road: White Hollow. First light over a snowed-in valley, with ploughed banks of snow, a frozen lake, a mountain village, a tunnel through the rock and a cable car over the road. Avalanches come down across it; the red lamps warn you. The road is a touch slicker where the snow lies. You can race it, run it without end, race the clock on it, or chase suspects on it. The road page shows all the roads side by side. On patrol, a car you have stopped now rolls to the edge of the road, so nobody ends up pushing it along while the next one gets away. After a pile-up there is always a way through.",
   "controls": "Left stick steers, R2 gas, L2 brake (standing still it backs up), B or X hand brake, A or R1 nitro (on the pass: clutch kick), right stick down looks back, Y changes the view, D-pad up calls a roadblock when you are the police, hold Back to be put on the road or before the last bend, Start pauses. With manual gears R1 and L1 shift. On keyboard: WASD or arrows, Space hand brake, Shift nitro or clutch kick, X and Z shift, Q looks back, R back on the road, C view, E roadblock, Esc pauses."
 }

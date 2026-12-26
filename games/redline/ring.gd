@@ -77,7 +77,7 @@ func lay(id: String) -> void:
 	if world: world.shade.all.clear(); world.free()
 	road = Road.new().read(id); world = World.new(); add_child(world); world.build(road); world.env.glow_enabled = not set_.low and set_.safe < 2; world.line.set_shader_parameter("only", 1.0 if set_.line == 1 else 0.0); stand = null
 func show_car() -> void:
-	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.12}[road.id] * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	stand_at = {coast = 0.925, canyon = 0.30, neon = 0.12, hollow = 0.10}[road.id] * road.len; stand = Car.new(); world.add_child(stand); stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand_shadow = world.show_mesh(PlaneMesh.new(), world.shade.mat(Shade.SHADOW, ", blend_mix, depth_draw_never"), 6); var s := stand_at; var b: Basis = road.frame(s) * Basis(Vector3.UP, 0.5); stand.transform = Transform3D(b, road.at(s, 0.5)); stand_shadow.transform = Transform3D(b * Basis.from_scale(Vector3(1.25, 1, 2.6)), road.at(s, 0.5, 0.03)); stand.steer = 0.32; stand.pose(); var l: Color = road.light(s, 0.5); stand.light("gain", world.look.gain); stand.light("shade", maxf(0.75, l.r) * world.look.shade); stand.light("near_col", Vector3(l.r, l.g, l.b) * world.look.night * 0.8); stand.light("lamps", 1.0); world.line.set_shader_parameter("reach", 0.01); world.road_mat.set_shader_parameter("lampcar", Vector4.ZERO); world.road_mat.set_shader_parameter("cops", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 func redress() -> void: if stand: stand.dress(look, true, world.shade); stand.light("solid", 1.0); stand.stands(road, stand_at, 0.5); stand.light("gain", world.look.gain); stand.light("lamps", 1.0); stand.pose()
 # The garage is a place of its own: the road is put away while you are in it.
 func den_in() -> void:
@@ -111,7 +111,7 @@ func start(k: String) -> void:
 	through(begin.bind(k))
 # At the end of a road the next one begins: another place, the same car as it is, the same run. The police turn back there.
 func cross_over() -> void:
-	var o: Node3D = race; var me: RefCounted = o.me; var node: Node3D = o.looks[me].car; var next := ""; for i in 3: if Menu.TRACKS[i][0] == road.id: next = Menu.TRACKS[(i + 1) % 3][0]
+	var o: Node3D = race; var me: RefCounted = o.me; var node: Node3D = o.looks[me].car; var next := ""; for i in Menu.TRACKS.size(): if Menu.TRACKS[i][0] == road.id: next = Menu.TRACKS[(i + 1) % Menu.TRACKS.size()][0]
 	var c := {total = me.total, v = clampf(me.v, 24.0, 62.0), nitro = me.nitro, hurt = me.hurt, stage = o.stage, score = o.score, heat = maxf(0.4, o.heat - 0.6), clock = o.clock, near_miss = o.near_miss, felled = o.felled, cop_felled = o.cop_felled, best_drift = o.best_drift, chain = o.way.chain, car = node.state()}
 	begin("run", c, next); moved = true
 func begin(k: String, carry := {}, place := "") -> void:
@@ -131,7 +131,7 @@ func begin(k: String, carry := {}, place := "") -> void:
 var scrap_said := 0
 var shown := false          # the pictures of the mountain, once each time the game is opened
 func reach() -> float: return 170.0 if set_.line > 0 and not kind in ["drift", "tandem"] else 0.01
-func next_track() -> void: for i in 3: if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % 3][0]; start(key_()); return
+func next_track() -> void: for i in Menu.TRACKS.size(): if Menu.TRACKS[i][0] == track: track = Menu.TRACKS[(i + 1) % Menu.TRACKS.size()][0]; start(key_()); return
 func pause() -> void: mode = "pause"; menu.open("pause"); sounds.pick()
 func resume() -> void: mode = "race"; pads.forget(); world.line.set_shader_parameter("reach", reach()); sounds.pick(true); keep_save()
 # ---- what the race calls out

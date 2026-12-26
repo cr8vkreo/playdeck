@@ -62,7 +62,7 @@ func caught(why: String) -> void:
 	for c: RefCounted in race.cops: c.set_meta("tired", true)
 # Away over the hills: they stay on the road until nobody can see them.
 func drop(c: RefCounted) -> void: c.set_meta("fled", true)
-func put_away(c: RefCounted) -> void: race.racers.erase(c); race.order.erase(c); race.rest(c); c.remove_meta("fled"); c.frozen = false; c.spent = false; c.wrecked = 0.0; c.shell = null; c.set_meta("free", true)
+func put_away(c: RefCounted) -> void: race.racers.erase(c); race.order.erase(c); race.rest(c); c.remove_meta("fled"); c.frozen = false; c.spent = false; c.wrecked = 0.0; c.shell = null; c.remove_meta("edge"); c.remove_meta("parked"); c.set_meta("free", true)
 # Your blows and those of the others, the walls, the traffic: it all adds up.
 func hit(by: RefCounted, on: RefCounted, hard: float) -> void:
 	if state != "chase" or on != sus and by != sus: return
@@ -72,10 +72,22 @@ func hit(by: RefCounted, on: RefCounted, hard: float) -> void:
 func wall(hard: float) -> void: if state == "chase" and hard > 2.0: sus.hurt = minf(1.0, sus.hurt + hard * 0.012)
 # What the suspect does with the pedals once the car is finished.
 func drive(c: RefCounted, dt: float) -> Dictionary:
-	var m: RefCounted = race.minds[c]; if state == "caught" or c.spent: return m.halt(c)
+	var m: RefCounted = race.minds[c]
+	if c.spent and not (c == sus and state == "caught" and t < 1.0): return aside(c, dt)
+	if state == "caught" or c.spent: return m.halt(c)
 	if c.hurt >= 1.0: var z: Dictionary = m.aim(c, dt, (road.half - 1.6) * (1.0 if c.d >= 0.0 else -1.0) if c.d < 500.0 else road.LANE, 12.0 + c.v * 0.5, maxf(0.0, c.v - 9.0), 3.0); z.gas = 0.0; z.boost = 0; z.stop = maxf(z.stop, 0.45); z.brake = true; return z
 	var g: float = road.gap(race.me.s, c.s); if state == "chase" and absf(g) < 6.0 and absf(race.me.d - c.d) < 4.6: close_ += dt; if close_ > 0.7 and randf() < m.rage * dt * 1.6: m.push = 0.9; close_ = 0.0
 	return m.rival(c, dt)
+# It is over for this one: the car rolls to the edge of the road by itself and stays there, so that nobody ends up pushing it along.
+func aside(c: RefCounted, dt: float) -> Dictionary:
+	var m: RefCounted = race.minds[c]; if c.wrecked > 0.0 or c.d > 500.0 or c.get_meta("parked", 0.0) > 9.0: c.frozen = true; return m.halt(c)
+	if c.frozen and c.v > 5.0: return m.halt(c)          # brakes first
+	if not c.has_meta("edge"):
+		var way: float = 1.0 if c.d >= 0.0 else -1.0; var me: RefCounted = race.me; if absf(road.gap(c.s, me.s)) < 6.0 and (me.d - c.d) * way > 1.0: way = -way
+		c.set_meta("edge", way)
+	c.set_meta("parked", c.get_meta("parked", 0.0) + dt); var to: float = c.get_meta("edge") * (road.half - 1.2)
+	if absf(c.d - to) < 0.5: c.set_meta("parked", 99.0)
+	c.frozen = false; var o: Dictionary = m.aim(c, dt, to, 9.0, 6.0, 3.0); o.boost = 0; return o
 # Who hears you coming goes to the side.
 func make_way() -> void:
 	var me: RefCounted = race.me

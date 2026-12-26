@@ -43,7 +43,7 @@ class Track:
         # Land: is the sun hidden behind higher land, and how deep does a place lie. Road: rays towards the sun through everything that stands there.
         sun = np.array(sun) / np.linalg.norm(sun); X, Z = np.meshgrid(t.gx, t.gz); vis = np.ones(X.shape); st = np.concatenate([np.arange(8, 60, 8), np.arange(60, 600, 24)]); h = math.hypot(sun[0], sun[2])
         for d in st: q = map_coordinates(t.H, [(Z + sun[2] / h * d - t.gz[0]) / t.cell, (X + sun[0] / h * d - t.gx[0]) / t.cell], order=1, mode="nearest") - (t.H + sun[1] / h * d + 0.8); vis = np.minimum(vis, 1 - np.clip(q / (0.6 + d * 0.03), 0, 1))
-        t.vis = gaussian_filter(vis, 0.5); t.ao = np.clip(0.75 + (t.H - gaussian_filter(t.H, 4)) / 26, 0.25, 1.0); parts = {n: g for n, g, *_ in props.all_parts()}; import green; import garden; leafy = {n: (v, f, None) for n, v, f in [*green.shadows(), *garden.shadows()]}; V, F, n = [], [], 0; r, c = t.H.shape; gv, gf = S.grid(np.stack([X, t.H - 0.4, Z], 2)); keep = ~getattr(t, "hole", np.zeros((r - 1) * (c - 1), bool)); gf = gf[np.tile(keep, 2)]; V.append(gv); F.append(gf); n = len(gv)
+        t.vis = gaussian_filter(vis, 0.5); t.ao = np.clip(0.75 + (t.H - gaussian_filter(t.H, 4)) / 26, 0.25, 1.0); import winter; import works as steel; parts = {n: g for n, g, *_ in [*props.all_parts(), *winter.all_parts(), *steel.all_parts()]}; import green; import garden; leafy = {n: (v, f, None) for n, v, f in [*green.shadows(), *garden.shadows()]}; V, F, n = [], [], 0; r, c = t.H.shape; gv, gf = S.grid(np.stack([X, t.H - 0.4, Z], 2)); keep = ~getattr(t, "hole", np.zeros((r - 1) * (c - 1), bool)); gf = gf[np.tile(keep, 2)]; V.append(gv); F.append(gf); n = len(gv)
         for o in objects:
             if o[0] in ("rails", "tuft", "dry", "scrub", "plume", "fern", "dot"): continue
             if o[0] in leafy: v, f, _ = leafy[o[0]]; v = S.turn(v * np.array(o[5:8]), o[4]) + np.array(o[1:4]); V.append(v); F.append(f + n); n += len(v)
@@ -253,6 +253,105 @@ def neon():
     info["strings"] = [[s, 8.2 + 0.6 * (k % 2)] for a, b in ((60, 340), (1700, 1790), (2140, 2330), (2780, 2880)) for k, s in enumerate(np.arange(a, b, 22).tolist())]; info["mono"] = [3215.0, 560.0, -1, 3.9, 9.4]
     info["signs"] = signs; dressing(t, O, info, r); O = [o for o in O if o[0] != "boardframe" and (o[0] in ("cushion", "way") or all(l.free(o) for l in t.lanes))]; info["boards"] = [];
     t.vis = np.ones(t.H.shape); t.ao = np.ones(t.H.shape); save(t, info, O + B, np.sqrt(np.clip(lit + 0.03, 0, 1)), np.sqrt(np.clip(gaussian_filter(glow, (0.5, 0.6, 0)), 0, 1))); return t, info, O + B
+@track
+def hollow():          # a road over the snow: along a frozen lake, through a village, up to the pass and down again. The hill is outside, the lake inside
+    t = Track("hollow", [(-520, -200, 190), (-120, -350, 210), (240, -250, 170), (540, -420, 140), (860, -260, 170), (800, 60, 140), (540, 140, 105), (600, 420, 150), (880, 580, 160), (660, 850, 170), (310, 700, 125), (40, 880, 160), (-290, 740, 150), (-250, 440, 105), (-540, 390, 140), (-740, 90, 180)], 8.0, [(0.0, 12), (0.10, 9), (0.20, 14), (0.31, 34), (0.40, 24), (0.50, 44), (0.60, 64), (0.70, 50), (0.80, 30), (0.90, 16)], 0.92, 0.02, 4.0, 0.66).line(); r = np.random.default_rng(23); lake = 1.0 if t.k.sum() > 0 else -1.0; hill = -lake; t.kind = np.zeros(t.n); LAKE = 3.0
+    def nat(X, Z, dist, sd, i, sh): e = dist * np.sign(sd) * hill; f = fbm(sh, 28, 3, 5); g = np.abs(fbm(sh, 18, 31, 4)); up = t.P[i, 1] + 4 + 118 * smooth(12, 330, e) + f * (5 + 34 * smooth(24, 220, e)) + 12 * smooth(6, 40, e) + 26 * smooth(0.5, 0.0, g) * smooth(40, 200, e); down = LAKE + (t.P[i, 1] - LAKE) * (1 - smooth(6, 120, -e)) ** 1.3 + f * 6 * smooth(8, 40, -e) * smooth(150, 60, -e); return np.where(e > 0, up, np.maximum(down, LAKE))
+    t.land(nat, soft=36, near=5); lanes(t, *[(s - 200, s + 200, lake, 3.7, "dirt", 0.8) for s in (1430, 3420)]); info = dict(name="White Hollow", theme="snow", sun=[-0.70, 0.24, 0.30], inside=hill, laps=2, lake=LAKE); info["tunnels"] = []
+    a, b = 0.435, 0.485; i0, i1 = int(a * t.n), int(b * t.n); t.kind[i0:i1] = 1; pre = (t.dist < 60) & (t.idx > i0 + 1) & (t.idx < i1 - 1); w = np.clip(1 - t.dist / 60, 0, 1) ** 0.4; t.H = np.where(pre, np.maximum(t.H, t.P[t.idx, 1] + 13 + 15 * w), t.H); cx, cz = np.meshgrid(t.gx[:-1] + 5, t.gz[:-1] + 5); dd, ii, _ = t.side(np.stack([cx.ravel(), cz.ravel()], 1)); t.hole = (dd < t.half + 13) & (ii >= i0 - 2) & (ii <= i1 + 1); info["tunnels"] = [[i0 * t.ds, i1 * t.ds]]
+    O = []; t.keep = []; info["wires"] = []; info["ramps"] = []; at = lambda q: q * t.len; h = int(hill); info["events"] = [dict(kind="slide", s=at(0.135), side=h), dict(kind="rocks", s=at(0.255), side=h), dict(kind="slide", s=at(0.385), side=h), dict(kind="slide", s=at(0.575), side=h), dict(kind="train", s=at(0.715), side=h), dict(kind="slide", s=at(0.86), side=h)]; cross(t, O, at(0.715))
+    posts(t, O, info, ((at(0.07), hill, "station"), (at(0.30), hill, "bay"), (at(0.53), -hill, "bay"), (at(0.64), hill, "station"), (at(0.79), -hill, "bay"), (at(0.93), hill, "bay")))
+    for q, off, up, turn, size in ((0.015, 17, 1.4, 0, 1), (0.026, 34, 9, 0.2, 0.95), (0.040, 16, 1.2, -0.12, 1.05), (0.052, 35, 10, 0.15, 1), (0.175, 17, 2, 0.1, 1), (0.190, 34, 9, -0.2, 1), (0.205, 16, 1.5, 0, 1), (0.335, 18, 2, 0, 1), (0.505, 17, 1.5, 0.1, 1), (0.618, 16, 1.5, 0, 1.1), (0.660, 18, 2, -0.1, 1), (0.672, 36, 10, 0.2, 0.95), (0.770, 17, 2, 0, 1), (0.895, 17, 1.5, 0.1, 1), (0.905, 35, 9, -0.1, 1), (0.972, 16, 1.4, 0, 1), (0.985, 33, 8, 0.2, 1)): house(t, O, "chalet", at(q), hill, off, 8, up, turn, size)
+    for q, side in ((0.022, hill), (0.182, hill), (0.665, hill), (0.90, hill)): by(t, O, "stop", at(q), side, 4.0, 0, 1, None, 0, 0.0); by(t, O, "bench", at(q) + 6, side, 3.4, 0, 1, None, 0, 0.0)
+    for q, side in ((0.235, -hill), (0.60, hill), (0.955, -hill)): i = int(at(q) / t.ds); p = t.P[i] + t.R[i] * side * (t.half + 5.6); (pad(t, p[0], p[2], 5, p[1] - 0.1), t.keep.append((p[0], p[2], 5)), O.append(["plough", p[0], p[1] - 0.05, p[2], t.yaw(at(q)) + 0.12, 1, 1, 1])) if spare(t, p[0], p[2], 4) else print("   no room for a plough", q)
+    line(t, info, O, at(0.0), at(0.24), hill, 5.0, 42); line(t, info, O, at(0.60), at(0.70), hill, 5.0, 42); line(t, info, O, at(0.76), at(0.99), hill, 5.0, 42)
+    # the cable car: from the shore up over the road to the ridge, rope on both sides of its masts
+    i = int(at(0.112) / t.ds); p, q = t.P[i], t.R[i] * hill; way = [p + q * k for k in (-150, -70, 26, 120, 230, 330)]; way = [[float(v[0]), float(t.height(v[0], v[2])[0]), float(v[2])] for v in way]; yaw_ = math.atan2(q[0], q[2]); [O.append(["pylon", v[0], v[1], v[2], yaw_, 1, 1, 1]) or t.keep.append((v[0], v[2], 4)) for v in way]; info["lift"] = [[round(v[0], 2), round(v[1] + 14.9, 2), round(v[2], 2)] for v in way]; info["lift_yaw"] = round(yaw_, 4)
+    n = 0
+    for _ in range(3000):          # small huts of those who fish through the ice
+        x, z = r.uniform(t.gx[0] + 60, t.gx[-1] - 60), r.uniform(t.gz[0] + 60, t.gz[-1] - 60); d, j, e = t.side(np.array([[x, z]]))
+        if n < 9 and e[0] * hill < 0 and 90 < d[0] < 260 and t.height(x, z)[0] < LAKE + 0.05 and spare(t, x, z, 14): O.append(["hut", x, LAKE - 0.1, z, r.uniform(0, 6.28), 1, 1, 1]); t.keep.append((x, z, 12)); n += 1
+    verge(t, O, r, ["drift", "drift2", "drift", "fir2"], 11.0, (-1, 1), 3.4, 6.4, (0.7, 1.15)); O[:] = [[*o[:4], (t.yaw(t.kd.query([o[1], o[3]])[1] * t.ds) + r.uniform(-0.15, 0.15)), *o[5:]] if o[0] in ("drift", "drift2") else o for o in O]
+    scatter(t, O, r, 560, lambda x, z, d, e, y: y > LAKE + 1.2 and d > t.half + 7 and d < 330, [("fir", 0.8, 1.3, 6), ("fir2", 0.8, 1.35, 4), ("fir3", 0.8, 1.2, 3), ("rock", 0.7, 2.2, 1)], "6b7280")
+    dressing(t, O, info, r); O[:] = [o for o in O if o[0] in ("cushion", "way") or all(l.free(o) for l in t.lanes)]; info["boards"] = [b for b in info["boards"] if all(l.kd.query([b[0], b[2]])[0] > l.half + 9 for l in t.lanes)]; L, t.lw = t.light(info["sun"], O); L[:, [j for j in range(L.shape[1]) if t.kind[int(j / L.shape[1] * t.n)]]] = 0; wood = smooth(-0.35, 0.45, fbm(t.H.shape, 9, 30, 3)) * smooth(LAKE + 2, LAKE + 9, t.H); save(t, info, O, L, None, wood); return t, info, O
+@track
+def works():          # a steelworks at night: long straights between halls, square corners, liquid steel in open runners beside the road
+    t = Track("works", [(-560, -230, 95), (-160, -300, 150), (120, -250, 70), (170, -40, 85), (560, -60, 100), (690, 180, 90), (520, 400, 75), (250, 350, 80), (170, 640, 95), (-180, 680, 90), (-250, 430, 65), (-520, 420, 100), (-660, 100, 130)], 9.0, [(0.0, 4), (0.12, 4), (0.24, 8), (0.36, 13), (0.47, 8), (0.58, 4), (0.70, 6), (0.82, 11), (0.92, 6)], 1.10, 0.03, 4.0, 0.80).line(); r = np.random.default_rng(41); t.kind = np.zeros(t.n)
+    t.land(lambda X, Z, dist, sd, i, sh: t.P[i, 1] * smooth(230, 60, dist) + 3.0 + 7 * fbm(sh, 22, 9, 4) * smooth(60, 200, dist), soft=90, near=26, drop=0.35)
+    info = dict(name="Ironworks", theme="works", sun=[0.4, 0.55, -0.3], inside=1, laps=2, tunnels=[], wires=[], ramps=[], strings=[], signs=[], boards=[]); O = []; t.keep = []; at = lambda q: q * t.len; W = 2048; Hh = 40; K = np.abs(t.k)
+    lanes(t, *[(s - 170, s + 170, sd, 3.9, "alley", 0.0) for s, sd in LANES_WORKS(t)])
+    for l in t.lanes: l.light = np.full((3, l.n), 0.55)
+    info["events"] = [dict(kind=k, s=round(at(q), 1), side=sd) for k, q, sd in (("spill", 0.085, 1), ("train", 0.205, 1), ("spill", 0.33, -1), ("swing", 0.445, 1), ("spill", 0.565, 1), ("train", 0.70, -1), ("spill", 0.80, 1), ("spill", 0.945, -1))]; [cross(t, O, e["s"], 40, False) for e in info["events"] if e["kind"] == "train"]
+    for e in info["events"]:
+        if e["kind"] == "swing": i = int(e["s"] / t.ds); p = t.P[i] + t.R[i] * e["side"] * (t.half + 9.5); t.keep.append((p[0], p[2], 6))
+    posts(t, O, info, ((at(0.05), 1, "station"), (at(0.16), -1, "bay"), (at(0.38), 1, "station"), (at(0.51), -1, "bay"), (at(0.64), 1, "bay"), (at(0.87), -1, "station")))
+    glow = np.zeros((2 * Hh, W, 3)); nl = int(t.len / 2); lw = t.lw = t.half + 2.5; nd = int(2 * lw); lit = np.zeros((nd, nl, 3)); ds, dd = np.arange(nl) * t.len / nl, (np.arange(nd) + 0.5) - lw
+    def hex3(c): return np.array([int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)]) ** 2.0
+    def shine(s, d, col, a, ss, sd): q = (ds - s + t.len / 2) % t.len - t.len / 2; lit[:] += (np.exp(-(q / ss) ** 2)[None, :] * np.exp(-((dd - d) / sd) ** 2)[:, None])[:, :, None] * np.array(col) * a
+    def mirror(s, side, h0, h1, wide, col, a): x0 = (s - wide / 2) / t.len * W; q = (np.arange(W) - x0) % W; m = np.clip(np.minimum(q + 0.5, wide / t.len * W - q + 0.5), 0, 1) * (q < wide / t.len * W + 2); hh = (np.arange(Hh) + 0.5) / Hh * 40; v = np.clip(np.minimum(hh - h0 + 0.5, h1 - hh + 0.5), 0, 1); o = 0 if side < 0 else Hh; glow[o:o + Hh] = np.maximum(glow[o:o + Hh], (v[:, None] * m[None])[:, :, None] * np.array(col) * a)
+    HOT, SOD, HALO = hex3("ff7a24"), np.array([1.0, 0.66, 0.34]), []; info["flames"] = []; info["runners"] = []; info["cranes"] = []; info["steam"] = []
+    halo = lambda p, kind, w, h, col: HALO.append([round(float(v), 2) for v in (*p, kind, w, h)] + [col]); used = []
+    def big(name, s, side, off, hx, hz, turn=0.0, tint=None, need=6.0):          # something large: all of its foot has to keep clear of the road, the short cuts, the rails and its neighbours
+        i = int(s / t.ds) % t.n; p = t.P[i] + t.R[i] * side * (t.half + off); a = -t.R[i] * side; w = math.atan2(a[2], -a[0]) + turn; X = np.array([math.cos(w), 0, -math.sin(w)]); Z = np.array([math.sin(w), 0, math.cos(w)]); rad = math.hypot(hx, hz) * 0.86
+        cs = [p + X * hx * u + Z * hz * v for u in np.linspace(-1, 1, 5) for v in np.linspace(-1, 1, 7)]
+        if any(t.kd.query([q[0], q[2]])[0] < t.half + need for q in cs) or any(l.kd.query([q[0], q[2]])[0] < l.half + 3.6 for q in cs for l in t.lanes) or any(math.hypot(q[0] - a_, q[2] - b_) < c_ + 1 for q in cs for a_, b_, c_ in t.keep) or any(math.hypot(p[0] - u[0], p[2] - u[2]) < rad + u[3] for u in used): return None
+        ys = [float(t.height(q[0], q[2])[0]) for q in cs]; y = min(ys) + 0.35 * (max(ys) - min(ys)); used.append((p[0], 0, p[2], rad)); O.append([name, p[0], y - 0.1, p[2], w, 1, 1, 1] + ([tint] if tint else [])); return np.array([p[0], y, p[2]]), X, Z
+    # open runners: liquid steel in a trough along the road, fed from a spout
+    for q, side, long in ((0.030, -1, 120), (0.140, 1, 150), (0.285, 1, 130), (0.415, -1, 140), (0.60, -1, 130), (0.745, 1, 140), (0.905, 1, 120)):
+        s0 = at(q); run = np.arange(s0, s0 + long, 4.0); bad = lambda s: any(l.kd.query(t.at(np.array(float(s)), np.array(side * (t.half + 5.4)))[[0, 2]])[0] < l.half + 4 for l in t.lanes) or any(math.hypot(*(t.at(np.array(float(s)), np.array(side * (t.half + 5.4)))[[0, 2]] - [a, b])) < c + 1.5 for a, b, c in t.keep)
+        good = [s for s in run if not bad(s)]; good = [s for j, s in enumerate(good) if s - good[0] == j * 4.0]
+        if len(good) < 12: print("   no runner at", round(q, 3), len(good)); continue
+        k0 = t.at(np.array(float(good[-1])), np.array(side * (t.half + 5.4))); O.append(["spout", k0[0], k0[1] - 0.3, k0[2], t.yaw(good[-1]), 1, 1, 1]); fw = t.at(np.array(float(good[-1] + 7.6)), np.array(side * (t.half + 5.4))); t.keep.append((fw[0], fw[2], 3.4)); halo(k0 + [0, 5, 0], 0, 20, 17, "ff6a1e"); shine(good[-1], side * (t.half + 1), HOT, 0.5, 9, 9); mirror(good[-1], side, 2.0, 7.8, 1.2, HOT * [2, 1.6, 1.4], 1.0)
+        info["runners"].append([round(good[0], 1), round(good[-1], 1), side, 5.4, 1.5]); [t.keep.append((*t.at(np.array(float(s)), np.array(side * (t.half + 5.4)))[[0, 2]], 2.4)) for s in good]
+        for s in good[1:-1:2]: shine(s, side * (t.half + 1), HOT, 0.42, 7, 6.5); mirror(s, side, 0.2, 1.7, 9, HOT * [1.6, 1.3, 1.1], 1.0)
+        for s in good[2::5]: halo(t.at(np.array(float(s)), np.array(side * (t.half + 5.4)), 1.2), 0, 17, 6.5, "c8481a")
+    # the great pieces first, then halls, then what fills the gaps
+    for q, side in ((0.075, -1), (0.355, 1), (0.660, -1), (0.835, -1)):
+        for j in sorted(range(-40, 41, 4), key=abs):
+            b = big("furnace", at(q) + j, side, 31, 12, 24, 0.0)
+            if b: break
+        if not b: print("   no room for a furnace", q); continue
+        p, X, Z = b; info["flames"] += [[round(float(v), 2) for v in p + [0, 49, 0] + X * d] + [4.2, 11] for d in (-1.6, 1.6)]; s = at(q) + j; halo(p + [0, 53, 0], 0, 46, 46, "b04a16"); halo(p - X * 11.8 + [0, 3.0, 0], 0, 30, 14, "ff6a1e"); shine(s, side * t.half, HOT, 0.55, 20, 9); mirror(s, side, 0.6, 5.0, 14, HOT * [1.5, 1.2, 1], 1.0); mirror(s, side, 14, 38, 11, hex3("a8644a"), 0.35); [halo(p + [0, y, 0], 2, 1.5, 1.5, "ff3a24") for y in (45.5,)]
+    for q, side in ((0.012, 1), (0.115, 1), (0.18, -1), (0.24, -1), (0.30, -1), (0.40, 1), (0.47, 1), (0.53, 1), (0.545, -1), (0.62, 1), (0.69, 1), (0.77, -1), (0.79, 1), (0.88, 1), (0.93, 1), (0.975, -1), (0.99, 1)):
+        for j in sorted(range(-60, 61, 5), key=abs):
+            s = at(q) + j; b = big("mill", s, side, 21, 11, 26) if K[(np.arange(int((s - 30) / t.ds), int((s + 30) / t.ds))) % t.n].max() < 1 / 300 else None
+            if b: break
+        if not b: print("   no hall", q); continue
+        [mirror(s + z, side, 7.9, 11.3, 2.7, hex3("ff8a34"), 0.7) for z in range(-22, 23, 4)]; mirror(s + 9 * -side, side, 0.2, 6.8, 7, HOT * [1.4, 1.15, 1], 1.0); shine(s + 9 * -side, side * (t.half + 1), HOT, 0.45, 9, 8); shine(s, side * (t.half + 1), hex3("ff9a50"), 0.16, 22, 6); halo(b[0] - b[1] * 11.6 + b[2] * 9 + [0, 3.4, 0], 0, 17, 10, "ff6a1e")
+    n = {k: 0 for k in ("cooler", "stack", "tank", "heap", "coils", "pot", "rack", "container")}
+    for name, count, hx, lo, hi in (("cooler", 7, 26, 45, 190), ("stack", 16, 4, 16, 150), ("tank", 9, 13, 24, 120)):
+        for _ in range(900):
+            if n[name] >= count: break
+            b = big(name, r.uniform(0, t.len), r.choice([-1, 1]), r.uniform(lo, hi), hx, hx, r.uniform(0, 6.28), None, 14)
+            if not b: continue
+            n[name] += 1; p = b[0]
+            if name == "stack": [halo(p + [0, y, 0], 2, 1.6, 1.6, "ff3a24") for y in (61.5, 40)]; info["flames"].append([round(float(v), 2) for v in p + [0, 62, 0]] + [3.4, 9.5]) if n[name] % 4 == 1 else None; halo(p + [0, 66, 0], 0, 34, 34, "a84414") if n[name] % 4 == 1 else None
+            if name == "cooler": info["steam"].append([round(float(v), 2) for v in p + [0, 56, 0]] + [38, 64])
+    for q in (0.125, 0.268, 0.49, 0.635, 0.765, 0.915):          # what crosses over the road
+        s = at(q); i = int(s / t.ds); p = t.P[i]; w = math.atan2(-t.R[i, 2], t.R[i, 0]); kind = ("belt", "overcrane")[len(info["cranes"]) < 3 and len([o for o in O if o[0] == "belt"]) > len(info["cranes"])]; legs = (17, 2.6) if kind == "belt" else (19, 4.6)
+        ok = [d for d in sorted(range(-60, 61, 6), key=abs) if all(spare(t, *(lambda j, e: t.P[j] + t.R[j] * e * legs[0] + t.T[j] * f)(int((s + d) / t.ds) % t.n, e)[[0, 2]], 1.0) and t.kd.query((lambda j: t.P[j] + t.R[j] * e * legs[0] + t.T[j] * f)(int((s + d) / t.ds) % t.n)[[0, 2]])[0] > t.half + 5 and all(math.hypot(*((lambda j: t.P[j] + t.R[j] * e * legs[0] + t.T[j] * f)(int((s + d) / t.ds) % t.n)[[0, 2]] - [u[0], u[2]])) > u[3] * 0.92 for u in used) for e in (-1, 1) for f in (-legs[1], 0, legs[1])) and all(abs(s + d - e["s"]) > 40 for e in info["events"])]
+        if not ok: print("   nothing crosses at", q); continue
+        s += ok[0]; i = int(s / t.ds) % t.n; p = t.P[i]; w = math.atan2(-t.R[i, 2], t.R[i, 0]); O.append([kind, p[0], p[1], p[2], w, 1, 1, 1]); [t.keep.append((*(p + t.R[i] * e * legs[0])[[0, 2]], 4.5)) for e in (-1, 1)]
+        if kind == "overcrane": info["cranes"].append([round(float(v), 2) for v in (p[0], p[1] + 13.3, p[2])] + [round(w, 4)]); shine(s, 0, SOD, 0.30, 8, 10)
+    for _ in range(2600):
+        name = r.choice(["heap", "coils", "pot", "container", "rack", "rack"]); lim = dict(heap=26, coils=60, pot=16, container=46, rack=80)[name]
+        if n[name] >= lim: continue
+        s = r.uniform(0, t.len); side = r.choice([-1, 1]); hx, hz, off, tint = dict(heap=(9.5, 9.5, r.uniform(16, 90), r.choice(["4a3026", "26262a", "5a4030", "3a3634"])), coils=(1.2, 4.0, r.uniform(5.2, 11), None), pot=(1.4, 3.8, r.uniform(5.2, 12), None), container=(1.3, 6.2, r.uniform(5.6, 40), r.choice(["6a3a26", "2f4a5a", "8a6a28", "4c5648"])), rack=(2.2, 8.1, r.uniform(4.6, 6.2), None))[name]
+        if K[int(s / t.ds) % t.n] > 1 / 260 and name in ("rack", "container"): continue
+        b = big(name, s, side, off, hx, hz, 0.0 if name != "heap" else r.uniform(0, 6), tint, 3.0)
+        if b: n[name] += 1; (halo(b[0] + [0, 3.8, 0], 0, 9, 5, "ff6a1e"), shine(s, side * (t.half + 1), HOT, 0.2, 5, 5)) if name == "pot" else None
+    print("   ", n, "runners", len(info["runners"]), "cranes", len(info["cranes"]))
+    for j, s in enumerate(np.arange(14, t.len, 38)):
+        side = 1 if j % 2 else -1; p = t.at(np.array(s), np.array(side * (t.half + 2.1)))
+        if any(-7 < s - q["s"] < 16 and q["side"] == side for q in info["posts"]) or any(math.hypot(p[0] - a, p[2] - b) < 5 and c > 4 for a, b, c in t.keep): continue
+        O.append(["lamp", p[0], p[1] - 0.1, p[2], t.yaw(s) + (0 if side < 0 else math.pi), 1, 1, 1]); shine(s, side * (t.half - 2.5), SOD, 1.05, 10.5, 8.5); mirror(s, side, 8.6, 10.4, 2.2, SOD, 1.0); g = t.at(np.array(float(s)), np.array(side * (t.half - 0.9)), 9.3); halo(g, 0, 4.2, 4.2, "ff9a48"); halo(g, 1, 8.5, 9.0, "d8803c")
+    for e in info["events"]:
+        if e["kind"] == "spill": [halo(t.at(np.array(e["s"] + z), np.array(e["side"] * (t.half + 4)), 1.5), 0, 9, 5, "c8481a") for z in (-7, 0, 7)]; shine(e["s"], e["side"] * (t.half + 1), HOT, 0.30, 11, 5)
+    COATS = ["d8841c", "c4ccd4", "d8a51c", "3b4a58"]; [by(t, O, f"folk{r.integers(1, 4)}", r.uniform(0, t.len), r.choice([-1, 1]), r.uniform(2.8, 6.0), r.uniform(-0.7, 0.7), r.uniform(0.95, 1.05), COATS[r.integers(4)], 0, 0.02) for _ in range(46)]; [by(t, O, ("barrel", "crates", "fence")[r.integers(3)], r.uniform(0, t.len), r.choice([-1, 1]), r.uniform(3.0, 5.0), 0, 1) for _ in range(120)]
+    dressing(t, O, info, r); O[:] = [o for o in O if o[0] in ("cushion", "way", "belt", "overcrane", "gantry", "rails") or all(l.free(o) for l in t.lanes)]; gone = [o for o in O if o[0] == "boardframe" and any(math.hypot(o[1] - u[0], o[3] - u[2]) < u[3] * 0.9 + 6 for u in used)]; O[:] = [o for o in O if not any(o is g for g in gone)]; info["boards"] = [b for b in info["boards"] if any(o[0] == "boardframe" and abs(o[1] - b[0]) < 0.1 and abs(o[3] - b[2]) < 0.1 for o in O)]
+    info["halos"] = HALO; t.vis = np.ones(t.H.shape); t.ao = np.ones(t.H.shape); save(t, info, O, np.sqrt(np.clip(lit + 0.05, 0, 1)), np.sqrt(np.clip(gaussian_filter(glow, (0.5, 0.6, 0)), 0, 1))); return t, info, O
+def LANES_WORKS(t):          # the two calmest places for a short cut
+    return ((t.len * 0.255 + 60, -1), (t.len * 0.735 - 250, 1))
 @track
 def pass_():          # a mountain at night: down on one side by hairpins, up the other in fast bends. For sliding, not for racing
     t = Track("pass", [(20, -10, 70), (-70, -62, 60), (-150, 0, 55), (-235, -25, 50), (-318, 34, 18), (-318, 70, 18), (-235, 72, 60), (-160, 122, 60), (-70, 78, 50), (8, 96, 17), (14, 132, 17), (-60, 152, 60), (-140, 205, 60), (-225, 152, 50), (-300, 196, 60), (-392, 180, 30), (-420, 246, 26), (-340, 276, 50), (-262, 238, 60), (-180, 300, 55), (-95, 268, 45), (-32, 316, 18), (-46, 352, 18), (-130, 352, 55), (-190, 410, 48), (-285, 398, 36), (-320, 470, 34), (-240, 535, 60), (-150, 490, 60), (-60, 560, 60), (40, 505, 60), (120, 560, 55), (225, 500, 36), (215, 410, 40), (300, 350, 36), (270, 262, 36), (182, 222, 30), (205, 130, 36), (300, 118, 34), (330, 30, 36), (255, -35, 40), (265, -120, 34), (160, -130, 45), (105, -40, 40)], 5.5, [(0.0, 120), (0.10, 111), (0.22, 92), (0.35, 72), (0.46, 52), (0.56, 34), (0.66, 28), (0.76, 44), (0.88, 86), (0.96, 114)], 1.0, 0.0, 2.0, 1.0).line(1.9); t.kind = np.zeros(t.n); r = np.random.default_rng(31)
