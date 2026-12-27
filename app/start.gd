@@ -38,7 +38,7 @@ var logo: Texture2D = load("res://logo_white.png")
 
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	DisplayServer.window_set_title("CR8V Station")
+	DisplayServer.window_set_title("CR8V Launcher")
 	font.base_font = load("res://Display.ttf")
 	font.spacing_glyph = 6
 	key.load_from_string(FileAccess.get_file_as_string("res://catalog.pub"), true)

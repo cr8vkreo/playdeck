@@ -163,7 +163,7 @@ func _ready():
 	Picture.booth = booth
 	add_child(emblem)
 	add_child(backdrop)
-	DisplayServer.window_set_title("CR8V Station")
+	DisplayServer.window_set_title("CR8V Launcher")
 	add_child(ui)
 	ui.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(invite)

@@ -12,7 +12,7 @@ import argparse, base64, hashlib, json, os, pathlib, re, subprocess, sys
 P = pathlib.Path
 ROOT = P(__file__).resolve().parent.parent
 FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64",
-         "Windows": "Playdeck-Windows.zip", "macOS": "Playdeck-macOS.zip"}
+         "Windows": "CR8V-Launcher-Windows.zip", "macOS": "CR8V-Launcher-macOS.zip"}
 
 ap = argparse.ArgumentParser()
 ap.add_argument('out', type=P)

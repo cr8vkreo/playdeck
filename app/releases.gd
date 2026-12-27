@@ -19,7 +19,7 @@ const DOWNLOADS = "https://github.com/" + REPO + "/releases/download/"
 # only when the pack asks for a newer engine or add-on than this one has.
 const PACK := "CR8V-Launcher.pck"
 const PACKS := "user://launcher/"
-const FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64", "Windows": "Playdeck-Windows.zip", "macOS": "Playdeck-macOS.zip"}
+const FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64", "Windows": "CR8V-Launcher-Windows.zip", "macOS": "CR8V-Launcher-macOS.zip"}
 const EVERY := 10 * 60 * 1000
 const FEED_LIMIT := 262144
 const APP_LIMIT := 256 * 1024 * 1024
