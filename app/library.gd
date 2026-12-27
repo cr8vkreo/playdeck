@@ -30,7 +30,7 @@ const ART = {"runback": preload("cover_runback.jpg"), "post": preload("cover_pos
 const TINTS = {"runback": Color("ff8a1e"), "post": Color("7a4dff"), "lantern": Color("ff5a2a"), "vigil": Color("e0a04a"), "wheelies": Color("6a4dff"), "redline": Color("ff2f3a"), "scraps": Color("ff5d5d"), "recoil": Color("ffc21a"), "clash": Color("35c8ff"), "hoops": Color("ff6a22"), "ringside": Color("ff3fae")}   # the colour of each game
 const SUBS = {"runback": "A four track heist", "post": "Eight gold records in one giant bedroom", "lantern": "One street, five lanterns, one long night", "vigil": "One night, one lamp, three who will not rest", "wheelies": "Four tracks, ten dirty tricks, no brakes", "redline": "Run until they stop you", "scraps": "Four friends and a sewing box", "recoil": "One small town, five weapons", "ringside": "After Dark", "clash": "Eight fighters, no mercy", "hoops": "Street ball, lights out"}
 const HOMES = {"station": "home.gd", "ribbon": "home_ribbon.gd", "edge": "home_edge.gd"}
-const ICON = preload("icon.svg")
+const ICON = preload("icon.png")
 const Matches = preload("matches.gd")
 var vault = preload("vault.gd").new()
 var wifi = preload("wifi.gd").new()
@@ -175,6 +175,7 @@ func _ready():
 	trophies.out_now = func (game_): return releases.shelf.has(game_)
 	friends.card = profile.card
 	Look.setup(wifi.config)
+	preload("badge.gd").wear(wifi.config)
 	emblem.paint()
 	make_home()
 	add_child(duel)

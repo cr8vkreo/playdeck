@@ -1,1 +1,1 @@
-The launcher shows the buttons of the controller you hold: A B X Y, or the cross, circle, square and triangle, or the ones of a Switch controller. It changes by itself when you pick up another. The games do the same with their newest versions.
+Your logo is the icon now. The old green arrow is gone from the dock and the taskbar while CR8V Station runs. On a Mac the app itself changes too, wherever it lies: nothing to download again. It can take until the next start before the desktop shows it.
