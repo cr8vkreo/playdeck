@@ -103,6 +103,7 @@ func recoil():
 	g.end_run()
 	for id in ["course", "clean", "no_waste", "heads", "elite"]: has(id)
 	none("ghost")
+	g.to_line()
 	var far: Node3D = g.yard.range_.filter(func (t): return t.kind == "gong")[-1]
 	g.struck({kind = "gong", killed = false, live = true, head = false, far = 104.0, points = 0, target = far})
 	has("long_steel")
@@ -154,7 +155,8 @@ func redline():
 	var other = g.race.racers.filter(func (c): return c != me)[0]
 	other.crash = {why = "Under a container"}
 	g.earned("felled", [other, me])
-	g.earned("stunt", [me, [1, 0]])
+	for i in 6: g.cups.one_of("cuts", "check_%d" % i)
+	g.earned("cut", 0); g.earned("rolled", 0)
 	for id in ["takedown", "scenery", "roll"]: has(id)
 	none("cop")
 	g.earned("felled", [me, other])
@@ -215,6 +217,7 @@ func vigil():
 	g.fight("king"); kill.call("king"); has("king"); has("everyone"); has("trials"); none("dawn")
 	g.start(1); p.leave_light(y.position, 40); p.look_around(0.01); has("fetched"); none("fell"); y.die("blow"); has("fell"); p.arrive()
 	p.enter("king"); kill.call("king"); has("dawn"); none("one_life"); has("fast"); g.start(1); p.enter("king"); kill.call("king"); has("one_life")
+	y.move = load("res://moves.gd").get_script_constant_map().values().filter(func (d): return d is Dictionary and d.has("riposte"))[0].riposte; y.move_name = "riposte"
 	for i in 19: y.done = {prey = p.foes[0]}; p.foes[0].back_home(); y.does([0, "pierce"])
 	has("riposte"); none("riposte20"); p.foes[0].back_home(); y.done = {prey = p.foes[0]}; y.does([0, "pierce"]); has("riposte20")
 	none("downs200"); p.cups.sums["downs"] = 199; kill.call("husk"); has("downs200")

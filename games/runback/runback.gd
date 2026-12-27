@@ -55,6 +55,7 @@ var result := {}
 # A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
 func unplugged(device: int, here: bool) -> void:
 	if not here and Pads.met.erase(device) and mode in ["rec", "count", "final", "arm"]: pause()
+var presents: Variant = null         # "CR8V GAMES presents", over the menu
 func _ready() -> void:
 	Input.joy_connection_changed.connect(unplugged)
 	var v := get_viewport()
@@ -78,6 +79,7 @@ func _ready() -> void:
 	cups.wake(self)
 	menu.open("main")
 	behind()
+	if DisplayServer.get_name() != "headless": presents = load("res://presents.gd").play(self, band)
 func _exit_tree() -> void:
 	var v := get_viewport()
 	v.msaa_3d = before[0]

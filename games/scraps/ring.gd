@@ -14,6 +14,7 @@ var wipe := 0.0; var then := Callable(); var since := 0.0; var took := 0.0; var 
 # A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
 func unplugged(device: int, here: bool) -> void:
 	if not here and Pads.met.erase(device) and mode == "game" and job != "demo": pause()
+var presents: Variant = null         # "CR8V GAMES presents", over the menu
 func _ready() -> void:
 	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale
@@ -21,6 +22,7 @@ func _ready() -> void:
 	for i in SLOTS: mine.append({})
 	keep_load(); add_child(sounds); add_child(icons); add_child(show_); var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; maker.ring = self; show_.cued_.connect(cue); apply(); for i in seats.size(): icons.seat(i, seats[i].look)
 	menu.open("main"); attract(); cups.wake(self); stored()
+	if DisplayServer.get_name() != "headless": presents = load("res://presents.gd").play(self, sounds)
 func _exit_tree() -> void:
 	if stage: stage.let_go()
 	get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before

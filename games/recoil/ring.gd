@@ -56,10 +56,12 @@ var foes := 0
 # A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
 func unplugged(device: int, here: bool) -> void:
 	if not here and Pads.met.erase(device) and mode == "game": pause()
+var presents: Variant = null         # "CR8V GAMES presents", over the menu
 func _ready() -> void:
 	Input.joy_connection_changed.connect(unplugged)
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); add_child(sounds); add_child(lane); lane.build(); yard = lane; man.yard = yard; man.fx = fx; man.sounds = sounds; add_child(man); man.role = set_.role; man.slots = [set_.one, set_.two]; man.build(); add_child(fx); fx.build(yard, man.cam, man.view, sounds); man.did.connect(note)
 	add_child(eye); eye.near = 0.05; eye.far = 1500.0; eye.fov = 46.0; var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; add_child(war); war.build(self, lane); add_child(tale); apply(); cups.wake(self); to_menu()
+	if DisplayServer.get_name() != "headless": presents = load("res://presents.gd").play(self, sounds)
 func _exit_tree() -> void: let_go(); get_viewport().msaa_3d = smooth_before; get_viewport().scaling_3d_scale = scale_before; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "game" and DisplayServer.get_name() != "headless": pause()
 func let_go() -> void: for y: Node3D in [lane, plot, freight, pier]: if y and not y.is_inside_tree(): y.free()

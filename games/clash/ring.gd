@@ -61,6 +61,7 @@ var scale_before := 1.0
 func unplugged(device: int, here: bool) -> void:
 	if not here and Pads.met.erase(device) and mode == "fight": pause()
 func _notification(what: int) -> void: if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "fight" and DisplayServer.get_name() != "headless": pause()
+var presents: Variant = null         # "CR8V GAMES presents", over the menu
 func _ready():
 	Input.joy_connection_changed.connect(unplugged)
 	luck.randomize()
@@ -89,6 +90,7 @@ func _ready():
 	apply()
 	cups.wake(self)
 	to_title()
+	if DisplayServer.get_name() != "headless": presents = load("res://presents.gd").play(self, sounds)
 
 func _exit_tree():
 	get_viewport().disable_3d = false

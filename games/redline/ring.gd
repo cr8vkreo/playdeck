@@ -17,10 +17,12 @@ var cups := Cups.new(); var wrecks := 0; var downs := 0; var watch: RefCounted; 
 # A controller that somebody plays with is gone: flat battery, out of reach. The game waits.
 func unplugged(device: int, here: bool) -> void:
 	var known := Pads.met.erase(device); if not here and (known or device in pair.seats and kind == "pursuit") and mode == "race" and not pair.net: pause()
+var presents: Variant = null         # "CR8V GAMES presents", over the menu
 func _ready() -> void:
 	Input.joy_connection_changed.connect(unplugged); pair.ring = self
 	smooth_before = get_viewport().msaa_3d; scale_before = get_viewport().scaling_3d_scale; keep_load(); if DisplayServer.get_name() != "headless" and box.wake(): set_.safe = mini(2, set_.safe + 1); keep_save()
 	box.safe = set_.safe; Shade.safe = set_.safe; add_child(sounds); add_child(cam); cam.make_current(); cam.far = 4200.0; pads.forget(); var layer := CanvasLayer.new(); add_child(layer); hud.ring = self; layer.add_child(hud); menu.ring = self; lay(HOME); show_car(); apply(); cups.wake(self); menu.open("main"); sounds.tune("song_menu")
+	if DisplayServer.get_name() != "headless": presents = load("res://presents.gd").play(self, sounds)
 func _exit_tree() -> void:
 	pair.online(null); box.close()
 	clear_race(); if is_instance_valid(world) and world.shade: world.shade.all.clear()
@@ -462,7 +464,9 @@ func ease_two(all: Array) -> void:
 		elif thin > 0.8: s.scaling_3d_scale = 0.75
 		elif thin > 0.6: s.scaling_3d_scale = 0.6
 # ---- for CR8V Station: a line to somebody else who has the same game open
-func online(room: Object) -> void: pair.online(room)
+func online(room: Object) -> void:
+	if room and is_instance_valid(presents): presents.cut()          # somebody waits
+	pair.online(room)
 func lobby() -> void: pair.lobby()
 func waiting(on: bool) -> void: pair.waiting(on)
 func in_bout() -> bool: return mode != "menu"

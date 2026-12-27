@@ -35,6 +35,9 @@ A blow is the way the blade, fist or shin really takes, frame to frame. `hits.st
 9. Works from the first press with a controller, a keyboard, and both together; nothing on L3 and R3.
 10. Before publishing: the game's own suite, `check_hands`, `tests/mash.sh GAME` (random hands through every mode, then: does the player still listen, does the pause open, does the way home work), `tests/feel.sh GAME` (how many pictures until a press shows), `tests/finished_game.sh`, and somebody looks at pictures of every movement.
 
+## "CR8V GAMES presents"
+Every game opens with it, in its own fonts, colours and movement: `presents.gd` in the game's folder, three seconds at most, called at the end of `_ready`. Any button skips it and chooses nothing in the menu; it is cut short when another player waits. A new game copies one from another game and writes its own `LONG`, `HITS` and `paint()`; the rest stays the same in all of them, which `tests/presents.sh` checks.
+
 ## Check the library itself
 `godot --headless --path library -s view/check.gd` (feet, joins, ways between postures, every blow lands).
 Pictures: `view/scenes.gd`, `view/flat.gd`. Build: `python3 tools/library/compile.py library/moves [family …]`, then `catalogue.py`.
