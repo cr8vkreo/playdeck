@@ -17,10 +17,10 @@ const ROUNDS := 300000
 const SHORTEST := 12
 const MINE := "__mine"                 # the id of a changed copy
 const COPIES := "user://copies/"
-const TEXTS := ["gd", "tscn", "gdshader", "tres", "json", "txt"]
-const WHOLE := ["ogg", "jpg", "woff2"]
-const EXTRA := ["md", "blend", "py", "wav", "png", "sh"]     # sources that travel along, never into a build
-const MOST := 64 * 1024 * 1024
+const TEXTS := ["gd", "tscn", "gdshader", "gdshaderinc", "tres", "json", "txt"]
+const WHOLE := ["ogg", "jpg", "jpeg", "woff2", "png", "webp", "wav", "glb", "ttf", "otf", "bin"]
+const EXTRA := ["md", "blend", "py", "sh"]     # sources that travel along, never into a build
+const MOST := 1024 * 1024 * 1024
 var settings: ConfigFile
 var vault
 var betas := {}          # id -> signed description, from the feed
@@ -283,7 +283,38 @@ func bring_in(path: String):
 	word = ""
 	changed.emit()
 
+# ZIPReader inflates one whole entry. Preflight the central directory before
+# allocating any output. Bound individual files even if the total is legal.
+static func expanded_size(path: String) -> int:
+	var src := FileAccess.open(path, FileAccess.READ)
+	if not src or src.get_length() < 22: return -1
+	var n := mini(65557, src.get_length())
+	src.seek_end(-n)
+	var tail := src.get_buffer(n)
+	for i in range(n - 22, -1, -1):
+		if tail.decode_u32(i) != 0x06054b50 or i + 22 + tail.decode_u16(i + 20) != n: continue
+		var amount := tail.decode_u16(i + 10)
+		var offset := tail.decode_u32(i + 16)
+		var end := src.get_length() - n + i
+		if amount > 32768 or offset + tail.decode_u32(i + 12) != end: return -1
+		src.seek(offset)
+		var total := 0
+		for j in amount:
+			if src.get_position() + 46 > end: return -1
+			var row := src.get_buffer(46)
+			if row.size() != 46 or row.decode_u32(0) != 0x02014b50: return -1
+			var length := row.decode_u32(24)
+			if length > 128 * 1024 * 1024: return -1
+			total += length
+			if total > MOST: return -1
+			src.seek(src.get_position() + row.decode_u16(28) + row.decode_u16(30) + row.decode_u16(32))
+		return total if src.get_position() == end else -1
+	return -1
+
 func open_zip(path: String) -> String:
+	var needed := expanded_size(path)
+	if needed < 0: return fail("Check the ZIP. Use a standard archive up to 1 GiB expanded and 128 MiB per file.")
+	if not vault.room(needed): return fail("Not enough storage to unpack this game.")
 	var zip := ZIPReader.new()
 	if zip.open(path) != OK: return fail("That file is not a zip.")
 	var out := COPIES + path.get_file().get_basename().validate_filename() + "-" + str(int(Time.get_unix_time_from_system()))
@@ -340,11 +371,17 @@ static func pack_folder(d: Dictionary, target: String) -> bool:
 	for file in files_of(d.folder):
 		var ending: String = file.get_extension()
 		if not ending in TEXTS + WHOLE or file in ["game.json", "STARTED-FROM.json", "READ ME FIRST.txt"] or file.get_file().begins_with("check_"): continue
-		var data := FileAccess.get_file_as_bytes(d.folder.path_join(file))
-		if ending in TEXTS: data = data.get_string_from_utf8().replace("res://", "res://" + inside).replace("user://", "user://saves/" + d.id + "/").to_utf8_buffer()
-		zip.start_file(inside + ("Ring.tscn" if file == d.entry else file))
-		zip.write_file(data)
-		zip.close_file()
+		var src := FileAccess.open(d.folder.path_join(file), FileAccess.READ)
+		if not src or zip.start_file(inside + ("Ring.tscn" if file == d.entry else file)) != OK: return false
+		if ending in TEXTS:
+			var data := src.get_as_text().replace("res://", "res://" + inside).replace("user://", "user://saves/" + d.id + "/").to_utf8_buffer()
+			if zip.write_file(data) != OK: return false
+		else:
+			while src.get_position() < src.get_length():
+				var n := mini(262144, src.get_length() - src.get_position())
+				var buf := src.get_buffer(n)
+				if buf.size() != n or zip.write_file(buf) != OK: return false
+		if zip.close_file() != OK: return false
 	return zip.close() == OK
 
 # One file to send: the whole folder, sources too, without Godot's caches.

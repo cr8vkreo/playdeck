@@ -25,8 +25,15 @@ def sign(meta: bytes) -> str:
                          stdout=subprocess.PIPE, check=True).stdout
     return (base64.b64encode(meta) + b'.' + base64.b64encode(sig)).decode()
 
+def digest(path):
+    if path.stat().st_size > 512 * 1024**2:
+        sys.exit(f"{path.name} exceeds the launcher limit")
+    with path.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
 def header(path: P) -> dict:
-    line = path.read_bytes().split(b'\n', 1)[0].decode()
+    with path.open('rb') as f:
+        line = f.readline(8192).strip().decode()
     meta = json.loads(base64.b64decode(line.split('.')[0]))
     meta['line'] = line
     return meta
@@ -56,7 +63,7 @@ for gid, (folder, d) in sorted(newest.items()):
     before = published.get(gid)
     if before and before['build'] > meta['build']:
         sys.exit(f"{gid}: build {meta['build']} is older than the published build {before['build']}.")
-    if before and before['build'] == meta['build'] and before['sha256'] != meta['sha256']:
+    if before and before['build'] == meta['build'] and (before['sha256'], before.get('extra')) != (meta['sha256'], meta.get('extra')):
         sys.exit(f"{gid}: files changed but build is still {meta['build']}. Raise build in game.json.")
     lines.append(meta['line'])
     changes.append((d['title'], before['version'] if before else None, meta['version'], d['notes']) if not before or before['build'] != meta['build'] else (d['title'], meta['version'], None, ''))
@@ -69,7 +76,7 @@ if args.launcher:
     for platform, name in FILES.items():
         f = args.launcher / name
         if f.is_file():
-            files[platform] = {"sha256": hashlib.sha256(f.read_bytes()).hexdigest(), "size": f.stat().st_size}
+            files[platform] = {"sha256": digest(f), "size": f.stat().st_size}
     assert files, "no launcher files found"
     meta = {"format": 2, "kind": "launcher", "version": version, "files": files}
     pack = args.launcher / 'CR8V-Launcher.pck'
@@ -77,7 +84,7 @@ if args.launcher:
         # What start.gd in the installed program needs to run this pack.
         base = int(re.search(r'^const BASE := (\d+)', (ROOT / 'app/start.gd').read_text(), re.M).group(1))
         engine = '.'.join(os.environ.get('GODOT_VERSION', '4.7').split('.')[:2])
-        meta["pack"] = {"sha256": hashlib.sha256(pack.read_bytes()).hexdigest(), "size": pack.stat().st_size,
+        meta["pack"] = {"sha256": digest(pack), "size": pack.stat().st_size,
                         "base": base, "engine": engine}
     notes = ROOT / 'app/WHATS-NEW.txt'
     if notes.is_file():

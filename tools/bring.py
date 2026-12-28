@@ -12,7 +12,7 @@ Nothing inside the copy is run.
 """
 import argparse, difflib, json, pathlib, re, shutil, subprocess, sys, tempfile, zipfile
 P = pathlib.Path; ROOT = P(__file__).resolve().parent.parent
-TEXT = {'.gd', '.tscn', '.gdshader', '.tres', '.json', '.txt'}; KEEP = TEXT | {'.ogg', '.jpg', '.woff2'}
+TEXT = {'.gd', '.tscn', '.gdshader', '.gdshaderinc', '.tres', '.json', '.txt'}; KEEP = TEXT | {'.ogg', '.jpg', '.woff2', '.jpeg', '.png', '.glb', '.webp', '.wav', '.ttf', '.otf', '.bin'}
 def git(*a, raw=False, ok=False):
     r = subprocess.run(['git', *a], cwd=ROOT, capture_output=True)
     if r.returncode and not ok: raise SystemExit(r.stderr.decode())
@@ -25,8 +25,9 @@ def open_copy(path, tmp):
                 n = P(i.filename)
                 if i.is_dir() or n.is_absolute() or '..' in n.parts or n.suffix.lower() not in KEEP | {'.md', '.py', '.blend', '.png', '.wav', '.godot'}: continue
                 total += i.file_size
-                if total > 256 << 20: raise SystemExit('That zip is too big.')
-                t = tmp / 'copy' / n; t.parent.mkdir(parents=True, exist_ok=True); t.write_bytes(z.read(i))
+                if total > 1 << 30 or i.file_size > 128 << 20: raise SystemExit('ZIP exceeds 1 GiB total or 128 MiB per file.')
+                t = tmp / 'copy' / n; t.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(i) as src, t.open('wb') as dst: shutil.copyfileobj(src, dst, 262144)
         path = tmp / 'copy'
     spec = path / 'game.json'
     if not spec.is_file(): spec = next(iter(sorted(path.glob('*/game.json'))), None)
