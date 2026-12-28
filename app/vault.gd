@@ -147,11 +147,12 @@ func mount(id:String)->String:
 		if not ProjectSettings.load_resource_pack(zip_of(id),false): return ""
 		mounted[tag]=true
 	var saves="user://saves/"+id
-	if installed[id].has("beta") and not DirAccess.dir_exists_absolute(saves): begin_saves("user://saves/"+installed[id].base,saves)
+	if not DirAccess.dir_exists_absolute(saves): begin_saves("user://saves/"+(str(installed[id].base) if installed[id].has("beta") else id+"__next"),saves)
 	DirAccess.make_dir_recursive_absolute(saves)
 	return "res://games/"+tag+"/Ring.tscn"
 
 # A beta starts with a copy of the real game's progress and never writes to it.
+# A game that has left beta starts with a copy of what was reached in the beta.
 func begin_saves(from:String,to:String):
 	DirAccess.make_dir_recursive_absolute(to)
 	for file in DirAccess.get_files_at(from): DirAccess.copy_absolute(from+"/"+file,to+"/"+file)

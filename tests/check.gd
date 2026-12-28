@@ -544,6 +544,21 @@ func saves():
 	check(K.open(back,path) and back.get_value("a","n")==0,"spare used when a save is damaged")
 	DirAccess.remove_absolute(path)
 	check(K.open(back,path) and back.get_value("a","n")==0,"spare used when a save is missing")
+	# A game that left beta opens with what was reached in the beta, once: from then on it has its own.
+	var v=lib.vault; var id="sample"
+	check(v.installed.has(id),"the sample is here for the saves")
+	var own="user://saves/"+id; var aside=DirAccess.dir_exists_absolute(own)
+	if aside: DirAccess.rename_absolute(own,own+"_aside")
+	DirAccess.make_dir_recursive_absolute(own+"__next")
+	for word in ["beta","later"]:
+		f=FileAccess.open(own+"__next/progress.cfg",FileAccess.WRITE); f.store_string(word); f.close()
+		v.mount(id)
+		check(FileAccess.get_file_as_string(own+"/progress.cfg")=="beta","beta progress comes along once" if word=="later" else "beta progress comes along")
+	check(FileAccess.get_file_as_string(own+"__next/progress.cfg")=="later","the beta keeps its own save")
+	for folder in [own,own+"__next"]:
+		for file in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder+"/"+file)
+		DirAccess.remove_absolute(folder)
+	if aside: DirAccess.rename_absolute(own+"_aside",own)
 	lib.friends.nickname="Dre"
 	lib.save_all()
 	var kept=ConfigFile.new()
