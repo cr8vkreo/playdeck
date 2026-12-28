@@ -294,7 +294,7 @@ func page() -> void:
 		if ring.stage and ring.stage.cut < 0.07: draw_rect(Rect2(0, 0, w, 1600), Color(1, 1, 1, 0.10) if ring.stage.cut < 0.03 else Color(0, 0, 0, 0.35))
 	bars("" if n == "main" else "RED")
 	if turn:
-		if n == "main": chrome.logo(Vector2(92, 232), 150); txt("BETA", Vector2(96, 48), 27, DIM); notice()
+		if n == "main": chrome.logo(Vector2(92, 232), 150); notice()
 		else: chrome.add(t[0], Vector2(96, 212), 92, 1.0); txt(t[1], Vector2(100, 262), 29, DIM, 0, Kit.plain())
 		if n in ["net", "mates", "lobbies", "stranger"]: two.net_side(self, n)
 		reel(all); hint(); return

@@ -347,6 +347,16 @@ func pages() -> void:
 	r.shop.cash = purse[0]; r.shop.cars = purse[1]; m.open("main"); m.go("garage"); m.go("colours")
 	for i in m.rows.size(): if m.rows[i].key in ["paint", "livery", "mark"]: m.at = i; m.press(); ok(r.look[m.rows[i].key] == m.rows[i].n, "colour not taken")
 	m.open("main"); r.showroom(0.02); ok(r.den == null and r.world.visible and r.stand.look.mark == r.look.mark, "the road does not come back after the garage")
+	# The car in the menu has its own colour on every line, the police too, and before as after a new coat: a strong light laid over it makes the paint pale and the tyres grey.
+	r.back_now(); var tint: Variant = null
+	for coat in 2:
+		if coat == 1: r.redress()
+		for page: String in ["main", "police"]:
+			m.open(page); for i in m.rows.size():
+				m.at = i; for j in 40:
+					r.showroom(0.05); var c: Vector3 = r.stand.mat.get_shader_parameter("near_col"); if tint == null: tint = c
+					ok(c.is_equal_approx(tint) and c[c.max_axis_index()] < 0.5 and c[c.max_axis_index()] - c[c.min_axis_index()] < 0.1, "the menu colours the car %s on %s" % [c, m.rows[i].key])
+		ok(is_equal_approx(r.stand.mat.get_shader_parameter("gain"), r.world.look.gain), "the car in the menu shines more than on the road")
 	m.open("options"); for i in m.rows.size(): m.at = i; for j in 3: m.press()
 	for k: String in ["race", "clean", "run", "time"]:
 		for t: Array in m.TRACKS:
