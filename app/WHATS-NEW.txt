@@ -1,1 +1,1 @@
-The store shows finished games only. Beta games are for developers and invited testers, and open with a personal code under Options, Developer. A beta you had installed is hidden until you enter a code. Its saves are kept.
+CR8V Station now runs on Godot 4.8. On Windows and Mac this one update is put in by hand: download it, close CR8V Station and put the new files over the old ones. Your games, saves and settings stay, and later updates come by themselves again. Linux needs Ubuntu 22.04 or newer.

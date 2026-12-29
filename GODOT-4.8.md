@@ -1,6 +1,6 @@
 # Moving to Godot 4.8
 
-What changes, and what to do on the day it is released. Nothing here reaches players until this branch is merged into `main`.
+Released with launcher 0.39.0. What changed, and how to go back.
 
 ## What changes for players
 
@@ -12,8 +12,7 @@ What changes, and what to do on the day it is released. Nothing here reaches pla
 - Android keeps its 4.7 program, and gets no more launcher packs, until a 4.8 APK is signed with the original key.
   The workflow builds one only when `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` are set.
 
-## On the day
+## Going back
 
-1. Raise `config/version`, `version/code`, `version/name` and `WHATS-NEW.txt`, and say that Windows and Mac need one download.
-2. Merge into `main` once the owner has authorised that release.
-3. Watch the run, then see that a 4.7 program offers the download and a 4.8 one takes the next pack.
+0.38.1 is the last version on 4.7.2; its files stay on its GitHub release. A 4.8 program ignores 4.7 packs, so going back is a
+new, higher version built with 4.7.2 again: programs still on 4.7 take it by themselves, 4.8 ones download it once by hand.
