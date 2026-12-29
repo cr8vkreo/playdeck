@@ -119,6 +119,9 @@ func dismount() -> void:
 	actor.reframe(global_transform * Transform3D(Basis(ROUND), Vector3.ZERO))
 func show_pose() -> void:
 	if bones == null: return
+	_write()
+	_hold()
+func _write() -> void:
 	# the skeleton may stand turned or scaled under the body
 	var carry_ := Quaternion()
 	for i in N:
@@ -128,6 +131,7 @@ func show_pose() -> void:
 		bones.set_bone_pose_rotation(_i[i], (_pre[i] * carry_ * actor.q[i] * _post[i]).normalized())
 		carry_ = Quaternion()
 	bones.set_bone_pose_position(_i[0], _hip_up * (_face * actor.at[0]))
+func _hold() -> void:
 	for s: String in things:
 		var t: Array = things[s]
 		if t.size() > 2:                       # strapped to a bone of theirs

@@ -20,6 +20,21 @@ b.step(delta); position += b.motion       # the feet decide how far; they do not
 `python3 tools/library/pick.py library/moves --find kick high` looks from outside.
 `actor.reach.r = [place, how_much, turn]` puts a hand exactly on something (a rail, a ball, a lapel, a door handle).
 
+## Full skeletons: fingers and all (new games start here)
+Godot's own AnimationPlayer and AnimationTree play every bone a character has; our joins, standing feet, aim, reach and blows work on top. Mixamo (65 bones), Unreal, Godot's humanoid, Rigify and Biped names are known by themselves.
+1. `tools/library/native.sh games/NAME/hero.glb CHARACTER.fbx FOLDER-WITH-ANIMATIONS` makes `hero.glb` (every movement on every bone; opens in Blender) and `hero.txt` (what the library knows about them). It works out loops, distance, turns and standing feet. Settings such as names, `loop`, `turn`, `live` (the frames a blow counts) or `fps: 60` go in a file after `--`; see the top of `library/make/native.gd`.
+2. Copy `moves.gd`, `actor.gd`, `body.gd`, `names.gd`, `native_actor.gd` and `native.gd` (and `hits.gd`) from `library/play/`.
+```
+var b := Native.new(); add_child(b); b.open("res://hero.glb")
+b.actor.play("reload"); b.step(delta); position += b.motion      # everything above holds here too
+b.grip("r", "sword_idle")                                        # that hand's fingers stay round the hilt
+b.add_tree("move", blend_tree, "walk")                           # any AnimationTree node as one more movement
+```
+Movements from `moves.txt` still work on such a character and join with full ones both ways; fingers then hang as in its idle.
+- Mixamo: download the character once **with skin**, the animations **without skin**, FBX, 30 or 60 frames. Files without skin do not say how the body stands in its T; it is taken from the character when the bone names are the same, otherwise name one as `rest`.
+- Faces are left to the game unless a file moves them on the same skeleton.
+- Check: `godot --headless --path library -s view/native.gd`; pictures, old beside new: `view/native_look.gd`.
+
 ## Blows
 A blow is the way the blade, fist or shin really takes, frame to frame. `hits.start(actor, {limb = "hand_r", r = .06})` or `{hold = "r", low = .15, high = .95, r = .03}`, then `hits.test(foes)` every frame. Never use a circle in front of somebody. `may_leave()` says when a movement can be broken off.
 
