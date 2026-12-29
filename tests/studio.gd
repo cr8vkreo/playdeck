@@ -15,8 +15,9 @@ func go():
 	expect(lib.releases.read_feed(text(tmp + "/open.json")), "feed with betas is read")
 	expect(s.betas.has(BETA) and not lib.releases.offers.has(BETA) and s.listed().is_empty(), "off: betas are neither shown nor installed")
 	lib.change(9); await process_frame
+	expect(is_instance_valid(lib.door_edit), "without any codes the page asks for one all the same")
 	s.turn(true); await process_frame
-	expect(s.listed().size() == 1, "without any codes a switch is enough")
+	expect(not s.allowed() and s.listed().is_empty() and lib.store.entries("beta").is_empty(), "and nobody sees a beta")
 	lib.releases.read_feed(text(tmp + "/codes.json"))
 	expect(not s.allowed(), "once codes exist the switch is not enough")
 	lib.refresh(); await process_frame
@@ -24,6 +25,7 @@ func go():
 	await s.enter("WRONG-CODE-1234"); expect(not s.allowed(), "wrong code")
 	await s.enter("short"); expect(not s.allowed(), "short code")
 	await s.enter("SSSSSSSSSSSS"); expect(s.allowed() and s.listed().is_empty(), "a tester of another game sees nothing of this one")
+	expect(lib.store.entries("beta").is_empty() and lib.store.entry(BETA).is_empty(), "in the store neither")
 	var t0 := Time.get_ticks_msec()
 	await s.enter("abcd1234 EFGH"); expect(s.allowed() and s.listed().size() == 1 and s.person().name == "Darius", "the right code, however it is typed (%d ms)" % (Time.get_ticks_msec() - t0))
 	expect(not "ABCD" in text("user://wifi.cfg").to_upper().replace("-", ""), "the code itself is not kept")
@@ -80,6 +82,7 @@ func go():
 	expect(s.asking == "" and not FileAccess.file_exists("user://evil.gd") and not FileAccess.file_exists("user://copies/evil.gd"), "a zip cannot write outside its folder")
 	lib.releases.read_feed(text(tmp + "/changed.json"))
 	expect(not s.allowed() and not lib.shown_games().has(BETA) and lib.vault.installed.has("ringside"), "a changed code locks betas again, the real game stays")
+	expect(lib.store.entries("beta").is_empty() and not lib.store.entries("mine").any(func (e): return e.id == BETA) and FileAccess.file_exists("user://saves/" + BETA + "/mark.txt"), "gone from the store as well, its saves are kept")
 	lib.refresh(); await process_frame
 	print("Studio failures ", bad)
 	quit(bad)

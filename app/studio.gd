@@ -5,8 +5,9 @@ extends Node
 # Betas come with the update feed (tools/betas.py). Each is signed like every
 # game and installs beside the stable one, with saves of its own. The feed
 # also says, signed, which codes open this page. It carries only a slow hash
-# of each code, and this device keeps only what is derived from one. While
-# nobody has a code, a switch opens the page.
+# of each code, and this device keeps only what is derived from one. Without
+# a code on that list betas are not mentioned anywhere, also when the list is
+# empty.
 #
 # The games themselves are open source, so the code decides what the launcher
 # shows. It does not hide anything secret.
@@ -101,15 +102,13 @@ func person() -> Dictionary:
 		if p.hash == mark: return p
 	return {}
 
-func open_door() -> bool: return people.is_empty()
-
 func allowed() -> bool:
-	return settings.get_value("studio", "on", false) and (open_door() or not person().is_empty())
+	return settings.get_value("studio", "on", false) and not person().is_empty()
 
 # May this person see betas of a game (its everyday id)?
 func covers(base: String) -> bool:
 	if not allowed(): return false
-	return open_door() or "*" in person().games or base in person().games
+	return "*" in person().games or base in person().games
 
 # Whether a game belongs on the home screen here.
 func shows(d: Dictionary) -> bool:

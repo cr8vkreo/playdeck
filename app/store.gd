@@ -79,10 +79,15 @@ func write(key: String, value):
 
 func is_here(id: String) -> bool: return lib.vault.installed.has(id) and lib.studio.shows(lib.vault.installed[id]) and not id in lib.removed()
 
+# The beta shelf is only there for somebody with a code.
+func on_offer(which: String) -> bool: return which != "beta" or lib.studio.allowed()
+
 func entry(id: String) -> Dictionary:
 	var had: Dictionary = lib.vault.installed.get(id, {})
 	var offer: Dictionary = lib.releases.shelf.get(id, lib.studio.betas.get(id, {}))
 	if had.is_empty() and offer.is_empty(): return {}
+	# Without a code for it a beta does not exist: not on a shelf, not in a count, not as a page.
+	if not lib.studio.shows(offer if had.is_empty() else had): return {}
 	var newer: bool = not offer.is_empty() and lib.vault.newer(offer)
 	var d: Dictionary = offer if newer or had.is_empty() else had
 	var beta: bool = d.has("beta")
@@ -185,10 +190,7 @@ func leave() -> bool:
 	return true
 
 func install(e: Dictionary):
-	if e.beta and not lib.studio.covers(e.base):
-		# Everybody may try betas until somebody hands out codes.
-		if not lib.studio.open_door(): return lib.change(9)
-		lib.studio.turn(true)
+	if not lib.studio.shows(e.d): return lib.change(9)
 	if lib.vault.installed.has(e.id): lib.bring_back(e.id)
 	asked_at = Time.get_ticks_msec()
 	if e.newer: lib.releases.want(e.offer)
@@ -226,7 +228,7 @@ func handle(ev) -> bool:
 		var n: int = pictures(e).size()
 		if n > 1: show_shot(posmod(shot + way, n))
 	else:
-		var keys := SHELVES.map(func (s): return s[0])
+		var keys := SHELVES.map(func (s): return s[0]).filter(on_offer)
 		show_shelf(keys[posmod(keys.find(shelf) + way, keys.size())])
 	return true
 
@@ -317,12 +319,14 @@ func page():
 	hero = null
 	hero_film = null
 	find = null
+	if not SHELVES.any(func (s): return s[0] == shelf and on_offer(s[0])): shelf = "games"
 	see_all()
 	if open != "" and entry(open).is_empty(): open = ""
 	if open != "": return game_page(entry(open))
 	lib.heading(45, 90, 330, 58, "STORE", 40)
 	var x := 372
 	for s in SHELVES:
+		if not on_offer(s[0]): continue
 		var n: int = entries(s[0]).size()
 		var word: String = s[1] + ("   %d" % n if n else "")
 		var w := int(lib.font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x) + 48
@@ -551,8 +555,7 @@ func buttons(e: Dictionary):
 		x += 200 if not e.newer else 140
 		if lib.party_games().has(e.id) and not e.newer: lib.button(x, 352, 215, 54, "Play with friends", lib.bring_party.bind(e.id))
 	else:
-		var closed: bool = e.beta and not lib.studio.covers(e.base) and not lib.studio.open_door()
-		var word: String = "Enter a beta code" if closed else ("Get the beta" if e.beta else "Install") + ("   ·   " + size_word(e.d.size) if e.newer else "")
+		var word: String = ("Get the beta" if e.beta else "Install") + ("   ·   " + size_word(e.d.size) if e.newer else "")
 		lib.focus_target = lib.button(x, 352, 300, 54, word, install.bind(e), true)
 	x = 45
 	if e.beta:

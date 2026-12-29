@@ -8,7 +8,7 @@ cp -a app "$tmp/app"; openssl rsa -in "$tmp/k.pem" -pubout -out "$tmp/app/catalo
 tools/sign_bundled.sh "$tmp/k.pem" "$tmp/app"
 mkdir -p "$tmp/www/decks"
 python3 - "$tmp" <<'P'
-import json,pathlib,shutil,subprocess,sys
+import json,pathlib,shutil,subprocess,sys; sys.path.insert(0,'tools'); import betas
 t=pathlib.Path(sys.argv[1]); www=t/'www'
 def pack(id,build,version,title,*more):
     src=t/f'{id}{build}'; shutil.copytree('tests/sample',src)
@@ -17,7 +17,8 @@ def pack(id,build,version,title,*more):
     subprocess.run([sys.executable,'tools/pack.py',src,out,'--key',t/'k.pem',*more],check=True,stdout=subprocess.DEVNULL)
     line=out.read_bytes().split(b'\n',1)[0].decode(); return line,out
 def put(line,out,name): shutil.copy(out,www/'decks'/name); return line
-def feed(name,games,beta): (www/name).write_text(json.dumps({'format':1,'games':games,'launcher':'','beta':beta}))
+def feed(name,games,beta): (www/name).write_text(json.dumps({'format':1,'games':games,'launcher':'','beta':beta,'access':access}))
+access=betas.sign({'format':1,'kind':'access','made':100,'people':betas.people('Tess:BETA-BETA-BETA:clash\nOther:ELSE-ELSE-ELSE:puzzle')},t/'k.pem')
 one=put(*pack('puzzle',1,'1.0.0','Puzzle Box'),'puzzle-1.deck')
 race=put(*pack('racer',1,'1.0.0','Night Racer'),'racer-1.deck')
 two=put(*pack('puzzle',2,'1.1.0','Puzzle Box'),'puzzle-2.deck')

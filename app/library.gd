@@ -1137,7 +1137,7 @@ func columns() -> Array:
 			games.append({title = tile.title, sub = tile.sub, act = home_activate.bind(tile.cat, tile.key)})
 			continue
 		games.append({title = tile.title, sub = (tile.get("ribbon", "").capitalize() + "   ·   " if tile.get("ribbon", "") != "" else "") + (tile.sub if tile.sub != "" else tile.tag), tile = i})
-	games.append({title = "Store", sub = "%d new" % store.unseen() if store.unseen() else "Every game, and the betas", act = change.bind(13)})
+	games.append({title = "Store", sub = "%d new" % store.unseen() if store.unseen() else "Every game", act = change.bind(13)})
 	var settings = []
 	var subs = {look = "Theme, colours, picture and name", graphics = "Low is easier on small devices", version = "See what is new", screen = "F11 switches too", feedback = "A problem, an idea, what you think", account = account.line(), safe = "Yours to keep, on any drive", developer = "Beta builds and copies to edit"}
 	for s in settings_buttons(): settings.append({title = s[1], sub = subs.get(s[0], ""), act = home_option.bind("settings", "", s[0])})
@@ -1807,7 +1807,7 @@ func game_title(base) -> String:
 	if trophies.copy_of(base) != "": return studio.title_of(vault.installed[trophies.copy_of(base)])
 	if releases.shelf.has(base): return releases.shelf[base].title
 	for d in studio.betas.values():
-		if d.base == base: return studio.title_of(d)
+		if d.base == base and studio.covers(base): return studio.title_of(d)
 	return trophies.title_of(base)
 
 func wear(row, v, at):
@@ -2416,7 +2416,7 @@ func studio_page():
 	heading(45, 94, 900, 65, "DEVELOPER", 42)
 	var who = studio.person()
 	var line = studio.word
-	if line == "": line = ("Signed in as " + str(who.get("name", ""))) if not who.is_empty() else "Try games before they are out, and make your own changes to them."
+	if line == "": line = ("Signed in as " + str(who.get("name", ""))) if not who.is_empty() else "For the people who make and test the games."
 	label(46, 158, 1190, 42, line, 18, MINT if studio.word != "" else MUTED)
 	if not studio.allowed(): return studio_door()
 	if studio.asking != "": return studio_question()
@@ -2471,13 +2471,8 @@ func studio_page():
 
 func studio_door():
 	panel(45, 216, 700, 330, PANEL, 14)
-	if studio.open_door():
-		badge(74, 238, "BETA BUILDS")
-		label(74, 268, 640, 130, "Betas are games before they are finished. They sit beside the ones you have and keep their own saves, so nothing you have can break.", 19, TEXT, false, true)
-		focus_target = button(74, 430, 300, 58, "Turn on", studio.turn.bind(true), true)
-		return
 	badge(74, 238, "DEVELOPER CODE")
-	label(74, 268, 640, 70, "Type the code you were given. It stays on this device.", 19, TEXT, false, true)
+	label(74, 268, 640, 70, "This page is for developers and invited testers. Type the code you were given. It stays on this device.", 19, TEXT, false, true)
 	door_edit = edit(74, 350, 640, "XXXX-XXXX-XXXX", "", 64)
 	door_edit.secret = true
 	door_edit.text_submitted.connect(studio.enter)

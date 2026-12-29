@@ -36,8 +36,22 @@ func go():
 	await process_frame
 	expect(not r.busy and not lib.vault.installed.has("puzzle"), "new games do not install by themselves")
 	expect(ids("games").has("puzzle") and ids("games").has("racer") and not ids("games").has("clash__next"), "the games shelf shows them")
-	expect(ids("beta") == ["clash__next"] and not lib.studio.allowed(), "everybody sees the beta shelf")
-	expect(s.unseen() == 3, "the icon counts what is new")
+	expect(ids("beta").is_empty() and s.entry("clash__next").is_empty() and not lib.studio.allowed(), "without a code there are no betas")
+	expect(s.unseen() == 2, "and the icon does not count them")
+	lib.change(13); await process_frame
+	expect(not "Beta" in words() and not "Clash" in words(), "the store does not mention them")
+	press(KEY_PAGEDOWN); await process_frame
+	expect(s.shelf == "mine", "R1 goes past them")
+	s.shelf = "beta"; lib.refresh(); await process_frame
+	expect(s.shelf == "games", "the shelf cannot be opened")
+	s.look_at("clash__next"); await process_frame
+	expect(s.open == "" and not "Clash" in words(), "nor the page of one")
+	await lib.studio.enter("ELSE-ELSE-ELSE")
+	expect(lib.studio.allowed() and ids("beta").is_empty(), "a code for another game does not show this one")
+	lib.studio.turn(false)
+	await lib.studio.enter("beta beta beta")
+	expect(ids("beta") == ["clash__next"], "the right code brings the shelf")
+	expect(s.unseen() == 1, "the icon counts what is new")
 	lib.change(13); await process_frame
 	expect(lib.focus_target != null and "Puzzle Box" in words() and s.unseen() == 0, "the page is drawn and the count is gone")
 	press(KEY_PAGEDOWN); await process_frame
@@ -68,6 +82,7 @@ func go():
 	await rest(func (): return s.is_here("clash__next"))
 	s.remove(s.entry("clash__next")); s.remove(s.entry("clash__next"))
 	lib.studio.turn(false)
+	expect(ids("beta").is_empty(), "signed out: no betas")
 	# Removing: one that was downloaded, one that came with the launcher.
 	s.remove(s.entry("puzzle")); expect(s.is_here("puzzle"), "removing asks first")
 	s.remove(s.entry("puzzle")); expect(not s.is_here("puzzle") and not FileAccess.file_exists("user://modules/puzzle-1.deck"), "removed")
@@ -78,6 +93,7 @@ func go():
 	s.install(s.entry("ringside"))
 	expect(s.is_here("ringside") and lib.shown_games().has("ringside"), "and comes back at once")
 	# The beta, and the day it is finished.
+	await lib.studio.enter("BETA-BETA-BETA")
 	lib.change(13); s.look_at("clash__next"); await process_frame
 	expect("Get the beta" in words(), "a beta can be had")
 	s.follow(s.entry("clash__next"))

@@ -1,1 +1,1 @@
-Bigger games download in parts. If the connection drops, try again to keep finished parts. Games can offer extra art and sound separately in the store. Leave those off to save space. Existing games and saves stay in place.
+The store shows finished games only. Beta games are for developers and invited testers, and open with a personal code under Options, Developer. A beta you had installed is hidden until you enter a code. Its saves are kept.

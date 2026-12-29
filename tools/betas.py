@@ -14,7 +14,8 @@ two places:
 The environment variable DEVELOPERS (a repository secret) holds one line per
 person, "name : code : games", where games is * or a list like
 "ringside, bowl". Only a slow hash of each code is published. With no
-DEVELOPERS secret betas are open to whoever switches them on.
+DEVELOPERS secret nobody sees betas (launchers before 0.38.1: everybody).
+tools/codes.py keeps the list and sends it.
 """
 import argparse, base64, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 P = pathlib.Path

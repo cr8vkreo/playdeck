@@ -166,7 +166,16 @@ Options, **Developer**. It is for trying games before they are out and for chang
 
 ### Codes
 
-As long as there are no codes, a switch opens the page for anybody. To decide who gets in, add a repository secret called `DEVELOPERS` on GitHub (Settings, Secrets and variables, Actions), one line for each person:
+Without a code nobody sees that there are betas: not in the store, not on the home screen. (Launchers before 0.38.1 show them, and open them to everybody while there are no codes at all.)
+
+```
+python tools/codes.py add Mike ringside     makes a code for Mike, for that game only (no game named: all of them)
+python tools/codes.py remove Mike           takes it away
+python tools/codes.py list                  who has one
+python tools/codes.py send                  puts the list on GitHub and publishes it
+```
+
+The list with the codes is kept in `DeckPrivate/developers.txt` beside this folder. Never put it into the repository. GitHub gets it as the repository secret `DEVELOPERS`, which can also be written by hand (Settings, Secrets and variables, Actions), one line for each person:
 
 ```
 Darius : a-code-only-you-know : *
