@@ -77,6 +77,7 @@ def told(m):                                             # a movement from autho
     if "loop" in o: P, _ = close(P)
     h = getattr(A, "hits", None)
     if h: o.setdefault("hit", str(round(h[0][0] * 30))); m["live"] = [round(h[0][1] * 30), round(h[0][2] * 30)]
+    if len(getattr(A, "cuts", ())) > 1: m["cuts"] = [[round(b * 30), round(c * 30)] for _, b, c in A.cuts]      # more than one blow in it
     if A.tilt: m["tilt"] = [[round(t * 30), d] for t, d in A.tilt]
     at = P.hip[0] * [1, 0, 1]; m["place"] = [round(float(v) * K.LEG, 3) for v in at[[0, 2]]]; return P, C.stands(P), {k: v for k, v in A.miss.items() if v[0] > .10}
 def make(m):
@@ -117,7 +118,7 @@ def finish(m, Q, on, info, looped, yaw, a, whole, limb, turn=False):
     J = Q.joints(); sp = np.linalg.norm(np.gradient(Q.hip[:, [0, 2]], axis=0), axis=1) * 30 * K.LEG if n > 1 else np.zeros(n + 1); bad = {k: v for k, v in C.broken(Q).items() if v > 6}
     e = {"n": n + 1, "tags": m["tags"], "loop": looped, "sec": round(n / 30, 3), "go": [round(float((Q.hip[n] - Q.hip[0])[i]) * K.LEG, 3) for i in (0, 2)], "yaw": round(float(root[n, 2]), 3), "on": {s[1]: v for s, v in on.items()}, "start": posture(Q, 0), "end": posture(Q, n), "low": round(float(J[:, 0, 1].min()), 2), "high": round(float(J[:, 0, 1].max()), 2), "in": round(float(sp[:3].mean()), 2), "out": round(float(sp[-3:].mean()), 2), "src": m["src"], "slide": round(C.slide(Q, {s: v for s, v in on.items()}), 2)}
     if "with" in o and "ang" in m: e["was"] = was
-    for k in ("place", "live", "tilt"):
+    for k in ("place", "live", "tilt", "cuts"):
         if k in m: e[k] = m[k]
     if looped: e["speed"] = round(float(np.hypot(*e["go"])) / (n / 30), 2); e["seam"] = info.get("seam", 0)
     for k in ("start", "end"):
@@ -164,7 +165,7 @@ def write(out, fam, rows):
     for name, _, e, Q, root in rows:
         e["feet"] = feet(Q, root); r = pack(Q, root); d = np.diff(r.astype(np.int32), axis=0, prepend=np.zeros((1, r.shape[1]), np.int32)).astype("<i2"); clips[name] = {"at": at, **e}; at += len(r); data.append(d)
     head = {"format": 1, "family": fam, "fps": FPS, "bones": K.BONES, "width": 6 + 3 * K.N, "clips": clips}
-    open(f"{out}/{fam}.txt", "w").write(json.dumps(head, separators=(",", ":")) + "\n" + base64.b64encode(zlib.compress(np.concatenate(data).tobytes(), 9)).decode() + "\n")
+    open(f"{out}/{fam}.txt", "w", newline="\n").write(json.dumps(head, separators=(",", ":")) + "\n" + base64.b64encode(zlib.compress(np.concatenate(data).tobytes(), 9)).decode() + "\n")
 def leg_of(name):                                        # as this person was measured
     w, L = "", {}
     for l in open(f"{K.CMU}/{name}.bvh"):

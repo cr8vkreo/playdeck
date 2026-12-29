@@ -1,7 +1,26 @@
 extends Node
 # What the night sounds like. Near things from where they are, the score underneath.
+# play(name, db) sounds at the ear, at(name, where, db, pitch, wait) in the world. A name nobody knows makes no sound and does no harm.
+#
+# Sound name       When to play it                                              How loud
+# bw_side          the first moment of Bellward's move of the same name:        at chest(), 0 dB
+# bw_two           at(move_name, chest()) in attack() does all eight.
+# bw_three         side, two, three, rush: a rattle of the chain first, so a
+# bw_rush          shield can throw them back; one knock for every blow.
+# bw_slam          slam, leap, toll, drag: a deep hum first that swells until
+# bw_leap          they are due, so a shield cannot. They take the place of
+# bw_toll          boss_go for him.
+# bw_drag
+# bw_glint         0.40 before the third blow of bw_three, with the glint       at chest(), 0 dB
+# bw_rouse         phase two, when he strikes the bell in bw_rouse              at chest(), 3 dB
+# counter_ready    a blocked blow has opened the guard counter; quiet           play, -10 dB
+# counter          the guard counter starts (instead of swing_small)            at you, -5 dB
+# counter_hit      the guard counter lands (as well as hit_armour)              at the hit, -2 dB
+# stance_low       the stance is nearly gone. hud.gd plays it: do not hook up
+# stance_broken    a boss's stance breaks (stagger stays for small foes)        at chest(), 1 dB
 const TAKES := {step = 5, step_wet = 4, clank = 4, swing_small = 3, swing_big = 3, hit = 3, hit_armour = 3, block = 3, grunt = 3, husk_go = 3, sold_go = 2, knight_go = 2, boss_go = 2, fall_foe = 2}
-const REST := ["husk_wake", "sold_wake", "knight_wake", "boss_bellward", "boss_maren", "boss_king", "fall_boss", "deep", "hurt", "parry", "break", "stagger", "roll", "slip", "drink", "healed", "slam", "splash_big", "fire", "toll", "toll_low", "ember", "cut_water", "vanish", "gate", "lit", "rest", "raise", "got", "got_light", "draw", "lock", "dead", "won", "great", "pick", "yes", "no", "wind", "sea", "fire_loop", "menu", "boss", "boss2", "dawn"]
+const REST := ["husk_wake", "sold_wake", "knight_wake", "boss_bellward", "boss_maren", "boss_king", "fall_boss", "deep", "hurt", "parry", "break", "stagger", "roll", "slip", "drink", "healed", "slam", "splash_big", "fire", "toll", "toll_low", "ember", "cut_water", "vanish", "gate", "lit", "rest", "raise", "got", "got_light", "draw", "lock", "dead", "won", "great", "pick", "yes", "no", "wind", "sea", "fire_loop", "menu", "boss", "boss2", "dawn",
+	"bw_side", "bw_two", "bw_three", "bw_rush", "bw_slam", "bw_leap", "bw_toll", "bw_drag", "bw_glint", "bw_rouse", "counter_ready", "counter", "counter_hit", "stance_low", "stance_broken"]
 var clips := {}
 var pool: Array[AudioStreamPlayer] = []
 var places: Array[AudioStreamPlayer3D] = []

@@ -19,6 +19,9 @@ const NOTES := {
 	roll = ["[ROLL] rolls through a blow. Everything costs breath, the green bar: let it come back"],
 	heal = ["[HEAL] drinks from the flask"],
 }
+# In a great fight, one line when something went wrong this often; gone as soon as you have done it.
+const LESSONS := {roll = "[ROLL] into the blow, not away", counter = "After a block: [HEAVY]", deep = "[LIGHT] close to him: strike deep", breath = "Keep some breath for a roll"}
+const LESSON := {long = 5.0, between = 6.0}
 var ring: Node
 var land := Land.new()
 var world := World.new()
@@ -68,10 +71,14 @@ var shrine: Node3D
 var beam: Node3D
 var ready_ := false
 var fog_clock := 0.0
+var wrongs := {}                     # lesson -> how often it went wrong; -1: learned
+var lesson := ""
+var lesson_t := 9.0                  # since the last line came up
 signal told(what: String, more: Variant)
 func build() -> void:
 	luck.randomize()
 	Figure.Rig.load_all()
+	Moves.fit()
 	land.open()
 	add_child(world)
 	world.setup(land, ring.set_.low)
@@ -418,7 +425,7 @@ func tick(dt: float, turn: Vector2) -> void:
 		else: f.fig.visible = false
 	apart(dt)
 	blows(dt)
-	if you.lock and (not is_instance_valid(you.lock) or not you.lock.alive() or you.lock.position.distance_to(you.position) > 24.0): relock()
+	if you.lock and (not is_instance_valid(you.lock) or not you.lock.alive() or you.lock.position.distance_to(you.position) > (24.0 if not you.lock.boss else 42.0)): relock()
 	for f: Node3D in folk:
 		var on: bool = f.state == "act" and f.visible and f.was.size() > 0
 		if on: fx.trail(f, true, Color(0.75, 0.88, 1.0, 0.40) if f.team == 0 else Color(1.0, 0.45, 0.15, 0.85) if f.kind == "king" and f.phase == 2 else Color(0.4, 0.85, 1.0, 0.55) if f.kind == "maren" else Color(0.9, 0.85, 0.75, 0.30))
@@ -503,6 +510,7 @@ func look_around(dt: float) -> void:
 		for n: Dictionary in land.head.marks.notes:
 			if p.distance_to(v(n.at)) < 3.4: hint = NOTES[n.text][0]
 	if hint == "" and trial == "" and you.hp < you.hp_max * 0.45 and you.flasks > 0 and deaths == 0 and danger > 0.0: hint = NOTES.heal[0]
+	teach(dt)
 	if fmod(fog_clock, 0.4) < dt and danger <= 0.0 and not world.light:                  # something drifts over the ground
 		var a := luck.randf() * TAU
 		var q: Vector3 = p + Vector3(cos(a), 0, sin(a)) * luck.randf_range(4, 14)
@@ -675,11 +683,11 @@ func switch(side: float) -> void:
 		you.lock = best
 		sounds.play("lock", -14.0, 1.1)
 # ---- shockwaves, blades of water, fire
-func wave(by: Node3D, at: Vector3, r: float, dmg: float, kind: String) -> void:
+func wave(by: Node3D, at: Vector3, r: float, dmg: float, kind: String, mark := -1) -> void:          # mark: the blow it belongs to
 	at.y = land.ground(at.x, at.z, by.position.y + 0.6) + 0.04
 	var col: Color = {stone = Color(0.55, 0.60, 0.66), water = Color(0.35, 0.75, 0.95), fire = Color(1.0, 0.42, 0.10), sound = Color(1.0, 0.78, 0.40)}[kind]
 	var o: Dictionary = fx.torus(at, 0.4, col, {stone = 0.55, water = 0.9, fire = 1.3, sound = 1.1}[kind], r / 9.5 + 0.12, kind == "fire")
-	waves.append({by = by, at = at, r = 0.6, most = r, dmg = dmg * bite, kind = kind, hit = false, ring = o})
+	waves.append({by = by, at = at, r = 0.6, most = r, dmg = dmg * bite, kind = kind, hit = false, ring = o, mark = mark})
 	sounds.at({stone = "slam", water = "splash_big", fire = "fire", sound = "toll_low"}[kind], at, 1.0)
 	shake(0.42 if kind == "stone" else 0.25)
 	if kind in ["stone", "fire"]: fx.dust(at, 2.0)
@@ -731,9 +739,11 @@ func blows(dt: float) -> void:
 		w.r += 9.5 * dt
 		w.ring.r = w.r
 		var d := Vector2(p.x - w.at.x, p.z - w.at.z).length()
+		if w.mark >= 0 and w.by.marked == w.mark: w.hit = true
 		if not w.hit and absf(d - w.r) < 0.55 and absf(p.y - w.at.y) < 1.3 and w.r <= w.most:
 			var r: String = you.struck(null, w.dmg, 0.0, w.at + Vector3(0, 1, 0), {knock = 1, parry = false})
 			w.hit = true
+			if w.mark >= 0: w.by.marked = w.mark
 			if r == "hit": touched += 1
 		if w.kind == "fire" and luck.randf() < 0.8:
 			var a := luck.randf() * TAU
@@ -810,12 +820,32 @@ func thud(p: Vector3, k: float) -> void:
 func splash(p: Vector3, k: float) -> void:
 	fx.spray(Vector3(p.x, 0.0, p.z), 30, 2.0 * k)
 	sounds.at("splash_big", p, 0.0)
+func wrongly(what: String, most: int) -> void:
+	if boss == null or wrongs.get(what, 0) < 0: return
+	wrongs[what] = wrongs.get(what, 0) + 1
+	if wrongs[what] < most or lesson != "" or lesson_t < LESSON.between: return
+	lesson = what
+	lesson_t = 0.0
+func learned(what: String) -> void:
+	wrongs[what] = -1
+	if lesson == what: lesson = ""
+func breathless() -> void:
+	told.emit("refused", null)
+	wrongly("breath", 3)
+func teach(dt: float) -> void:
+	lesson_t += dt
+	if lesson == "": return
+	if boss == null or lesson_t > LESSON.long:
+		if lesson == "breath": learned("breath")
+		lesson = ""
+	else: hint = LESSONS[lesson]
 func say(t: String) -> void: told.emit("say", t)
 func healed() -> void:
 	fx.embers(you.chest(), 16, Color(1.0, 0.75, 0.35))
 	sounds.play("healed", -6.0)
 	used.append("flask")
 func slipped() -> void:
+	learned("roll")
 	sounds.play("slip", -14.0)
 	cups.count("slips", 1, "slips", 100)
 func parried(p: Vector3) -> void:
@@ -828,7 +858,8 @@ func parried(p: Vector3) -> void:
 	told.emit("parry", null)
 	cups.win("parry")
 	cups.count("parries", 1, "parry50", 50)
-func blocked(p: Vector3) -> void:
+func blocked(p: Vector3, by_blade := false) -> void:
+	if by_blade: wrongly("counter", 3)
 	sounds.at("block", p, -3.0)
 	fx.sparks(p, 12)
 	shake(0.12)
@@ -840,6 +871,7 @@ func hurt(d: float, p: Vector3) -> void:
 	buzz(0.5, 0.9, 0.16)
 	fx.cut(p, Vector3.UP * 0.3, false)
 	told.emit("hurt", d)
+	wrongly("roll", 2)
 	if boss: touched += 1
 func cut_(p: Vector3, d: Vector3, n: float, deep: bool, kind: String) -> void:
 	sounds.at("deep" if deep else "hit_armour" if kind in ["knight", "bellward", "king"] else "hit", p, 0.0)
@@ -850,13 +882,14 @@ func cut_(p: Vector3, d: Vector3, n: float, deep: bool, kind: String) -> void:
 		slow = 0.25
 	told.emit("cut", [p, n])
 func staggered(f: Node3D) -> void:
-	sounds.at("stagger", f.chest(), 1.0)
+	sounds.at("stance_broken" if f.boss else "stagger", f.chest(), 1.0)
 	fx.gleam(f.chest(), Color(1.0, 0.85, 0.5))
 	told.emit("open", f)
+	if f.boss: wrongly("deep", 1)
 func second(f: Node3D) -> void:
 	slow = 0.5
 	shake(0.5)
-	sounds.at("boss_" + f.kind, f.chest(), 3.0, 0.9)
+	if f.kind != "bellward": sounds.at("boss_" + f.kind, f.chest(), 3.0, 0.9)          # his own comes when he strikes the bell
 	fx.embers(f.chest(), 40) if f.kind != "maren" else fx.mist(f.position, 40)
 	told.emit("second", f)
 func slain(f: Node3D) -> void:

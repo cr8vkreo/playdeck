@@ -1,6 +1,6 @@
 # Every movement
 
-389 movements.
+415 movements.
 
 Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is metres forward for one run of it on a body of 1.80 m; for a blow: the frame it lands (30 a second), how far it reaches and at what height.
 
@@ -308,6 +308,37 @@ Written by `tools/library/catalogue.py`; do not edit by hand. Seconds; `go` is m
 | `spear_idle` | guard idle stance spear two hands | 2.4 loop | 0.0 | stand, stand |  |
 | `spear_thrust` | attack spear thrust stab lunge two hands | 1.0 | 0.0 | stand, stand | hand_r at 11, 0.00 m, 0.00 m high |
 | `spear_sweep` | attack spear sweep across right to left two hands | 1.3 | 0.0 | stand, stand | hand_r at 15, 0.00 m, 0.00 m high |
+
+## Slow, heavy sword fights (Vigil)  (`souls`, 26)
+
+| name | what | s | go | starts, ends | blow |
+|---|---|---|---|---|---|
+| `ds_idle` | sword shield guard stance idle relaxed breathing | 3.2 loop | -0.0 | stand, stand |  |
+| `ds_cut_1` | sword slash cut light first from the right step chain | 1.1 | 0.8 | stand, stand | hand_r at 9, 1.18 m, 1.22 m high |
+| `ds_cut_2` | sword slash cut light second backhand from the left step chain | 1.1 | 0.7 | stand, stand | hand_r at 9, 1.15 m, 1.17 m high |
+| `ds_cut_3` | sword slash cut light third overhead down step chain | 1.5 | 0.9 | stand, stand | hand_r at 12, 1.35 m, 1.49 m high |
+| `ds_heavy` | sword heavy attack overhead charge hold step | 1.5 | 1.1 | stand, stand | hand_r at 18, 1.39 m, 1.38 m high |
+| `ds_run_cut` | sword slash running attack out of a sprint | 1.3 | 2.7 | stand, stand | hand_r at 10, 2.70 m, 1.20 m high |
+| `ds_roll_cut` | sword slash rising attack out of a roll | 1.1 | 1.0 | stand, stand | hand_r at 7, 1.20 m, 0.90 m high |
+| `ds_counter` | sword heavy guard counter after a block | 1.4 | 1.3 | stand, stand | hand_r at 10, 1.58 m, 1.42 m high |
+| `ds_roll` | dodge roll forward shoulder low quick | 0.8 | 4.3 | stand, stand |  |
+| `ds_backstep` | dodge backstep hop back | 0.6 | -1.9 | stand, stand |  |
+| `ds_jog_left` | strafe jog left sword shield guard | 0.7 loop | 0.0 | stand, stand |  |
+| `ds_jog_right` | strafe jog right sword shield guard | 0.7 loop | 0.0 | stand, stand |  |
+| `ds_jog_back` | jog backwards sword shield guard | 0.7 loop | -2.3 | stand, stand |  |
+| `ds_stop` | stop out of a run brake settle | 0.7 | 0.6 | stand, stand |  |
+| `bw_idle` | guard idle stance giant heavy bell hammer two hands | 4.0 loop | -0.0 | stand, stand |  |
+| `bw_walk` | walk giant heavy bell hammer two hands | 1.2 loop | 1.6 | stand, stand |  |
+| `bw_side` | attack giant bell sweep level right to left two hands | 2.7 | 1.0 | stand, stand | hand_r at 32, 1.24 m, 0.93 m high |
+| `bw_two` | attack giant bell two blows over the left shoulder and back two hands combo | 3.6 | 1.8 | stand, stand | hand_r at 29, 1.35 m, 1.14 m high |
+| `bw_slam` | attack giant bell overhead slam ground stuck two hands | 3.6 | 1.0 | stand, stand | hand_r at 39, 1.49 m, 1.26 m high |
+| `bw_leap` | attack giant bell jump leap slam two hands | 3.9 | 0.0 | stand, stand | hand_r at 48, 0.97 m, 0.98 m high |
+| `bw_rush` | attack giant bell charge run shoulder sweep two hands | 3.9 | 5.2 | stand, stand | hand_r at 52, 5.01 m, 0.91 m high |
+| `bw_toll` | giant bell ring twice held out one arm | 4.1 | 0.0 | stand, stand | hand_r at 39, 0.00 m, 0.00 m high |
+| `bw_three` | attack giant bell three blows shoulder delayed overhead two hands combo | 5.2 | 2.4 | stand, stand | hand_r at 29, 1.39 m, 1.07 m high |
+| `bw_drag` | attack giant bell low drag sweep ground turned away two hands | 2.9 | 1.4 | stand, stand | hand_r at 33, 1.50 m, 0.69 m high |
+| `bw_rouse` | giant bell kneel strike rise roar two hands | 2.6 | 0.0 | stand, stand |  |
+| `bw_stagger` | giant bell stance broken on his knees two hands | 3.6 | -0.3 | stand, stand |  |
 
 ## Guns  (`gun`, 14)
 

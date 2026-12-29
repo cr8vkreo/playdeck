@@ -18,6 +18,9 @@ var roll_t := 0.0
 var near := false                  # somebody means harm: a roll cannot wait for the thumb to come up
 var rolled := false                # this press has had its roll
 var flick := 0.0
+const FLING := 260.0                 # so far the mouse has to be thrown for the next foe
+var flung := 0.0
+var flung_t := 0.0
 var hands := Callable()             # somebody else at the controls: checks and the film
 func words(t: String) -> String:
 	var k := PAD if by_pad else KEYS
@@ -67,9 +70,15 @@ func read(dt: float) -> Dictionary:
 	o.guard = h.guard
 	o.heavy_down = h.heavy
 	o.mouse = mouse
+	flung_t -= dt
+	flung = move_toward(flung * exp(-12.0 * dt) + mouse.x, 0.0, dt * 60.0)
 	mouse = Vector2.ZERO
 	var side := signf(o.look.x) if absf(o.look.x) > 0.65 else 0.0
 	if side != 0.0 and flick == 0.0: o.turn = side
+	if absf(flung) > FLING and flung_t <= 0.0:          # a hard throw of the mouse, once
+		o.turn = signf(flung)
+		flung_t = 0.45
+		flung = 0.0
 	flick = side if absf(o.look.x) > 0.35 else 0.0
 	was = h
 	return o

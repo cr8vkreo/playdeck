@@ -166,7 +166,8 @@ func rules() -> void:
 			else: script_hands.move = Vector2(1, 0)
 			await until(func () -> bool: return y.state != "act", 3.0)
 			ok(not f.alive(), "%s: the blow lands although you already want to %s" % [arm, way])
-			ok(y.mt >= y.move.out and y.mt < y.move.out + 0.10, "%s: free to %s %.2f s after the blow" % [arm, way, y.mt - y.move.out])
+			var free_at: float = y.move.get("walk", y.move.out)          # first you may roll, then strike again, then walk
+			ok(y.mt >= free_at and y.mt < free_at + 0.10, "%s: free to %s %.2f s after the blow" % [arm, way, y.mt - free_at])
 			if way == "guard":          # held down since before: it blocks, it is not a parry
 				f = put("soldier", 1.7)
 				await steps(0.03)

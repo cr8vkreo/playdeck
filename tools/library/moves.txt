@@ -266,6 +266,33 @@ spear_idle | a:arms.spear_idle | guard idle stance spear two hands | loop calm h
 spear_thrust | a:arms.spear_thrust | attack spear thrust stab lunge two hands | hands=both prop=spear
 spear_sweep | a:arms.spear_sweep | attack spear sweep across right to left two hands | hands=both prop=spear
 
+[souls]
+ds_idle | a:souls.idle | sword shield guard stance idle relaxed breathing | loop calm hands=grip prop=sword
+ds_cut_1 | a:souls.cut_1 | sword slash cut light first from the right step chain | limb=hand_r hands=grip prop=sword
+ds_cut_2 | a:souls.cut_2 | sword slash cut light second backhand from the left step chain | limb=hand_r hands=grip prop=sword
+ds_cut_3 | a:souls.cut_3 | sword slash cut light third overhead down step chain | limb=hand_r hands=grip prop=sword
+ds_heavy | a:souls.heavy | sword heavy attack overhead charge hold step | limb=hand_r hands=grip prop=sword
+ds_run_cut | a:souls.run_cut | sword slash running attack out of a sprint | limb=hand_r hands=grip prop=sword
+ds_roll_cut | a:souls.roll_cut | sword slash rising attack out of a roll | limb=hand_r hands=grip prop=sword
+ds_counter | a:souls.counter | sword heavy guard counter after a block | limb=hand_r hands=grip prop=sword
+ds_roll | a:souls.roll | dodge roll forward shoulder low quick | hands=grip prop=sword
+ds_backstep | a:souls.backstep | dodge backstep hop back | hands=grip prop=sword
+ds_jog_left | a:souls.jog_left | strafe jog left sword shield guard | loop hands=grip prop=sword
+ds_jog_right | a:souls.jog_right | strafe jog right sword shield guard | loop hands=grip prop=sword
+ds_jog_back | a:souls.jog_back | jog backwards sword shield guard | loop hands=grip prop=sword
+ds_stop | a:souls.stop | stop out of a run brake settle | hands=grip prop=sword
+bw_idle | a:bellward.idle | guard idle stance giant heavy bell hammer two hands | loop calm hands=both prop=bell
+bw_walk | a:bellward.walk | walk giant heavy bell hammer two hands | loop hands=both prop=bell
+bw_side | a:bellward.side | attack giant bell sweep level right to left two hands | limb=hand_r hands=both prop=bell
+bw_two | a:bellward.two | attack giant bell two blows over the left shoulder and back two hands combo | limb=hand_r hands=both prop=bell
+bw_slam | a:bellward.slam | attack giant bell overhead slam ground stuck two hands | limb=hand_r hands=both prop=bell
+bw_leap | a:bellward.leap | attack giant bell jump leap slam two hands | limb=hand_r hands=both prop=bell
+bw_rush | a:bellward.rush | attack giant bell charge run shoulder sweep two hands | limb=hand_r hands=both prop=bell
+bw_toll | a:bellward.toll | giant bell ring twice held out one arm | hands=grip prop=bell
+bw_three | a:bellward.three | attack giant bell three blows shoulder delayed overhead two hands combo | limb=hand_r hands=both prop=bell
+bw_drag | a:bellward.drag | attack giant bell low drag sweep ground turned away two hands | limb=hand_r hands=both prop=bell
+bw_rouse | a:bellward.rouse | giant bell kneel strike rise roar two hands | hands=both prop=bell
+bw_stagger | a:bellward.stagger | giant bell stance broken on his knees two hands | hands=both start=stand end=stand prop=bell
 [gun]
 pistol_idle | u:Pistol_Idle_Loop | gun pistol aim idle stance | loop hands=grip prop=pistol
 pistol_aim_up | u:Pistol_Aim_Up | gun pistol aim up | hands=grip prop=pistol

@@ -19,12 +19,21 @@ var line := {}
 var result := {}
 var red := 0.0
 var ghost := 1.0
-var wind_ghost := 1.0
+var ghost_wait := 0.0                # the lost part stays a moment before it runs out
+var hp_was := 1.0
+var dry := 0.0                       # the breath ran out, or was not enough: the bar shows it
+var spent_was := false
 var light_ := 0.0
 var gain := {}
-var hurt_n := {}                     # foe hit -> {n, t}
+var hurt_n := {}                     # what your last blows did, added up: {n, t, who}
 var boss_ghost := 1.0
 var boss_in := 0.0
+var shaken := 0.0                    # how much of the boss's stance is gone, as drawn
+var broken_t := 9.0                  # since it broke
+var warned := {}                     # whose stance has given its warning
+var counter_top := 0.0               # how long this chance for a guard counter was
+const NEAR := 0.75                   # from here a stance is about to break
+const RIM := Color(0.62, 0.55, 0.42)
 var bump := 0.0
 var t_ := 0.0
 var page_t := 0.0
@@ -42,6 +51,15 @@ func clear() -> void:
 	red = 0.0
 	hurt_n = {}
 	boss_in = 0.0
+	hp_was = ring.play.you.hp
+	ghost = hp_was / ring.play.you.hp_max
+	ghost_wait = 0.0
+	dry = 0.0
+	spent_was = false
+	shaken = 0.0
+	broken_t = 9.0
+	warned = {}
+	counter_top = 0.0
 	light_ = ring.play.you.light
 	gain = {}
 static func nice(t: String) -> String:
@@ -59,11 +77,17 @@ func told(what: String, more: Variant) -> void:
 		"back": note = {a = "YOUR LIGHT RETURNS", b = "%d" % more, t = 0.0}
 		"hurt": red = 1.0
 		"arm": arm_t = 2.0
-		"cut": hurt_n = {n = (hurt_n.n if not hurt_n.is_empty() and hurt_n.t < 1.6 else 0.0) + more[1], t = 0.0}
+		"cut":
+			var who: Node3D = null       # the one whose bar has just come up
+			for f: Node3D in ring.play.foes: if f.bar > 0.0 and (who == null or f.bar > who.bar): who = f
+			hurt_n = {n = (hurt_n.n if not hurt_n.is_empty() and hurt_n.t < 1.6 and hurt_n.who == who else 0.0) + more[1], t = 0.0, who = who}
+		"refused": dry = 1.0             # a press there was no breath for
 		"light": if ring.play.trial == "": gain = {n = more, t = 0.0}
 		"boss":
 			boss_in = 0.0
 			boss_ghost = 1.0
+			shaken = 0.0
+			broken_t = 9.0
 func tick(dt: float) -> void:
 	t_ += dt
 	k = size.y / 1080.0
@@ -77,8 +101,16 @@ func tick(dt: float) -> void:
 	red = maxf(0.0, red - dt * 1.8)
 	arm_t = maxf(0.0, arm_t - dt)
 	var y: Node3D = ring.play.you
-	ghost = maxf(y.hp / y.hp_max, ghost - dt * 0.35)
-	wind_ghost = maxf(y.wind / y.wind_max, wind_ghost - dt * 0.8)
+	if y.hp < hp_was: ghost_wait = 0.6
+	hp_was = y.hp
+	ghost_wait -= dt
+	ghost = maxf(y.hp / y.hp_max, ghost - (dt * 0.45 if ghost_wait <= 0.0 else 0.0))
+	if y.spent and not spent_was: dry = 1.0
+	spent_was = y.spent
+	dry = maxf(0.0, dry - dt * 1.6)
+	var c := counter_left()
+	counter_top = maxf(counter_top, c) if c > 0.0 else 0.0
+	stances(dt)
 	light_ = move_toward(light_, y.light, maxf(4.0, absf(y.light - light_) * 4.0) * dt)
 	if ring.play.boss:
 		boss_in = minf(1.0, boss_in + (dt * 0.9 if ring.play.boss.awake else 0.0))
@@ -90,6 +122,23 @@ func tick(dt: float) -> void:
 	page_t += dt
 	warm_up(dt)
 	queue_redraw()
+# Seconds in which a heavy blow is a guard counter. Nothing to show when there is no breath for it.
+func counter_left() -> float:
+	var y: Node3D = ring.play.you
+	var c: Variant = y.get("counter")
+	return float(c) if (c is float or c is int) and y.state == "stand" and y.wind > 0.0 else 0.0
+func gone(f: Node3D) -> float: return clampf(1.0 - f.poise / maxf(1.0, f.k.poise), 0.0, 1.0)
+# The stance of the ones you fight: how far it is gone, and one warning before it breaks.
+func stances(dt: float) -> void:
+	var b: Node3D = ring.play.boss
+	if b:
+		shaken = move_toward(shaken, 0.0 if b.opened else gone(b), dt * 2.5)
+		broken_t = 0.0 if b.opened else broken_t + dt
+	for f: Node3D in ring.play.foes:
+		if not f.boss and f != ring.play.you.lock: continue
+		var on: bool = f.awake and f.alive() and not f.opened and gone(f) >= NEAR
+		if on and not warned.get(f, false) and ring.mode == "game": ring.sounds.at("stance_low", f.chest(), -2.0)
+		warned[f] = on
 # ---- letters
 func wide(t: String, s: int, f: Font) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
 func txt(p: Vector2, t: String, s: int, c: Color, f: Font = null, align := 0, shade := true) -> void:
@@ -130,6 +179,22 @@ func bar(p: Vector2, w: float, h: float, g: float, was: float, c: Color) -> void
 	draw_rect(Rect2(p + Vector2(0, h * 0.75), Vector2(w * g, h * 0.25)), Color(0, 0, 0, 0.25))
 	var e := p + Vector2(w + 3, h * 0.5)
 	draw_colored_polygon([e + Vector2(0, -h * 0.5 - 4), e + Vector2(h * 0.5 + 5, 0), e + Vector2(0, h * 0.5 + 4)], Color(0.62, 0.55, 0.42, 0.9))
+# Empty: stripes instead of a smooth bar, and a frame that lights up. To be seen without its colour.
+func dry_bar(p: Vector2, w: float, h: float, g: float) -> void:
+	var x := 0.0
+	var end := w * clampf(g, 0, 1)
+	while x < end:
+		draw_line(p + Vector2(x, h), p + Vector2(minf(x + h * 0.7, end), 0), Color(0.06, 0.04, 0.02, 0.85), 4.0)
+		x += 12.0
+func rim(p: Vector2, w: float, h: float, a: float) -> void: draw_rect(Rect2(p - Vector2(4, 4), Vector2(w + 8, h + 8)), Color(1.0, 0.86, 0.60, a), false, 3.0)
+# A stance: fills from the middle to both sides. Two marks show where it is about to break.
+func stance_bar(p: Vector2, w: float, h: float, g: float, a: float, marks_: bool) -> void:
+	draw_rect(Rect2(p - Vector2(2, 2), Vector2(w + 4, h + 4)), Color(0.02, 0.025, 0.03, 0.85 * a))
+	var near := g >= NEAR
+	var c := Color(1.0, 0.93, 0.74) if near else Color(0.86, 0.66, 0.34)
+	draw_rect(Rect2(p + Vector2(w * (1.0 - g) * 0.5, 0), Vector2(w * g, h)), Color(c, a))
+	if near: draw_rect(Rect2(p - Vector2(2, 2), Vector2(w + 4, h + 4)), Color(c, a * (0.65 + 0.25 * sin(t_ * 7.0))), false, 1.5)
+	if marks_: for d: float in [-1.0, 1.0]: draw_rect(Rect2(p + Vector2(w * (0.5 + d * 0.5 * NEAR) - 1, -2), Vector2(2, h + 4)), Color(RIM, a))
 # ---- small pictures
 func icon(n: String, c: Vector2, s: float, col: Color) -> void:
 	var l := func (a: Vector2, b: Vector2, w: float, q := col) -> void: draw_line(c + a * s, c + b * s, q, w * s, true)
@@ -210,11 +275,16 @@ func game_() -> void:
 		draw_polygon([Vector2(0, 1080), Vector2(W, 1080), Vector2(W - d, 1080 - d), Vector2(d, 1080 - d)], [c, c, z, z])
 		draw_polygon([Vector2(0, 0), Vector2(0, 1080), Vector2(d, 1080 - d), Vector2(d, d)], [c, c, z, z])
 		draw_polygon([Vector2(W, 0), Vector2(W, 1080), Vector2(W - d, 1080 - d), Vector2(W - d, d)], [c, c, z, z])
-	if show_: marks()
+	if show_:
+		marks()
+		chance()
 	if show_:
 		var x := 64.0
 		bar(Vector2(x, 54), 3.6 * y.hp_max, 20, y.hp / y.hp_max, ghost, Color(0.62, 0.09, 0.08))
-		bar(Vector2(x, 88), 2.7 * y.wind_max, 13, maxf(0.0, y.wind) / y.wind_max, wind_ghost, Color(0.28, 0.52, 0.30) if not y.spent else Color(0.55, 0.42, 0.16))
+		var left: float = maxf(0.0, y.wind) / y.wind_max
+		bar(Vector2(x, 88), 2.7 * y.wind_max, 13, left, 0.0, Color(0.30, 0.60, 0.33) if not y.spent else Color(0.72, 0.52, 0.18))
+		if y.spent: dry_bar(Vector2(x, 88), 2.7 * y.wind_max, 13, left)
+		if y.spent or dry > 0.0: rim(Vector2(x, 88), 2.7 * y.wind_max, 13, maxf(dry, 0.45 if y.spent else 0.0))
 		for i in y.flasks_max: icon("flask", Vector2(x + 16 + i * 38, 140), 34, Color(1.0, 0.62, 0.20) if i < y.flasks else Color(0.25, 0.22, 0.20, 0.8))
 		var b := Vector2(118, 958)
 		draw_circle(b, 58, Color(0.02, 0.025, 0.03, 0.62))
@@ -267,29 +337,52 @@ func marks() -> void:
 		if not f.alive() or not f.visible: continue
 		if f == p.you.lock and f.hidden <= 0.0:
 			var w: Vector3 = f.position + Vector3(0, 1.15 * f.size, 0)
-			if not c.is_position_behind(w):
-				var q: Vector2 = c.unproject_position(w) / k
-				draw_circle(q, 6, Color(1, 1, 1, 0.95))
-				draw_arc(q, 13, 0, TAU, 28, Color(1, 1, 1, 0.40), 2.0, true)
-				if f.opened: draw_arc(q, 22 + 5 * sin(t_ * 12.0), 0, TAU, 32, Color(GOLD, 0.9), 3.0, true)
+			if not c.is_position_behind(w): look_here(c.unproject_position(w) / k, f.opened)
 		if f.boss or (f.bar <= 0.0 and f != p.you.lock): continue
 		var h: Vector3 = f.position + Vector3(0, 2.15 * f.size, 0)
 		if c.is_position_behind(h) or c.position.distance_to(h) > 26.0: continue
 		var s: Vector2 = c.unproject_position(h) / k
 		bar(s - Vector2(62, 0), 124, 8, f.hp / f.hp_max, f.ghost, Color(0.62, 0.09, 0.08))
-		if f == p.you.lock and not hurt_n.is_empty() and hurt_n.t < 1.8: txt(s + Vector2(78, 10), "%d" % roundi(hurt_n.n), 26, Color(PALE, clampf(1.8 - hurt_n.t, 0, 1)), Kit.bold())
+		if f == p.you.lock and not f.opened and gone(f) > 0.02: stance_bar(s + Vector2(-62, 15), 124, 3, gone(f), 1.0, false)
+		if not hurt_n.is_empty() and hurt_n.who == f and hurt_n.t < 1.8: txt(s + Vector2(78, 10), "%d" % roundi(hurt_n.n), 26, Color(PALE, clampf(1.8 - hurt_n.t, 0, 1)), Kit.bold())
+# A white point in a dark ring: it holds against the moon and against black armour alike.
+func look_here(q: Vector2, open: bool) -> void:
+	draw_circle(q, 8.5, Color(0.0, 0.0, 0.0, 0.70), true, -1.0, true)
+	draw_circle(q, 5.0, Color(1.0, 0.98, 0.93), true, -1.0, true)
+	if not open: return
+	draw_arc(q, 21, 0, TAU, 40, Color(0, 0, 0, 0.6), 6.0, true)
+	draw_arc(q, 21, 0, TAU, 40, GOLD, 3.0, true)
+	for i in 4: draw_line(q + Vector2.from_angle(i * PI * 0.5) * 17, q + Vector2.from_angle(i * PI * 0.5) * 30, GOLD, 3.0, true)
+# A blow was blocked: beside you, for as long as a heavy one is a guard counter, a sword, the time left and the button.
+func chance() -> void:
+	var left := counter_left()
+	if left <= 0.0 or ring.mode != "game": return
+	var y: Node3D = ring.play.you
+	var c: Camera3D = ring.play.cam
+	var w: Vector3 = y.position + Vector3(0, 1.75, 0)
+	if c.is_position_behind(w): return
+	var q: Vector2 = c.unproject_position(w) / k + Vector2(-96, 0)
+	q = Vector2(clampf(q.x, 80.0, W - 80.0), clampf(q.y, 180.0, 780.0))
+	var a := clampf(left * 6.0, 0.0, 1.0)
+	draw_circle(q, 27, Color(0.02, 0.025, 0.03, 0.62 * a), true, -1.0, true)
+	draw_arc(q, 27, -PI * 0.5, -PI * 0.5 + TAU * clampf(left / counter_top, 0.0, 1.0), 40, Color(GOLD, a), 3.0, true)
+	icon("sword", q, 32, Color(1.0, 0.93, 0.78, a))
+	txt(q + Vector2(0, 58), ring.Signs.b("RT") if ring.pads.by_pad else "F", 30, Color(PALE, a), Kit.bold(), 1)
 func big_bar(f: Node3D) -> void:
 	var a := smoothstep(0.0, 1.0, boss_in)
 	var w := minf(1080.0, W - 500.0)
 	var x := W * 0.5 - w * 0.5
-	fadebar(Rect2(x - 120, 880, w + 240, 104), Color(0, 0, 0, 0.45 * a))
+	fadebar(Rect2(x - 120, 880, w + 240, 128), Color(0, 0, 0, 0.50 * a))
 	txt(Vector2(x, 926), f.k.name, 46, Color(PALE, a), Kit.big())
-	txt(Vector2(x + wide(f.k.name, 46, Kit.big()) + 18, 926), f.k.under, 27, Color(DIM, 0.75 * a))
-	if not hurt_n.is_empty() and hurt_n.t < 1.8: txt(Vector2(x + w, 926), "%d" % roundi(hurt_n.n), 32, Color(PALE, clampf(1.8 - hurt_n.t, 0, 1)), Kit.bold(), 2)
+	var after := wide(f.k.name, 46, Kit.big()) + 18
+	if after + wide(f.k.under, 27, Kit.plain()) + 100 < w: txt(Vector2(x + after, 926), f.k.under, 27, Color(PALE, 0.70 * a))
+	if not hurt_n.is_empty() and hurt_n.who == f and hurt_n.t < 1.8: txt(Vector2(x + w, 926), "%d" % roundi(hurt_n.n), 34, Color(PALE, clampf((1.8 - hurt_n.t) * 2.0, 0, 1)), Kit.bold(), 2)
 	bar(Vector2(x, 944), w * a, 15, f.hp / f.hp_max, boss_ghost, Color(0.66, 0.10, 0.08) if f.phase == 1 else {bellward = Color(0.72, 0.42, 0.10), maren = Color(0.12, 0.48, 0.60), king = Color(0.85, 0.32, 0.06)}[f.kind])
-	var q := clampf(1.0 - f.poise / f.k.poise, 0, 1)
-	if q > 0.02 and not f.opened: draw_rect(Rect2(x, 966, w * q * a, 3), Color(GOLD, 0.8))
-	if f.opened: draw_rect(Rect2(x, 966, w * a, 3), Color(1, 1, 1, 0.6 + 0.4 * sin(t_ * 14.0)))
+	if broken_t < 0.4:
+		var b := 1.0 - broken_t / 0.4
+		stance_bar(Vector2(x, 970), w * a, 5, 1.0, a * b, false)
+		txt(Vector2(W * 0.5, 1008), "Stance broken", 30, Color(GOLD, a * b), Kit.bold(), 1)
+	else: stance_bar(Vector2(x, 970), w * a, 5, shaken, a, true)
 # ---- pages. No boxes anywhere: candles on a ledge, words cut in stone, and everything else on a line down the middle.
 const COLD := Color(0.70, 0.74, 0.80)
 var warm := {}                       # how far a candle or a word is lit
@@ -532,18 +625,24 @@ func seals(m: RefCounted, a: float) -> void:
 		if r.has("value") and r.value != "": txt(Vector2(x, 850), r.value, 30 if m.name() != "levels" else 58, Color(GOLD, a * (0.55 if off else 0.9)), Kit.bold(), 1)
 	if m.name() == "levels" and m.rows[0].off: txt(Vector2(W * 0.5, 950), "Not enough light for the next step", 30, Color(PALE, 0.7 * a), null, 1)
 const HANDS := [["Move", "Left stick", "W A S D"], ["Look", "Right stick", "Mouse"], ["Quick cut", "RB", "Left mouse button"], ["Heavy blow, hold for more", "RT", "F"], ["Shield", "LB", "Right mouse button"], ["Keep your eyes on one foe", "LT", "Q"], ["The next foe", "Flick the right stick", "Arrow keys"], ["Roll, or run when held", "B", "Space, Shift to run"], ["Drink", "X", "R"], ["Next weapon", "Y", "Tab"], ["Rest, take, open", "A", "E"]]
-const WISE := [["Throwing back", "Raise the shield just as a blow lands and they stand open. Then a quick cut goes deep."], ["Breath", "The green bar. Swinging, blocking and rolling all take it, so let it come back."], ["Lanterns", "Rest heals you and fills the flasks. Everybody but the three great ones rises again."], ["Light", "Spend it at a lantern to grow. If you fall it stays there, until you fetch it or fall again."]]
+const WISE := [
+	["Guard counter", "Block a blow, then strike heavy at once. It hits hard and shakes the stance."],
+	["Throwing back", "Raise the shield just as a blow lands. The heaviest blows cannot be thrown back."],
+	["Stance", "The thin line under a foe's health. When it is full they fall open: a quick cut goes deep."],
+	["Breath", "The green bar. Blows, blocks and rolls use it. Keep some for the next roll."],
+	["Lanterns", "Rest heals you and fills the flasks. All but the three great ones rise again."],
+	["Light", "Spend it at a lantern to grow. If you fall, fetch it before you fall again."]]
 func guide(m: RefCounted, a: float) -> void:
 	var c := W * 0.5
 	var pad: bool = ring.pads.by_pad or not ring.Pads.all().is_empty()
-	draw_line(Vector2(c, 170), Vector2(c, 170 + HANDS.size() * 46.0), Color(COLD, 0.22 * a), 1.5)
+	draw_line(Vector2(c, 162), Vector2(c, 162 + HANDS.size() * 40.0), Color(COLD, 0.22 * a), 1.5)
 	for i in HANDS.size():
-		var y := 204.0 + i * 46.0
+		var y := 192.0 + i * 40.0
 		txt(Vector2(c - 34, y), HANDS[i][0], 31, Color(PALE, 0.85 * a), Kit.bold(), 2)
 		txt(Vector2(c + 34, y), ring.Signs.say(HANDS[i][1]) if pad else HANDS[i][2], 31, Color(GOLD, 0.95 * a))
-	var w := minf(400.0, (W - 160.0) / 4.0)
-	for i in 4:
-		var x := c + (i - 1.5) * w
-		txt(Vector2(x, 762), WISE[i][0], 34, Color(1.0, 0.90, 0.66, a), Kit.bold(), 1)
-		lines_(Vector2(x, 804), WISE[i][1], 26, Color(PALE, 0.72 * a), w - 46, 1)
+	var w := minf(540.0, (W - 120.0) / 3.0)
+	for i in WISE.size():
+		var p := Vector2(c + (i % 3 - 1) * w, 676.0 + (i / 3) * 154.0)
+		txt(p, WISE[i][0], 34, Color(1.0, 0.90, 0.66, a), Kit.bold(), 1)
+		lines_(p + Vector2(0, 38), WISE[i][1], 27, Color(PALE, 0.80 * a), w - 50, 1)
 	words_(m, a, 1010.0)

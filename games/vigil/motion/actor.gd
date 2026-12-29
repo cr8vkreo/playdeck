@@ -173,7 +173,7 @@ func roam(go_: Vector3, idle: String, steps: Array) -> void:
 		var g := Vector2(e.go[0], e.go[1])
 		if e.speed < 0.1: continue
 		var off_way := absf(g.angle_to(way))      # what the legs have to be turned by
-		if off_way > 1.45: continue
+		if off_way > 1.6: continue
 		var off_speed := absf(log(fast / (e.speed * leg / 0.9)))
 		var bad := off_way * 0.75 + off_speed - (0.18 if k == clip else 0.0)
 		if bad < least:
@@ -181,7 +181,7 @@ func roam(go_: Vector3, idle: String, steps: Array) -> void:
 			best = k
 	if best == "": return
 	play(best)
-	side_goal = -Vector2(info.go[0], info.go[1]).angle_to(way)
+	side_goal = clampf(-Vector2(info.go[0], info.go[1]).angle_to(way), -1.3, 1.3)
 	var much: float = fast / (float(Moves.info(best).speed) * leg / 0.9)
 	warp = clampf(sqrt(much), 0.72, 1.28)
 	rate = clampf(much / warp, 0.6, 1.6)
@@ -396,7 +396,7 @@ func _feet(dt: float) -> void:
 	for s in 2:
 		var ankle := FOOT_L if s == 0 else FOOT_R
 		var p := at[ankle]
-		if warp != 1.0 and info.loop:
+		if warp != 1.0:                       # shorter or longer steps, in a run inside a blow too
 			var way := Vector3(info.go[0], 0, info.go[1])
 			if flip: way.x = -way.x
 			if way.length() > 0.01:

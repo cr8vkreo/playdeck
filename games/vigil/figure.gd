@@ -36,6 +36,8 @@ var over_time: float:
 var look := Vector2.ZERO        # where the head wants to look: to the left, up
 var bend := Vector3.ZERO        # what a blow did to the trunk: back, sideways, round
 var bend_v := Vector3.ZERO
+var sway := Vector2.ZERO        # the trunk leans into a start, a turn, a stop: ahead, to the left
+var sway_goal := Vector2.ZERO
 var aim := 0.0                  # the right hand's weapon points straight ahead
 var both := 0.0                 # how firmly the left hand holds on as well
 var both_goal := 1.0
@@ -135,7 +137,8 @@ func step(dt: float) -> void:
 	slung = move_toward(slung, 1.0 if drinking else 0.0, dt * 6.0)
 	bend_v += (-bend * 210.0 - bend_v * 17.0) * dt
 	bend = (bend + bend_v * dt).clamp(Vector3(-0.55, -0.45, -0.6), Vector3(0.6, 0.45, 0.6))
-	actor.lean = Vector2(bend.x, bend.y)
+	sway = sway.lerp(sway_goal, 1.0 - exp(-9.0 * dt))
+	actor.lean = Vector2(bend.x + sway.x, bend.y + sway.y)
 	actor.twist = bend.z
 	actor.look = actor.look.lerp(look, minf(1.0, dt * 8.0))
 	body.position.y = dip + low

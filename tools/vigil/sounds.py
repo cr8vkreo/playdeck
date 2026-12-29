@@ -1,8 +1,9 @@
-# Every sound of the vigil, made from nothing: metal, bells, water, voices and the score. sounds.py OUT
+# Every sound of the vigil, made from nothing: metal, bells, water, voices and the score. sounds.py OUT [NAME ...]: with names, only those are written
 import sys, os, subprocess, numpy as np
 from scipy import signal as sg
-O = sys.argv[1].rstrip("/") + "/"; SR = 44100; rng = np.random.default_rng(23)
+O = sys.argv[1].rstrip("/") + "/"; SR = 44100; rng = np.random.default_rng(23); ONLY = set(sys.argv[2:])
 def save(n, x, peak=0.9, q=4, stereo=False):
+    if ONLY and n not in ONLY: return
     x = np.asarray(x, float); x = x / (np.abs(x).max() + 1e-9) * peak
     if not stereo: x = x[:, None]
     if n not in LOOPS: x[:48] *= np.linspace(0, 1, 48)[:, None]; x[-900:] *= np.linspace(1, 0, 900)[:, None]
@@ -144,4 +145,39 @@ def dawn(M, b, B):
         add(M, bell(6, note(62 if i % 2 == 0 else 57), 1.5), i * B, .12, .3)
     for s, n, l in top: add(M, strings(l * b * 1.15, n, .3, .6, 3200), s * b, .13)
 tune("dawn", .72, 8, dawn, 1.9, .7, 4600)
+# ---- what Bellward is about to do. A rattle of the chain: a shield can throw it back, one knock for every blow that comes.
+# A deep hum of the bell, swelling until it is due: a shield cannot.
+# These stand last and have dice of their own, so nothing above them changes.
+rng = np.random.default_rng(71)
+def swell(L, top, p=2.0, out=.10): t = T(L); return np.where(t < top, (t / top) ** p, .5 ** ((t - top) / out))
+def links(L, a, b, n, f=1900, g=.5):          # a chain that runs through a hand
+    x = np.zeros(int(L * SR))
+    for i in range(n): x = put(x, steel(.12, f * rng.uniform(.8, 1.25), .010, 1.4), a + (b - a) * i / max(1, n - 1) + rng.uniform(0, .012), g * rng.uniform(.5, 1))
+    return x
+def knocks(L, l):          # the bell touched with a gauntlet: [when, how high, how hard]
+    x = np.zeros(int(L * SR))
+    for d, f, g in l: x = put(x, bell(.45, f, .07) + .5 * steel(.45, f * 4.1, .035, 1.3) + .5 * noise(.45, 1200, 6000, .010), d, g)
+    return x
+def hum(L, f, top, p=2.0, out=.10, g=1.0): return bell(L, f, 9.0) * swell(L, top, p, out) * g
+RATTLE = lambda L: links(L, 0, .13, 6, 1700, .9)
+save("bw_side", room(soft(RATTLE(.60) + knocks(.60, [(.17, 392, 1)]), 3), .5, .18, long=.2), .85)
+save("bw_two", room(soft(RATTLE(.75) + knocks(.75, [(.17, 392, 1), (.36, 494, 1)]), 3), .5, .18, long=.2), .8)
+save("bw_three", room(soft(RATTLE(1.0) + knocks(1.0, [(.17, 392, .9), (.33, 494, .9), (.66, 294, 1.2)]), 3), .5, .18, long=.2), .85)
+x = RATTLE(.95) * 1.2
+for d in (.20, .50): x = put(x, band(white(.24), 250, 2400) * np.hanning(int(.24 * SR)) ** .6 * .7 + thump(.24, 130, 55, .05) * 1.2, d)          # his foot, twice
+save("bw_rush", room(soft(x, 2.2), .8, .22, long=.25), .7)
+save("bw_slam", room(soft(hum(1.15, 98, .92, .8) + .6 * hum(1.15, 196, .92, 1.2) + .5 * voice(1.15, 52, 84, OH, .5, .9, ([0, .78, .86, 1], [0, 1, .3, 0]), .5), 1.6), 1.0, .3, long=.3), .62)
+save("bw_leap", room(soft(band(white(1.0), 120, 700) * swell(1.0, .70, 2.0, .05) * 1.4 + 1.2 * hum(1.0, 123.5, .70, .8, .05) + links(1.0, .20, .66, 11, 1500, .22) + .7 * voice(1.0, 60, 150, OH, .6, .9, ([0, .6, .72, 1], [0, 1, 0, 0]), .4), 1.6), .9, .25, long=.3), .72)
+save("bw_toll", room(soft(hum(1.4, 98, 1.10, .7, .12) + .7 * hum(1.4, 196, 1.10, 2.4, .12) + .4 * hum(1.4, 294, 1.10, 3.0, .12) + .3 * ring(1.4, [(1568, 1, 9), (1577, 1, 9), (2352, .5, 9)], 1.0) * swell(1.4, 1.10, 3.0, .08), 1.3), 1.6, .5, 5200, .4), .66)
+t = T(1.1); f = band(white(1.1), 350, 3200) * (1 + .9 * sg.sawtooth(2 * np.pi * np.cumsum(17 + 16 * t) / SR)); save("bw_drag", room(soft(f * swell(1.1, .82, .7, .06) * 1.0 + .9 * hum(1.1, 73.4, .82, .7, .08) + .12 * steel(1.1, 870, .8, 1.3) * swell(1.1, .82, 1.0, .05), 1.6), .9, .22, long=.25), .64)
+save("bw_glint", room(soft(knocks(.45, [(0, 588, 1)]) + .7 * steel(.45, 2350, .09, 1.2), 3), .6, .22, long=.2), .8)
+save("bw_rouse", room(soft(bell(3.0, 73.4, 1.3) + .8 * bell(3.0, 77.8, 1.0) + thump(3.0, 85, 30, .30) * 1.3 + .9 * voice(3.0, 48, 78, AH, .7, 1.3, ([0, .12, .25, .7, 1], [0, .1, 1, .8, 0]), .6) + noise(3.0, 700, 6000, .05) * .6, 1.8), 2.2, .45, long=.8), .97)
+# ---- the guard counter, and a stance that gives way
+save("counter_ready", room(steel(.45, 1568, .06, .5) * .7 + ring(.45, [(784, 1, 1), (1176, .7, 1)], .07) * np.minimum(1, T(.45) / .012), .6, .25, long=.2), .5)
+save("counter", room(whoosh(.55, .11, .05, 300, 3600) * 1.0 + .45 * steel(.55, 1180, .12, 1.4), .6, .22, long=.25), .8)
+save("counter_hit", room(soft(flesh(.7) + .8 * steel(.7, 590, .10, 1.4) + thump(.7, 130, 40, .10) * 1.3 + noise(.7, 3000, 11000, .012), 2.4), .8, .25, long=.3), .9)
+x = np.zeros(int(.7 * SR))
+for d, g in ((.0, .6), (.06, .5), (.10, .8), (.19, 1)): x = put(x, noise(.12, 900, 6500, .007) * 1.4 + steel(.12, 1040, .012, 1.2), d, g)
+save("stance_low", room(soft(x + .55 * put(np.zeros(int(.7 * SR)), bell(.5, 311, .09) + bell(.5, 330, .09), .19), 4), .6, .22, long=.25), .8)
+save("stance_broken", room(soft(steel(2.2, 247, .16, 1.5) + noise(2.2, 200, 6000, .05) * 1.5 + thump(2.2, 140, 32, .20) * 1.7 + .8 * bell(2.2, 131, .5) + .6 * put(np.zeros(int(2.2 * SR)), bell(2.0, 98, .5) + thump(2.0, 80, 34, .12), .30), 2.0), 1.4, .32, long=.5), .97)
 print(len(os.listdir(O)), "sounds", sum(os.path.getsize(O + f) for f in os.listdir(O)) // 1024, "KB")

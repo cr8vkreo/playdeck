@@ -1,10 +1,10 @@
 {
   "id": "vigil",
-  "version": "0.5.4",
-  "build": 10,
+  "version": "0.6.0",
+  "build": 11,
   "title": "Vigil",
   "genre": "SOULS-LIKE",
   "players": "1 PLAYER",
-  "notes": "NEW: the game opens with CR8V Games presents: a candle finds the name. Any button skips it.\nRolling on a controller: with an enemy about you roll the moment B goes down, not when you let go of it. Keep holding and you come out of the roll running. When nothing threatens you, holding B still runs straight away and a tap rolls. Closing the menu with B no longer makes you roll.\nThe game pauses by itself when your controller drops out or its battery dies. Low graphics: lighter still on very sharp screens.\nFights read better: enemies stand out from the dark, cuts show on the body where the blade went in, and nobody somersaults when they fall any more. The roll goes low along the ground instead of diving. Being hit throws you back so you feel it. Drinking has a real gesture: the shield goes on your back and the flask comes up. Posts and railings between you and the camera are cut away. A new, much lighter graphics setting for older computers.",
+  "notes": "NEW FIGHTING, part one: you, the sword and Bellward.\nYou have weight now: you start, stop and turn like somebody in armour, and step sideways and backwards when your eyes are on a foe. A new roll, a new chain of cuts, a new heavy blow, and cuts out of a run and out of a roll.\nGUARD COUNTER: block a blow, then strike heavy at once.\nBellward has movements of his own. Every blow shows what it is before it falls, ordinary blows take less, and after each attack there is time to strike back. Halfway he rises again with new ones.\nThe thin line under a foe's health is their stance: fill it and they fall open.\nMaren, Osric, the other weapons and the smaller foes come next.",
   "controls": "Left stick moves, right stick looks. RB quick cut, RT heavy blow (hold for more), LB shield: raise it late to throw a blow back, then RB goes deep. Come up behind one softly and RB goes deep too. LT keeps your eyes on one foe, flick the right stick for the next. B rolls: at once when an enemy is about, and holding it runs. X drinks, Y changes weapon, A rests, takes and opens. On keyboard: WASD and mouse, left button cuts, F heavy, right button shield, Q looks at a foe, Space rolls, Shift runs, R drinks, Tab weapon, E uses, Esc pauses."
 }
