@@ -29,6 +29,14 @@ func court_texture() -> Texture2D:
     return Media.texture("res://court.jpg")
 ```
 
+## From Blender into a game
+
+1. Select the model in Blender and run `tools/blend.py` there: `import sys; sys.path.insert(0, r'C:/Dev/playdeck/tools'); import blend; blend.send('redline', 'crate')`. It writes `games/redline/models/crate.glb` with its textures and animations inside, applies modifiers, leaves the scene as it was, and says how heavy the model is. Without opening Blender: `python tools/blend.py scene.blend redline crate Crate`, with a Python that has `bpy` 5.3.1.
+2. Copy `tools/demo_media.gd` into the game once and load the model with `Media.model("res://models/crate.glb")`. Keep the node and `duplicate()` it when there are many.
+3. Look at it with `python tools/play.py redline`, or `--shot look.png` for a picture. Nothing is packed or signed, and the saves of the launcher are not touched.
+
+Makers and licences noted on imported assets are collected in `models/CREDITS.txt`, which travels with the game. Check them before a release. Models with shape keys keep their modifiers unapplied. Redline's cars and Ringside's fighters keep their own formats and tools.
+
 ## Release and recovery
 
 The normal pack command produces a signed .deck and, when applicable, a sibling .pck. The optional pack size and SHA-256 are part of the signed deck header. Increment the game build for changes to either artifact. Keep source files within the host's individual Git file limits. Publishing large output files to Releases does not increase the source file limit.

@@ -268,6 +268,7 @@ func mount(id:String)->String:
 # A game that has left beta starts with a copy of what was reached in the beta.
 func begin_saves(from:String,to:String):
 	DirAccess.make_dir_recursive_absolute(to)
+	if not DirAccess.dir_exists_absolute(from): return          # nothing was reached there
 	for file in DirAccess.get_files_at(from): DirAccess.copy_absolute(from+"/"+file,to+"/"+file)
 
 func bring(scene):
