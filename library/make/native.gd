@@ -12,6 +12,36 @@ const Native := preload("../play/native.gd")
 const Actor := preload("../play/actor.gd")
 const Moves := preload("../play/moves.gd")
 const Names := preload("../play/names.gd")
+# Motion captures begin in the middle of a movement and nowhere say how their
+# skeleton stands. For those known by their bones it is written here: how every
+# bone is turned, seen from the whole body, standing upright, arms out, palms
+# down, looking along +z. Worked out from the recordings' own .bvh files.
+#   still: bones that never move against the one above; they tell whether the axes are the same
+#   ankle: how high it is above the floor, in legs
+#   floor: the recording's floor is ours; else it is found by the feet that stand
+#   ahead: the recording's own +z is the way to the opponent; else its first quarter turn is taken away
+#   fingers: they really move
+const STANDS := [
+	{name = "Ohio State", still = ["ToSpine"], ankle = 0.093, floor = true, ahead = true, fingers = true, turn = {
+		Hips = Quaternion(-0.6495, -0.2312, 0.684, 0.2384), ToSpine = Quaternion(0.0967, 0.0035, 0.0076, 0.9953), Spine = Quaternion(0.0591, 0.6033, 0.0337, 0.7946),
+		Spine1 = Quaternion(0.0432, 0.7192, 0.059, 0.6909), Neck = Quaternion(0.0815, -0.8186, -0.1592, 0.5458), Head = Quaternion(0.0217, 0.1893, -0.0054, 0.9817),
+		LeftShoulder = Quaternion(0.8577, 0.5092, 0.0317, 0.063), LeftArm = Quaternion(-0.0041, 0, -0.7078, 0.7064), LeftForeArm = Quaternion(0.0085, 0, -0.7071, 0.7071),
+		LeftHand = Quaternion(0.0145, 0, -0.707, 0.7071), RightShoulder = Quaternion(-0.0376, 0.0769, 0.9001, 0.4272), RightArm = Quaternion(-0.7071, 0.7064, -0.03, 0),
+		RightForeArm = Quaternion(-0.7071, 0.7071, 0.0027, 0), RightHand = Quaternion(-0.7071, 0.7071, 0, 0), LeftUpLeg = Quaternion(-0.948, 0, -0.3025, 0.0986),
+		LeftLeg = Quaternion(-0.7795, 0, -0.6236, 0.0592), LeftFoot = Quaternion(0.8439, 0, -0.0228, 0.536), LeftToeBase = Quaternion(0.7917, 0, -0.0207, 0.6105),
+		RightUpLeg = Quaternion(-0.9471, 0, 0.3056, 0.0979), RightLeg = Quaternion(-0.7911, 0, 0.6088, 0.0593), RightFoot = Quaternion(0.8462, 0, 0.0055, 0.5328),
+		RightToeBase = Quaternion(0.7917, 0, 0.0203, 0.6105)}},
+	{name = "Carnegie Mellon", still = ["lButtock", "rButtock"], ankle = 0.095, floor = false, ahead = false, fingers = false, turn = {
+		hip = Quaternion(0.029, 0, 0, 0.9996), abdomen = Quaternion(-0.0208, 0, 0, 0.9998), chest = Quaternion(-0.097, 0, 0, 0.9953), neck = Quaternion(0.0852, 0, 0.017, 0.9962),
+		head = Quaternion(0.3826, 0, -0.0116, 0.9238), rCollar = Quaternion(0.1281, 0, 0.7685, 0.6269), rShldr = Quaternion(0.0126, 0, 0.7281, 0.6853),
+		rForeArm = Quaternion(0.2078, 0, 0.6637, 0.7186), rHand = Quaternion(0.2511, 0, 0.6388, 0.7272), lCollar = Quaternion(0.1281, 0, -0.7685, 0.6269),
+		lShldr = Quaternion(0.0126, 0, -0.7281, 0.6853), lForeArm = Quaternion(0.2078, 0, -0.6637, 0.7186), lHand = Quaternion(0.2511, 0, -0.6388, 0.7272),
+		rButtock = Quaternion(-0.8983, 0, 0, 0.4394), rThigh = Quaternion(1, 0, 0, 0.0099), rShin = Quaternion(-0.9883, 0, -0.1412, 0.0571), rFoot = Quaternion(0.8001, 0, 0.0742, 0.5953),
+		lButtock = Quaternion(-0.8983, 0, 0, 0.4394), lThigh = Quaternion(1, 0, 0, 0.0099), lShin = Quaternion(-0.9883, 0, 0.1412, 0.0571), lFoot = Quaternion(0.8001, 0, -0.0742, 0.5953)}}]
+const NEEDED := ["pelvis", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]
+const NEAR_T := 0.35               # radians; a recording's first frames nearer to its T than this are no movement
+const FAR := Vector2(10.9, 6.5)    # legs of way and radians of turn that fit into hero.txt
+const STILL := 0.25                # metres a second; a foot slower than this stands
 var hero: Node3D
 var on: Native                      # the character
 var rest_from: Skeleton3D
@@ -21,6 +51,7 @@ var raw := PackedByteArray()
 var frames := 0
 var lib := AnimationLibrary.new()
 var wrong := 0
+var found := 0                     # movements met in the files; as many must come out
 func _initialize() -> void: go.call_deferred()
 func go() -> void:
 	var a := Array(OS.get_cmdline_user_args())
@@ -66,6 +97,9 @@ func go() -> void:
 	if clips.is_empty():
 		push_error("no movements found")
 		return quit(1)
+	if clips.size() != found:
+		push_error("%d movements went in, %d came out" % [found, clips.size()])
+		wrong += 1
 	write(a[0])
 	print("%d movements, %d frames -> %s" % [clips.size(), frames, a[0]])
 	quit(mini(wrong, 1))
@@ -166,6 +200,13 @@ func add(path: String, asked: Dictionary) -> void:
 		print("  skipped, nothing moves in it: ", path.get_file())
 		n.free()
 		return
+	var theirs := Names.know(sk)
+	var lost := NEEDED.filter(func (b: String) -> bool: return not theirs.has(b))
+	if not lost.is_empty():
+		wrong += 1
+		print("  skipped, no body I can read: %s has no bone known as %s. Its bones: %s" % [path.get_file(), ", ".join(lost), ", ".join(Array(range(sk.get_bone_count())).map(func (i: int) -> String: return sk.get_bone_name(i)))])
+		n.free()
+		return
 	root.add_child(n)
 	# A twin of its skeleton that stands straight; the movement is laid on that.
 	var twin := Skeleton3D.new()
@@ -179,7 +220,11 @@ func add(path: String, asked: Dictionary) -> void:
 	var t := sk_place(sk, n)
 	var from: Skeleton3D = rest_from
 	if from == null and bare and same(sk, on.bones) > 0.8: from = on.bones
-	if from != null and same(sk, from) > 0.5:
+	var stand := known_stand(sk) if from == null and bare else {}
+	if not stand.is_empty():
+		t = Transform3D(t.basis, Vector3.ZERO)
+		put_up(twin, stand, t.basis.get_scale().x)
+	elif from != null and same(sk, from) > 0.5:
 		var big := size_of(sk) * t.basis.get_scale().x / maxf(0.001, size_of(from) * sk_place(from, from.owner if from.owner else from).basis.get_scale().x)
 		for i in twin.get_bone_count():
 			var j := from.find_bone(sk.get_bone_name(i))
@@ -205,9 +250,21 @@ func add(path: String, asked: Dictionary) -> void:
 		var jobs := asked if not asked.is_empty() else {plain: {}}
 		for name_: String in jobs:
 			if jobs[name_].has("take") and jobs[name_].take != String(k): continue
-			clip(name_, jobs[name_], sk, ap, k, by, t)
+			clip(free_name(name_, path), jobs[name_], sk, ap, k, by, t, stand)
 	n.free()
 	by.free()
+# Two files of one name in two folders are two movements: the later one is called after its folder too.
+func free_name(name_: String, path: String) -> String:
+	found += 1
+	if not clips.has(name_): return name_
+	var other := simple(path.get_base_dir().get_file() + "_" + name_)
+	var full := other
+	var i := 2
+	while clips.has(full):
+		full = "%s_%d" % [other, i]
+		i += 1
+	print("  %s is there already: the one from %s is called %s" % [name_, path.get_base_dir().get_file(), full])
+	return full
 static func simple(s: String) -> String:
 	var out := ""
 	for c in s.to_lower(): out += c if c in "abcdefghijklmnopqrstuvwxyz0123456789" else "_"
@@ -228,10 +285,92 @@ func stands(sk: Skeleton3D) -> bool:
 		var r: Vector3 = (at.call(p[1] + "r") - at.call(p[0] + "r")).normalized()
 		if (l * Vector3(-1, 1, 1)).angle_to(r) > 0.09: return false
 	return true
+# ---- Skeletons known by heart ---
+func known_stand(sk: Skeleton3D) -> Dictionary:
+	for s: Dictionary in STANDS:
+		var turn: Dictionary = s.turn
+		if turn.keys().any(func (b: String) -> bool: return sk.find_bone(b) < 0): continue
+		if s.still.all(func (b: String) -> bool:
+			var i := sk.find_bone(b)
+			var up: Quaternion = turn[String(sk.get_bone_name(sk.get_bone_parent(i)))]
+			return (up.inverse() * (turn[b] as Quaternion)).normalized().angle_to(sk.get_bone_rest(i).basis.get_rotation_quaternion()) < 0.15): return s
+	return {}
+# Stands the twin up as the table says, on the floor, in metres.
+func put_up(twin: Skeleton3D, stand: Dictionary, big: float) -> void:
+	var done := {}
+	for b in twin.get_bone_count(): put_up_bone(twin, stand, big, b, done)
+	var k := Names.know(twin)
+	# Collar bones and feet differ from body to body, and lie at rest as the character's do.
+	for s: String in ["_l", "_r"]:
+		if not k.has("ball" + s):
+			k["ball" + s] = "ball" + s
+			var b := twin.add_bone("ball" + s)
+			twin.set_bone_parent(b, twin.find_bone(k["foot" + s]))
+			twin.set_bone_rest(b, Transform3D(Basis(), Vector3(0, 0.13, 0)))
+		for p: Array in [["clavicle", "upperarm"], ["foot", "ball"]]:
+			if not k.has(p[0] + s) or not on.known.has(p[0] + s) or not on.known.has(p[1] + s): continue
+			var way := on.bones.get_bone_global_rest(on.bones.find_bone(on.known[p[1] + s])).origin - on.bones.get_bone_global_rest(on.bones.find_bone(on.known[p[0] + s])).origin
+			var i := twin.find_bone(k[p[1] + s])
+			var r := twin.get_bone_rest(i)
+			var up := twin.get_bone_global_rest(twin.get_bone_parent(i)).basis
+			twin.set_bone_rest(i, Transform3D(r.basis, up.inverse() * way.normalized() * r.origin.length()))
+	var hips := twin.find_bone(k.pelvis)
+	var l := twin.get_bone_global_rest(twin.find_bone(k.foot_l)).origin
+	var r := twin.get_bone_global_rest(twin.find_bone(k.foot_r)).origin
+	var at := twin.get_bone_rest(hips)
+	twin.set_bone_rest(hips, Transform3D(at.basis, Vector3(0, at.origin.y - (l.y + r.y) * 0.5 + stand.ankle * size_of(twin), 0)))
+func put_up_bone(twin: Skeleton3D, stand: Dictionary, big: float, b: int, done: Dictionary) -> void:
+	if done.has(b): return
+	done[b] = true
+	var p := twin.get_bone_parent(b)
+	var up := Quaternion()
+	if p >= 0:
+		put_up_bone(twin, stand, big, p, done)
+		up = twin.get_bone_global_rest(p).basis.get_rotation_quaternion()
+	var r := twin.get_bone_rest(b)
+	var q: Quaternion = up.inverse() * (stand.turn[String(twin.get_bone_name(b))] as Quaternion).normalized() if stand.turn.has(String(twin.get_bone_name(b))) else r.basis.get_rotation_quaternion()
+	twin.set_bone_rest(b, Transform3D(Basis(q.normalized()), r.origin * big))
+# Where the floor is differs from one recording to the next: whatever part of a foot keeps still stands on it.
+func settle(out: Array) -> void:
+	var x := on.actor
+	var one_m: float = 0.9 / x.leg
+	var ball := 0.077                                  # the ball of a foot that lies flat, as at rest
+	if on._i[17] >= 0: ball += (on.bones.get_bone_global_rest(on._i[17]).origin.y - on.bones.get_bone_global_rest(on._i[16]).origin.y) * one_m
+	var was := []
+	var l := []
+	for o: Array in out:
+		feet_of(x, o)
+		var now := []
+		for s: Array in [[16, 0.077], [17, ball], [20, 0.077], [21, ball]]: now.append((x.at[s[0]] as Vector3) * one_m - Vector3(0, s[1], 0))
+		if not was.is_empty():
+			for s in [0, 2]:
+				var low: int = s if now[s].y < now[s + 1].y else s + 1
+				if (now[low] as Vector3).distance_to(was[low]) * fps < STILL: l.append(now[low].y)
+		was = now
+	if l.is_empty(): return
+	l.sort()
+	for o: Array in out: o[0].y -= l[l.size() / 4] / 0.9      # the lower ones: a lifted heel also keeps still
+# The first moment that is movement and not the T some recordings open with.
+func begins(sk: Skeleton3D, ap: AnimationPlayer, long: float, by: Native) -> float:
+	for f in int(long * 30.0):
+		ap.seek(f / 30.0, true)
+		for b: String in by.known:
+			if not b in ["upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "thigh_l", "thigh_r"]: continue
+			var i := sk.find_bone(by.known[b])
+			if sk.get_bone_pose_rotation(i).angle_to(twin_rest(by, i)) > NEAR_T: return f / 30.0
+	return 0.0
 # ---- One movement ------------------------------------------------------------
-func clip(name_: String, o: Dictionary, sk: Skeleton3D, ap: AnimationPlayer, k: String, by: Native, t: Transform3D) -> void:
+func clip(name_: String, o: Dictionary, sk: Skeleton3D, ap: AnimationPlayer, k: String, by: Native, t: Transform3D, stand := {}) -> void:
 	var a := ap.get_animation(k)
+	ap.play(k)
 	var from: float = o.get("from", 0.0)
+	if not stand.is_empty():
+		if not o.has("from"): from = begins(sk, ap, a.length, by)
+		if not stand.ahead:
+			ap.seek(from, true)
+			var hips := sk.find_bone(by.known.pelvis)
+			var yaw := heading(t.basis.orthonormalized().get_rotation_quaternion() * sk.get_bone_pose_rotation(hips) * twin_rest(by, hips).inverse())
+			t = Transform3D(Basis(Vector3.UP, -snappedf(yaw, PI * 0.5)), Vector3.ZERO) * t
 	var to: float = minf(o.get("to", a.length), a.length)
 	var n := maxi(1, int(round((to - from) * 30.0)))          # frames of the 22 bones
 	var m := int(round(n * fps / 30.0))                       # frames of the full one
@@ -243,16 +382,16 @@ func clip(name_: String, o: Dictionary, sk: Skeleton3D, ap: AnimationPlayer, k: 
 	var alike := same(sk, hers) > 0.8
 	for i in hers.get_bone_count():
 		var j := -1
-		for key: String in on.known: if on.known[key] == hers.get_bone_name(i) and by.known.has(key) and Moves.NAMES.find(key) < 0:
+		for key: String in on.known: if on.known[key] == hers.get_bone_name(i) and by.known.has(key) and Moves.NAMES.find(key) < 0 and stand.get("fingers", true):
 			j = sk.find_bone(by.known[key])
 			pairs.append([i, j, lay(on, key), lay(by, key), key])
 			break
 		if j < 0 and alike and on._i.find(i) < 0 and not above_hips(i):
 			j = sk.find_bone(hers.get_bone_name(i))
 			if j >= 0: pairs.append([i, j, null, null, ""])
-	ap.play(k)
 	var q: Array[Quaternion] = []
 	q.resize(22)
+	var ankle: Array[float] = []    # a recording's lower ankle, on a body of 1.80 m
 	var out: Array = []             # per frame: [hips, 22 turns, other bones' own poses]
 	for f in m + 1:
 		ap.seek(minf(from + (to - from) * f / m, a.length), true)
@@ -271,7 +410,14 @@ func clip(name_: String, o: Dictionary, sk: Skeleton3D, ap: AnimationPlayer, k: 
 			if p[2] == null:
 				ex.append((hers.get_bone_rest(p[0]).basis.get_rotation_quaternion() * twin_rest(by, p[1]).inverse() * by.bones.get_bone_pose_rotation(p[1])).normalized())
 			else: ex.append((by.bones.get_bone_global_pose(p[1]).basis.get_rotation_quaternion() * (p[3] as Quaternion).inverse() * (p[2] as Quaternion)).normalized())     # as a whole; its own comes below
+		if not stand.is_empty(): ankle.append(minf(by.bones.get_bone_global_pose(by._i[16]).origin.y, by.bones.get_bone_global_pose(by._i[20]).origin.y) * 0.9 / by.actor.leg)
 		out.append([Vector3(hip.x, hip.y - by.actor.raise, hip.z) / by.actor.leg, q.duplicate(), ex])
+	if not stand.is_empty():
+		# Shins and thighs of other lengths: in a deep crouch the hips give way, not the feet.
+		for f in m + 1:
+			var ours := feet_of(on.actor, out[f])
+			out[f][0].y += (ankle[f] - minf(ours[0].y, ours[1].y)) / 0.9
+		if not stand.floor: settle(out)
 	# ---- does it go round?
 	var off := 0.0
 	for i in range(1, 22): off = maxf(off, (out[0][1][i] as Quaternion).angle_to(out[m][1][i]))
@@ -307,6 +453,9 @@ func clip(name_: String, o: Dictionary, sk: Skeleton3D, ap: AnimationPlayer, k: 
 				y = y / many if f > 0 and f < m else head[f]
 		way.append(Vector3(w.x, w.z, y))
 	for f in range(m, -1, -1): if way[0] != Vector3.ZERO: way[f] -= way[0]
+	if absf(way[m].z) > FAR.y: print("  %s turns %d degrees, more than hero.txt can say: its hips turn the rest (cut it with from and to)" % [name_, roundi(rad_to_deg(way[m].z))])
+	for f in m + 1: way[f].z = clampf(way[f].z, -FAR.y, FAR.y)      # what is over stays in the hips
+	if way.any(func (w: Vector3) -> bool: return Vector2(w.x, w.y).length() > FAR.x): print("  careful: %s goes further than hero.txt can say; cut it with from and to" % name_)
 	# ---- on her: the pose without the way
 	var x := on.actor
 	for f in m + 1:

@@ -4,11 +4,14 @@ extends SceneTree
 # through the converter and compares what comes out, bone by bone.
 #   godot --headless --path library -s view/native.gd
 #   ... -- hero.glb walk=their_walk.fbx reload=their_reload.fbx     the same for a real character
+#   ... -- hero.glb captured jab_left=.../jab_left.fbx ...          only motion captures: limbs, feet, sides, front
 const Native := preload("../play/native.gd")
 const Moves := preload("../play/moves.gd")
 const Names := preload("../play/names.gd")
 const Hits := preload("../play/hits.gd")
+const Make := preload("../make/native.gd")
 const DT := 1.0 / 60.0
+const LIMBS := [["upperarm", "lowerarm"], ["lowerarm", "hand"], ["thigh", "calf"], ["calf", "foot"]]
 var bad := 0
 func say(ok: bool, what: String) -> void:
 	if not ok: bad += 1
@@ -20,6 +23,7 @@ func go() -> void:
 	var a := Array(OS.get_cmdline_user_args())
 	var hero: String = ProjectSettings.globalize_path("user://check_full.glb")
 	var from := {}
+	if a.size() > 1 and a[1] == "captured": return real(a)
 	if not a.is_empty():
 		hero = a[0]
 		for s: String in a.slice(1): from[s.get_slice("=", 0)] = s.get_slice("=", 1)
@@ -49,6 +53,7 @@ func go() -> void:
 	blow(b)
 	speed(b)
 	b.free()
+	if a.is_empty(): made_up()
 	print("ALL GOOD" if bad == 0 else "FAILURES %d" % bad)
 	quit(mini(bad, 1))
 func names() -> void:
@@ -57,14 +62,20 @@ func names() -> void:
 		godot = ["Hips", "Chest", "LeftUpperLeg", "LeftLowerLeg", "RightToes", "LeftLowerArm", "RightIndexIntermediate", "LeftLittleDistal", "LeftShoulder", "LeftThumbMetacarpal"],
 		unreal = ["pelvis", "spine_02", "thigh_l", "calf_l", "ball_r", "lowerarm_l", "index_02_r", "pinky_03_l", "clavicle_l", "thumb_01_l"],
 		blender = ["hips", "chest", "thigh.L", "shin.L", "toe.R", "forearm.L", "f_index.02.R", "f_pinky.03.L", "shoulder.L", "thumb.01.L"],
+		mellon = ["hip", "abdomen", "lThigh", "lShin", "", "lForeArm", "rIndex2", "", "lCollar", "lThumb1"],
+		ohio = ["Hips", "Spine", "LeftUpLeg", "LeftLeg", "RightToeBase", "LeftForeArm", "", "", "LeftShoulder", ""],
 		biped = ["Bip01", "Bip01 Spine1", "Bip01 L Thigh", "Bip01 L Calf", "Bip01 R Toe0", "Bip01 L Forearm", "Bip01 R Finger11", "Bip01 L Finger42", "Bip01 L Clavicle", "Bip01 L Finger0"]}
 	var want := ["pelvis", "spine_02", "thigh_l", "calf_l", "ball_r", "lowerarm_l", "index_02_r", "pinky_03_l", "clavicle_l", "thumb_01_l"]
 	for s: String in sets:
 		var sk := Skeleton3D.new()
-		for n: String in sets[s]: sk.add_bone(n.replace(":", "_"))
+		for n: String in sets[s]: if n != "": sk.add_bone(n.replace(":", "_"))
 		var k := Names.know(sk)
 		var miss := []
 		for i in want.size(): if k.get(want[i], "") != sets[s][i].replace(":", "_"): miss.append(sets[s][i])
+		var odd := Skeleton3D.new()               # and no name of the one side is taken for the other
+		for n: String in ["leftover", "root", "Leg", "LeftHip"]: odd.add_bone(n)
+		if not Names.know(odd).is_empty(): miss.append("too much: " + str(Names.know(odd)))
+		odd.free()
 		say(miss.is_empty(), "names from %s%s" % [s, "" if miss.is_empty() else ": not known " + str(miss)])
 		sk.free()
 # ---- A body like Mixamo's ------------------------------------------------------
@@ -211,6 +222,211 @@ func exact(b: Native, k: String, path: String) -> void:
 	fingers.sort()
 	say(all[-1] < 1.0 and (fingers.is_empty() or fingers[-1] < 1.0), "%s like its file: body middle %.3f, worst %.3f degrees; %d fingers middle %.3f, worst %.3f" % [k, all[all.size() / 2], all[-1], fingers.size() / 24, fingers[fingers.size() / 2] if fingers.size() else 0.0, fingers[-1] if fingers.size() else 0.0])
 	n.free()
+# ---- Motion captures -----------------------------------------------------------
+# A file as Godot alone plays it: the joints by our names, in metres, upright.
+class Source:
+	var top: Node3D
+	var sk: Skeleton3D
+	var ap: AnimationPlayer
+	var known := {}
+	var long := 0.0
+	func _init(n: Node3D, tree: SceneTree) -> void:
+		top = n
+		tree.root.add_child(n)
+		sk = n.find_children("*", "Skeleton3D", true, false)[0]
+		ap = n.find_children("*", "AnimationPlayer", true, false)[0]
+		known = Names.know(sk)
+		var k := ap.get_animation_list()[0]
+		long = ap.get_animation(k).length
+		ap.play(k)
+	func at(t: float) -> Dictionary:
+		ap.seek(t, true)
+		var out := {}
+		for c: String in known: out[c] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(known[c])).origin
+		return out
+static func load_source(path: String, tree: SceneTree) -> Source:
+	var doc: GLTFDocument = FBXDocument.new() if path.get_extension().to_lower() == "fbx" else GLTFDocument.new()
+	var st: GLTFState = FBXState.new() if doc is FBXDocument else GLTFState.new()
+	if doc.append_from_file(path, st) != OK: return null
+	return Source.new(doc.generate_scene(st, 30.0, false, false), tree)
+# Where the joints of the character are at a moment, its way and its turn put back, looking along +z.
+static func hers(b: Native, k: String, t: float) -> Dictionary:
+	b.actor.time = t - 0.0001
+	b.actor.rate = 0.0001 / DT
+	b.step(DT)
+	var w: Vector3 = Moves.path_at(k, t, false)
+	var out := {}
+	for c: String in b.known: if Moves.NAMES.has(c): out[c] = b.bones.get_bone_global_pose(b.bones.find_bone(b.known[c])).origin.rotated(Vector3.UP, w.z)
+	return out
+static func limb(p: Dictionary, l: Array, s: String) -> Vector3: return (p[l[1] + s] - p[l[0] + s]).normalized()
+# The quarter turn between a recording and the character.
+static func quarter(from: Array, to: Array) -> float:
+	var best := 0.0
+	var least := INF
+	for n in 4:
+		var sum := 0.0
+		for i in from.size(): for l: Array in LIMBS: for s in ["_l", "_r"]: sum += limb(from[i], l, s).rotated(Vector3.UP, n * PI * 0.5).angle_to(limb(to[i], l, s))
+		if sum < least:
+			least = sum
+			best = n * PI * 0.5
+	return best
+func captured(b: Native, k: String, src: Source, turned := -1.0) -> void:
+	if not b.acts.has(k): return say(false, "%s did not arrive" % k)
+	still(b)
+	b.global_transform = Transform3D()
+	b.actor.play(k, {again = true, from = 0.0, join = 0.0001})
+	var long := Moves.length(k)
+	var late := src.long - long                # a T at the beginning is left out
+	var theirs := []
+	var ours := []
+	for f in 40:
+		var t := long * 0.78 * f / 40.0
+		theirs.append(src.at(late + t))
+		ours.append(hers(b, k, t))
+	var q := quarter(theirs, ours)
+	var worst := 0.0
+	var sum := 0.0
+	var where := ""
+	var sides := 0.0
+	var low := [INF, INF]
+	var gap := [INF, -INF]
+	var leg: float = b.actor.leg / ((theirs[0].thigh_l - theirs[0].calf_l).length() + (theirs[0].calf_l - theirs[0].foot_l).length())
+	for i in ours.size():
+		for l: Array in LIMBS: for s in ["_l", "_r"]:
+			var x := rad_to_deg(limb(theirs[i], l, s).rotated(Vector3.UP, q).angle_to(limb(ours[i], l, s)))
+			sum += x / (ours.size() * 8)
+			if x > worst:
+				worst = x
+				where = l[0] + s
+		# the line from hip to hip, left to right, is told by our own names on both
+		sides = maxf(sides, rad_to_deg((theirs[i].thigh_l - theirs[i].thigh_r).normalized().rotated(Vector3.UP, q).angle_to((ours[i].thigh_l - ours[i].thigh_r).normalized())))
+		var a := minf(theirs[i].foot_l.y, theirs[i].foot_r.y) * leg
+		var c := minf(ours[i].foot_l.y, ours[i].foot_r.y)
+		low = [minf(low[0], a), minf(low[1], c)]
+		gap = [minf(gap[0], c - a), maxf(gap[1], c - a)]      # its floor may have been moved, but once for all
+	var ahead: Vector3 = (ours[0].thigh_l - ours[0].thigh_r).cross(Vector3.UP)
+	var front := rad_to_deg(atan2(ahead.x, ahead.z))
+	say(worst < 1.5 and sides < 12.0, "%s: limbs lie as recorded, middle %.2f, worst %.2f degrees (%s); hips %.1f" % [k, sum, worst, where, sides])
+	say(absf(low[1] - 0.095 * b.actor.leg) < 0.06 and gap[1] - gap[0] < 0.04, "%s: lowest ankle %.1f cm, recorded %.1f; the height between them changes by %.1f cm" % [k, low[1] * 100.0, low[0] * 100.0, (gap[1] - gap[0]) * 100.0])
+	say(absf(front) < 100.0 and (turned < 0.0 or absf(angle_difference(q, turned)) < 0.01), "%s: begins with its hips %.0f degrees from the front (recording turned by %.0f)" % [k, front, rad_to_deg(q)])
+	src.top.free()
+func real(a: Array) -> void:
+	var b := Native.new()
+	root.add_child(b)
+	b.open(a[0])
+	for s: String in a.slice(2):
+		var src := load_source(s.get_slice("=", 1), self)
+		if src == null: say(false, "cannot read " + s)
+		else: captured(b, s.get_slice("=", 0), src)
+	print("ALL GOOD" if bad == 0 else "FAILURES %d" % bad)
+	quit(mini(bad, 1))
+# Two skeletons as Carnegie Mellon's and Ohio State's recordings have them:
+# their names and axes, made-up lengths and a made-up movement.
+func capture(which: int, about: float, open_t: bool, spins := 0.0) -> Node3D:
+	var stand: Dictionary = Make.STANDS[which]
+	var ohio := which == 0
+	var top := Node3D.new()
+	top.name = "Capture"
+	var sk := Skeleton3D.new()
+	sk.name = "Skeleton3D"
+	top.add_child(sk)
+	var spin := {}                   # bone -> how it is turned in the T
+	var add := func (n: String, up: String, at: Vector3) -> void:
+		var i := sk.add_bone(n)
+		var p := sk.find_bone(up) if up != "" else -1
+		if p >= 0: sk.set_bone_parent(i, p)
+		var g := Transform3D(Basis((stand.turn.get(n, Quaternion()) as Quaternion).normalized()), at)
+		spin[n] = g.basis.get_rotation_quaternion()
+		sk.set_bone_rest(i, (sk.get_bone_global_rest(p).affine_inverse() if p >= 0 else Transform3D()) * g)
+	var back := ["Hips", "ToSpine", "Spine", "Spine1", "Neck", "Head"] if ohio else ["hip", "abdomen", "chest", "neck", "head"]
+	for i in back.size(): add.call(back[i], back[i - 1] if i > 0 else "", Vector3(0, 0.92 + 0.62 * i / (back.size() - 1), 0))
+	for s: float in [1.0, -1.0]:
+		var L: String = ("Left" if s > 0 else "Right") if ohio else ("l" if s > 0 else "r")
+		var w := func (o: String, m: String) -> String: return L + (o if ohio else m)
+		add.call(w.call("Shoulder", "Collar"), "Spine1" if ohio else "chest", Vector3(.04 * s, 1.42, 0))
+		add.call(w.call("Arm", "Shldr"), w.call("Shoulder", "Collar"), Vector3(.18 * s, 1.40, 0))
+		add.call(w.call("ForeArm", "ForeArm"), w.call("Arm", "Shldr"), Vector3(.45 * s, 1.40, 0))
+		add.call(w.call("Hand", "Hand"), w.call("ForeArm", "ForeArm"), Vector3(.70 * s, 1.40, 0))
+		if not ohio:
+			for f: Array in [["Thumb", .05, .02], ["Index", .09, .03], ["Mid", .09, .01], ["Ring", .09, -.01], ["Pinky", .08, -.03]]:
+				add.call(L + f[0] + "1", L + "Hand", Vector3((.70 + f[1]) * s, 1.40, f[2]))
+				add.call(L + f[0] + "2", L + f[0] + "1", Vector3((.73 + f[1]) * s, 1.40, f[2]))
+			add.call(L + "Buttock", "hip", Vector3(.08 * s, .94, 0))
+		add.call(w.call("UpLeg", "Thigh"), "Hips" if ohio else L + "Buttock", Vector3(.09 * s, .90, 0))
+		add.call(w.call("Leg", "Shin"), w.call("UpLeg", "Thigh"), Vector3(.09 * s, .49, 0))
+		add.call(w.call("Foot", "Foot"), w.call("Leg", "Shin"), Vector3(.09 * s, .08, 0))
+		if ohio: add.call(L + "ToeBase", L + "Foot", Vector3(.09 * s, .02, .13))
+	sk.reset_bone_poses()
+	# How each bone is turned against the one above, seen from the whole body in its T.
+	var bend := func (n: String, t: float) -> Quaternion:
+		var s := 1.0 if n.begins_with("Left") or n.begins_with("l") else -1.0
+		var w := TAU * t
+		if n.ends_with("Buttock") or n == "ToSpine": return Quaternion()
+		if n.ends_with("UpLeg") or n.ends_with("Thigh"): return Quaternion(Vector3.RIGHT, -0.5 - 0.3 * sin(w) * s)
+		if n.ends_with("Leg") or n.ends_with("Shin"): return Quaternion(Vector3.RIGHT, 0.9 + 0.3 * sin(w) * s)
+		if n.ends_with("ForeArm"): return Quaternion(Vector3.UP, -s * (1.6 + (0.6 * sin(w) if s > 0 else 0.0)))
+		if n.ends_with("Arm") or n.ends_with("Shldr"): return Quaternion(Vector3.BACK, -s * 1.1) * Quaternion(Vector3.UP, -0.4 * s)
+		if n in ["Hips", "hip"]: return Quaternion(Vector3.UP, about + 0.2 * sin(w) + spins * t)
+		return Quaternion()
+	var an := Animation.new()
+	an.length = 1.0 + (1.0 / 30.0 if open_t else 0.0)
+	var hip := an.add_track(Animation.TYPE_POSITION_3D)
+	an.track_set_path(hip, "Skeleton3D:" + back[0])
+	for i in sk.get_bone_count():
+		var n := String(sk.get_bone_name(i))
+		var g: Quaternion = spin[n]
+		var up: Quaternion = spin[String(sk.get_bone_name(sk.get_bone_parent(i)))] if i > 0 else Quaternion()
+		var tr := an.add_track(Animation.TYPE_ROTATION_3D)
+		an.track_set_path(tr, "Skeleton3D:" + n)
+		for f in int(round(an.length * 30.0)) + 1:
+			var t := (f - 1 if open_t else f) / 30.0
+			var q: Quaternion = bend.call(n, t) if t >= 0.0 else Quaternion()
+			an.rotation_track_insert_key(tr, f / 30.0, (up.inverse() * q * g).normalized())
+			if i == 0: an.position_track_insert_key(hip, f / 30.0, Vector3(0.3 * maxf(t, 0.0), 0.87, 0).rotated(Vector3.UP, about))
+	var ap := AnimationPlayer.new()
+	top.add_child(ap)
+	var l := AnimationLibrary.new()
+	l.add_animation("Scene", an)
+	ap.add_animation_library("", l)
+	ap.play("Scene")
+	ap.seek(an.length * 0.3, true)
+	for i in sk.get_bone_count(): sk.set_bone_rest(i, sk.get_bone_pose(i))      # as theirs: no rest to be found in the file
+	for c in top.find_children("*", "", true, false): c.owner = top
+	return top
+func made_up() -> void:
+	var at := ProjectSettings.globalize_path("user://")
+	for d in ["one", "two"]: DirAccess.make_dir_recursive_absolute(at + "captures/" + d)
+	var files := {ohio_t = [0, 0.6, false], mellon = [1, PI, true], mellon_side = [1, -PI * 0.5 + 0.2, false], ohio_spin = [0, 0.0, false, 9.0]}
+	for k: String in files: save(capture.callv(files[k]), at + "captures/one/" + k + ".glb")
+	# the same name in another folder
+	save(capture(0, 0.6, false), at + "captures/two/mellon.glb")
+	var run := func (args: Array) -> Array:
+		var out := []
+		var e := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "make/native.gd", "--"] + args, out, true)
+		return [e, out[0]]
+	var hero := at + "check_captures.glb"
+	var r: Array = run.call([hero, at + "check_body.glb", at + "captures/one", at + "captures/two"])
+	say(r[0] == 0 and not "careful" in r[1] and not "ERROR" in r[1], "the converter knows both recorded skeletons by itself")
+	if bad > 0: print(r[1])
+	var b := Native.new()
+	root.add_child(b)
+	b.open(hero)
+	say(b.acts.size() == 5 and b.acts.has("mellon") and b.acts.has("two_mellon") and "is called two_mellon" in r[1], "five files in, %d movements out; one name in two folders: %s" % [b.acts.size(), ", ".join(b.acts.keys())])
+	captured(b, "ohio_t", Source.new(capture.callv(files.ohio_t), self), 0.0)
+	captured(b, "mellon", Source.new(capture.callv(files.mellon), self), PI)
+	captured(b, "mellon_side", Source.new(capture.callv(files.mellon_side), self), PI * 0.5)
+	captured(b, "ohio_spin", Source.new(capture.callv(files.ohio_spin), self), 0.0)      # more turns than hero.txt can say
+	captured(b, "two_mellon", Source.new(capture.callv(files.ohio_t), self), 0.0)
+	b.free()
+	var bad_one := capture(1, 0.0, false)
+	var sk: Skeleton3D = bad_one.get_node("Skeleton3D")
+	sk.set_bone_name(sk.find_bone("lShin"), "Strange")
+	var an: Animation = (bad_one.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation("Scene")
+	for i in an.get_track_count(): if String(an.track_get_path(i)).ends_with(":lShin"): an.track_set_path(i, "Skeleton3D:Strange")
+	DirAccess.make_dir_recursive_absolute(at + "captures/bad")
+	save(bad_one, at + "captures/bad/bad.glb")
+	r = run.call([at + "check_bad.glb", at + "check_body.glb", at + "captures/one/mellon.glb", at + "captures/bad/bad.glb"])
+	say(r[0] == 1 and "no bone known as calf_l" in r[1] and not "SCRIPT ERROR" in r[1], "a bone that is not found is named, without a script error")
 func pose(b: Native) -> Array:
 	var l := []
 	for i in b.bones.get_bone_count(): l.append(b.bones.get_bone_global_pose(i).basis.get_rotation_quaternion())

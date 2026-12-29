@@ -32,8 +32,10 @@ b.add_tree("move", blend_tree, "walk")                           # any Animation
 ```
 Movements from `moves.txt` still work on such a character and join with full ones both ways; fingers then hang as in its idle.
 - Mixamo: download the character once **with skin**, the animations **without skin**, FBX, 30 or 60 frames. Files without skin do not say how the body stands in its T; it is taken from the character when the bone names are the same, otherwise name one as `rest`.
+- Motion captures: Carnegie Mellon's (`lShin`, `rShldr`) and Ohio State's (`ToSpine`) skeletons are known by themselves, with how they stand; no `rest` needed, folders can be mixed with Mixamo's. A T at the beginning is left out, the feet are put on the floor, and a boxer looks at his opponent along the front. They have no fingers: close fists with `b.grip("r", "a movement with fists")`. Another capture skeleton goes into `STANDS` in `library/make/native.gd`.
+- Two files of one name in two folders both come along; the later one gets its folder in front (`axe_standing_walk_forward`), and the converter says so. A file with bones it cannot read is skipped, named, and makes it end with an error.
 - Faces are left to the game unless a file moves them on the same skeleton.
-- Check: `godot --headless --path library -s view/native.gd`; pictures, old beside new: `view/native_look.gd`.
+- Check: `godot --headless --path library -s view/native.gd`; pictures, old beside new: `view/native_look.gd`; a capture beside its own skeleton: the same with `beside NAME=FILE.fbx`, measured: `view/native.gd -- hero.glb captured NAME=FILE.fbx`.
 
 ## Blows
 A blow is the way the blade, fist or shin really takes, frame to frame. `hits.start(actor, {limb = "hand_r", r = .06})` or `{hold = "r", low = .15, high = .95, r = .03}`, then `hits.test(foes)` every frame. Never use a circle in front of somebody. `may_leave()` says when a movement can be broken off.
