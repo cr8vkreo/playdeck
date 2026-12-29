@@ -83,7 +83,7 @@ if args.launcher:
     if pack.is_file():
         # What start.gd in the installed program needs to run this pack.
         base = int(re.search(r'^const BASE := (\d+)', (ROOT / 'app/start.gd').read_text(), re.M).group(1))
-        engine = '.'.join(os.environ.get('GODOT_VERSION', '4.7').split('.')[:2])
+        engine = '.'.join(os.environ.get('GODOT_VERSION', '4.8').split('.')[:2])
         meta["pack"] = {"sha256": digest(pack), "size": pack.stat().st_size,
                         "base": base, "engine": engine}
     notes = ROOT / 'app/WHATS-NEW.txt'

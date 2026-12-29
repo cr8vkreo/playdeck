@@ -1,6 +1,6 @@
 # CR8V Station
 
-Read START-HERE.md for installation and local sharing. The Godot 4.7.2 Standard project is in app/. The Windows, Linux, macOS and Android presets share the same launcher and portable game modules. No browser or external runtime is used.
+Read START-HERE.md for installation and local sharing. The Godot 4.8 Standard project is in app/. The Windows, Linux, macOS and Android presets share the same launcher and portable game modules. No browser or external runtime is used.
 
 ## Downloads for 0.17.0
 
@@ -28,11 +28,11 @@ The packer creates a signed metadata line followed by a ZIP. It signs game ID, b
 
 ## Module scope
 
-Use a self-contained 1280 × 800 Godot 4.7.2 scene called Ring.tscn or specify an entry .tscn in game.json. The root needs a script. Use relative resource references or simple res:// paths and user:// save filenames. The packer supports GDScript, text scenes and resources, shaders, JSON, text, and raw media. Each signed deck supports a 512 MiB ZIP payload and one optional native media pack up to 512 MiB. See [larger games and demo imports](PACKAGES.md) for paths, supported formats and download behavior. New games need their own input handling and use the default cover until integrated. The two bundled games have custom touch controls. The launcher owns the scene tree, back action and frame limit. Return to the library through the overlay rather than quitting.
+Use a self-contained 1280 × 800 Godot 4.8 scene called Ring.tscn or specify an entry .tscn in game.json. The root needs a script. Use relative resource references or simple res:// paths and user:// save filenames. The packer supports GDScript, text scenes and resources, shaders, JSON, text, and raw media. Each signed deck supports a 512 MiB ZIP payload and one optional native media pack up to 512 MiB. See [larger games and demo imports](PACKAGES.md) for paths, supported formats and download behavior. New games need their own input handling and use the default cover until integrated. The two bundled games have custom touch controls. The launcher owns the scene tree, back action and frame limit. Return to the library through the overlay rather than quitting.
 
 ## Verify and export
 
-Use Godot 4.7.2 Standard and matching export templates. Run `godot --headless --path app --import`, then `bash tests/run.sh` on Linux. It uses temporary user-data directories, TCP loopback and a test-only PIN. The visual capture harness expects a writable /tmp/playdata directory and a graphical display.
+Use Godot 4.8 Standard and matching export templates. Run `godot --headless --path app --import`, then `bash tests/run.sh` on Linux. It uses temporary user-data directories, TCP loopback and a test-only PIN. The visual capture harness expects a writable /tmp/playdata directory and a graphical display.
 
 tools/export.sh is the Linux build recipe. Configure the Godot editor with Android SDK and Java paths, set ANDROID_BUILD_TOOLS to the installed build tools directory and provide DeckPrivate/playdeck.p12 with alias playdeck and a private password file at DeckPrivate/password. The Android preset deliberately exports unsigned for zipalign and apksigner. Only distribute the signed result. Ship Godot-LICENSE.txt and Godot-COPYRIGHT.txt alongside desktop builds.
 

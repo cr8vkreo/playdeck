@@ -231,7 +231,7 @@ const PROJECT := """config_version=5
 [application]
 config/name="NAME"
 run/main_scene="res://Ring.tscn"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.8", "GL Compatibility")
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=800
@@ -244,7 +244,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 """
 const HOW := """This is your own copy of the game. Change anything.
 
-1. Get Godot 4.7 from godotengine.org, choose Import and pick project.godot here. F5 plays it.
+1. Get Godot 4.8 from godotengine.org, choose Import and pick project.godot here. F5 plays it.
 2. To see it inside CR8V Station: Developer page, Open a changed copy, pick this folder.
    It sits beside the real game, so you can play both and compare.
 3. To send it to somebody: Developer page, Save as one file.

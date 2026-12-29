@@ -1,6 +1,6 @@
 # Larger games and demo imports
 
-Target CR8V Station 0.38.0 and Godot 4.7.2 Standard. Update the launcher before distributing the first large game. The new limits apply to games installed through Station. Opening a standalone project in the Godot editor is independent of those limits.
+Target CR8V Station 0.38.0 and Godot 4.8 Standard. Update the launcher before distributing the first large game. The new limits apply to games installed through Station. Opening a standalone project in the Godot editor is independent of those limits.
 
 | Item | Budget |
 | --- | --- |

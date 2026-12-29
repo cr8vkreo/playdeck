@@ -29,9 +29,9 @@ textures/vram_compression/import_etc2_astc=true
 def godot():
     asked = os.environ.get('GODOT_PATH')
     if asked: return asked
-    local = P(os.environ.get('LOCALAPPDATA', '/nowhere')) / 'Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe'
+    local = P(os.environ.get('LOCALAPPDATA', '/nowhere')) / 'Programs/Godot/4.8/Godot_v4.8-stable_win64_console.exe'
     found = str(local) if local.is_file() else shutil.which('godot')
-    if not found: raise SystemExit('Godot 4.7.2 was not found. Set GODOT_PATH.')
+    if not found: raise SystemExit('Godot 4.8 was not found. Set GODOT_PATH.')
     return found
 
 def mirror(src, dst):
