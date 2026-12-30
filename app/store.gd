@@ -22,6 +22,7 @@ const PITCH := {
 	"recoil": "A small desert town, two teams and five weapons with real weight. Fight the bots street by street, then sharpen up on the range and the course.",
 	"ringside": "Boxing with your hands on the stick. Draw the punch, read the other corner, and settle it after dark: gloves or bare knuckle, alone or online.",
 	"clash": "Knock them off the stage. Eight heroes, gangsters and warriors, two stages, and all the movement a platform fighter should have.",
+	"brutal": "Two worlds crashed into the same rooftop. Launch them, keep them in the air, bounce them off the crack between the worlds and finish with a super.",
 	"hoops": "Street ball with the handle on your stick. Break ankles, let the shot go at the top for a green, and turn the lights out when you have earned it."}
 const SHOTS := {
 	"runback": [preload("shop/runback_1.jpg"), preload("shop/runback_2.jpg"), preload("shop/runback_3.jpg")],
@@ -34,6 +35,7 @@ const SHOTS := {
 	"recoil": [preload("shop/recoil_1.jpg"), preload("shop/recoil_2.jpg"), preload("shop/recoil_3.jpg")],
 	"ringside": [preload("shop/ringside_1.jpg"), preload("shop/ringside_2.jpg"), preload("shop/ringside_3.jpg")],
 	"clash": [preload("shop/clash_1.jpg"), preload("shop/clash_2.jpg"), preload("shop/clash_3.jpg")],
+	"brutal": [preload("shop/brutal_1.jpg"), preload("shop/brutal_2.jpg"), preload("shop/brutal_3.jpg")],
 	"hoops": [preload("shop/hoops_1.jpg"), preload("shop/hoops_2.jpg"), preload("shop/hoops_3.jpg")]}
 # What came before the version the feed tells about. Later ones are kept as they pass.
 const PAST := {

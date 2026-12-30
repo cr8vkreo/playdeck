@@ -1,1 +1,1 @@
-CR8V Station now runs on Godot 4.8. On Windows and Mac this one update is put in by hand: download it, close CR8V Station and put the new files over the old ones. Your games, saves and settings stay, and later updates come by themselves again. Linux needs Ubuntu 22.04 or newer.
+Multiverse Brutal has its own cover, a preview on the back of its case and pictures in the store.

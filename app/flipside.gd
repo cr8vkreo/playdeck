@@ -14,6 +14,7 @@ const TOLD := {
 	"redline": ["STREET LEGAL", ["An endless run that gets harder and harder", "Five roads: coast, canyon, harbour, snow and steelworks", "Beat your rivals, win their cars, build them up", "Run from the police, or be the police", "A mountain pass to drift on, alone or in tandem"]],
 	"scraps": ["BETA", ["One to four on the same screen", "Carry your friends, throw your friends", "Build levels and send them as a code", "A board game with six small games", "Four characters, ten colours, twelve hats"]],
 	"recoil": ["BETA", ["A small town to fight over, with bots", "Teams or everybody for themselves", "Five weapons, each with its own kick", "Run, slide and climb over walls", "A range and a course to practise on"]],
+	"brutal": ["BETA", ["A storm giant against a quick fire ninja", "Launch, juggle, slam and bounce them", "Tap light for a whole combo, or build your own", "Supers, and an outbreak to break free", "Training shows the hit boxes and five combos each"]],
 	"hoops": ["BETA", ["17 dribble moves on the right stick", "Let go at the top: a green never misses", "One on one, two on two, three on three", "Fill your bar and turn the lights out", "Camera behind the ball, set your way"]],
 	"ringside": ["AFTER DARK", ["Twenty-two fighters, each with an edge of their own", "Boxing and bare knuckle, nine arenas", "The right stick is your hands: flick, hook, uppercut", "Quick play, lobbies and friends online", "Make your own fighter"]]}
 var tile := {}
