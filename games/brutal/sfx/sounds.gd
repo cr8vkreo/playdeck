@@ -2,6 +2,7 @@ extends Node
 # Everything that is heard. It listens to the fight and never changes it.
 #   var ears := preload("res://sfx/sounds.gd").new(); add_child(ears)
 #   ears.play(sim.events)            every tick, after sim.step()      (or ears.event(e) for each one: the same)
+#                                    With event(e) alone also call ears.play([]) once a tick: the finisher counts its ticks there.
 #   ears.set_up(sim)                 at the start of a match: who is who, and which round is the last
 #   ears.volume(sound, music, voice) 0.0 to 1.0 each                    (ui/menu.gd calls it by itself when it is given the ears)
 #   ears.page("move")                menus: move yes no page wrong done stamp

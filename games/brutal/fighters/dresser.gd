@@ -64,3 +64,14 @@ static func swing(skeleton: Skeleton3D, chains: Array, balls: Array) -> SpringBo
 		var k := SpringBoneCollisionCapsule3D.new(); k.radius = b[1]; k.height = b[2]
 		s.add_child(k); k.bone_name = b[0]; k.position_offset = b[3]
 	return s
+
+# A looping effect on a bone (the burning end of the braid). It stays upright because fire rises.
+static func flame(body: Node3D, skeleton: Skeleton3D, bone: String, place: Vector3) -> void:
+	var a := BoneAttachment3D.new(); skeleton.add_child(a); a.bone_name = bone
+	var f: Node3D = preload("../fx/fx.gd").make("wick"); a.add_child(f); f.position = place
+	f.set_meta("upright", true); body.set_meta("flame", f)
+
+# Hitstop: glow, flame and swinging parts stand still. Call with false to go on.
+static func freeze(body: Node3D, still: bool) -> void:
+	if body.has_meta("flame"): (body.get_meta("flame") as Node3D).set("speed", 0.0 if still else 1.0)
+	for s: SpringBoneSimulator3D in body.find_children("*", "SpringBoneSimulator3D", true, false): s.active = not still

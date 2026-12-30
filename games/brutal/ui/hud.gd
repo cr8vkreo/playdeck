@@ -242,9 +242,9 @@ func big_word() -> void:
 			Kit.fill(self, Rect2(band.position + Vector2(0, 108), Vector2(band.size.x, 9)), Color(Kit.PAPER if go else Kit.hot(), a))
 			Kit.shout(self, base, loud.text, at, 112 if go else 92, Color(Kit.PAPER, a), Kit.INK if go else Kit.hot(), 1.0 + 0.8 * hit, -0.02)
 		"ko":
-			var g := 1.0 + 1.6 * exp(-t * 0.5); Kit.burst(self, at + Vector2(9, 11), Vector2(330, 150) * g, 15, 4, Color(Kit.INK, a)); Kit.burst(self, at, Vector2(318, 142) * g, 15, 4, Color(Kit.hot(), a))
+			var g := 1.0 + 0.3 * exp(-t * 0.5); Kit.burst(self, at + Vector2(9, 11), Vector2(330, 150) * g, 15, 4, Color(Kit.INK, a)); Kit.burst(self, at, Vector2(318, 142) * g, 15, 4, Color(Kit.hot(), a))
 			Kit.burst(self, at, Vector2(262, 108) * g, 15, 9, Color(Kit.PAPER, a))
-			var size_ := Kit.fit(loud.text, 160, Kit.big(), 400); Kit.shout(self, base, loud.text, at, size_, Color(Kit.INK, a).lerp(Color(Kit.hot(), a), 0.0), Color(Kit.hot(), a), 1.0 + 1.2 * hit, -0.07)
+			var size_ := Kit.fit(loud.text, 160, Kit.big(), 400); Kit.shout(self, base, loud.text, at, size_, Color(Kit.INK, a).lerp(Color(Kit.hot(), a), 0.0), Color(Kit.hot(), a), 1.0 + 0.4 * hit, -0.07)
 		"win":
 			var f := Kit.big(); var size_ := Kit.fit(loud.text, 104, f, W * 0.62, 40); var name_ := cut(loud.text, size_, f, W * 0.7); var ww := maxf(Kit.wide(name_, size_, f), Kit.wide(loud.small.to_upper(), 34, Kit.bold())) + 150
 			var r := Rect2(at.x - ww * 0.5, at.y - 66, ww, 122); r.position.x += -W * exp(-t * 0.4) * (1.0 if loud.side != 1 else -1.0)

@@ -7,7 +7,7 @@ const HANG := 0.6
 
 func _process_modification_with_delta(_delta: float) -> void:
 	var k := get_skeleton()
-	var bell := k.find_bone("Bell"); var head := k.find_bone("Head"); var chest := k.find_bone("UpperChest")
+	var bell := k.find_bone("BellHang"); var head := k.find_bone("Head"); var chest := k.find_bone("UpperChest")
 	if bell < 0: return
 	var upright := clampf(k.get_bone_global_pose(chest).basis.y.normalized().y * 2.0 - 0.6, 0.0, 1.0)
 	if upright <= 0.0: return

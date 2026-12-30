@@ -1,0 +1,3 @@
+Veldgrom and Sumiro are characters of our own. They show no real person.
+The bare bodies were shaped from the MakeHuman base mesh and targets, which their makers gave to the public domain (CC0).
+Armour, clothes, hair, weapons, textures, shaders, the stage and all effects were made for this game.

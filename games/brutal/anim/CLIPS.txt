@@ -39,18 +39,18 @@ thunder/back | Creatures/Mutant/mutant_walking.fbx | 0 | 0 | 0 | loop drift back
 thunder/dash | Creatures/Mutant/mutant_run.fbx | 0 | 0 | 0 | loop drift
 thunder/jump | Creatures/Mutant/mutant_jumping.fbx | 1.12 | 0 | 1.88 | pin air
 thunder/land | Creatures/Mutant/mutant_jumping.fbx | 2.00 | 0 | 2.70 | pin
-thunder/s_l | Martial_Arts/Boxing/jab_right.fbx | 0.62 | 0.86 | 1.50 | pin fist
-thunder/s_m | Martial_Arts/Boxing/hook_right.fbx | 0.80 | 1.18 | 1.90 | pin fist
+thunder/s_l | Martial_Arts/Boxing/body_jab_left.fbx | 0.45 | 0.73 | 1.35 | pin fist
+thunder/s_m | Martial_Arts/Boxing/body_hook_left.fbx | 0.80 | 1.20 | 1.95 | pin fist
 thunder/s_h | Melee/Great_Sword/great_sword_slide_attack.fbx | 0 | 0.18 | 0.27 | pin
-thunder/c_l | Sports/Soccer/kick_soccerball.fbx | 0.05 | 0.31 | 0.55 | pin
-thunder/c_m | Melee/Great_Sword/great_sword_slash_3.fbx | 0.45 | 0.86 | 1.35 | pin
+thunder/c_l | Sports/Soccer/kick_soccerball.fbx | 0.05 | 0.23 | 0.55 | pin
+thunder/c_m | Zombies/Classic/zombie_attack.fbx | 1.95 | 2.37 | 3.20 | pin
 thunder/c_h | Melee/Axe/standing_melee_attack_360_low.fbx | 0.68 | 1.03 | 1.70 | pin
 thunder/a_l | Sports/Soccer/kneeing_soccerball.fbx | 0.20 | 0.55 | 0.88 | pin air
-thunder/a_m | Creatures/Mutant/mutant_swiping.fbx | 0.40 | 0.76 | 1.10 | pin air
+thunder/a_m | Creatures/Mutant/mutant_swiping.fbx | 0.95 | 1.30 | 1.70 | pin air
 thunder/a_h | Melee/Axe/standing_melee_run_jump_attack.fbx | 1.50 | 1.76 | 2.20 | pin air
 thunder/a_s | Sports/Soccer/goalkeeper_overhand_throw.fbx | 1.15 | 1.56 | 1.90 | pin air
-thunder/launcher | Fantasy/Magic/standing_1h_magic_attack_03.fbx | 0.50 | 1.05 | 1.90 | pin
-thunder/sp_f | Creatures/Mutant/mutant_run.fbx | 0 | 0.42 | 0 | drift
+thunder/launcher | Fantasy/Magic/standing_1h_magic_attack_03.fbx | 0.50 | 0.97 | 1.90 | pin
+thunder/sp_f | Creatures/Mutant/mutant_run.fbx | 0 | 0.17 | 0 | drift
 thunder/sp_b | Fantasy/Magic/standing_2h_magic_area_attack_01.fbx | 0.75 | 1.36 | 2.30 | pin
 thunder/sp_d | Zombies/Classic/zombie_attack.fbx | 0.90 | 1.58 | 2.80 | pin
 thunder/sp_u | Sports/Soccer/goalkeeper_miss.fbx | 0.18 | 0.52 | 1.30 | pin
@@ -64,6 +64,9 @@ thunder/super2_hit | Melee/Great_Sword/great_sword_casting.fbx | 0.30 | 1.00 | 3
 thunder/intro | Melee/Great_Sword/great_sword_casting.fbx | 2.70 | 0 | 4.70 | pin
 thunder/win | Melee/Axe/standing_taunt_battlecry.fbx | 0 | 0 | 0 | pin
 
+ninja/walk | Sports/Soccer/jog_forward.fbx | 0 | 0 | 0 | loop drift
+ninja/back | Sports/Soccer/jog_backward.fbx | 0 | 0 | 0 | loop drift
+ninja/dash | Fantasy/Magic/standing_run_forward.fbx | 0 | 0 | 0 | loop drift
 ninja/s_l | Archery/Longbow/standing_melee_punch.fbx | 0.08 | 0.27 | 0.60 | pin
 ninja/s_m | Melee/Great_Sword/great_sword_kick.fbx | 0.34 | 0.68 | 1.10 | pin
 ninja/s_h | Melee/Axe/standing_melee_attack_horizontal.fbx | 0.50 | 0.95 | 1.50 | pin
@@ -73,7 +76,7 @@ ninja/c_h | Dance/Breakdance/breakdance_footwork_1.fbx | 0.80 | 1.18 | 1.72 | pi
 ninja/a_l | Archery/Longbow/standing_melee_punch.fbx | 0.08 | 0.27 | 0.60 | pin air
 ninja/a_m | Melee/Great_Sword/great_sword_kick_2.fbx | 0.45 | 0.80 | 1.20 | pin air
 ninja/a_h | Melee/Axe/standing_melee_attack_downward.fbx | 0.50 | 0.84 | 1.20 | pin air
-ninja/a_s | Archery/Longbow/standing_melee_kick.fbx | 0.36 | 0.65 | 1.00 | pin air
+ninja/a_s | Archery/Longbow/standing_melee_kick.fbx | 0.36 | 0.72 | 1.00 | pin air
 ninja/launcher | Dance/Breakdance/breakdance_freeze_var_1.fbx | 1.45 | 2.16 | 3.40 | pin
 ninja/sp_f | Fantasy/Magic/standing_1h_magic_attack_01.fbx | 0.30 | 0.66 | 1.70 | pin
 ninja/sp_b | Melee/Great_Sword/great_sword_crouching.fbx | 0.00 | 0.64 | 0.66 | pin

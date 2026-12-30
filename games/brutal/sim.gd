@@ -22,8 +22,9 @@ var sys := {}
 var p: Array[Fighter] = []
 var shots: Array = []
 var events: Array = []
-var rules := {auto = [false, false], endless = false, refill = false}
+var rules := {auto = [false, false], endless = false, refill = false, full = true}
 var tick := 0; var clock := 0; var phase := "intro"; var count := 0; var stop := 0; var round_number := 1; var winner := -1; var luck := 1; var shot_id := 0; var perfect := false; var last_round := false; var last_word := false
+var spill := [0, 0]             # how far somebody was pushed into the wall; only used within a tick
 var fury := [100, 100]          # damage in a rage, both read before anybody is hurt; only used within a tick
 
 # ---- Setting up ------------------------------------------------------------
@@ -100,11 +101,14 @@ func step(left: int, right: int) -> void:
 	for f: Fighter in turns:
 		if froze[f.who]:
 			f.stop -= 1
+			if f.stop == 0 and f.state == "move" and f.follow == "": f.frame += 1          # the tick of the contact is over, it is not played twice
 			if f.stop == 0 and f.follow != "": var n := f.follow; f.follow = ""; begin(f, n)
 		else: decide(f)
 	if stop > 0: return          # a super stops everything at once
 	for f in p: f.px = f.x
+	spill = [0, 0]
 	for f in p: if not froze[f.who]: travel(f)
+	for f in p: if spill[f.who] != 0 and not other(f).air and not other(f).reeling(): other(f).x += spill[f.who]
 	var spots := [Vector2i(p[0].x, p[0].y), Vector2i(p[1].x, p[1].y)]
 	for f in p: if not froze[f.who] and vanishes(f): vanish(f, f.m().teleport, spots[1 - f.who])
 	for f in p: if f.held: carry(f)
@@ -310,7 +314,7 @@ func begin(f: Fighter, id: String) -> void:
 	f.low = not f.air and m.state == ["crouch"]
 	put(f, "move"); f.move = id; f.struck = 0; f.counted = false; f.touched = m.kind == "follow"; f.landed = f.touched; f.armor_used = 0
 	if m.meter_cost > 0:
-		f.meter -= m.meter_cost; stop = m.flash; f.vx = 0; f.vy = 0
+		f.meter -= m.meter_cost; stop = maxi(stop, m.flash); f.vx = 0; f.vy = 0
 		spot("super", f, {move = id, level = m.meter_cost / sys.meter.bar, stop = m.flash}); say("meter", f.who, {amount = f.meter, bars = f.meter / sys.meter.bar})
 	elif m.kind == "special": earn(f, sys.meter.whiff_special)
 	if not f.air: f.vx = 0
@@ -362,7 +366,7 @@ func travel(f: Fighter) -> void:
 	if f.slide != 0:          # pushed back: a quarter of what is left in every tick
 		var s: int = (absi(f.slide) + sys.ground_push.divider - 1) / sys.ground_push.divider * signi(f.slide); f.slide -= s
 		var to: int = f.x + s; var edge := clampi(to, sys.stage.wall_left, sys.stage.wall_right); f.x = edge
-		if to != edge and f.state in ["hit", "block"] and not other(f).air and not other(f).reeling(): other(f).x += edge - to          # with the wall behind, the other one is pushed
+		if f.state in ["hit", "block"]: spill[f.who] = edge - to          # with the wall behind, the other one is pushed
 	if fall: f.vy = maxi(sys.gravity.max_fall, f.vy - g)
 	f.x += f.vx
 	if not f.air: return
@@ -509,8 +513,7 @@ func land(a: Fighter, v: Fighter, h: Dictionary, src: String, face: int, at_: Ve
 	if h.damage > 0:
 		v.combo += 1; var start: int = sys.scaling.throw_start_percent if v.uses.has("throw") else 100
 		v.scale = maxi(sys.scaling.floor[h.floor], start - sys.scaling.loss_per_hit * maxi(0, v.combo - 1 - sys.scaling.free_hits))
-		damage = h.damage * v.scale / 100
-		if a.by_auto and not shot: damage = damage * sys.scaling.auto_combo_percent / 100
+		damage = h.damage * (v.scale * sys.scaling.auto_combo_percent / 100 if a.by_auto and not shot else v.scale) / 100
 		if fresh_ and v.counter: damage = damage * sys.combo.counter_hit_damage_percent / 100
 		if a.rage > 0: damage = damage * fury[a.who] / 100
 		damage = maxi(1, damage); hurt(v, damage); v.combo_damage += damage
@@ -622,7 +625,9 @@ func release(f: Fighter) -> void:          # the hold ended without a last blow
 func loose(f: Fighter) -> void:          # a combo is over
 	if f.combo > 0: spot("combo_end", f, {by = 1 - f.who, hits = f.combo, damage = f.combo_damage})
 	f.combo = 0; f.combo_damage = 0; f.strain = 0; f.scale = 100; f.uses = {}; f.stun = 0; f.slide = 0; f.wall_used = 0; f.ground_used = 0; f.otg_used = 0; f.slip = false; f.counter = false; f.red = f.hp
-	if rules.refill: f.hp = f.d.health; f.red = f.hp; other(f).meter = sys.meter.max; f.meter = sys.meter.max
+	if rules.refill:          # training room
+		f.hp = f.d.health; f.red = f.hp
+		if rules.full: other(f).meter = sys.meter.max; f.meter = sys.meter.max
 
 # ---- Outbreak: once a round, out of trouble (burst) or into a rage ----------
 func outbreak(f: Fighter) -> bool:
@@ -631,7 +636,7 @@ func outbreak(f: Fighter) -> bool:
 	if not idle and not f.state in ["hit", "airhit", "block"]: return false
 	f.bursts += 1; used(f)
 	if idle:
-		f.rage = o.rage.ticks_over_half if f.hp * 2 > f.d.health else o.rage.ticks_under_half if f.hp * 4 > f.d.health else o.rage.ticks_under_quarter; stop = o.rage.flash
+		f.rage = o.rage.ticks_over_half if f.hp * 2 > f.d.health else o.rage.ticks_under_half if f.hp * 4 > f.d.health else o.rage.ticks_under_quarter; stop = maxi(stop, o.rage.flash)
 		spot("outbreak", f, {type = "rage", stop = stop, ticks = f.rage}); return true
 	loose(f); f.stop = 0; put(f, "burst"); f.struck = 0; f.inv = o.burst.invincible; f.vx = 0; f.vy = 0; f.low = false; spot("outbreak", f, {type = "burst", stop = 0, ticks = 0}); return true
 func rage_damage(f: Fighter) -> int:

@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "build": 1,
   "title": "Multiverse Brutal",
-  "genre": "TAG FIGHTER",
+  "genre": "FIGHTING GAME",
   "players": "1 – 2 PLAYERS",
-  "notes": "The first version: Veldgrom against Sumiro, against a friend or the computer, and a training room.",
-  "controls": "Left stick or D-pad moves, up jumps, twice to the side dashes, back guards. X light, Y medium, B heavy, A special and launcher, R1 throw, L1 outbreak, R2 super. A direction with A does a special move. Keyboard: WASD, J light, K medium, L heavy, U special, I throw, O super, P outbreak. Esc pauses, F1 shows the boxes."
+  "notes": "FIRST VERSION, made to find out how it plays. Two fighters: Veldgrom, a storm giant, and Sumiro, a quick fire ninja. Launch, juggle, slam, bounce off the crack between the worlds, finish with a super. Play a friend, the computer, or the training room, which shows five combos for each fighter and the hit boxes (F1, or SHOW BOXES in the pause menu).\nPress light again and again for a whole combo. Some falls, throws and get-ups still borrow their movements, and against the computer Sumiro is the stronger one for now.",
+  "controls": "Stick or D-pad moves, up jumps, away from the opponent guards. X light, Y medium, B heavy, A special (alone: launcher; with a direction: four specials), RT throw, RB dash. B and A together: super, with down the big one. RT and RB together: outbreak. Press X again and again for a whole combo. Keyboard: WASD, F G H V, B throw, C dash. Second player: arrows and Num 4 5 6 2, 3 throw, 1 dash. Esc pauses. In training: F1 shows the boxes, Backspace or View resets."
 }

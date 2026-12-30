@@ -7,6 +7,7 @@ uniform vec3 shadow_tint : source_color = vec3(0.42, 0.40, 0.62);
 uniform vec3 rim_color : source_color = vec3(0.65, 0.80, 1.0);
 uniform vec3 glow_color : source_color = vec3(1.0, 0.45, 0.1);
 uniform float rim = 0.5;
+uniform float idle_glow = 0.0;                                 // how much of that is always on
 uniform float power = 0.0;                                     // 0..1 veins and scars light up
 uniform float flash = 0.0;                                     // 0..1 the whole figure in flash_color (hit, armour)
 uniform vec3 flash_color : source_color = vec3(1.0);
@@ -23,7 +24,7 @@ void fragment() {
 	// the edge light comes from behind and above on both sides
 	float edge = smoothstep(0.56, 0.70, f) * smoothstep(-0.35, 0.35, dot(NORMAL, up) + abs(NORMAL.x) * 0.75);
 	float flick = 0.82 + 0.18 * sin(clock * 23.0 + UV.y * 60.0) * sin(clock * 9.1 + UV.x * 40.0);
-	vec3 e = c * m.r * 1.7 * flick + glow_color * m.g * power * 1.6 * flick;
+	vec3 e = c * m.r * 1.7 * flick + glow_color * (m.g * (idle_glow + power * 2.0) + m.g * m.g * power * 1.5) * flick;
 	c = mix(c, c * vec3(0.10, 0.08, 0.10), dark);
 	ALBEDO = mix(c, flash_color, flash);
 	EMISSION = mix(e * (1.0 - dark * 0.8) + rim_color * edge * rim * (0.35 + 0.65 * c), flash_color, flash);

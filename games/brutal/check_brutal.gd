@@ -5,7 +5,7 @@ const Sim := preload("res://sim.gd")
 const F := preload("res://fighter.gd")
 const Brain := preload("res://brain.gd")
 const Combo := preload("res://combo.gd")
-const PARTS := ["same", "moves", "trials", "combos", "corner", "clash", "sides", "meter", "throw", "ko", "guard", "bounce", "outbreak", "auto", "brain", "long", "time"]
+const PARTS := ["same", "moves", "trials", "combos", "corner", "clash", "sides", "meter", "throw", "ko", "guard", "bounce", "outbreak", "auto", "mirror", "advantage", "brain", "long", "time"]
 var bad := 0
 var dice := RandomNumberGenerator.new()
 
@@ -260,6 +260,17 @@ func part_mirror() -> void:
 					if first == "": first = "fight %d tick %d %s: %s %s x %d and %s %s x %d | %s %s x %d and %s %s x %d" % [n, i, no, a.p[0].state, a.p[0].move, a.p[0].x, a.p[1].state, a.p[1].move, a.p[1].x, b.p[1].state, b.p[1].move, b.p[1].x, b.p[0].state, b.p[0].move, b.p[0].x]
 					break
 		ok(bad == 0, "mirrored %s and %s: %d of 60 fights differ %s %s" % [pair[0], pair[1], bad, what, first])
+# Who can move first after a light, medium or heavy that hits on its first tick (DESIGN.md, Counting frames): stun - (active + recovery - 1).
+func part_advantage() -> void:
+	for id: String in ["ninja", "thunder"]:
+		for mv: String in ["s_l", "s_m", "c_l", "c_m"]:
+			var s := fight(id, "thunder", 1000); var m: Dictionary = s.p[0].moves[mv]; var free := [-1, -1]; var hit := false
+			for i in 120:
+				s.step(keys_for(s, 0, mv) if i == 0 else 0, 0)
+				if not kinds(s.events, "hit").is_empty(): hit = true
+				for k in 2: if hit and free[k] < 0 and s.p[k].able(): free[k] = i
+			var got: int = free[1] - free[0]; var want: int = m.hits[0].hitstun - (m.active + m.recovery - 1)
+			ok(hit and got == want, "%s %s: %+d on hit, by the rules %+d" % [id, mv, got, want])
 # Who wins between equal computer players. Long: not in the normal run. SEED and LEVEL come from the environment.
 func part_balance() -> void:
 	var from := int(OS.get_environment("SEED")); var level := maxi(1, int(OS.get_environment("LEVEL"))); var t0 := Time.get_ticks_msec(); var n := 0; var count := {}

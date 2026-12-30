@@ -1,5 +1,5 @@
 WHAT THE FIGHT REPORTS (sim.gd). Each tick the simulation fills  sim.events , an Array of Dictionaries, in the order things happened.
-ring.gd hands every one to:   hud.event(e)   fx.event(e)   sounds.event(e)   when these exist.
+After every sim.step() ring.gd calls  hud.tick(sim.events)  and  ears.play(sim.events)  once, and makes the effects of  Fx.names_for(e).
 Every event has:  kind (String), tick (int), who (int, player 0 or 1 it is about; -1 for nobody).  Places x, y are whole millimetres:
 divide by 1000 for metres. x is right, y is up, the floor is 0. face is 1 (looks right) or -1.
 
@@ -37,9 +37,13 @@ ko           by, x, y, both                                          who has no 
 time         -                                                       the clock ran out (who = -1)
 round_end    winner, perfect, wins                                   winner -1 = draw; wins = [a, b]
 match_end    winner                                                  the last round is over
+outbreak     type, stop, ticks, x, y, face                           type "rage" (stronger for ticks) or "burst" (blows the attacker away)
+rage_end     x, y, face                                              the rage is over
+push_block   by, x, y, face                                          who guards and pushes the attacker away
+finisher     by, x, y, face                                          the last word: only a picture, the match is decided
 
 WHAT CAN BE READ AT ANY TIME (never write into it)
-  sim.tick, sim.clock (ticks left, 60 a second, -1 = endless), sim.round_number, sim.phase ("intro" "fight" "ko" "over"), sim.stop
+  sim.tick, sim.clock (ticks left, 60 a second, -1 = endless), sim.round_number, sim.phase ("intro" "fight" "ko" "finisher" "over" "done"), sim.stop
   sim.p[0] and sim.p[1] (the fighter now on the stage):
     id, x, y (mm), face, hp, hp_max, red (health that can come back later with tags), meter (1000 = one bar), wins,
     state (idle walk back crouch jump dash airdash landing move hit airhit block down rise thrown ...), move, frame,

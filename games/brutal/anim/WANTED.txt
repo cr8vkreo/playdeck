@@ -1,0 +1,23 @@
+CLIPS THAT ARE ONLY A STAND-IN. A better one is one changed line in CLIPS.txt, then the three steps below.
+state                       now                                   wanted
+base/hit_high hit_low       bow reactions                         Head Hit, Stomach Hit
+base/air_hit spin down      parts of a mutant's death             Falling, Knocked Down, Sweep Fall
+base/rise                   zombie getting up                     Getting Up, Kip Up (ninja)
+base/thrown tired           great sword reactions                 Takedown (victim), Stunned
+base/roll recover jump2     goalkeeper's dive                     Stand To Roll, Backflip
+finisher finished burst     none: win, tired and win are shown    one clip each and fighter
+thunder/c_h                 axe swing low, hands empty            a real low sweep
+thunder/a_l                 football knee, too close to the body  Flying Knee
+thunder/launcher            magic gesture                         Uppercut
+thunder/throw throw_hit     zombie headbutt                       Double Leg Takedown (attacker)
+ninja/s_l a_l super2        bow punch                             a stab, a short jab
+ninja/s_m a_m a_s           great sword kicks                     Side Kick, Flying Kick
+ninja/c_l c_h launcher      breakdance                            Leg Sweep, Flip Kick
+ninja/sp_u super1           great sword spin                      Hurricane Kick
+both dashes                 a run, played at most 2.3 times fast  a lunge or slide
+
+THE THREE STEPS (Godot's own importer, nothing else), in a project outside the repository with importer.gd in it:
+  godot --headless --path IMPORT -s importer.gd -- setup <anim>/CLIPS.txt C:/Dev/CR8V-Assets/Animations
+  godot --headless --path IMPORT --import
+  godot --headless --path IMPORT -s importer.gd -- save <anim>/CLIPS.txt <anim>
+New walking or running clips also need their stride in figure.gd (STRIDE).

@@ -1,0 +1,4 @@
+Multiverse Brutal
+
+The fighters, stage and effects: fighters/CREDITS.txt. Sounds: sfx/CREDITS.txt. Lettering: fonts/ (SIL Open Font License).
+Movements use animations by Adobe Mixamo. Boxing: motion capture of the Ohio State University, where anim/CLIPS.txt says so.
