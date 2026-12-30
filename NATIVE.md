@@ -18,6 +18,8 @@ Try it: `python3 tools/native.py export games/NAME NAME 1 out.zip`, or `tools/pa
 
 ## How it is published
 
+A push runs the pushed branch's own copy of .github/workflows/publish.yml, with the scripts from main. After changing it on main, bring it over to beta/next too.
+
 The workflow lets Godot export before the signing key is on the machine, then signs. A game is packed once for each build: `source` in its signed line is the checksum of the folder, and as long as that stays the same nothing is packed or sent again. Native builds of full releases are in the list `native` of feed.json, because launchers before 0.40 refuse a list with lines they do not know.
 
 A game over 4 MB goes out in two packs: the base with everything, once, and beside it the files that changed since. An update is only the second. When a third of the base has changed, a new base is made. `bases/` on the updates branch says what is in each. A file that was removed from the game stays in the base until then, so do not test for one that is gone.

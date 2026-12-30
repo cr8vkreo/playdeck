@@ -62,6 +62,7 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
             shutil.copy(ready, archive); more = ready.with_suffix('.json')
             if more.is_file(): d.update(json.loads(more.read_text()))
             base_pack = ready.with_suffix('.base.zip')      # only when there is a new one
+        elif os.environ.get('GITHUB_ACTIONS'): raise SystemExit('Godot never opens a project beside the signing key. Is .github/workflows/publish.yml on this branch the one from main?')
         else: native.export(args.game, d['id'], d['build'], archive)
         # Launchers before 0.40 do not know format 2. See publish.py for how they are kept from it.
         d.update(format=2, engine=native.engine(), source=native.source(args.game))
