@@ -23,11 +23,7 @@ var before := Vector3.ZERO; var now := Vector3.ZERO; var white := 0; var yaw := 
 
 func build(id_: String, coat := 0) -> void:
 	id = id_; var path := "res://fighters/%s/body.glb" % id
-	if not scenes.has(id) and FileAccess.file_exists(path):          # read while the game runs: packages carry no imported files
-		var doc := GLTFDocument.new(); var st := GLTFState.new()
-		if doc.append_from_buffer(FileAccess.get_file_as_bytes(path), "", st) == OK:
-			var made := doc.generate_scene(st)
-			if made and not made.find_children("*", "Skeleton3D", true, false).is_empty(): var p := PackedScene.new(); own(made, made); p.pack(made); scenes[id] = p; made.free()
+	if not scenes.has(id) and ResourceLoader.exists(path): scenes[id] = load(path)
 	stand_in = not scenes.has(id); body = puppet() if stand_in else scenes[id].instantiate()
 	bones = body.find_children("*", "Skeleton3D", true, false)[0]; bones.name = "GeneralSkeleton"; bones.owner = body; bones.unique_name_in_owner = true; add_child(body)
 	var want := SkeletonProfileHumanoid.new()
@@ -40,7 +36,6 @@ func build(id_: String, coat := 0) -> void:
 		if body.has_meta("material"): paint = body.get_meta("material") as ShaderMaterial
 	body.add_child(play); play.root_node = NodePath(".."); play.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for lib: String in ["base", id]: if ResourceLoader.exists("res://anim/%s.tres" % lib): play.add_animation_library(lib, load("res://anim/%s.tres" % lib))
-static func own(n: Node, top: Node) -> void: for c in n.get_children(): c.owner = top; own(c, top)
 # A figure of capsules on Godot's own humanoid skeleton, when there is no body.glb
 func puppet() -> Node3D:
 	var top := Node3D.new(); var k := Skeleton3D.new(); top.add_child(k); var p := SkeletonProfileHumanoid.new(); var tall: float = Sim.file(id).height / 1700.0

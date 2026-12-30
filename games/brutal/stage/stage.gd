@@ -18,10 +18,7 @@ var homes := {}
 
 func _ready() -> void:
 	rng.seed = 7
-	var doc := GLTFDocument.new(); var state := GLTFState.new()
-	var file: String = (get_script() as Script).resource_path.get_base_dir().path_join("stage.glb")
-	if doc.append_from_buffer(FileAccess.get_file_as_bytes(file), "", state) != OK: push_error("no stage"); return
-	var world: Node = doc.generate_scene(state); add_child(world)
+	var world: Node = preload("stage.glb").instantiate(); add_child(world)
 	for m: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var a := cloth(ART); m.material_override = a

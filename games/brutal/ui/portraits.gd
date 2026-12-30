@@ -15,9 +15,7 @@ func of(id: String, coat := 0, kind := "full") -> Texture2D:
 	if not made.has(tag):
 		made[tag] = null
 		var own := "res://fighters/%s/face.jpg" % id
-		if kind == "face" and coat == 0 and FileAccess.file_exists(own):
-			var i := Image.new()
-			if i.load_jpg_from_buffer(FileAccess.get_file_as_bytes(own)) == OK: i.generate_mipmaps(); made[tag] = ImageTexture.create_from_image(i); return made[tag]
+		if kind == "face" and coat == 0 and ResourceLoader.exists(own): made[tag] = load(own); return made[tag]
 		if DisplayServer.get_name() != "headless": queue.append([tag, id, coat, kind])
 	return made[tag]
 func _process(_dt: float) -> void:
@@ -51,10 +49,8 @@ func build(id: String, coat: int, kind: String) -> bool:
 	return true
 func load_body(id: String) -> bool:
 	tidy(); var path := "res://fighters/%s/body.glb" % id
-	if not FileAccess.file_exists(path): return false
-	var doc := GLTFDocument.new(); var st := GLTFState.new()
-	if doc.append_from_buffer(FileAccess.get_file_as_bytes(path), "", st) != OK: return false
-	body = doc.generate_scene(st)
+	if not ResourceLoader.exists(path): return false
+	body = load(path).instantiate()
 	if body == null: return false
 	body_of = id; room = SubViewport.new(); room.own_world_3d = true; room.transparent_bg = true; room.msaa_3d = Viewport.MSAA_4X; room.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(room); room.add_child(body)

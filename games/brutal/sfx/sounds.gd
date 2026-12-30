@@ -53,7 +53,6 @@ static func names() -> Array:
 		"move", "yes", "no", "page", "wrong", "done", "stamp", "say_round1", "say_round2", "say_round3", "say_round4", "say_round5", "say_final", "say_fight", "say_time", "say_tie", "say_combo", "say_flawless", "say_winner", "say_choose"]
 func take(file: String) -> AudioStreamOggVorbis:
 	var path := HERE + file + ".ogg"
-	if FileAccess.file_exists(path): return AudioStreamOggVorbis.load_from_file(path)
 	return load(path) if ResourceLoader.exists(path) else null
 
 func set_up(fight: RefCounted) -> void: sim = fight; ending = -1; hush()

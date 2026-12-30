@@ -1,10 +1,12 @@
 {
   "id": "brutal",
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.1.1",
+  "build": 2,
+  "native": true,
+  "exclude": ["anim/importer.gd"],
   "title": "Multiverse Brutal",
   "genre": "FIGHTING GAME",
   "players": "1 – 2 PLAYERS",
-  "notes": "FIRST VERSION, made to find out how it plays. Two fighters: Veldgrom, a storm giant, and Sumiro, a quick fire ninja. Launch, juggle, slam, bounce off the crack between the worlds, finish with a super. Play a friend, the computer, or the training room, which shows five combos for each fighter and the hit boxes (F1, or SHOW BOXES in the pause menu).\nPress light again and again for a whole combo. Some falls, throws and get-ups still borrow their movements, and against the computer Sumiro is the stronger one for now.",
+  "notes": "Opens about twice as fast, and the flash of a throw is round instead of square.\nFIRST VERSION, made to find out how it plays. Two fighters: Veldgrom, a storm giant, and Sumiro, a quick fire ninja. Launch, juggle, slam, bounce off the crack between the worlds, finish with a super. Play a friend, the computer, or the training room, which shows five combos for each fighter and the hit boxes (F1, or SHOW BOXES in the pause menu).\nPress light again and again for a whole combo. Some falls, throws and get-ups still borrow their movements, and against the computer Sumiro is the stronger one for now.",
   "controls": "Stick or D-pad moves, up jumps, away from the opponent guards. X light, Y medium, B heavy, A special (alone: launcher; with a direction: four specials), RT throw, RB dash. B and A together: super, with down the big one. RT and RB together: outbreak. Press X again and again for a whole combo. Keyboard: WASD, F G H V, B throw, C dash. Second player: arrows and Num 4 5 6 2, 3 throw, 1 dash. Esc pauses. In training: F1 shows the boxes, Backspace or View resets."
 }

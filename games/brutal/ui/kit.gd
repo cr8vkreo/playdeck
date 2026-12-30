@@ -12,8 +12,7 @@ static func hot() -> Color: return Color("f2402c") if gore else Color("ff8a1c")
 static func font(file: String) -> Font:
 	if not fonts.has(file):
 		var path := "res://fonts/" + file + ".woff2"; var made: Font = null
-		if FileAccess.file_exists(path): made = FontFile.new(); made.data = FileAccess.get_file_as_bytes(path)
-		elif ResourceLoader.exists(path): made = load(path)
+		if ResourceLoader.exists(path): made = load(path)
 		fonts[file] = Signs.into(made if made else ThemeDB.fallback_font)
 	return fonts[file]
 static func big() -> Font: return font("protest-strike")

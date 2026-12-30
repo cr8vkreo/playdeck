@@ -57,7 +57,7 @@ void fragment() {
 		o = paint(min(0.9 * thick * (1.0 - p.x * p.x) * (1.0 - smoothstep(0.3, 1.0, t)) - abs(p.y), (smoothstep(0.0, 0.25, t) * 2.1 - 1.0 - p.x) * 4.0), 0.14, 0.30, 0.45);
 	} else if (shape == 8) {                            // lines rushing to the middle
 		float k = floor(a * count); float from = 0.22 + 0.2 * h1(k + beat * 5.0); float v = 0.40 * h1(k + beat) - abs(fract(a * count) - 0.5);
-		o = vec4(mix(edge, core, step(0.6, h1(k + 40.0))), step(0.0, v) * step(0.35, h1(k * 3.0 + beat)) * smoothstep(from, from + 0.12, r) * (1.0 - smoothstep(0.6, 1.0, t)));
+		o = vec4(mix(edge, core, step(0.6, h1(k + 40.0))), step(0.0, v) * step(0.35, h1(k * 3.0 + beat)) * smoothstep(from, from + 0.12, r) * step(r, 0.74 + 0.24 * h1(k + 20.0)) * (1.0 - smoothstep(0.6, 1.0, t)));      // ends before the edge of its plate
 	} else if (shape == 9) {                            // dark sheet behind the fighters
 		o = vec4(edge, smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.86, 1.0, t)));
 	} else if (shape == 10) {                           // ring of lightning

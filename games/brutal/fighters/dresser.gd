@@ -3,11 +3,7 @@ extends RefCounted
 const COMIC := preload("comic.gdshader")
 const INK := preload("ink.gdshader")
 
-static func picture(path: String) -> Texture2D:
-	var i := Image.new()
-	if i.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path)) != OK: push_error("no picture " + path); return null
-	i.generate_mipmaps()
-	return ImageTexture.create_from_image(i)
+static func picture(path: String) -> Texture2D: return load(path)
 
 static func meshes(body: Node) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []

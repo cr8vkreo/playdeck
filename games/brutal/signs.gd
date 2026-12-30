@@ -32,6 +32,6 @@ static func say(text: String) -> String:
 	for m: RegExMatch in find.search_all(text): out += text.substr(at, m.get_start() - at) + b(m.get_string().to_upper()); at = m.get_end()
 	return out + text.substr(at)
 static func into(f: Font) -> Font:          # the four shapes, lent to a font that has none
-	if shapes == null: shapes = FontFile.new(); shapes.data = FileAccess.get_file_as_bytes("res://signs.woff2")
+	if shapes == null: shapes = load("res://signs.woff2")
 	if f and not shapes in f.fallbacks: var l := f.fallbacks; l.append(shapes); f.fallbacks = l
 	return f

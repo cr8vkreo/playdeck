@@ -1,0 +1,7 @@
+{
+  "sub": "Two worlds, one roof",
+  "tint": "ffb21a",
+  "pitch": "Two worlds crashed into the same rooftop. Launch them, keep them in the air, bounce them off the crack between the worlds and finish with a super.",
+  "told": ["A storm giant against a quick fire ninja", "Launch, juggle, slam and bounce them", "Tap light for a whole combo, or build your own", "Supers, and an outbreak to break free", "Training shows the hit boxes and five combos each"],
+  "past": [["0.1.0", "First playable: two fighters, one roof, a training room with five combos each."]]
+}
