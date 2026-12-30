@@ -1,0 +1,12 @@
+SOUNDS OF MULTIVERSE BRUTAL
+All recordings are by Kenney (www.kenney.nl), licence Creative Commons Zero (CC0): free for anything, credit not needed. We name him gladly.
+They were made mono, cut, filtered and levelled, and saved as .ogg.
+
+impact-sounds       snap crack body_l body_h guard guard_h steel bell bell_s glass shard stone fall step
+rpg-audio           blade smoke cloth grab page yes stamp
+sci-fi-sounds       wet thunder roar super_flash super_hit outbreak ko
+interface-sounds    bar move no wrong done
+voiceover-pack-fighter     say_...
+
+Made for this game by a small program, out of plain noise and tones, nobody else's work in them:
+                    low1 low2 low3 swing_l swing_m swing_h whip zap fire fire_long burst heart

@@ -1,0 +1,52 @@
+{
+	"schema": 1,
+	"ticks_per_second": 60,
+	"actions": ["jump", "super_jump", "dash", "air_dash"],
+	"stage": {"wall_left": -8000, "wall_right": 8000, "floor": 0, "start_left": -1500, "start_right": 1500, "max_distance": 7000, "camera_half_width": 3900},
+	"round": {
+		"wins_needed": 2,
+		"max_rounds": 5,
+		"seconds": 99,
+		"intro_ticks": 150,
+		"fight_call_ticks": 45,
+		"ko_slow_ticks": 90,
+		"ko_slow_divider": 3,
+		"last_round_health_percent": 30
+	},
+	"input": {"buffer": 8, "motion_window": 18, "dash_double_tap": 14, "super_jump_window": 10, "press_together": 3},
+	"gravity": {"base": 8, "strain_per_step": 12, "max_fall": -260},
+	"strain": {"limit": 100, "repeat_extra": 2, "stun_loss_num": 7, "stun_loss_den": 10, "stun_min_percent": 30, "slip_invincible": 8},
+	"scaling": {"free_hits": 1, "loss_per_hit": 9, "floor": {"normal": 15, "special": 20, "super": 40}, "auto_combo_percent": 75, "throw_start_percent": 60},
+	"combo": {"wall_bounces": 1, "wall_distance": 2400, "ground_bounces": 1, "otg": 1, "counter_hit_stun_bonus": 4, "counter_hit_damage_percent": 110, "super1_uses": 1},
+	"ground_push": {"divider": 4},
+	"knockdown": {
+		"down_ticks": 34,
+		"otg_until": 26,
+		"rise_ticks": 18,
+		"rise_invincible": 24,
+		"quick_rise_ticks": 12,
+		"roll_ticks": 24,
+		"roll_vx": 80,
+		"air_recover_ticks": 16,
+		"air_recover_invincible": 16
+	},
+	"throw": {"break_window": 10, "break_push": 900, "break_ticks": 20, "safe_after_stun": 6},
+	"guard": {"push_block_ticks": 18, "push_block_distance": 2200, "push_block_window": 12, "land_block_grace": 2, "chip_can_ko": ["super"]},
+	"projectile": {"limit_per_fighter": 1, "clash_costs": 1},
+	"meter": {"max": 5000, "bar": 1000, "start": 1000, "victim_percent": 50, "block_percent": 50, "whiff_special": 15, "keep_between_rounds": 1},
+	"outbreak": {
+		"uses_per_round": 1,
+		"burst": {"startup": 4, "active": 4, "recovery": 28, "invincible": 14, "box": [-1500, 0, 3000, 2600], "push": 2600, "stun": 30, "damage": 0},
+		"rage": {
+			"flash": 20,
+			"ticks_over_half": 360,
+			"ticks_under_half": 540,
+			"ticks_under_quarter": 720,
+			"damage_over_half": 115,
+			"damage_under_half": 125,
+			"damage_under_quarter": 135,
+			"strain_divider": 2,
+			"no_chip": 1
+		}
+	}
+}

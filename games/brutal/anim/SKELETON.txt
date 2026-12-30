@@ -1,0 +1,49 @@
+WHAT A FIGHTER FROM THE ARTIST LOOKS LIKE (written by the programmer; tried out with Mixamo's X Bot)
+
+THE FILES
+  fighters/<id>/body.glb     one skeleton with the skinned meshes and their textures inside. No animations, no lights, no camera.
+  fighters/<id>/dress.gd     optional. "extends RefCounted" with   static func dress(body: Node3D) -> void
+                             It is called once after loading: put your own shaders, outlines and glow on the meshes here.
+  fighters/<id>/face.jpg     optional portrait for the interface (they decide its size).
+  <id> is thunder or ninja.
+  The game reads body.glb while it runs (GLTFDocument), because packages carry no imported files. So keep it small:
+  under 5 MB each, textures as JPEG up to 2048, at most about 40,000 triangles and 6 materials.
+  Second colours for a mirror match: dress.gd may offer   static func coat(body: Node3D, number: int) -> void   (0 = normal, 1 = second).
+
+THE BODY
+  1 unit = 1 metre. Real size, from DESIGN.md: 2.35 m for thunder, 1.60 m for ninja.
+  Origin on the floor between the feet. Y is up. It looks towards +Z (Godot), which is -Y in Blender.
+  Its own LEFT hand is at +X. The game turns it to face right or left.
+  Rest pose = T-pose: arms level along X, palms down, legs straight down, feet flat, toes forward, fingers straight.
+  No scale on the armature or on the bones: apply all transforms before you export (Ctrl+A, All Transforms).
+
+THE BONES: Godot's SkeletonProfileHumanoid. Names are exact, capitals count. Mixamo's rig fits one to one.
+  Hips > Spine > Chest > UpperChest > Neck > Head               (LeftEye, RightEye, Jaw are allowed, no clip moves them)
+  UpperChest > LeftShoulder > LeftUpperArm > LeftLowerArm > LeftHand
+  LeftHand > LeftThumbMetacarpal > LeftThumbProximal > LeftThumbDistal
+  LeftHand > LeftIndexProximal > LeftIndexIntermediate > LeftIndexDistal       the same for Middle, Ring, Little
+  Hips > LeftUpperLeg > LeftLowerLeg > LeftFoot > LeftToes                     everything again with Right
+  All 52 above except the eyes and jaw are needed. Hips is the top bone (a "Root" bone above it is allowed).
+  Mixamo names: Spine=Spine, Chest=Spine1, UpperChest=Spine2, LeftUpperArm=LeftArm, LeftLowerArm=LeftForeArm, LeftUpperLeg=LeftUpLeg,
+  LeftLowerLeg=LeftLeg, LeftToes=LeftToeBase, thumb 1 2 3 = Metacarpal Proximal Distal, others 1 2 3 = Proximal Intermediate Distal, Little=Pinky.
+  Extra bones for capes, scarves, hair, belts: as many as you like up to 40, parented to a bone above, called  Cape1, Cape2, Scarf1 ...
+  Chains named <Name><number> hang and swing by themselves if dress.gd adds a SpringBoneSimulator3D (native). Clips never move them.
+
+THE AXES OF THE BONES (this is what usually goes wrong)
+  The clips are stored for the exact rest directions of SkeletonProfileHumanoid. Blender's own directions differ, and then arms twist.
+  You do not have to care about them, Godot's importer sets them right:
+    1. Export from Blender as .glb or .fbx in T-pose, with the names above OR with Mixamo's names (mixamorig:LeftArm ...).
+    2. Put it at   C:/Users/upcom/AppData/Local/Temp/brutal/import/bodies/<id>.glb   (or .fbx)
+    3. Run         bash C:/Users/upcom/AppData/Local/Temp/brutal/import/body.sh <id>
+       It imports with the BoneMap, writes fighters/<id>/body.glb, and makes pics/<id>_0.jpg beside it with your fighter in some clips.
+  Or begin with the finished skeleton: C:/Users/upcom/AppData/Local/Temp/brutal/import/skeleton.glb (X Bot, only as a guide,
+  its mesh must not go into the repository). In Blender choose Bone Dir "Blender (best for import/export round trip)".
+  Different proportions are fine: rotations are shared, and the height of the hips is scaled to the body by itself.
+
+HOW THE GAME LOADS IT (figure.gd)
+  Figure.make("thunder") reads fighters/thunder/body.glb, names its skeleton GeneralSkeleton, calls dress.gd, and puts Godot's
+  AnimationPlayer with anim/*.tres on it. When there is no body.glb yet it shows a plain capsule figure on the same skeleton.
+  A wrong or missing bone is written to the log as "SKELETON: ...".
+
+EFFECT PLACES
+  Effects can be hung on any bone by name with BoneAttachment3D, for example LeftHand, RightHand, Head, LeftFoot.

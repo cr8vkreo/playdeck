@@ -1,0 +1,10 @@
+{
+  "id": "brutal",
+  "version": "0.1.0",
+  "build": 1,
+  "title": "Multiverse Brutal",
+  "genre": "TAG FIGHTER",
+  "players": "1 – 2 PLAYERS",
+  "notes": "The first version: Veldgrom against Sumiro, against a friend or the computer, and a training room.",
+  "controls": "Left stick or D-pad moves, up jumps, twice to the side dashes, back guards. X light, Y medium, B heavy, A special and launcher, R1 throw, L1 outbreak, R2 super. A direction with A does a special move. Keyboard: WASD, J light, K medium, L heavy, U special, I throw, O super, P outbreak. Esc pauses, F1 shows the boxes."
+}

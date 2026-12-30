@@ -1,0 +1,48 @@
+WHAT THE FIGHT REPORTS (sim.gd). Each tick the simulation fills  sim.events , an Array of Dictionaries, in the order things happened.
+ring.gd hands every one to:   hud.event(e)   fx.event(e)   sounds.event(e)   when these exist.
+Every event has:  kind (String), tick (int), who (int, player 0 or 1 it is about; -1 for nobody).  Places x, y are whole millimetres:
+divide by 1000 for metres. x is right, y is up, the floor is 0. face is 1 (looks right) or -1.
+
+kind         more fields                                             when
+round        number                                                  a round is set up, before the count
+fight        -                                                       the players may move
+move         move, face, x, y, type                                  who starts a move (move = its id in moves/*.json)
+active       move, sound, fx, bone, x, y, face                       first active tick of a move (swing sound, slash trail)
+hit          by, move, x, y, face, damage, total, combo, level, counter, air, otg, sound, fx, stop
+                                                                     who was hit. level 0 light 1 medium 2 heavy 3 special 4 super
+block        by, move, x, y, face, chip, guard, level, stop          who blocked. guard: stand, crouch, air
+clash        x, y                                                    two projectiles meet (who = -1)
+armor        by, move, x, y, damage                                  who was hit but keeps going (armour)
+launch       by, move, x, y                                          who is launched into the air (super jump cancel is open)
+combo_end    by, hits, damage, x, y                                  who can move again after a combo
+wall         x, y, face                                              who bounces off the wall
+ground       x, y                                                    who bounces off the floor
+otg          by, x, y                                                who was picked up from the floor
+down         x, y, hard                                              who falls to the floor and lies
+rise         x, y                                                    who gets up
+tech         x, y                                                    who recovers in the air
+throw        by, x, y, move                                          who was grabbed
+throw_tech   by, x, y                                                who escaped a throw
+jump         x, y, super, air                                        who leaves the floor (super jump, or second jump in the air)
+land         x, y                                                    who touches the floor
+dash         x, y, dir, air                                          dir 1 forward, -1 back
+cancel       move, into                                              who cancels one move into another
+meter        amount, bars                                            bars changed (only when the number of full bars changes)
+super        move, level, x, y, stop                                 super flash: everything freezes for stop ticks
+shot         id, move, x, y, face                                    a projectile appears (id is its number)
+shot_end     id, x, y, hit                                           a projectile is gone
+teleport     x, y, to_x, to_y                                        who vanished and appears somewhere else
+switch       -                                                       the players changed sides (who = -1)
+ko           by, x, y, both                                          who has no health left
+time         -                                                       the clock ran out (who = -1)
+round_end    winner, perfect, wins                                   winner -1 = draw; wins = [a, b]
+match_end    winner                                                  the last round is over
+
+WHAT CAN BE READ AT ANY TIME (never write into it)
+  sim.tick, sim.clock (ticks left, 60 a second, -1 = endless), sim.round_number, sim.phase ("intro" "fight" "ko" "over"), sim.stop
+  sim.p[0] and sim.p[1] (the fighter now on the stage):
+    id, x, y (mm), face, hp, hp_max, red (health that can come back later with tags), meter (1000 = one bar), wins,
+    state (idle walk back crouch jump dash airdash landing move hit airhit block down rise thrown ...), move, frame,
+    combo (hits so far that this fighter has TAKEN), combo_damage, scale (per cent), stun (ticks), air, juggle
+  sim.shots: Array of {id, who, move, x, y, face, age}
+  sim.moves_of(player)[move_id] is the move's data.
