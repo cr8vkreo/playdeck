@@ -30,6 +30,12 @@ one=$(look 'b[0]["build"]'); run "Darius:AAAABBBBCCCC:*
 Mike:AAAABBBBDDDD:toy,other" > "$T/log"; ok "running again changes nothing" '[ "$(look "b[0][\"build\"]")" = "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
 g checkout -q beta/Mike; echo '; newer' >> games/toy/Ring.tscn; g commit -qam three; git push -q origin beta/Mike; g checkout -q main
 run "" >/dev/null; ok "a new change gets a higher build" '[ "$(look "b[0][\"build\"]")" -gt "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
+g checkout -qb beta/pair main; for k in toy other; do echo '; pair' >> games/$k/Ring.tscn; done; g commit -qam pair; git push -q origin beta/pair; g checkout -q main; run "" >/dev/null
+pair() { look "[x[\"build\"] for x in b if x[\"id\"]==\"$1__pair\"][0]"; }; toy=$(pair toy); other=$(pair other); sum=$(sha256sum "$T"/out/decks/other__pair-*.deck)
+g checkout -q beta/pair; echo '; only this one' >> games/toy/Ring.tscn; GIT_COMMITTER_DATE="@$(($(date +%s) + 7200)) +0000" g commit -qam 'one of two'; git push -q origin beta/pair; g checkout -q main; run "" >/dev/null
+ok "a change to one game of a branch updates that game" '[ "$(pair toy)" -gt "$toy" ]'; ok "and leaves its neighbour alone" '[ "$(pair other)" = "$other" ] && [ "$(sha256sum "$T"/out/decks/other__pair-*.deck)" = "$sum" ]'
+g checkout -q beta/pair; sed -i 's/"notes":"n"/"notes":"new words"/' games/other/game.json; GIT_COMMITTER_DATE="@$(($(date +%s) + 7300)) +0000" g commit -qam notes; git push -q origin beta/pair; g checkout -q main; run "" >/dev/null
+ok "new notes count as a change" '[ "$(pair other)" -gt "$other" ]'; git push -q origin :beta/pair; run "" >/dev/null
 echo '; released' >> games/other/Ring.tscn; g commit -qam release; git push -q origin main; git clone -q --depth 1 "file://$T/origin.git" "$T/thin"; cp tools/betas.py "$T/thin/tools/"
 (cd "$T/thin" && run "" >/dev/null); ok "a game only main moved on with is no beta" '[ "$(look "[x[\"id\"] for x in b]==[\"toy__mike\"]")" = True ]'
 echo not-for-anybody > "$T/private"; ln -s "$T/private" games/toy/leak.txt; g checkout -qb beta/evil; g add -A; g commit -qm link; git push -q origin beta/evil; g checkout -q main; rm -f games/toy/leak.txt

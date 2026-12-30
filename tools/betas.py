@@ -111,17 +111,10 @@ def main():
         for folder, slug, label, at, only in found(tmp):
             try:
                 deck = tmp / f'{slug}.deck'; pack = lambda build: subprocess.run([sys.executable, str(ROOT / 'tools/pack.py'), str(folder), str(deck), '--key', str(a.key), '--beta', slug, '--label', label, '--build', str(build)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-                pack(at); line = first_line(deck); m = opened(line); was = before.get(m['id'])
-                if was and was[0]['build'] >= m['build']:
-                    previous = was[0]
-                    if previous['build'] != m['build']:
-                        pack(previous['build'])
-                        line = first_line(deck)
-                        m = opened(line)
-                    if (previous['sha256'], previous.get('extra')) != (m['sha256'], m.get('extra')):
-                        pack(previous['build'] + 1)
-                        line = first_line(deck)
-                        m = opened(line)
+                # The time of the push says nothing about one game: it stays as it was, number and all, until something in it has changed.
+                was = before.get(f"{json.loads((folder / 'game.json').read_text())['id']}__{slug}")
+                if was: pack(was[0]['build']); line = first_line(deck); m = opened(line)
+                if not was or m != was[0]: pack(max(at, was[0]['build'] + 1) if was else at); line = first_line(deck); m = opened(line)
                 if m['id'] in lines: print(f"::warning::Two betas are called {m['id']}. The first one stays."); continue
                 target = decks / f"{m['id']}-{m['build']}.deck"
                 if 'extra' in m: shutil.copy(deck.with_suffix('.pck'), target.with_suffix('.pck'))
