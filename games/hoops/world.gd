@@ -10,7 +10,7 @@ const FULL := 100.0
 const LIGHTS := 780           # thirteen seconds of darkness
 var men: Array = []
 var per := 1                  # a side
-var rules := {to = 11, by2 = true, winners = false, clock = 24, clear = true, window = 1.0}
+var rules := {to = 11, by2 = true, winners = false, clock = 24, clear = true, window = 1.0, aim = false}
 var score := [0, 0]
 var meter := [0.0, 0.0]
 var pot := [0.0, 0.0]         # style that has not been cashed yet
@@ -113,10 +113,27 @@ func shove():
 			var u := d / n; var over := room - n
 			var ma: float = lerpf(0.8, 1.6, a.r("strength")) * (3.0 if a.plan.get("screen", false) and a.vel.length() < 0.6 else 1.0) * (1.5 if a.stance else 1.0); var mb: float = lerpf(0.8, 1.6, b.r("strength")) * (3.0 if b.plan.get("screen", false) and b.vel.length() < 0.6 else 1.0) * (1.5 if b.stance else 1.0)
 			a.pos -= u * over * mb / (ma + mb); b.pos += u * over * ma / (ma + mb)
-			var rel: float = (a.vel - b.vel).dot(u)
+			var rel: float = (a.vel - b.vel).dot(u); var va: Vector2 = a.vel; var vb: Vector2 = b.vel
 			if rel > 0:
 				a.vel -= u * rel * mb / (ma + mb) * 0.9; b.vel += u * rel * ma / (ma + mb) * 0.9
+				body_up(a, b, u, rel, va, vb)
 				if rel > 3.4 and a.team != b.team: say("bump", {seat = i, on = j, power = rel})
+
+# The man with the ball runs into his defender. Chest to chest with one who is set he is stopped; with a shoulder past
+# him he goes on, slower, and carries him along; one who is late or beaten does not hold him up at all.
+func body_up(a, b, u: Vector2, rel: float, va: Vector2, vb: Vector2):
+	if a.team == b.team or phase != "live" or ball.mode != "held": return
+	var o = a if a.has() else b if b.has() else null
+	if o == null or not o.state in ["move", "dribble"] or o.air > 0.05 or rel < 1.3 or o.bumped > 0: return
+	var d = b if o == a else a; var to: Vector2 = u if o == a else -u; var v: Vector2 = va if o == a else vb
+	if v.length() < 1.8: return
+	var square: float = v.normalized().dot(to); var late: bool = d.advantage > 0 or d.state != "move" or (not d.stance and d.vel.length() > 2.2 and d.vel.normalized().dot(o.to_hoop()) < 0.2); var way := "past"
+	if late: o.vel = v * 0.94
+	elif square > 0.86:
+		way = "stopped"; var push: float = clampf(o.r("strength") - d.r("strength"), -0.4, 0.4); o.vel = to * (0.2 + 1.6 * maxf(0.0, push)); d.vel = to * (1.8 + 1.4 * maxf(0.0, push)); o.bumped = 24; o.bump_k = 0.45 + 0.35 * push; o.burst = 0; o.planted = 12; d.planted = 8
+	else:
+		way = "ride"; var side := (v - to * v.dot(to)).normalized(); o.vel = side * v.length() * lerpf(0.86, 0.62, clampf((square - 0.45) / 0.4, 0, 1)) + to * 0.3; o.bumped = 18; o.bump_k = 0.78 + 0.2 * (o.r("strength") - d.r("strength")); d.vel = d.vel.lerp(o.vel, 0.45)
+	say("body", {seat = o.seat, on = d.seat, way = way, power = rel})
 
 # ---------------------------------------------------------------- handles
 func style(b, word: String, points: float):
@@ -140,6 +157,7 @@ func bite(b, k: Dictionary):
 	var v: float = k.shake * lerpf(0.55, 1.15, b.r("handle")) * (1.0 + 0.55 * lean) - 0.62 * d.r("guard") * lerpf(0.5, 1.0, d.wind) - (0.14 if d.stance else 0.0) - maxf(0.0, gap - 1.5) * 0.35
 	if d.air > 0.0 or d.state == "reach": v += 0.45
 	v += minf(b.chain - 1, 3) * 0.07 - 0.22 * b.last_moves.slice(0, -1).count(k.name) + luck.randf_range(-0.10, 0.10)
+	if b.soft: v = v * 0.5 - 0.10
 	if lights.team == b.team: v += 0.25
 	if v > 0.84:
 		d.enter("fall"); d.stagger = 130; d.push = -push; d.vel = -push * 1.6; b.stats.ankles += 1; b.advantage = 60
@@ -200,7 +218,7 @@ func pass_from(b, lob: bool):
 	if lob and cleared and q.dist() < 6.2 and q.kit.dunk >= 60 and q.state == "move" and q.air <= 0.0:
 		var time := clampf((q.dist() - 0.5) / 5.6 + 0.30, 0.72, 1.25); ball.oop = true; send_up(q, time); var at := Vector3(q.shot.to.x, C.RIM.y + 0.22, q.shot.to.y)
 		ball.p = from; ball.v = C.reach_in(from, at, time - 0.03); ball.w = back(ball.v) * 7.0; ball.time = int(time * 60); say("lob", {seat = b.seat}); style(b, "LOB", 10); return
-	var gap: float = from.distance_to(Vector3(q.pos.x, 1.3, q.pos.y)); var time := clampf(gap / (8.0 if lob else lerpf(9.6, 12.6, b.r("passing"))), 0.16, 1.4) + (0.22 if lob else 0.0)
+	var gap: float = from.distance_to(Vector3(q.pos.x, 1.3, q.pos.y)); var time := clampf(gap / (8.0 if lob else lerpf(8.6, 11.2, b.r("passing"))), 0.16, 1.4) + (0.22 if lob else 0.0)
 	var lead: Vector2 = q.pos + q.vel * time * 0.85; lead.x = clampf(lead.x, -C.SIDE, C.SIDE); lead.y = clampf(lead.y, C.BASE_Z, C.TOP_Z)
 	ball.p = from; ball.v = C.reach_in(from, Vector3(lead.x, q.tall * 0.66, lead.y), time); ball.w = back(ball.v) * 8.0; ball.time = int(time * 60)
 	say("pass", {seat = b.seat})
@@ -229,10 +247,10 @@ func contest(b) -> Dictionary:
 	for d in foes(b):
 		if d.state in ["fall", "stumble"]: continue
 		var g: float = d.pos.distance_to(b.pos)
-		if g > 2.3: continue
+		if g > 2.0: continue
 		var front: float = clampf((d.pos - b.pos).normalized().dot(b.to_hoop()) * 0.6 + 0.6, 0.15, 1.0)
-		var up: float = 1.0 if d.air > 0.12 else 0.80 if d.hands_up else 0.42
-		var c: float = clampf(1.0 - (g - 0.75) / 1.55, 0, 1) * front * up * clampf(1.0 + (d.reach + d.air - b.reach - b.air) * 0.9, 0.45, 1.25) * lerpf(0.75, 1.1, d.r("guard"))
+		var up: float = 0.90 if d.air > 0.12 else 0.66 if d.hands_up else 0.30
+		var c: float = clampf(1.0 - (g - 0.70) / 1.30, 0, 1) * front * up * clampf(1.0 + (d.reach + d.air - b.reach - b.air) * 0.9, 0.45, 1.25) * lerpf(0.75, 1.1, d.r("guard"))
 		if b.shot.get("kind", "") in Baller.FINISH and b.shot.has("fin"):
 			# the body is between him and the ball, or it is not
 			var where: float = (d.pos - b.pos).normalized().dot(b.right()) * float(b.shot.fin); c *= lerpf(0.55, 1.18, clampf(where * 0.8 + 0.5, 0, 1)) * (0.75 if b.shot.has("clutch") else 0.8 if b.shot.kind == "reverse" else 1.0)
@@ -267,7 +285,7 @@ func launch(b, let: int):
 		if d.air < 0.10 or lights.team == b.team or d.state != "jump": continue
 		var bp: Vector3 = b.ball_at(); var g: float = d.pos.distance_to(b.pos)
 		if g < 1.15 and d.reach + d.air > bp.y - 0.10 and (d.pos - b.pos).normalized().dot(b.to_hoop()) > -0.35:
-			var c: float = 0.17 + 0.62 * (d.r("block") - 0.45) + 0.45 * (d.reach + d.air - bp.y) - (g - 0.75) * 0.5 - (0.12 if k == "floater" or k == "fade" or k == "stepback" else 0.0)
+			var c: float = (0.13 if k in Baller.FINISH else -0.03) + 0.45 * (d.r("block") - 0.45) + 0.35 * (d.reach + d.air - bp.y) - (g - 0.75) * 0.5 - (0.12 if k == "floater" or k == "fade" or k == "stepback" else 0.0)
 			if luck.randf() < c: return blocked(b, d, bp)
 	var sure: bool = green or luck.randf() < q * clampf(1.0 - (absf(e) - w) / (30.0 if k in Baller.FINISH else 14.0), 0.0, 1.0)
 	var p: Vector3 = b.ball_at(); var outside := C.outside(b.shot.from if b.shot.start_d < b.dist() and k == "fade" else b.pos); var d2: float = b.dist()
@@ -277,6 +295,8 @@ func launch(b, let: int):
 	if not sure:
 		var u: Vector2 = -b.to_hoop(); var side := Vector2(-u.y, u.x); var far := luck.randf_range(0.20, 0.31); var out := u * (1.0 if e < 0 else -1.0) * far
 		if absf(e) <= 3 or luck.randf() < 0.3: out = out.rotated(luck.randf_range(-1.2, 1.2))
+		# pulled to a side, it misses to that side
+		if b.shot.has("needle") and not b.shot.has("let"): out = -side * signf(b.shot.needle) * far
 		aim += Vector3(out.x, 0, out.y); bank = false
 	elif not green: var a := luck.randf() * TAU; aim += Vector3(cos(a), 0, sin(a)) * 0.06
 	ball.merge({mode = "shot", p = p, by = b.seat, age = 0, sure = sure, green = green, outside = outside, from = b.pos, live = false, touched = false, kind = k, bank = {}, through = false, lip = false}, true)
@@ -286,7 +306,7 @@ func launch(b, let: int):
 	b.stats.taken += 1; last_touch = b.team; b.picked_up = false; b.triple = false
 	if green: b.stats.greens += 1
 	b.shot.result = {e = e, green = green, c = con.c, q = q, w = w}
-	say("release", {seat = b.seat, e = e, green = green, c = con.c, q = q, w = w, three = outside, kind_ = k, sure = sure, at = int(b.shot.at), v = b.meter()})
+	say("release", {seat = b.seat, e = e, green = green, c = con.c, q = q, w = w, three = outside, kind_ = k, sure = sure, at = int(b.shot.at), v = b.meter(), needle = b.shot.get("needle", null) if not b.shot.has("let") else null})
 
 # The way a ball that goes in takes: the natural one when nothing hangs in it, else steeper, else off the board.
 func way_in(b, p: Vector3, aim: Vector3, angle: float, bank: bool):
@@ -331,7 +351,7 @@ func slam(b):
 		if g > 1.25 or d.state in ["fall", "stumble"]: continue
 		var high: float = d.reach + d.air
 		if d.air > 0.15 and high > C.RIM.y - 0.05 and lights.team != b.team:
-			var c: float = 0.10 + 0.75 * (d.r("block") - 0.5) + 0.35 * (d.r("strength") - b.r("strength")) - 0.55 * (b.r("dunk") - 0.7)
+			var c: float = 0.04 + 0.55 * (d.r("block") - 0.5) + 0.35 * (d.r("strength") - b.r("strength")) - 0.55 * (b.r("dunk") - 0.7)
 			if luck.randf() < c: return blocked(b, d, b.ball_at())
 			over = d
 		elif g < 0.95: over = d if over == null and d.air > 0.0 else over; q -= 0.05

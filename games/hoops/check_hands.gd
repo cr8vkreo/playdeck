@@ -24,8 +24,8 @@ func go():
 		await process_frame
 	ok(g.world.phase == "live", "the ball is checked"); var from: Vector2 = me.pos; axis(JOY_AXIS_LEFT_X, 1.0); await wait(80); axis(JOY_AXIS_LEFT_X, 0.0); ok(me.pos.distance_to(from) > 0.8, "the left stick moves him: %.1f m" % me.pos.distance_to(from)); g.set_.dummy = 0
 	g.to_menu(); g.to_select(true); g.random_rest(); await wait(150); me = g.world.men[g.mine[0]]; axis(JOY_AXIS_LEFT_Y, -1.0); await wait(20); axis(JOY_AXIS_LEFT_Y, 0.0); await wait(20); axis(JOY_AXIS_RIGHT_X, 1.0); await wait(5); axis(JOY_AXIS_RIGHT_X, 0.0); await wait(40); ok(g.done.size() >= 1, "a flick of the right stick is a move: %s" % [g.done.keys() if g.done is Dictionary else g.done])
-	var shot := false; axis(JOY_AXIS_RIGHT_Y, -1.0)
+	var shot := false; axis(JOY_AXIS_RIGHT_Y, 1.0)
 	for i in 60:
 		await process_frame; if me.state == "shot": shot = true
-	axis(JOY_AXIS_RIGHT_Y, 0.0); ok(shot, "held, it is a shot")
+	axis(JOY_AXIS_RIGHT_Y, 0.0); ok(shot, "held down, it is a shot")
 	ok(g.feet[0].visible and g.feet[0].position.distance_to(Vector3(me.pos.x, 0.0, me.pos.y)) < 0.5 and not g.feet[1].visible, "one ring, under his feet"); await button(JOY_BUTTON_START); ok(g.mode == "pause", "Start pauses"); await button(JOY_BUTTON_B); ok(g.mode == "game", "B goes on"); print("FAILURES ", bad); quit(1 if bad else 0)

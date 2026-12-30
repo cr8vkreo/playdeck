@@ -21,7 +21,7 @@ class Pick:
 	var at := 0; var slots: Array = []; var practice := false; var per := 1
 	func team() -> int: return 0 if practice or slots.size() < per else 1
 var launcher := {}           # filled by CR8V Station: {home = Callable, ...}
-var set_ := {per = 1, court = "golden", level = 1, to = 11, winners = false, second = 0, mine = 0, theirs = 1, dummy = 0, meter = true, green = 1, lock = false, words = true, slow = true, rumble = true, sound = 90, music = 50, low = false, touched = 0, last = []}
+var set_ := {per = 1, court = "golden", level = 1, to = 11, winners = false, aim = false, eyes = 0, second = 0, mine = 0, theirs = 1, dummy = 0, meter = true, green = 1, lock = false, words = true, slow = true, rumble = true, sound = 90, music = 50, low = false, touched = 0, last = []}
 var mode := "menu"
 var world
 var minds: Array = []
@@ -82,7 +82,10 @@ func keep_load():
 	if set_.mine == set_.theirs: set_.theirs = (set_.mine + 1) % 4
 	if not set_.to in [7, 11, 15, 21]: set_.to = 11
 	if not set_.court in Place.ORDER: set_.court = "golden"
-	if not eye.o.preset in Eye.ORDER: eye.choose("BEHIND THE BALL")
+	if not eye.o.preset in Eye.ORDER: eye.choose("PARK")
+	# the camera everybody starts with is a new one; whoever set his own keeps it
+	if set_.eyes < 1 and set_.touched == 0 and eye.o.preset == "BEHIND THE BALL": eye.choose("PARK")
+	set_.eyes = 1
 	for q in [["zoom", 0, 10], ["height", 0, 10], ["swing", 0, 10], ["side", -5, 5], ["view", 30, 70]]: eye.o[q[0]] = clampi(eye.o[q[0]], q[1], q[2])
 func keep_save():
 	var f := ConfigFile.new()
@@ -92,7 +95,7 @@ func keep_save():
 func apply():
 	sounds.volume(set_.sound / 100.0, set_.music / 100.0); var v := get_viewport(); Light.picture(v, set_.low, scale_before); pads.people = 1 if set_.second == 0 else 2
 	if place: place.sun.directional_shadow_max_distance = 16.0 if set_.low else 24.0
-	if world: world.rules.window = [0.7, 1.0, 1.4][set_.green]
+	if world: world.rules.window = [0.7, 1.0, 1.4][set_.green]; world.rules.aim = set_.aim
 func leave():
 	keep_save()
 	if launcher.has("home"): launcher.home.call()
@@ -106,7 +109,7 @@ func dress_court():
 func fill(crews_: Array, looks: Array):
 	for b in bodies: b.queue_free()
 	for s in shades: s.queue_free()
-	bodies.clear(); shades.clear(); minds.clear(); world = World.new(); world.setup(crews_, luck.randi()); world.rules.window = [0.7, 1.0, 1.4][set_.green]
+	bodies.clear(); shades.clear(); minds.clear(); world = World.new(); world.setup(crews_, luck.randi()); world.rules.window = [0.7, 1.0, 1.4][set_.green]; world.rules.aim = set_.aim
 	for b in world.men:
 		var q := Brain.new(); q.setup(world, b, set_.level, luck.randi() % 9999); minds.append(q); var bo := Body.new(); men_node.add_child(bo); bo.build(b, world, Menu.CREWS[looks[b.team]], 0); bodies.append(bo); bo.bodies = bodies
 		var s := MeshInstance3D.new(); var m := QuadMesh.new(); m.size = Vector2(1.15, 1.15); s.mesh = m; s.rotation.x = -PI / 2; var k := StandardMaterial3D.new(); k.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; k.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; k.albedo_texture = Place.disc(); k.albedo_color = Color(0, 0, 0, 0.42); s.material_override = k; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; men_node.add_child(s); shades.append(s)
@@ -213,15 +216,17 @@ func note(e: Dictionary):
 		"switch": if by_me: first["ball"] = true
 		"handle":
 			if by_me: first["move"] = true
-			if by_me and world.practice: done[e.move] = true; if set_.words: hud.tell(world.H.ALL[e.move].name, hud.PAPER, e.seat, 30)
+			if by_me and world.practice: done[e.move.trim_suffix("_out")] = true; if set_.words: hud.tell(world.H.ALL[e.move].name, hud.PAPER, e.seat, 30)
 		"ankles":
 			if e.big: hud.shout("ANKLES", "%s put %s on the floor" % [b.kit.nick.capitalize(), world.men[e.on].kit.nick.capitalize()], tone, true); big(0.9)
 			buzz(e.on, 0.5, 0.6, 0.25)
 		"release":
 			if by_me and e.green: first["green"] = true
 			if by_me and e.kind_ != "dunk":
-				var w: String = "GREEN" if e.green else "EARLY" if e.e < -5 else "A TOUCH EARLY" if e.e < -1 else "LATE" if e.e > 5 else "A TOUCH LATE" if e.e > 1 else "GOOD RELEASE"; var c: String = "WIDE OPEN" if e.c < 0.12 else "OPEN" if e.c < 0.32 else "CONTESTED" if e.c < 0.62 else "SMOTHERED"
-				hud.shot = {age = 0.0, seat = e.seat, green = e.green, e = e.e, w = e.w, v = e.v, at = float(e.at), text = w, sub = c, tone = hud.GREEN if e.green else hud.PAPER if absf(e.e) <= 5 else Color("ff6a4a")}
+				var w: String = "GREEN" if e.green else "VERY EARLY" if e.e < -5 else "SLIGHTLY EARLY" if e.e < -1 else "VERY LATE" if e.e > 5 else "SLIGHTLY LATE" if e.e > 1 else "GOOD RELEASE"
+				if e.needle != null and not e.green: w = "PULLED LEFT" if e.needle < 0.0 else "PULLED RIGHT"
+				var c: String = "WIDE OPEN" if e.c < 0.12 else "OPEN" if e.c < 0.32 else "CONTESTED" if e.c < 0.62 else "SMOTHERED"
+				hud.shot = {age = 0.0, needle = e.needle, seat = e.seat, green = e.green, e = e.e, w = e.w, v = e.v, at = float(e.at), text = w, sub = c, tone = hud.GREEN if e.green else hud.PAPER if absf(e.e) <= 5 else Color("ff6a4a")}
 				if e.green: buzz(e.seat, 0.3, 0.0, 0.12)
 			if e.green and b.air >= 0.0: hud.bursts.append({at = b.ball_at(), age = 0.0, tone = hud.GREEN})
 		"net":
@@ -229,6 +234,7 @@ func note(e: Dictionary):
 			if e.green: place.flash = Color(0.05, 0.9, 0.4); hud.bursts.append({at = C.RIM - Vector3(0, 0.2, 0), age = 0.0, tone = hud.GREEN})
 		"slam":
 			place.bend = 1.0; place.kick = 1.4; eye.jolt = 1.0; hud.shout({true: "ALLEY-OOP"}.get(e.get("oop", false), "POSTER" if e.over >= 0 else "SLAM"), b.kit.name.capitalize(), tone, true); big(0.55 if e.over < 0 else 0.9); buzz(e.seat, 0.8, 1.0, 0.35)
+		"body": if e.way == "stopped": sounds.play("thud", -9.0, 0.7); buzz(e.seat, 0.4, 0.3, 0.12); buzz(e.on, 0.4, 0.3, 0.12)
 		"clank": place.bend = maxf(place.bend, clampf(e.power * 0.05, 0, 0.4))
 		"block": hud.shout("REJECTED", b.kit.name.capitalize(), tone, true); eye.jolt = 0.5; buzz(e.seat, 0.6, 0.6, 0.2)
 		"strip": hud.shout("STOLEN", b.kit.name.capitalize(), tone, true); buzz(e.seat, 0.4, 0.3, 0.15)
@@ -244,7 +250,7 @@ func note(e: Dictionary):
 # What somebody by hand just did, and what the game was worth.
 func earned(e: Dictionary):
 	if e.kind == "handle":
-		if cups.one_of("moves", e.move) >= 15: cups.win("whole_bag")
+		if cups.one_of("moves", e.move.trim_suffix("_out")) >= 15: cups.win("whole_bag")
 		return
 	if e.kind == "slam": first["dunk"] = true
 	if world.practice: return

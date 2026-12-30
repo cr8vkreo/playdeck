@@ -171,16 +171,17 @@ func show_(alpha: float, dt: float, was_: Dictionary):
 				low = lerpf(0.05, 0.11, world.pressure(b)) * (1.0 - clampf(sp / 7.0, 0, 0.7)); bow = 0.08 + 0.05 * sp / 6.0; tw = -0.14 * b.hand; dribbled(t)
 				low += pulse * 0.030; bow += pulse * 0.045; side += pulse * 0.035 * -b.hand; tw += (pulse - 0.5) * -0.10 * b.hand
 				if b.crossing > 0:
-					var c := clampf(b.crossing / 16.0, 0, 1); var over := sin(c * PI); low += 0.07 * over; bow += 0.07 * over; side += lerpf(-0.10, 0.15, smoothstep(0.1, 0.9, c)) * b.hand * -1.0 * over; tw = lerpf(-0.14, 0.14, smoothstep(0.15, 0.85, c)) * b.hand + 0.16 * sin(c * TAU) * b.hand
+					var c := clampf(b.crossing / 20.0, 0, 1); var over := sin(c * PI); low += 0.07 * over; bow += 0.07 * over; side += lerpf(-0.10, 0.15, smoothstep(0.1, 0.9, c)) * b.hand * -1.0 * over; tw = lerpf(-0.14, 0.14, smoothstep(0.15, 0.85, c)) * b.hand + 0.16 * sin(c * TAU) * b.hand
 			elif own: low = 0.05; bow = 0.05
 			elif st == "reach": low = 0.12 * sin(clampf(t / 26.0, 0, 1) * PI); bow = 0.32 * sin(clampf(t / 20.0, 0, 1) * PI)
-			if b.planted > 0 and st in ["move", "dribble"]: var u: float = sin(clampf(b.planted / 12.0, 0, 1) * PI); low += 0.10 * u; bow -= 0.06 * u
+			if b.planted > 0 and st in ["move", "dribble"]: var u: float = sin(clampf(b.planted / 12.0, 0, 1) * PI); low += lerpf(0.15, 0.06, near.w) * u; bow += lerpf(0.05, -0.08, near.w) * u; wide_to = maxf(wide_to, u)
 			if st == "land": low = 0.16 * sin(clampf(t / float(maxi(1, b.stagger)), 0, 1) * PI)
 	for k in map.size():
 		var q: Quaternion = sum[k]; G[map[k]] = q.normalized() if q.length_squared() > 0.0001 else Quaternion.IDENTITY
 	drop = lerpf(drop, low, damp(20.0, dt)); hip = Vector3(base[0].x * leg, base[0].y * leg + person.joints[ix.toeL].y - ground, base[0].z * leg - 0.06)
 	# leaning into starts, stops and turns
-	var acc := (v - last_v) / maxf(dt, 0.001); last_v = v; var want := Vector2(acc.x * cf - acc.y * sf, acc.x * sf + acc.y * cf) * 0.0165; want = want.limit_length(0.30); lean = lean.lerp(want if b.air <= 0.0 else Vector2.ZERO, damp(8.0, dt))
+	var acc := (v - last_v) / maxf(dt, 0.001); last_v = v; var want := Vector2(acc.x * cf - acc.y * sf, acc.x * sf + acc.y * cf) * 0.0300; want = want.limit_length(0.36); if near.w > 0.05 and near.at.z > 0.0: want.y = minf(want.y, lerpf(0.36, 0.05, near.w))
+	lean = lean.lerp(want if b.air <= 0.0 else Vector2.ZERO, damp(8.0, dt))
 	var ask: Vector2 = b.gest.last.limit_length(1.0) if own and b.gest.on and not b.gest.used and st in ["move", "dribble"] else Vector2.ZERO
 	tell = tell.lerp(Vector2(ask.x * cf - ask.y * sf, ask.x * sf + ask.y * cf) * 0.15, damp(30.0 if ask != Vector2.ZERO else 12.0, dt)); drop += 0.0 if ask == Vector2.ZERO else 0.004
 	walk_tree()

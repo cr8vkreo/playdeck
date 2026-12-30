@@ -9,10 +9,10 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float w = fwidth(r) * 1.2 + 0.004;
-	float wide = 0.060 + 0.030 * ball;
+	float wide = 0.022 + 0.012 * ball;
 	float band = smoothstep(wide + w, wide, abs(r - 0.58));
 	float edge = smoothstep(0.014 + w, 0.014, abs(r - 0.58 - wide));
-	float glow = 0.30 * smoothstep(0.66, 0.25, r) * step(r, 0.66) * r;
+	float glow = 0.42 * smoothstep(0.66, 0.25, r) * step(r, 0.66) * r;
 	float a = atan(p.x, -p.y);
 	band *= mix(1.0, smoothstep(0.10, 0.16, abs(fract(a / 6.2831853 * 6.0 + 0.5) - 0.5)), second);
 	// the arrow, ahead of him

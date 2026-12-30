@@ -48,7 +48,7 @@ func rules():
 				for i in 260:
 					b.pad = blank(); var hold: bool = b.state != "shot" or not b.shot.has("at") or b.t < b.shot.at - 0
 					if not gr and hold and i < 80:
-						if stick: b.pad.s = b.to_hoop() if false else b.to_hoop() * 0.98
+						if stick: b.pad.s = b.to_hoop() * -0.98
 						else: b.pad.shoot = true
 					w.step()
 					for e in w.events:
@@ -79,16 +79,59 @@ func rules():
 					if took < 0 and b.crossing <= 0 and C.flat(b.ball_at() - Vector3(b.pos.x, 0, b.pos.y)).dot(Vector2(-h.y, h.x)) * way > 0.10: took = i
 				ok(took >= 0, "the ball goes to the %s hand (sprint %s, ahead %s)" % ["right" if way > 0 else "left", turbo, ahead]); slowest = maxi(slowest, took)
 			ok(slowest < 40, "within half a second or so: %d steps" % slowest); print("hand to hand, sprint ", turbo, " ahead ", ahead, ": at most ", slowest, " steps")
-	# away from the hoop is a step back, on the drive a floater
-	for q in [["stepback", 8.0, 1.0], ["floater", 5.6, 1.0]]:
+	# R2 and away from the hoop is a step back, to a side a hop, pulled down on the run a pull-up, on the drive a floater
+	for q in [["stepback", 8.0, 1.0], ["hop", 8.0, 1.0], ["pullup", 8.0, 1.0], ["floater", 2.6, 1.0]]:
 		w = alone("reyes", Vector2(0, q[1] + q[2] * 1.6), Vector2(6, 3)); b = w.men[0]; var kind := ""
 		for i in 90:
 			b.pad = blank(); if q[2] > 0: b.pad.m = b.to_hoop()
-			if i > (6 if q[0] == "stepback" else 34): b.pad.s = -b.to_hoop()
+			if i > (14 if q[0] != "floater" else 24): b.pad.s = -b.to_hoop()
+			if i > 10 and q[0] in ["stepback", "hop"]: b.pad.turbo = true; b.pad.m = -b.to_hoop() if q[0] == "stepback" else Vector2(-b.to_hoop().y, b.to_hoop().x)
 			w.step(); for e in w.events: if e.kind == "windup" and kind == "": kind = e.kind
 			if b.state == "shot" and kind == "windup": kind = b.shot.kind
 			w.events.clear()
 		ok(kind == q[0], "stick held away: %s, got %s" % [q[0], kind])
+	# held at the hoop he sizes him up until the stick is pulled down, held to a side he gets away to that side
+	for hand in [1, -1]:
+		w = alone("vale", Vector2(0, 8.4), Vector2(0, 6.8)); b = w.men[0]; b.hand = hand; var moves := []; var shot_ := ""
+		for i in 190:
+			b.pad = blank(); b.pad.s = b.to_hoop() * (1.0 if i < 130 else -1.0); w.step()
+			for e in w.events: if e.kind == "handle": moves.append(e.move)
+			w.events.clear(); if b.state == "shot" and shot_ == "": shot_ = b.shot.kind
+		ok(moves.size() >= 4 and shot_ == "jumper", "size-up while held, then the shot: %s, %s" % [moves, shot_])
+		for way in [1.0, -1.0]:
+			w = alone("vale", Vector2(0, 8.4), Vector2(0, 6.0)); b = w.men[0]; b.hand = hand; var from: Vector2 = b.pos; var h: Vector2 = b.to_hoop(); var sd: Vector2 = Vector2(-h.y, h.x) * way
+			for i in 70: b.pad = blank(); b.pad.s = sd if i < 30 else Vector2.ZERO; w.step()
+			ok((b.pos - from).dot(sd) > 0.9 and b.move.begins_with("escape"), "escape to %s with hand %d went %.2f m (%s)" % [way, hand, (b.pos - from).dot(sd), b.move])
+	# at speed a sharp turn plants a foot, costs speed, and he is quickly away again
+	w = alone("vale", Vector2(-3, 10), Vector2(7, -1)); b = w.men[0]; var least := 9.0; var after_ := 0.0; var foot := false
+	for i in 95:
+		b.pad = blank(); b.pad.turbo = true; b.pad.m = Vector2(1, 0) if i < 50 else Vector2(0, -1); w.step(); foot = foot or b.planted > 0
+		if i > 50: least = minf(least, b.vel.length())
+		if i == 80: after_ = b.vel.dot(Vector2(0, -1))
+	ok(foot and least < 4.6 and after_ > 4.0, "a cut: planted %s, slowest %.1f, then %.1f" % [foot, least, after_])
+	# into a set defender: stopped chest to chest, slowed with a shoulder past him, free past one who is beaten
+	for q in [["stopped", 0.0, true, 0], ["ride", 0.52, true, 0], ["past", 0.40, true, 60]]:
+		w = alone("vale", Vector2(0, 9.5), Vector2(q[1], 6.4)); b = w.men[0]; var way := ""; var slow_ := 9.0
+		for i in 70:
+			b.pad = blank(); b.pad.m = Vector2(0, -1); b.pad.turbo = true; w.men[1].pad = blank(); w.men[1].pad.guard = q[2]; w.men[1].advantage = q[3]; w.step()
+			for e in w.events: if e.kind == "body" and way == "": way = e.way
+			w.events.clear(); if way != "" and i < 70: slow_ = minf(slow_, b.vel.length())
+		ok(way == q[0], "run into a defender %.2f off: %s, wanted %s" % [q[1], way, q[0]]); print("body: ", q[0], " slowest ", snappedf(slow_, 0.1)); if q[0] == "past": ok(slow_ > 3.0, "a beaten man does not hold him up")
+	# pulled to the right it comes down on the right
+	for s in [-1.0, 1.0]:
+		w = alone("cruz", Vector2(0, 5.0), Vector2(7, 0)); b = w.men[0]; w.rules.aim = true; b.start_shot(-b.to_hoop(), true); b.shot.pull = 0.04 * s; var x := 0.0
+		for i in 160: b.pad = blank(); b.pad.s = -b.to_hoop(); w.step(); if w.ball.mode == "shot" and w.ball.p.y > 3.0: x = w.ball.p.x
+		ok(signf(x) == s, "pulled %s it goes %s" % ["right" if s > 0 else "left", x])
+	# aimed with the stick: left alone it drifts off, held in the middle it is green
+	for steady in [false, true]:
+		var hits := 0
+		for k in 12:
+			w = alone("cruz", Vector2(0, 5.0), Vector2(7, 0)); w.luck.seed = k; w.rules.aim = true; b = w.men[0]
+			for i in 90:
+				var h: Vector2 = b.to_hoop(); var sd := Vector2(-h.y, h.x); b.pad = blank(); b.pad.s = -h; if steady and b.shot.has("needle"): b.pad.s = (-h - sd * signf(b.shot.needle) * minf(1.0, absf(b.shot.needle) * 9.0 + 0.3)).normalized()
+				w.step(); for e in w.events: if e.kind == "release" and e.green: hits += 1
+				w.events.clear()
+		ok(hits >= 9 if steady else hits <= 5, "aimed %s: %d of 12 green" % ["steady" if steady else "not at all", hits]); print("aim, steady ", steady, ": ", hits, " of 12 green")
 	# the side the stick is held is the hand that lays it in, and the other finishes answer to theirs
 	for q in [["layup", 0.7, 0.7, false, 1], ["layup", 0.7, -0.7, false, -1], ["euro", -0.7, 0.7, false, 0], ["euro", -0.7, -0.7, false, 0], ["prohop", 0.0, 1.0, true, 0], ["prohop", 0.0, -1.0, true, 0]]:
 		for hand in [1, -1]:
@@ -138,7 +181,7 @@ func menus():
 				var q: Dictionary = r.menu.rows[i]; if q.key in ["tab", ""] or not q.has("opts"): continue
 				for j in q.opts.size(): r.menu.touch(i, (j + 0.5) / q.opts.size()); if r.menu.rows[i].on != j and not (q.key in ["mine", "theirs"]): ok(false, "%s: a click on %s" % [q.key, q.opts[j]])
 			if r.menu.TABS.has(page): r.menu.leaf(1)
-	r.eye.choose("BEHIND THE BALL"); r.set_.to = 11
+	r.eye.choose("PARK"); r.set_.to = 11
 	for per in [1, 2, 3]:
 		r.to_menu(); r.set_.second = 0; r.set_.per = per; r.menu.go("play"); await key(KEY_ENTER); ok(r.mode == "select", "to the roster")
 		for n in per * 2: await key(KEY_ENTER)
@@ -150,7 +193,7 @@ func menus():
 	for d in 3: r.set_.dummy = d; r.dummy_changed(); for i in 90: await process_frame
 	await key(KEY_LEFT); for i in 40: await process_frame
 	ok(r.done.size() == 1, "an arrow key is a dribble move %s" % [r.done]); r.set_.court = "night"; r.dress_court(); await process_frame; r.keep_save()
-	var f := FileAccess.open(r.SAVE, FileAccess.WRITE); f.store_string("[set]\nper=9\ncourt=\"moon\"\nmine=2\ntheirs=2\nlevel=\"x\"\n[eye]\nzoom=99\npreset=\"no\"\n"); f.close(); r.keep_load(); ok(r.set_.per == 3 and r.set_.court == "golden" and r.set_.mine != r.set_.theirs and r.eye.o.zoom <= 10 and r.eye.o.preset == "BEHIND THE BALL", "a broken save is put right"); DirAccess.remove_absolute(ProjectSettings.globalize_path(r.SAVE)); r.queue_free(); await process_frame
+	var f := FileAccess.open(r.SAVE, FileAccess.WRITE); f.store_string("[set]\nper=9\ncourt=\"moon\"\nmine=2\ntheirs=2\nlevel=\"x\"\n[eye]\nzoom=99\npreset=\"no\"\n"); f.close(); r.keep_load(); ok(r.set_.per == 3 and r.set_.court == "golden" and r.set_.mine != r.set_.theirs and r.eye.o.zoom <= 10 and r.eye.o.preset == "PARK", "a broken save is put right"); DirAccess.remove_absolute(ProjectSettings.globalize_path(r.SAVE)); r.queue_free(); await process_frame
 
 func soak():
 	var r = load("res://Ring.tscn").instantiate(); root.add_child(r); await process_frame; var luck := RandomNumberGenerator.new(); luck.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3; var keys := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_J, KEY_K, KEY_L, KEY_U, KEY_I, KEY_SHIFT, KEY_SPACE]; var down := {}; var seen := {}; var until := Time.get_ticks_msec() + 42000; var games := 0; var n := 0; var still := 0; var last := Vector3.ZERO

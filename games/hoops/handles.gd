@@ -7,13 +7,13 @@ extends RefCounted
 #   next  from here on another move may follow; swap: it ends in the other hand
 const FLOOR := 0.121
 # How much longer everything takes than it was written down: a crossover is half a second's work, not a twitch.
-const SLOW := 1.34
-const LUNGE := 0.80            # and how much of the written push is used
+const SLOW := 1.75
+const LUNGE := 0.68            # and how much of the written push is used
 static var ALL := paced()
 static func paced() -> Dictionary:
 	var out := {}
 	for m: String in BASE:
-		var k: Dictionary = BASE[m].duplicate(true); k.len = int(round(k.len * SLOW)); k.next = int(round(k.next * SLOW)); k.bite = int(round(k.bite * SLOW)); k.go[0] = int(round(k.go[0] * SLOW)); k.go[3] *= LUNGE
+		var k: Dictionary = BASE[m].duplicate(true); k.len = int(round(k.len * SLOW)); k.next = int(round(k.next * SLOW)); k.bite = int(round(k.bite * SLOW)); k.go[0] = int(round(k.go[0] * 1.25)); k.go[3] *= LUNGE
 		for r: Array in k.path: r[0] = r[0] * SLOW
 		for r: Array in k.body: r[0] = r[0] * SLOW
 		out[m] = k
@@ -31,6 +31,13 @@ const BASE := {
 	power = {name = "KILLER CROSSOVER", len = 25, next = 17, swap = true, style = 14, bite = 11, shake = 0.86, cost = 0.024, show = 0.75,
 		path = [[0, 0.42, 0.72, 0.24], [7, 0.80, 0.58, 0.32], [13, -0.02, 0.121, 0.62], [18, -0.62, 0.42, 0.38], [25, -0.46, 0.70, 0.26]],
 		body = [[0, 0, 0, 0.06, 0.06], [7, 0.52, 0.44, 0.27, 0.26], [14, -0.46, -0.42, 0.30, 0.28], [25, -0.14, -0.05, 0.11, 0.10]], go = [11, -1.0, 0.45, 5.4]},
+	# The stick held to a side: one long one to get room, with the ball or across.
+	escape = {name = "ESCAPE", len = 28, next = 19, swap = true, style = 12, bite = 10, shake = 0.70, cost = 0.022, show = 0.50, far = true,
+		path = [[0, 0.42, 0.72, 0.24], [6, 0.66, 0.58, 0.30], [12, -0.04, 0.121, 0.56], [18, -0.60, 0.46, 0.30], [28, -0.46, 0.76, 0.22]],
+		body = [[0, 0, 0, 0.06, 0.06], [6, 0.40, 0.34, 0.24, 0.22], [13, -0.44, -0.36, 0.28, 0.22], [28, -0.08, -0.04, 0.08, 0.06]], go = [9, -1.0, -0.12, 6.2]},
+	escape_out = {name = "ESCAPE", len = 27, next = 18, style = 12, bite = 10, shake = 0.62, cost = 0.022, show = 0.45, far = true,
+		path = [[0, 0.42, 0.74, 0.24], [6, 0.22, 0.66, 0.34], [12, 0.62, 0.121, 0.36], [18, 0.62, 0.60, 0.26], [27, 0.44, 0.78, 0.22]],
+		body = [[0, 0, 0, 0.06, 0.06], [6, -0.36, -0.28, 0.24, 0.20], [13, 0.42, 0.30, 0.26, 0.20], [27, 0.06, 0.02, 0.08, 0.06]], go = [9, 1.0, -0.12, 6.0]},
 	legs = {name = "BETWEEN THE LEGS", len = 23, next = 14, swap = true, style = 11, bite = 11, shake = 0.55, cost = 0.013, show = 0.35, split = true,
 		path = [[0, 0.40, 0.76, 0.18], [5, 0.38, 0.60, 0.28], [11, 0.0, 0.121, 0.04], [17, -0.40, 0.50, -0.10], [23, -0.42, 0.72, 0.18]],
 		body = [[0, 0, 0, 0, 0], [6, 0.14, 0.30, 0.22, 0.20], [14, -0.18, -0.30, 0.23, 0.20], [23, 0, 0, 0.07, 0.06]], go = [10, -0.55, -0.15, 2.4]},
