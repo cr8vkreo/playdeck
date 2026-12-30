@@ -392,7 +392,16 @@ func fly():
 		floor_()
 	if ball.get("through", false) and ball.p.y > 2.45 and ball.p.y < C.RIM.y: ball.v.x *= 0.80; ball.v.z *= 0.80; ball.v.y *= 0.93; ball.w = ball.get("w", Vector3.ZERO) * 0.90      # the net takes the spin out
 	if ball.mode == "shot" and not ball.through and ((ball.live and (ball.p.y < 2.95 or ball.touched)) or (ball.p.y < 2.7 and ball.v.y < 0 and ball.age > 12)): ball.mode = "loose"; ball.from_shot = true
+	if ball.mode in ["shot", "loose"]: unstick()
 	if ball.mode == "loose" and phase == "live": hands()
+
+# A ball that has come to rest up there, between ring and board, rolls off by itself.
+func unstick():
+	if ball.p.y < 2.4 or ball.p.distance_to(ball.get("rest_at", Vector3.ZERO)) > 0.02: ball.rest_at = ball.p; ball.rest = 0; return
+	ball.rest += 1
+	if ball.rest < 45: return
+	ball.rest = 0; ball.live = true; ball.touched = true; ball.lip = false; ball.sure = false; ball.bank = {}
+	ball.p.y = maxf(ball.p.y, C.RIM.y + C.BALL_R + 0.03); ball.v = Vector3(1.5 if luck.randf() < 0.5 else -1.5, 1.6, 1.0)
 
 func iron(inside: bool):
 	if ball.p.y < 2.0 or absf(ball.p.x) > 1.2 or ball.p.z > 0.7: 

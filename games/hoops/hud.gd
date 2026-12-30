@@ -198,9 +198,11 @@ func lessons():
 		var ok: bool = ring.first.has(q[0]); var s: String = q[1]
 		if q[0] == "dunk": s = s % ([Signs.b("R2"), Signs.b("X")] if pad_ else ["Shift", "J"])
 		elif q[0] == "green": s = s % (Signs.b("X") if pad_ else "J")
+		elif not pad_: s = "Walk left with A, then right with D" if q[0] == "ball" else "Tap an arrow key"
+		var more: String = q[2] if pad_ or q[0] != "green" else "Or hold the down arrow. Green always drops"
 		draw_arc(Vector2(82, y), 11, 0, TAU, 24, GREEN if ok else SOFT, 3.0, true)
 		if ok: draw_polyline(PackedVector2Array([Vector2(76, y), Vector2(81, y + 5), Vector2(89, y - 6)]), GREEN, 4.0, true)
-		txt(s, Vector2(108, y + 7), 25, GREEN if ok else PAPER, Kit.bold()); txt(q[2], Vector2(108, y + 31), 20, SOFT, Kit.plain()); y += 66
+		txt(s, Vector2(108, y + 7), 25, GREEN if ok else PAPER, Kit.bold()); txt(more, Vector2(108, y + 31), 20, SOFT, Kit.plain()); y += 66
 
 func shot_meter():
 	var wo = ring.world
@@ -241,7 +243,7 @@ func ticks():
 		elif WITH.has(q[0]): line(["#" + WITH[q[0]]], Vector2(w - 28 - part_w("#" + WITH[q[0]], 20), y - 8), 20, PAPER)
 		y += 49
 		if not done and not next_: next_ = true; txt(Signs.say(q[1]), Vector2(x + 68, y - 21), 21, YELLOW, Kit.plain()); y += 28       # how the next one goes
-	txt(Signs.b("START") + ": pause     Shots made %d of %d     Greens %d" % [ring.world.men[0].stats.made, ring.world.men[0].stats.taken, ring.world.men[0].stats.greens], Vector2(60, 1030), 24, PAPER, Kit.bold())
+	txt((Signs.b("START") if ring.pads.device(0) >= 0 else "Esc") + ": pause     Shots made %d of %d     Greens %d" % [ring.world.men[0].stats.made, ring.world.men[0].stats.taken, ring.world.men[0].stats.greens], Vector2(60, 1030), 24, PAPER, Kit.bold())
 # The flick as a small picture; the ball is in the right hand.
 func arrow(p: Vector2, m: String, c: Color, r: float):
 	draw_arc(p, r, 0, TAU, 28, Color(c, 0.35), 2.0, true); if m in ["spin", "half"]: draw_arc(p, r * 0.62, -PI / 2, (PI * 0.75 if m == "spin" else 0.35), 18, c, 3.0, true); return

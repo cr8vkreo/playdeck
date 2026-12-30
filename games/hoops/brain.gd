@@ -71,7 +71,7 @@ func with_ball(out: Dictionary):
 	if b.picked_up:
 		var q = world.best_mate(b, Vector2.ZERO)
 		if q and luck.randf() < 0.1: out.pass_ = true; aim_pass(out, q)
-		elif q == null and rest <= 0: out.shoot = true
+		elif q == null and rest <= 0: out.shoot = world.tick % 12 < 6      # let go in between, or it is no new press
 		return
 	var late: float = clampf(1.0 - world.clock / 480.0, 0, 1) if world.rules.clock > 0 else 0.0
 	if think <= 0:

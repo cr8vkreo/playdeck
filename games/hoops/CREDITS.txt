@@ -7,5 +7,6 @@ Every player is made up. Nobody here is a real person.
 Runs, dribbles and shots begin from motion capture by Carnegie Mellon University.
 The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217.
+Standing and the defensive stance use animations by Adobe Mixamo.
 
 Lettering: Barlow, and Permanent Marker by Font Diner (Apache License 2.0), see fonts/LICENSE.txt. Sounds and music: sfx/LICENSE-SOUNDS.txt.
