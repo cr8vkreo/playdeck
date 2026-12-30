@@ -1,6 +1,6 @@
 # Publishes signed updates on every push to main. Game packages and feed.json
-# go to the updates branch of this repository; launcher builds go to a
-# release. Players' launchers read both and update themselves.
+# below 32 MiB go to the updates branch. Large games use content
+# prereleases. Launcher builds go to a regular release. Players' launchers read both and update themselves.
 #
 # Games: every game whose build number went up is packed, signed and added to
 # the feed. Launcher: when config/version in app/project.godot is newer than
@@ -30,7 +30,7 @@ concurrency: publish-updates
 permissions:
   contents: write
 env:
-  GODOT_VERSION: 4.7.2
+  GODOT_VERSION: "4.8"
   WEBRTC_VERSION: 1.2.2-stable
 jobs:
   publish:
@@ -109,17 +109,23 @@ jobs:
           print(f"build={'yes' if newer else 'no'}")
           EOF
 
-      - name: Install Godot
-        if: steps.launcher.outputs.build == 'yes'
+      - name: Install Godot for native asset packing
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          sha512sum -c - <<EOF
-          9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  godot.zip
-          ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  templates.tpz
-          EOF
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  godot.zip" | sha512sum -c -
           unzip -q godot.zip && sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+
+      - name: Check signed downloads on the shipping engine
+        if: steps.launcher.outputs.build == 'yes'
+        run: python3 tests/large_packages.py
+
+      - name: Install export templates
+        if: steps.launcher.outputs.build == 'yes'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          echo "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307  templates.tpz" | sha512sum -c -
           mkdir -p "$HOME/.local/share/godot/export_templates"
           unzip -q templates.tpz
           mv templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
@@ -178,11 +184,12 @@ jobs:
         run: |
           set -eu
           out="$RUNNER_TEMP/launcher"
-          mkdir -p "$out/Windows" "$out/Ubuntu"
+          name="CR8V Launcher"        # what people see; the project stays "Playdeck", as saves lie under that name
+          mkdir -p "$out/win/$name" "$out/ubuntu/$name"
           cd app
           godot --headless --import >/dev/null 2>&1 || true
-          godot --headless --export-release Linux "$out/Ubuntu/Playdeck.x86_64"
-          cp "$out/Ubuntu/Playdeck.x86_64" "$out/Playdeck-Linux.x86_64"
+          godot --headless --export-release Linux "$out/ubuntu/$name/CR8V-Launcher.x86_64"
+          cp "$out/ubuntu/$name/CR8V-Launcher.x86_64" "$out/Playdeck-Linux.x86_64"
           # The small signed pack installed launchers update themselves with.
           godot --headless --export-pack 'Launcher pack' "$out/CR8V-Launcher.pck"
           test -s "$out/CR8V-Launcher.pck"
@@ -190,21 +197,21 @@ jobs:
           # way an in-app update leaves it, and see that matches can connect.
           mkdir -p "$RUNNER_TEMP/alone"
           cp "$out/Playdeck-Linux.x86_64" "$RUNNER_TEMP/alone/"
-          for exe in "$out/Ubuntu/Playdeck.x86_64" "$RUNNER_TEMP/alone/Playdeck-Linux.x86_64"; do
+          for exe in "$out/ubuntu/$name/CR8V-Launcher.x86_64" "$RUNNER_TEMP/alone/Playdeck-Linux.x86_64"; do
             XDG_DATA_HOME="$RUNNER_TEMP/try" timeout 60 "$exe" --headless -- --check-matches | grep "Matches ready" \
               || { echo "::error::$exe cannot open online matches."; exit 1; }
           done
           # And see that the home screen comes up with games on it, on the engine
           # players have: the one it is made with lets more through. The pack is
           # tried by itself, as it is what everybody's launcher updates with.
-          ../tests/finished.sh "$out/Ubuntu/Playdeck.x86_64" \
+          ../tests/finished.sh "$out/ubuntu/$name/CR8V-Launcher.x86_64" \
             || { echo "::error::The launcher does not open. Nothing was published."; exit 1; }
           ../tests/finished.sh "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/linux_release.x86_64" "$out/CR8V-Launcher.pck" \
             || { echo "::error::The update pack does not open. Nothing was published."; exit 1; }
-          cp ../START-HERE.md "$out/Ubuntu/"
-          cp addons/webrtc_native/LICENSE* "$out/Ubuntu/" 2>/dev/null || true
-          cp OpenSans-LICENSE.txt "$out/Ubuntu/"
-          (cd "$out" && tar -czf Playdeck-Ubuntu.tar.gz Ubuntu)
+          cp ../START-HERE.md "$out/ubuntu/$name/"
+          cp addons/webrtc_native/LICENSE* "$out/ubuntu/$name/" 2>/dev/null || true
+          cp OpenSans-LICENSE.txt "$out/ubuntu/$name/"
+          (cd "$out/ubuntu" && tar -czf ../CR8V-Launcher-Ubuntu.tar.gz "$name")
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             bt="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
             umask 077
@@ -217,10 +224,13 @@ jobs:
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, so no Android launcher was built."
           fi
-          if godot --headless --export-release 'Windows Desktop' "$out/Windows/Playdeck.exe"; then
-            (cd "$out" && zip -qr Playdeck-Windows.zip Windows)
+          if godot --headless --export-release 'Windows Desktop' "$out/win/$name/$name.exe"; then
+            (cd "$out/win" && zip -qr ../CR8V-Launcher-Windows.zip "$name")
           else echo "::warning::Windows export failed."; fi
-          godot --headless --export-release macOS "$out/Playdeck-macOS.zip" || echo "::warning::macOS export failed."
+          if python3 ../tools/mac_name.py template "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/macos.zip" "$name" \
+            && godot --headless --export-release macOS "$RUNNER_TEMP/mac.zip" \
+            && python3 ../tools/mac_name.py app "$RUNNER_TEMP/mac.zip" "$out/CR8V-Launcher-macOS.zip" "$name"; then :
+          else rm -f "$out/CR8V-Launcher-macOS.zip"; echo "::warning::macOS export failed."; fi
           ls -la "$out"
 
       - name: Publish the launcher release
@@ -233,19 +243,27 @@ jobs:
           # Upload whichever builds exist: Android needs the optional keystore
           # secrets, and Windows or macOS may fail to export.
           files=()
-          for name in CR8V-Launcher.pck Playdeck-Android.apk Playdeck-Linux.x86_64 Playdeck-Ubuntu.tar.gz Playdeck-Windows.zip Playdeck-macOS.zip; do
+          for name in CR8V-Launcher.pck Playdeck-Android.apk Playdeck-Linux.x86_64 CR8V-Launcher-Ubuntu.tar.gz CR8V-Launcher-Windows.zip CR8V-Launcher-macOS.zip; do
             if [ -f "$out/$name" ]; then files+=("$out/$name"); fi
           done
           if [ ${#files[@]} -eq 0 ]; then echo "::error::No launcher builds were produced."; exit 1; fi
           echo "Uploading: ${files[*]##*/}"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Playdeck $tag" --notes-file app/WHATS-NEW.txt --latest
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "CR8V Launcher $tag" --notes-file app/WHATS-NEW.txt --latest
           gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Let Godot pack the games
+        # Opening a game's project runs Godot's importers on it, so this happens
+        # before the feed step puts the signing key on this machine.
+        run: |
+          test ! -e "$RUNNER_TEMP/catalog.pem"
+          python3 tools/native.py prepare updates "$RUNNER_TEMP/native"
 
       - name: Build the feed
         env:
           PLAYDECK_KEY: ${{ secrets.PLAYDECK_KEY }}
           DEVELOPERS: ${{ secrets.DEVELOPERS }}
+          PLAYDECK_NATIVE: ${{ runner.temp }}/native
           TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
           TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
           ACCOUNTS_URL: ${{ secrets.ACCOUNTS_URL }}
@@ -261,6 +279,11 @@ jobs:
           python3 tools/accounts/publish.py updates --key "$RUNNER_TEMP/catalog.pem"
           rm -f "$RUNNER_TEMP/catalog.pem"
 
+      - name: Stage large games and optional packs on Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publish_media.py updates
+
       - name: Push the feed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -269,8 +292,51 @@ jobs:
           [ -f README.md ] || printf '# Playdeck updates\n\nPublished automatically from main. Signed game packages for Playdeck, which checks this branch on its own and verifies every file before using it.\n' > README.md
           git add -A
           if git diff --cached --quiet; then echo "Nothing new to publish."; exit 0; fi
+          # One commit, never a history: packages do not get smaller in Git, and
+          # the builds worth going back to lie in decks/ (tools/keep.py). The
+          # lease stops this if anybody else wrote the branch in the meantime.
+          was=$(git rev-parse -q --verify HEAD || true)
+          git checkout -q --orphan fresh
           git commit -qm "Publish ${GITHUB_SHA::7}"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" updates
+          git push --force-with-lease="refs/heads/updates:$was" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" fresh:refs/heads/updates
+
+      - name: Remove content nobody can reach any more
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/keep.py updates
+
+      # Keep the Android bootstrap installer in Assets even on pack-only
+      # releases. Keep it out of the build directory so tools/publish.py
+      # never advertises the older APK as a new native Android update.
+      - name: Include the signed Android installer on compatible releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.launcher.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          apk=Playdeck-Android.apk
+          assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if grep -Fxq "$apk" <<<"$assets"; then exit 0; fi
+          if ! grep -Fxq CR8V-Launcher.pck <<<"$assets"; then exit 0; fi
+          # v0.17.0 loads Godot 4.7 packs that require base level 1.
+          if ! python3 - <<'PY'
+          import base64, json, os, pathlib, sys
+          line = json.loads(pathlib.Path("updates/feed.json").read_text())["launcher"]
+          release = json.loads(base64.b64decode(line.split(".")[0]))
+          pack = release.get("pack", {})
+          sys.exit(0 if release["version"] == os.environ["VERSION"] and
+                   pack.get("engine") == "4.7" and pack.get("base") == 1 else 1)
+          PY
+          then
+            echo "::warning::Check Android compatibility before attaching an installer to $tag."
+            exit 0
+          fi
+          dir=$(mktemp -d)
+          gh release download v0.17.0 --repo "$GITHUB_REPOSITORY" --pattern "$apk" --dir "$dir"
+          echo "1a68ddb58f4ca50442baf18b69c5cea2bb1992309b758f09b9fb789e60324397  $dir/$apk" | sha256sum --check
+          gh release upload "$tag" "$dir/$apk" --repo "$GITHUB_REPOSITORY"
 
       - name: Remove secrets from the runner
         if: always()
