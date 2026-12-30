@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as directory:
     tmp = P(directory)
     app = tmp/'app'; src = tmp/'game'; out = tmp/'out'; decks = out/'decks'
     for folder in (app,src,decks): folder.mkdir(parents=True)
-    for name in ('studio','keep','vault','parts','wifi','releases'):
+    for name in ('studio','keep','vault','native','parts','wifi','releases'):
         shutil.copy(root/'app'/(name+'.gd'), app)
     shutil.copy(root/'tools/demo_media.gd', app)
     shutil.copy(root/'tests/large_packages.gd', app)

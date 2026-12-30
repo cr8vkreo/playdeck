@@ -36,6 +36,7 @@ var vault = preload("vault.gd").new()
 var wifi = preload("wifi.gd").new()
 var releases = preload("releases.gd").new()
 var studio = preload("studio.gd").new()
+var cases = preload("cases.gd").new()        # what each game shows of itself
 var store = preload("store.gd").new(self)
 const Profile = preload("profile.gd")
 var profile = Profile.new(self)
@@ -56,6 +57,8 @@ var quick_game := ""         # asked about, see quick_play
 var lock = preload("lock.gd").new()
 const Lock = preload("lock.gd")
 const Backup = preload("backup.gd")
+const Over = preload("over.gd")
+var came_for := ""           # this program was started for one game, see over.gd
 var safe_word := ""          # what the backup page has to say
 var restore_from := ""       # a backup that was picked and waits for a yes
 var strip = preload("strip.gd").new()
@@ -296,6 +299,9 @@ func _ready():
 	releases.changed.connect(on_change)
 	releases.read.connect(store.news)
 	releases.arrived.connect(func (d): if not (tab == 13 and not playing): chat.toast(studio.title_of(d), "Installed and ready to play."))
+	add_child(cases)
+	cases.setup(self)
+	cases.arrived.connect(case_came)
 	last_ip = wifi.address
 	last_code = wifi.code
 	wifi.changed.connect(wifi_change)
@@ -304,7 +310,14 @@ func _ready():
 	low = wifi.config.get_value("display", "low", low)
 	Engine.max_fps = 60
 	get_viewport().size_changed.connect(fit)
-	fit_monitor()
+	var way = Over.take()
+	if not way.is_empty() and (not vault.installed.has(way.game) or not studio.shows(vault.installed[way.game])): way = {}
+	if way.is_empty(): fit_monitor()
+	else:
+		# The window is where the one before it was.
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+		get_window().min_size = Vector2i(640, 400)
+		fit()
 	steps = {station = tone(2300.0, 0.035, 160.0), ribbon = tone(1250.0, 0.07, 60.0), edge = tone(420.0, 0.09, 45.0, 1.35)}
 	go = tone(660.0, 0.26, 9.0, 1.5)
 	tap = steps[Look.theme]
@@ -312,6 +325,13 @@ func _ready():
 	add_child(click)
 	get_viewport().gui_focus_changed.connect(func (_c): sound(tap))
 	refresh()
+	if not way.is_empty():
+		select(way.game)
+		if str(way.get("share", "")) != "": wifi.share(str(way.share))
+		if way.get("play") == true:
+			came_for = way.game
+			launch()
+		return
 	if Lock.there(): lock.ask("open", friends.nickname, friends.pic)
 	if "--check-home" in OS.get_cmdline_user_args(): check_home()
 	if DisplayServer.get_name() != "headless":
@@ -582,6 +602,31 @@ func on_change():
 	if guide.showing: guide.update()
 	if typing() or chat.showing or guide.showing or adder.visible: return
 	call_deferred("refresh")
+
+# A game's own cover and words are here now. The chosen button stays chosen.
+func case_came(ids):
+	if tab == 13 and not playing: return store.redraw(ids)
+	if not tab in [0, 1, 6, 14, 15]: return
+	var at = get_viewport().gui_get_focus_owner()
+	if at is Button and at.get_parent() == ui: held_spot = at.position
+	on_change()
+
+# What a game shows: from its own case, else from the tables above, else from
+# another version of it.
+func shown(id, what: String, table: Dictionary, or_else):
+	var case = cases.own(str(id))
+	if case.has(what): return case[what]
+	var base = base_of(id)
+	return table[base] if table.has(base) else cases.kin(base).get(what, or_else)
+
+func cover_of(id, or_else = ICON): return shown(id, "cover", ART, or_else)
+func film_of(id): return shown(id, "film", FILMS, null)
+func tint_of(id) -> Color: return shown(id, "tint", TINTS, Look.accent)
+func sub_of(id) -> String: return shown(id, "sub", SUBS, "")
+# For the back of the case. Nothing when flipside.gd has the lines.
+func told_of(id) -> Array:
+	var mine = cases.own(str(id)).get("told", [])
+	return mine if not mine.is_empty() or store.Flipside.TOLD.has(base_of(id)) else cases.kin(base_of(id)).get("told", [])
 
 func _notification(what):
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -888,6 +933,7 @@ func badge(x, y, s, col = MINT):
 
 func refresh():
 	if playing: return
+	cases.look()
 	for offers in [wifi.pending, releases.offers]:
 		for id in offers.keys():
 			if not vault.newer(offers[id]): offers.erase(id)
@@ -1013,7 +1059,7 @@ func library():
 		var newest = releases.offers.get(id, wifi.pending.get(id, {}))
 		var base = base_of(id)
 		var beta = d.has("beta")
-		var sub = SUBS.get(base, "")
+		var sub = sub_of(id)
 		if beta: sub = "Your changed copy" if d.has("local") else "Beta   ·   v" + str(d.version)
 		var st = stats(id)
 		var mins = int(st.seconds / 60)
@@ -1025,7 +1071,7 @@ func library():
 		var ribbon = "UPDATED" if id in wifi.config.get_value("display", "fresh", []) else ""
 		if pending: ribbon = "UPDATING" if releases.busy and releases.stage == "game" and releases.current == id else "UPDATE"
 		if ribbon == "UPDATE": buttons.append(["update", "Update now"])
-		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, base = base, film = FILMS.get(base), cover = ART.get(base, ICON), titled = ART.has(base), ink = TINTS.get(base, Look.accent), badge = "BETA" if beta else "", ribbon = ribbon,
+		list.append({cat = "games", key = id, title = d.title, tag = d.genre + ("   ·   ★ Favorite" if id in favorites else ""), sub = sub, base = base, film = film_of(id), cover = cover_of(id), titled = cover_of(id) != ICON, ink = tint_of(id), told = told_of(id), badge = "BETA" if beta else "", ribbon = ribbon,
 			buttons = buttons, news = "     •     ".join([({UPDATING = "UPDATING NOW", UPDATE = "UPDATE READY   v" + str(newest.get("version", ""))}[ribbon] if pending else "INSTALLED   v" + d.version + "   build " + str(d.build)), "WHAT'S NEW   " + d.notes, "PLAY TIME   " + played, d.players])})
 	var fresh = store.unseen()
 	if list.is_empty():
@@ -1231,14 +1277,14 @@ func updates():
 		var d = net if online else (lan if lan != null else cur)
 		var y = 401 + i * 88
 		panel(45, y, 1190, 80, PANEL, 6)
-		image_at(ART.get(base_of(id), ICON), 57, y + 9, 105, 62)
+		image_at(cover_of(id), 57, y + 9, 105, 62)
 		label(183, y + 5, 400, 38, d.title, 20, TEXT, true)
 		if id in recent: badge(330, y + 14, "UPDATED", MINT)
 		var version = "Installed   v" + cur.version + "   ·   Build " + str(cur.build) if cur else "New game"
 		if d.has("beta"): version = version.replace("Installed", "Beta")
 		label(184, y + 40, 408, 29, version, 15, MUTED)
 		if online or lan:
-			label(591, y + 12, 339, 54, ("GitHub" if online else "Wi-Fi") + "   /   v" + d.version + "   ·   " + String.humanize_size(d.size), 17, MINT)
+			label(591, y + 12, 339, 54, ("GitHub" if online else "Wi-Fi") + "   /   v" + d.version + "   ·   " + String.humanize_size(vault.cost(d)), 17, MINT)
 			var fn = releases.get_game.bind(id) if online else wifi.check.bind(id)
 			button(976, y + 14, 232, 52, "Update" if cur else "Install", fn, true).disabled = releases.busy or wifi.peer != null
 		else:
@@ -1464,6 +1510,10 @@ func invite_picked(yes):
 			if not party.knocks.is_empty(): party.let_in(party.knocks.keys()[0], yes)
 		"reader":
 			if friends.peers.has(asked_reader): feedback.let_read(asked_reader, yes)
+		"over":
+			if yes:
+				go_over(true)
+				return
 		"table":
 			if yes: go_in()
 			else:
@@ -2044,7 +2094,7 @@ func party_page():
 	panel(910, 98, 325, 430, PANEL, 14)
 	if lobby_game != "":
 		var info = games_now[lobby_game]
-		art(ART.get(base_of(lobby_game), ICON), 922, 110, 301, 170, 10)
+		art(cover_of(lobby_game), 922, 110, 301, 170, 10)
 		if games_now.size() > 1 and boss and not table.on():
 			for way in [-1, 1]: button(930 if way < 0 else 1171, 172, 44, 44, "‹" if way < 0 else "›", hold_spot.bind(930 if way < 0 else 1171, 172, next_game.bind(way)))
 		heading(926, 288, 300, 42, info.title.to_upper(), 30)
@@ -2310,7 +2360,7 @@ func feedback_form():
 		if on: panel(x - 5, y - 5, 126, 204, Color.WHITE, 14)
 		panel(x, y, 116, 146, Look.deep, 10)
 		if a == feedback.STATION: image_at(preload("logo_white.png"), x + 15, y + 46, 86, 53)
-		else: art(ART.get(a, ICON), x, y, 116, 146, 10.0)
+		else: art(cover_of(a), x, y, 116, 146, 10.0)
 		var w = label(x, y + 148, 116, 46, about_title(a), 14, Look.ink if on else TEXT, true, true)
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		link(x, y, 116, 194, func ():
@@ -2434,7 +2484,7 @@ func studio_page():
 		label(74, y, 400, 34, d.title, 21, TEXT, true)
 		label(74, y + 34, 400, 48, "v" + d.version + ("   ·   " + d.notes if d.notes != "" else ""), 15, MUTED, false, true)
 		if cur == null or vault.newer(d):
-			var got = button(486, y + 14, 230, 52, "Update" if cur else "Install   ·   " + String.humanize_size(d.size), studio_get.bind(d), true)
+			var got = button(486, y + 14, 230, 52, "Update" if cur else "Install   ·   " + String.humanize_size(vault.cost(d)), studio_get.bind(d), true)
 			got.disabled = releases.busy
 			if focus_target == null: focus_target = got
 		else:
@@ -3552,6 +3602,7 @@ func _process(_dt):
 		if stamps.get(name) == stamp: continue
 		var d = vault.inspect(path)
 		if d.is_empty(): continue
+		if vault.newer(d) and vault.needs_base(d) and vault.beside(d, path) == "": continue      # its big part may still be on the way
 		stamps[name] = stamp
 		if vault.newer(d) and vault.install_path(path):
 			wifi.pending.erase(d.id)
@@ -3586,6 +3637,13 @@ func launch():
 		note = "Installing an update. Wait for it to finish."
 		refresh()
 		return
+	if vault.needs_base(vault.installed[selected]):
+		mend()
+		return
+	if needs_over():
+		if party.live() or table.on(): ask("over", studio.title_of(vault.installed[selected]), "needs the launcher to start again. That ends your party.", 0.0, ["Play", "Not now"])
+		else: go_over(true)
+		return
 	sound(go)
 	playing = true
 	if quick.on and quick.game != selected: quick.stop()
@@ -3595,14 +3653,68 @@ func launch():
 	if DisplayServer.get_name() != "headless":
 		splash = preload("launch.gd").new()
 		splash.quiet = muted()
-		splash.cover = ART.get(base_of(selected), ICON)
-		splash.ink = TINTS.get(base_of(selected), Look.accent)
+		splash.cover = cover_of(selected)
+		splash.ink = tint_of(selected)
 		var face = home.faces.get(home.current().get("face", ""))
 		if face and home.current().key == selected: splash.case_face = ImageTexture.create_from_image(face.get_texture().get_image())
 		splash.title = vault.installed[selected].title
-		splash.line = SUBS.get(base_of(selected), "")
+		splash.line = sub_of(selected)
 		add_child(splash)
 	call_deferred("start_game")
+
+# Whether the chosen game asks for another renderer than this program has. One
+# try is enough: a card that cannot do it plays it with what Godot falls back to.
+func needs_over() -> bool:
+	if OS.get_name() == "Android" or DisplayServer.get_name() == "headless" or came_for == selected: return false
+	var want: String = vault.installed[selected].get("renderer", "")
+	if want == "" and came_for == "": return false
+	return RenderingServer.get_current_rendering_method() != (want if want != "" else "gl_compatibility")
+
+# Starts the program again: into the chosen game, or back to its tile. This one
+# stays in the dark until the new one is up, so the desktop does not show.
+func go_over(play: bool) -> bool:
+	save_all()
+	clips.stop()
+	quick.stop()
+	party.leave()
+	playing = true
+	var last = CanvasLayer.new()
+	last.layer = 126
+	add_child(last)
+	var dark = ColorRect.new()
+	dark.color = Look.dark.darkened(0.6)
+	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	last.add_child(dark)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Keep.save(wifi.config)
+	var share = wifi.host_ip if wifi.server.is_listening() else ""
+	if share != "": wifi.share(share)         # stops it here, the new one goes on
+	Keep.shut = true         # the new one writes from here on
+	DirAccess.remove_absolute(releases.PACKS + "trial")      # it ran well enough to get here
+	var id = Over.start(selected, play, vault.installed[selected].get("renderer", "") if play else "", get_window(), share)
+	var t = Time.get_ticks_msec()
+	while id > 0 and FileAccess.file_exists(Over.NOTE) and OS.is_process_running(id) and Time.get_ticks_msec() - t < 15000: await get_tree().process_frame
+	if id > 0 and not FileAccess.file_exists(Over.NOTE):
+		get_tree().quit()
+		return true
+	# It did not come up.
+	if id > 0 and OS.is_process_running(id): OS.kill(id)
+	DirAccess.remove_absolute(Over.NOTE)
+	Keep.shut = false
+	if share != "": wifi.share(share)
+	last.queue_free()
+	playing = false
+	if play:
+		note = studio.title_of(vault.installed[selected]) + " could not be started."
+		home.enter()
+		refresh()
+	return false
+
+# A game whose big part is gone or damaged gets it again.
+func mend():
+	note = "" if releases.mend(selected) else "A part of " + studio.title_of(vault.installed[selected]) + " is missing. It comes as soon as this device is online."
+	refresh()
 
 # Loads on threads behind the disc, and swaps once the screen is dark.
 func load_slowly():
@@ -3628,12 +3740,14 @@ func start_game():
 	if is_instance_valid(splash): splash.queue_free()
 	ui.hide()
 	if not game:
+		vault.native.put_back()
 		playing = false
 		straight = false
 		note = vault.error
 		home.enter()
 		ui.show()
-		refresh()
+		if vault.needs_base(vault.installed[selected]): mend()
+		else: refresh()
 		return
 	# The launcher must not cover the game's 3D view.
 	home.hide()
@@ -3652,7 +3766,7 @@ func start_game():
 	pad = preload("pad.gd").new()
 	pad.game = game
 	pad.ring = base_of(selected) == "ringside"
-	pad.with_touch = base_of(selected) in ART
+	pad.with_touch = base_of(selected) in ART or vault.installed[selected].has("case")
 	pad.leave.connect(leave)
 	pad.duel = table
 	pad.talk.connect(strip.open)
@@ -3694,7 +3808,13 @@ func finish_game():
 	overlay.free()
 	game.free()
 	game = null
+	vault.native.put_back()
 	playing = false
+	# With another renderer than the launcher's own, this program has done its
+	# work, unless friends are in it.
+	if came_for != "" and RenderingServer.get_current_rendering_method() != "gl_compatibility" and not party.live() and not table.on():
+		get_tree().paused = false
+		if await go_over(false): return
 	touched_at = Time.get_ticks_msec()
 	releases.next_check = mini(releases.next_check, touched_at + 4000)
 	account.soon()

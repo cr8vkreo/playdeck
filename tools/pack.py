@@ -1,5 +1,7 @@
 """Build a signed, namespaced Playdeck module from a trusted game folder."""
-import argparse, base64, hashlib, shutil, tempfile, json, os, pathlib, re, subprocess, zipfile
+import argparse, base64, hashlib, shutil, sys, tempfile, json, os, pathlib, re, subprocess, zipfile
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import native
 P=pathlib.Path
 ap=argparse.ArgumentParser()
 ap.add_argument('game',type=P)
@@ -32,8 +34,9 @@ TEXT = {'.gd', '.tscn', '.gdshader', '.gdshaderinc', '.tres', '.json', '.txt'}
 MEDIA = {'.ogg', '.jpg', '.jpeg', '.woff2', '.png', '.webp', '.glb', '.wav', '.ttf', '.otf', '.bin'}
 BLOCK = 1024**2
 # These fields must always be derived from the package, never the project.
-d.pop('extra', None)
-d.pop('delivery', None)
+for k in ('extra', 'delivery', 'case', 'source', 'engine', 'at', 'include', 'exclude', 'renderer'): d.pop(k, None)
+is_native = json.loads((args.game/'game.json').read_text()).get('native') is True
+d.pop('native', None)
 if entry.startswith('optional/') or not (args.game/entry).resolve().is_relative_to(args.game.resolve()):
     raise SystemExit('The entry scene must be inside the base game.')
 def fingerprint(path):
@@ -50,13 +53,27 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
     tmp = P(temp).resolve()
     archive = tmp / 'module.zip'
     extras = []
-    with zipfile.ZipFile(archive, 'w') as z:
+    if is_native:
+        # Godot has packed it. The publisher does that before the key is here; on this machine it happens now.
+        ready = os.environ.get('PLAYDECK_NATIVE')
+        if ready:
+            ready = P(ready) / f"{d['id']}-{d['build']}.zip"
+            if not ready.is_file(): raise SystemExit(f'{ready.name} was not exported')
+            shutil.copy(ready, archive); more = ready.with_suffix('.json')
+            if more.is_file(): d.update(json.loads(more.read_text()))
+            base_pack = ready.with_suffix('.base.zip')      # only when there is a new one
+        else: native.export(args.game, d['id'], d['build'], archive)
+        # Launchers before 0.40 do not know format 2. See publish.py for how they are kept from it.
+        d.update(format=2, engine=native.engine(), source=native.source(args.game))
+        if native.renderer(args.game) != 'gl_compatibility': d['renderer'] = native.renderer(args.game)
+    else:
+      with zipfile.ZipFile(archive, 'w') as z:
         for f in sorted(args.game.rglob('*')):
             rel = f.relative_to(args.game)
             name = rel.as_posix()
             if not f.is_file() or any(x.startswith('.') for x in rel.parts):
                 continue
-            if name in ('game.json', 'project.godot', 'STARTED-FROM.json', 'READ ME FIRST.txt') or f.name.startswith('check_') or f.suffix in ('.import', '.uid', '.md'):
+            if name in ('game.json', 'project.godot', 'STARTED-FROM.json', 'READ ME FIRST.txt') or name.startswith('case/') or f.name.startswith('check_') or f.suffix in ('.import', '.uid', '.md'):
                 continue
             if ':' in name or chr(92) in name:
                 raise SystemExit(f'Invalid resource path: {name}')
@@ -78,6 +95,8 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
             else:
                 raise SystemExit(f'{name} cannot travel in a package. Convert it to a supported resource.')
     d.update(fingerprint(archive))
+    shown = native.case(args.game, tmp / 'case')
+    if shown: d['case'] = shown
     if d['size'] >= 32 * BLOCK:
         d['delivery'] = 'parts-v1'
     if extras:
@@ -100,5 +119,7 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         out.write(header)
         shutil.copyfileobj(src,out,BLOCK)
     if extras: pack.replace(args.output.with_suffix('.pck'))
+    elif is_native and ready and base_pack.is_file(): shutil.copy(base_pack, args.output.with_suffix('.pck'))
+    if shown: (tmp / 'case').replace(args.output.with_suffix('.case'))
     (tmp/'signed').replace(args.output)
 print(args.output, d['version'],d['size'])

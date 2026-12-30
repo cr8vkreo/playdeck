@@ -53,7 +53,7 @@ def upload(tag, parts):
 
 def publish(out, send=upload):
     feed = json.loads((out / 'feed.json').read_text())
-    for line in feed['games'] + feed.get('beta', []):
+    for line in feed['games'] + feed.get('native', []) + feed.get('beta', []):
         d = json.loads(base64.b64decode(line.split('.')[0]))
         if not re.fullmatch('[a-z][a-z0-9_]{0,31}', d['id']):
             raise ValueError('Unexpected game ID')
@@ -61,6 +61,8 @@ def publish(out, send=upload):
         for path, meta in [(deck, d if d.get('delivery') == 'parts-v1' else None),
                            (deck.with_suffix('.pck'), d.get('extra'))]:
             if not meta: continue
+            # What Godot packed is sent once. After that only the line stays, and the content is on Releases.
+            if d.get('format') == 2 and not path.exists(): continue
             with tempfile.TemporaryDirectory() as work:
                 with path.open('rb') as src:
                     if path == deck and src.readline(8192).rstrip() != line.encode():

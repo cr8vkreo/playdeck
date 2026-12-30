@@ -137,7 +137,7 @@ func current() -> Dictionary:
 func bake():
 	var keep := {}
 	for tile in tiles:
-		var id = str([tile.cat, tile.key, tile.title, tile.get("badge", ""), tile.get("ribbon", "")])
+		var id = str([tile.cat, tile.key, tile.title, tile.get("badge", ""), tile.get("ribbon", ""), tile.get("cover"), tile.get("ink")])
 		tile.face = id
 		keep[id] = true
 		if faces.has(id): continue
@@ -174,7 +174,8 @@ func turn_over(delta: float):
 	idle = idle + delta if ready else 0.0
 	var want := idle > SETTLE and idle < SETTLE + SHOWN
 	var id := str(tile.get("key", ""))
-	if want and back_of != id and flip <= 0.0: open_back(tile, id)
+	# Another clip for the same game waits until the case shows its front.
+	if want and flip <= 0.0 and (back_of != id or back.get_child(0).tile.film != tile.film): open_back(tile, id)
 	flip = move_toward(flip, 1.0 if want and back_of == id else 0.0, delta*(1.7 if want else 3.4))
 	var on := flip > 0.0
 	if back:

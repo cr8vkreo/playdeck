@@ -2,8 +2,9 @@ extends RefCounted
 # The CR8V Store: every game there is, the betas, and what is on this device.
 # It draws with the helpers of library.gd. What can be had comes from the
 # signed feed (releases.gd) and is installed by the vault, so nothing gets in
-# here that was not signed. Pictures and films of our own games travel with
-# the launcher; a game it does not know yet gets a plain cover with its name.
+# here that was not signed. A game brings its own pictures, film and words
+# (cases.gd). The tables below are for the games from before that; one with
+# neither gets a plain cover with its name.
 const Look = preload("look.gd")
 const Flipside = preload("flipside.gd")
 const Keep = preload("keep.gd")
@@ -69,6 +70,7 @@ var speed := 0.0
 var last_bytes := 0
 var last_time := 0
 var find: LineEdit
+var drawn := []              # [game, holder, what draws its cover]
 
 func _init(library): lib = library
 
@@ -153,7 +155,7 @@ func news():
 func history(e: Dictionary) -> Array:
 	var out: Array = ledger("past", {}).get(e.id, []).duplicate()
 	if out.is_empty(): out = [[str(e.d.version), str(e.d.notes)]]
-	for p in PAST.get(e.base, []):
+	for p in lib.shown(e.id, "past", PAST, []):
 		if not out.any(func (q): return q[0] == p[0]): out.append(p)
 	return out
 
@@ -261,10 +263,38 @@ func within(on: Control, what: Callable):
 	what.call()
 	lib.ui = before
 
-func ink(e: Dictionary) -> Color: return lib.TINTS.get(e.base, Look.accent)
+func ink(e: Dictionary) -> Color: return lib.tint_of(e.id)
+func pitch(e: Dictionary) -> String: return lib.shown(e.id, "pitch", PITCH, e.d.notes)
+func shots(e: Dictionary) -> Array:
+	var own: Array = lib.cases.shots(lib.cases.own(e.id))
+	if not own.is_empty(): return own
+	return SHOTS[e.base] if SHOTS.has(e.base) else lib.cases.shots(lib.cases.kin(e.base))
+
+# A cover that is drawn anew by itself when the game's case comes in.
+func fill(e: Dictionary, holder: Control, what: Callable):
+	drawn.append([e.id, holder, what])
+	within(holder, what.bind(e))
+
+# Only what has changed: the film goes on and the chosen game stays chosen.
+func redraw(ids: Array):
+	if open != "":
+		var e := entry(open)
+		if e.is_empty() or not ids.any(func (id): return id.get_slice("__", 0) == e.base): return
+		var at = lib.get_viewport().gui_get_focus_owner()
+		if at is Button and at.get_parent() == lib.ui: lib.held_spot = at.position
+		return lib.on_change()
+	for one in drawn:
+		var e := entry(one[0])
+		if not is_instance_valid(one[1]) or e.is_empty() or not ids.any(func (id): return id.get_slice("__", 0) == e.base): continue
+		for n in one[1].get_children(): n.queue_free()
+		within(one[1], one[2].bind(e))
+	if is_instance_valid(hero) and hero.has_meta("game") and on_card in ids:
+		hero.remove_meta("game")
+		show_hero(entry(on_card))
 
 func cover(e: Dictionary, x, y, w, h, r := 12.0):
-	if lib.ART.has(e.base): return lib.art(lib.ART[e.base], x, y, w, h, r)
+	var pic = lib.cover_of(e.id, null)
+	if pic: return lib.art(pic, x, y, w, h, r)
 	# A game the launcher has no picture of.
 	lib.panel(x, y, w, h, ink(e).darkened(0.55), int(r))
 	lib.panel(x, y + h * 0.62, w, h * 0.38, Color(0, 0, 0, 0.35), int(r))
@@ -285,7 +315,7 @@ func state_word(e: Dictionary) -> Array:
 	if getting(e.id): return ["Downloading…", Look.accent]
 	if waiting(e.id): return ["Waiting…", Look.accent]
 	if e.here: return ["Update ready" if e.newer else "Installed", Look.accent if e.newer else Color("59d99a")]
-	return ["Free   ·   " + size_word(e.d.size), Look.muted]
+	return ["Free   ·   " + size_word(lib.vault.cost(e.d)), Look.muted]
 
 func poster(on: Control, w: float, h: float, r: float, fade: float, ratio: float):
 	on.material = ShaderMaterial.new()
@@ -321,6 +351,7 @@ func page():
 	hero = null
 	hero_film = null
 	find = null
+	drawn.clear()
 	if not SHELVES.any(func (s): return s[0] == shelf and on_offer(s[0])): shelf = "games"
 	see_all()
 	if open != "" and entry(open).is_empty(): open = ""
@@ -381,7 +412,11 @@ func lately(x: int):
 	for i in mini(3, list.size()):
 		var e: Dictionary = list[i]
 		var y := 530 + i * 70
-		cover(e, x + 26, y, 47, 59, 5.0)
+		var small := Control.new()
+		small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		small.position = Vector2(x + 26, y)
+		lib.ui.add_child(small)
+		fill(e, small, func (g): cover(g, 0, 0, 47, 59, 5.0))
 		lib.label(x + 90, y - 2, 700, 24, e.title + "   " + e.d.version, 16, lib.TEXT, true)
 		note(x + 90, y + 20, 1235 - x - 116, e.d.notes, 14, 2)
 
@@ -420,8 +455,8 @@ func card(e: Dictionary, x: int, y: int):
 	holder.size = Vector2(172, 262)
 	holder.pivot_offset = Vector2(86, 108)
 	lib.ui.add_child(holder)
-	var state := state_word(e)
-	within(holder, func ():
+	fill(e, holder, func (e):
+		var state := state_word(e)
 		cover(e, 0, 0, 172, 217, 10.0)
 		var at := 8.0
 		if e.beta: at = chip(at, 8, "BETA", Color("ff3f5e"))
@@ -448,8 +483,8 @@ func show_hero(e: Dictionary):
 	film_in = 0.7
 	within(hero, func ():
 		lib.panel(45, 156, 1190, 268, ink(e).darkened(0.72), 18)
-		var shots: Array = SHOTS.get(e.base, [])
-		if not shots.is_empty(): still(shots[0], 565, 156, 670, 268, 18.0, 1.0)
+		var pics := shots(e)
+		if not pics.is_empty(): still(pics[0], 565, 156, 670, 268, 18.0, 1.0)
 		var x := 78.0
 		if e.beta: x = chip(x, 178, "BETA", Color("ff3f5e"))
 		x = chip(x, 178, e.d.genre, Color(1, 1, 1, 0.16))
@@ -458,7 +493,7 @@ func show_hero(e: Dictionary):
 		var disp: Font = preload("Display.ttf")
 		while big > 24 and disp.get_string_size(e.title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > 560: big -= 2
 		lib.heading(78, 212, 600, 68, e.title.to_upper(), big)
-		lib.label(79, 279, 545, 96, PITCH.get(e.base, e.d.notes), 17, Color(1, 1, 1, 0.88), false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		lib.label(79, 279, 545, 96, pitch(e), 17, Color(1, 1, 1, 0.88), false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		var state := state_word(e)
 		lib.label(79, 382, 520, 30, state[0] + "      v" + e.d.version, 17, state[1], true))
 	hero.modulate.a = 0.35
@@ -467,7 +502,12 @@ func show_hero(e: Dictionary):
 func foot(pages: int):
 	var bytes := 0
 	var mine := entries("mine")
-	for e in mine: bytes += int(lib.vault.installed[e.id].size)
+	var bases := {}      # one can belong to a game and its beta
+	for e in mine:
+		var d: Dictionary = lib.vault.installed[e.id]
+		bytes += int(d.size)
+		if lib.vault.two_part(d) and not bases.has(d.extra.sha256): bytes += int(d.extra.size)
+		if lib.vault.two_part(d): bases[d.extra.sha256] = true
 	lib.label(47, 757, 620, 34, "%d %s installed   ·   %s on this device" % [mine.size(), "game" if mine.size() == 1 else "games", size_word(bytes)], 15, lib.MUTED)
 	var auto = lib.button(925, 755, 310, 38, "Automatic updates   ·   " + ("On" if lib.releases.auto else "Off"), func (): lib.releases.set_auto(not lib.releases.auto))
 	auto.add_theme_font_size_override("font_size", 16)
@@ -479,8 +519,9 @@ func foot(pages: int):
 
 func pictures(e: Dictionary) -> Array:
 	var out := []
-	if lib.FILMS.has(e.base) and films_run(): out.append(lib.FILMS[e.base])
-	return out + SHOTS.get(e.base, [])
+	var film = lib.film_of(e.id)
+	if film and films_run(): out.append(film)
+	return out + shots(e)
 
 func show_shot(i: int):
 	shot = i
@@ -498,12 +539,12 @@ func game_page(e: Dictionary):
 	else:
 		shot = clampi(shot, 0, pics.size() - 1)
 		if pics[shot] is VideoStream:
-			if not SHOTS.get(e.base, []).is_empty(): still(SHOTS[e.base][0], 590, 100, 645, 403)
+			if not shots(e).is_empty(): still(shots(e)[0], 590, 100, 645, 403)
 			moving(pics[shot], 590, 100, 645, 403).play()
 		else: still(pics[shot], 590, 100, 645, 403)
 		for i in pics.size():
 			var film: bool = pics[i] is VideoStream
-			var thumb = still(SHOTS.get(e.base, [lib.ICON])[0] if film else pics[i], 594 + i * 163, 519, 147, 92, 9.0)
+			var thumb = still((shots(e) + [lib.ICON])[0] if film else pics[i], 594 + i * 163, 519, 147, 92, 9.0)
 			thumb.modulate = Color.WHITE if i == shot else Color(0.6, 0.6, 0.66)
 			if film: lib.mark("play", 654 + i * 163, 551, 28, Color.WHITE)
 			lib.link(590 + i * 163, 515, 155, 100, show_shot.bind(i))
@@ -557,7 +598,7 @@ func buttons(e: Dictionary):
 		x += 200 if not e.newer else 140
 		if lib.party_games().has(e.id) and not e.newer: lib.button(x, 352, 215, 54, "Play with friends", lib.bring_party.bind(e.id))
 	else:
-		var word: String = ("Get the beta" if e.beta else "Install") + ("   ·   " + size_word(e.d.size) if e.newer else "")
+		var word: String = ("Get the beta" if e.beta else "Install") + ("   ·   " + size_word(lib.vault.cost(e.d)) if e.newer else "")
 		lib.focus_target = lib.button(x, 352, 300, 54, word, install.bind(e), true)
 	x = 45
 	if e.beta:
@@ -571,9 +612,10 @@ func buttons(e: Dictionary):
 		x += 225
 
 func sheet_about(e: Dictionary):
-	lib.label(68, 520, 480, 78, PITCH.get(e.base, e.d.notes), 16, lib.TEXT, false, true)
+	lib.label(68, 520, 480, 78, pitch(e), 16, lib.TEXT, false, true)
 	var y := 602
-	for line in Flipside.TOLD.get(e.base, ["", []])[1]:
+	var told: Array = lib.told_of(e.id)
+	for line in told if not told.is_empty() else Flipside.TOLD.get(e.base, ["", []])[1]:
 		lib.panel(70, y + 9, 8, 8, ink(e), 2)
 		lib.label(92, y, 460, 27, line, 15, Color(1, 1, 1, 0.9))
 		y += 31
@@ -607,8 +649,8 @@ func sheet_keys(e: Dictionary):
 	lib.label(68, 522, 480, 246, e.d.controls, 16, lib.TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 func sheet_facts(e: Dictionary):
-	var rows := [["Version", "%s   (build %d)" % [e.d.version, e.d.build]], ["Download", size_word(e.d.size)], ["Genre", str(e.d.genre).capitalize().replace("3d", "3D")], ["Players", str(e.d.players).capitalize()], ["Made by", "CR8V Games"], ["Safety", "Signed, and checked before every start"], ["Saves", "Kept, even if you remove the game"]]
-	if e.here and not e.newer and e.d.has("extra"):
+	var rows := [["Version", "%s   (build %d)" % [e.d.version, e.d.build]], ["On this device", size_word(int(e.d.size) + (int(e.d.extra.size) if lib.vault.two_part(e.d) else 0))] if e.here and not e.newer else ["Download", size_word(lib.vault.cost(e.d))], ["Genre", str(e.d.genre).capitalize().replace("3d", "3D")], ["Players", str(e.d.players).capitalize()], ["Made by", "CR8V Games"], ["Safety", "Signed, and checked before every start"], ["Saves", "Kept, even if you remove the game"]]
+	if e.here and not e.newer and e.d.has("extra") and not lib.vault.two_part(e.d):
 		rows.pop_back()
 		var ready: bool = lib.vault.has_media(e.d)
 		var caption: String = "Extras installed" if ready else "Get optional extras  ·  " + size_word(e.d.extra.size)
@@ -650,8 +692,9 @@ func tick(delta: float):
 		film_in -= delta
 		if film_in <= 0.0 and films_run() and not lib.guide.showing:
 			var e := entry(on_card)
-			if not e.is_empty() and lib.FILMS.has(e.base):
-				within(hero, func (): hero_film = moving(lib.FILMS[e.base], 565, 156, 670, 268, 18.0, 1.0))
+			var film = null if e.is_empty() else lib.film_of(e.id)
+			if film:
+				within(hero, func (): hero_film = moving(film, 565, 156, 670, 268, 18.0, 1.0))
 				hero_film.play()
 				hero_film.modulate.a = 0.0
 				hero_film.create_tween().tween_property(hero_film, "modulate:a", 1.0, 0.5)

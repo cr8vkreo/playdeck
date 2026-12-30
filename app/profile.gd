@@ -222,7 +222,8 @@ func games(c: Dictionary, own: bool, called: String):
 	for i in c.games.size():
 		var g: Dictionary = c.games[i]
 		var y: int = 354 + i * 70
-		if lib.ART.has(g.id): lib.art(lib.ART[g.id], 677, y, 48, 60, 6.0)
+		var cover = lib.cover_of(g.id, null)
+		if cover: lib.art(cover, 677, y, 48, 60, 6.0)
 		else: lib.panel(677, y, 48, 60, Look.accent.darkened(0.5), 6)
 		lib.label(742, y + 3, 460, 28, g.title, 18, lib.TEXT, true)
 		lib.label(742, y + 30, 460, 26, (long(g.secs) + "   ·   " + ago(g.last)) if g.last > 0 else long(g.secs), 15, lib.MUTED)

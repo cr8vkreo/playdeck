@@ -18,6 +18,8 @@ DEVELOPERS secret nobody sees betas (launchers before 0.38.1: everybody).
 tools/codes.py keeps the list and sends it.
 """
 import argparse, base64, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import keep, native
 P = pathlib.Path
 ROOT = P(__file__).resolve().parent.parent
 SALT, ROUNDS = b'cr8v-station-access-1', 300000
@@ -112,22 +114,26 @@ def main():
             try:
                 deck = tmp / f'{slug}.deck'; pack = lambda build: subprocess.run([sys.executable, str(ROOT / 'tools/pack.py'), str(folder), str(deck), '--key', str(a.key), '--beta', slug, '--label', label, '--build', str(build)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
                 # The time of the push says nothing about one game: it stays as it was, number and all, until something in it has changed.
-                was = before.get(f"{json.loads((folder / 'game.json').read_text())['id']}__{slug}")
-                if was: pack(was[0]['build']); line = first_line(deck); m = opened(line)
-                if not was or m != was[0]: pack(max(at, was[0]['build'] + 1) if was else at); line = first_line(deck); m = opened(line)
+                spec = json.loads((folder / 'game.json').read_text()); gid = f"{spec['id']}__{slug}"; was = before.get(gid)
+                if spec.get('native'):
+                    if only: print(f'::warning::{gid}: Godot projects of other people are not opened here. It needs the old kind of package.'); continue
+                    if was and was[0].get('source') == native.source(folder): lines.setdefault(gid, was[1]); continue
+                    pack(native.next_build(was and was[0], at)); line = first_line(deck); m = opened(line)
+                else:
+                    if was: pack(was[0]['build']); line = first_line(deck); m = opened(line)
+                    if not was or m != was[0]: pack(native.next_build(was and was[0], at)); line = first_line(deck); m = opened(line)
                 if m['id'] in lines: print(f"::warning::Two betas are called {m['id']}. The first one stays."); continue
                 target = decks / f"{m['id']}-{m['build']}.deck"
-                if 'extra' in m: shutil.copy(deck.with_suffix('.pck'), target.with_suffix('.pck'))
-                shutil.copy(deck, target)
+                if deck.with_suffix('.pck').is_file(): shutil.move(deck.with_suffix('.pck'), target.with_suffix('.pck'))
+                shutil.copy(deck, target); keep.beside(deck, m, a.out)
                 lines[m['id']] = line; print(f"beta {m['title']} {m['version']} build {m['build']}")
-            except subprocess.CalledProcessError as e: print(f'::warning::Could not pack the beta {slug}: {e.stderr.decode().strip().splitlines()[-1][:200] if e.stderr else ""}')
+            except subprocess.CalledProcessError as e:
+                print(f'::warning::Could not pack the beta {slug}: {e.stderr.decode().strip().splitlines()[-1][:200] if e.stderr else ""}')
+                if was: lines.setdefault(gid, was[1])      # better the build people have than none
     finally:
         shutil.rmtree(tmp, ignore_errors=True); git('worktree', 'prune')
-    keep = {f"{opened(x)['id']}-{opened(x)['build']}.deck" for x in lines.values()}
-    for f in decks.glob('*__*.deck'):
-        if f.name not in keep: f.unlink()
     feed['beta'] = [lines[k] for k in sorted(lines)]
     who = people(os.environ.get('DEVELOPERS', ''))
     if opened(feed.get('access', '')).get('people') != who: feed['access'] = sign({'format': 1, 'kind': 'access', 'made': int(time.time()), 'people': who}, a.key)
-    path.write_text(json.dumps(feed, indent=1) + '\n'); print(f'{len(lines)} beta builds, {len(who)} developer codes')
+    path.write_text(json.dumps(feed, indent=1) + '\n'); keep.tidy(a.out); print(f'{len(lines)} beta builds, {len(who)} developer codes')
 if __name__ == '__main__': main()

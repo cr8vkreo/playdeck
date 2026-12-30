@@ -79,10 +79,11 @@ func list_of(name_: String) -> Array:
 	if lists.has(tag): return lists[tag]
 	var text := ""
 	if vault.local.has(game): text = FileAccess.get_file_as_string(vault.local[game].folder.path_join("trophies.json")) if FileAccess.file_exists(vault.local[game].folder.path_join("trophies.json")) else ""
-	elif FileAccess.file_exists(vault.zip_of(game)) or vault.unpack(game):
-		var zip := ZIPReader.new()
-		if zip.open(vault.zip_of(game)) == OK:
-			var name := "games/" + tag + "/trophies.json"
+	elif FileAccess.file_exists(vault.zip_of(game)) or vault.unpack_deck(game):
+		var name: String = vault.folder_of(game) + "trophies.json"
+		for pack in [vault.zip_of(game)] + ([vault.base_path(vault.installed[game])] if vault.two_part(vault.installed[game]) else []):
+			var zip := ZIPReader.new()
+			if text != "" or zip.open(pack) != OK: continue
 			if zip.file_exists(name): text = zip.read_file(name).get_string_from_utf8()
 			zip.close()
 	lists[tag] = read(text)

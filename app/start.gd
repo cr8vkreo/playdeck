@@ -51,7 +51,7 @@ func _ready():
 	have = best()
 	var quiet := DisplayServer.get_name() == "headless"
 	for arg in OS.get_cmdline_user_args():
-		if arg == "--check-matches": quiet = true
+		if arg in ["--check-matches", "--straight"]: quiet = true      # the second is over.gd
 		# A feed on this machine, for tests. It has to be signed all the same.
 		if arg.begins_with("--updates="):
 			feed = arg.trim_prefix("--updates=") + "feed.json"

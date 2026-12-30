@@ -21,6 +21,8 @@ func start(d: Dictionary, optional: bool, base: String, downloads: String) -> bo
 	prefix = "" if optional or not split else str(d.header) + "\n"
 	tag = d.id + "-" + str(d.build)
 	file = ROOT + tag + ("-media" if optional else "-game") + ".part"
+	# Every build that names a base can go on with what is here of it.
+	if optional and d.get("format") == 2: file = ROOT + "base-" + body.sha256 + ".part"
 	done = 0
 	if not split:
 		url = base + "decks/" + tag + ".deck"

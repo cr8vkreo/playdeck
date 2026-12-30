@@ -252,10 +252,18 @@ jobs:
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "CR8V Launcher $tag" --notes-file app/WHATS-NEW.txt --latest
           gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
+      - name: Let Godot pack the games
+        # Opening a game's project runs Godot's importers on it, so this happens
+        # before the feed step puts the signing key on this machine.
+        run: |
+          test ! -e "$RUNNER_TEMP/catalog.pem"
+          python3 tools/native.py prepare updates "$RUNNER_TEMP/native"
+
       - name: Build the feed
         env:
           PLAYDECK_KEY: ${{ secrets.PLAYDECK_KEY }}
           DEVELOPERS: ${{ secrets.DEVELOPERS }}
+          PLAYDECK_NATIVE: ${{ runner.temp }}/native
           TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
           TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
           ACCOUNTS_URL: ${{ secrets.ACCOUNTS_URL }}
@@ -284,8 +292,18 @@ jobs:
           [ -f README.md ] || printf '# Playdeck updates\n\nPublished automatically from main. Signed game packages for Playdeck, which checks this branch on its own and verifies every file before using it.\n' > README.md
           git add -A
           if git diff --cached --quiet; then echo "Nothing new to publish."; exit 0; fi
+          # One commit, never a history: packages do not get smaller in Git, and
+          # the builds worth going back to lie in decks/ (tools/keep.py). The
+          # lease stops this if anybody else wrote the branch in the meantime.
+          was=$(git rev-parse -q --verify HEAD || true)
+          git checkout -q --orphan fresh
           git commit -qm "Publish ${GITHUB_SHA::7}"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" updates
+          git push --force-with-lease="refs/heads/updates:$was" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" fresh:refs/heads/updates
+
+      - name: Remove content nobody can reach any more
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/keep.py updates
 
       # Keep the Android bootstrap installer in Assets even on pack-only
       # releases. Keep it out of the build directory so tools/publish.py

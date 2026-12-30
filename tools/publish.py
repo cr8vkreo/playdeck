@@ -9,6 +9,8 @@ files changed but its build number did not, because players who already have
 that build would never receive the change.
 """
 import argparse, base64, hashlib, json, os, pathlib, re, subprocess, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import keep, native
 P = pathlib.Path
 ROOT = P(__file__).resolve().parent.parent
 FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64",
@@ -41,7 +43,7 @@ def header(path: P) -> dict:
 feed_path = args.out / 'feed.json'
 old = json.loads(feed_path.read_text()) if feed_path.exists() else {"format": 1, "games": [], "launcher": ""}
 published = {}
-for line in old.get("games", []):
+for line in old.get("games", []) + old.get("native", []):
     m = json.loads(base64.b64decode(line.split('.')[0]))
     published[m['id']] = m
 
@@ -57,13 +59,18 @@ lines = []
 changes = []
 for gid, (folder, d) in sorted(newest.items()):
     target = decks / f"{gid}-{d['build']}.deck"
+    before = published.get(gid)
+    if d.get('native') and before and before['build'] == d['build']:
+        # Godot's export is made once for each build. What it is made of tells whether it is still the same.
+        if before.get('source') != native.source(folder): sys.exit(f"{gid}: files changed but build is still {d['build']}. Raise build in game.json.")
+        lines.append(next(x for x in old['native'] if json.loads(base64.b64decode(x.split('.')[0]))['id'] == gid)); changes.append((d['title'], before['version'], None, '')); continue
     subprocess.run([sys.executable, str(ROOT / 'tools/pack.py'), str(folder), str(target), '--key', str(args.key)],
                    check=True, stdout=subprocess.DEVNULL)
     meta = header(target)
-    before = published.get(gid)
+    keep.beside(target, meta, args.out)
     if before and before['build'] > meta['build']:
         sys.exit(f"{gid}: build {meta['build']} is older than the published build {before['build']}.")
-    if before and before['build'] == meta['build'] and (before['sha256'], before.get('extra')) != (meta['sha256'], meta.get('extra')):
+    if before and before['build'] == meta['build'] and (before['sha256'], before.get('extra'), before.get('case')) != (meta['sha256'], meta.get('extra'), meta.get('case')):
         sys.exit(f"{gid}: files changed but build is still {meta['build']}. Raise build in game.json.")
     lines.append(meta['line'])
     changes.append((d['title'], before['version'] if before else None, meta['version'], d['notes']) if not before or before['build'] != meta['build'] else (d['title'], meta['version'], None, ''))
@@ -107,7 +114,12 @@ if not args.launcher and hashlib.sha256(launcher.encode()).hexdigest() == (
 
 # Betas and developer access are the business of betas.py.
 kept = {k: old[k] for k in ('beta', 'access', 'relay', 'accounts') if k in old}
-feed_path.write_text(json.dumps({"format": 1, "games": lines, "launcher": launcher, **kept}, indent=1) + '\n')
+# Launchers before 0.40 refuse the whole list over one line they cannot read, so
+# native builds have a list of their own, which those never look at.
+is_native = lambda x: json.loads(base64.b64decode(x.split('.')[0]))['format'] == 2
+modern = [x for x in lines if is_native(x)]
+if modern: kept["native"] = modern
+feed_path.write_text(json.dumps({"format": 1, "games": [x for x in lines if not is_native(x)], "launcher": launcher, **kept}, indent=1) + '\n')
 print(feed_path)
 
 # What players will actually receive, for the workflow's summary page.

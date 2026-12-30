@@ -1,1 +1,1 @@
-Multiverse Brutal has its own cover, a preview on the back of its case and pictures in the store.
+Games can now be packed by Godot itself: they open faster, bring their own covers, and an update only downloads what changed. A game can ask for Godot's better lighting, and CR8V Station starts itself again for it.

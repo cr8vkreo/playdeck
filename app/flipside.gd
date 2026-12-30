@@ -60,7 +60,9 @@ func _draw():
 	shade(Rect2(6, 6, 334, 46), Color("2b2f3a"), Color("0d0f15"))
 	draw_rect(Rect2(6, 49, 334, 3), ink)
 	draw_rect(Rect2(10, 56, 330, 208), Color(1, 1, 1, 0.22))
-	var told: Array = TOLD.get(tile.get("base", ""), ["", []])
+	# The game's own lines, or ours for the games that were here before they had any.
+	var told: Array = TOLD.get(tile.get("base", ""), [tile.get("badge", ""), []])
+	if not tile.get("told", []).is_empty(): told = [tile.get("badge", ""), tile.told]
 	var name := str(tile.title).to_upper()
 	var px := 25
 	while px > 14 and display.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 200: px -= 1

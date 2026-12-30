@@ -152,7 +152,7 @@ func read_betas(lines):
 	if not lines is Array: return
 	for line in lines:
 		var d: Dictionary = vault.metadata(line) if line is String else {}
-		if d.get("beta") == true and d.get("base") is String and str(d.id).begins_with(d.base + "__") and not str(d.id).ends_with(MINE): betas[d.id] = d
+		if not d.is_empty() and vault.fits(d) and d.get("beta") == true and d.get("base") is String and str(d.id).begins_with(d.base + "__") and not str(d.id).ends_with(MINE): betas[d.id] = d
 
 # Installed ones keep themselves up to date like every game.
 func updates() -> Dictionary:
@@ -177,7 +177,7 @@ func workable() -> Array:
 	var out := []
 	for id in vault.installed:
 		var d = vault.installed[id]
-		if not d.has("local") and shows(d) and covers(base_of(d)): out.append(id)
+		if not d.has("local") and d.get("format", 1) == 1 and shows(d) and covers(base_of(d)): out.append(id)
 	out.sort()
 	return out
 
@@ -189,6 +189,8 @@ static func title_of(d: Dictionary) -> String:
 
 # Writes the game as a normal Godot project. Gives back the folder, or "".
 func hand_out(id: String, where: String) -> String:
+	# What Godot exported cannot be edited any more: its project has the originals.
+	if vault.installed.has(id) and vault.installed[id].get("format", 1) == 2: return fail("This game is already finished by Godot. Its project folder is the one to edit.")
 	if not vault.installed.has(id) or not vault.unpack(id): return fail("That game could not be read.")
 	var d = vault.installed[id]
 	var stem: String = (title_of(d) + " " + str(d.version)).validate_filename()
@@ -266,6 +268,7 @@ static func look(folder: String) -> Dictionary:
 	var rule := RegEx.create_from_string("^[a-z][a-z0-9_]{0,25}$")
 	for field in ["id", "title", "version"]:
 		if not d.get(field) is String: return {error = "The game.json in that folder is not complete."}
+	if d.get("native") == true: return {error = "This game is a Godot project. Open the folder in Godot and press F5 to try your changes."}
 	var scene := str(d.get("entry", "Ring.tscn"))
 	if not rule.search(d.id) or not safe(scene) or not FileAccess.file_exists(at.path_join(scene)): return {error = "The game.json in that folder does not fit its files."}
 	return {error = "", id = d.id, title = d.title, version = d.version, folder = at, entry = scene, spec = d}

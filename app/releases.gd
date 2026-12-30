@@ -28,6 +28,7 @@ var info := "Updates are checked automatically when this device is online."
 var checked := ""
 var latest := ""
 var launcher := {}
+var broken := {}              # games whose big part was asked for again
 var offers := {}              # newer versions of what is installed, and what was asked for
 var shelf := {}               # every game in the feed, for the store
 var wanted := {}              # asked for in the store, in this order
@@ -39,6 +40,8 @@ var restart_path := ""
 var light := false          # the offered launcher is a pack we can use
 var auto := true
 var next_check := 0
+var before := 0            # bytes of a game that came with its other part, and
+var after := 0             # those that come once this part is here
 var client := HTTPRequest.new()
 var parts := preload("parts.gd").new()
 var checking: FileAccess
@@ -70,14 +73,7 @@ func setup(cfg: ConfigFile, v):
 	auto = settings.get_value("online", "auto", true)
 	client.timeout = 60
 	client.download_chunk_size = 512 * 1024
-
-	var proxy = OS.get_environment("https_proxy")
-	if proxy == "": proxy = OS.get_environment("HTTPS_PROXY")
-	if proxy.begins_with("http://") and not "@" in proxy:
-		var endpoint = proxy.trim_prefix("http://").trim_suffix("/")
-		var port = int(endpoint.get_slice(":", 1)) if ":" in endpoint else 80
-		if port > 0 and port <= 65535:
-			client.set_https_proxy(endpoint.get_slice(":", 0), port)
+	through_proxy(client)
 	client.max_redirects = 4
 	add_child(client)
 	client.request_completed.connect(done)
@@ -90,6 +86,15 @@ func setup(cfg: ConfigFile, v):
 		var home = get_parent().get("home")
 		if home and home.get("tiles"): DirAccess.remove_absolute(PACKS + "trial"))
 	next_check = Time.get_ticks_msec() + 3000
+
+static func through_proxy(client: HTTPRequest):
+	var proxy = OS.get_environment("https_proxy")
+	if proxy == "": proxy = OS.get_environment("HTTPS_PROXY")
+	if proxy.begins_with("http://") and not "@" in proxy:
+		var endpoint = proxy.trim_prefix("http://").trim_suffix("/")
+		var port = int(endpoint.get_slice(":", 1)) if ":" in endpoint else 80
+		if port > 0 and port <= 65535:
+			client.set_https_proxy(endpoint.get_slice(":", 0), port)
 
 func set_auto(value: bool):
 	auto = value
@@ -168,12 +173,18 @@ func read_feed(text: String) -> bool:
 	var found = {}
 	var all = {}
 	var away = settings.get_value("display", "removed", [])
-	for line in feed.games:
+	var ahead = []
+	# "native" is apart because launchers before 0.40 refuse a whole feed over one line they cannot read.
+	for line in feed.games + (feed.native if feed.get("native") is Array else []):
 		var d = vault.metadata(line) if line is String else {}
 		if d.is_empty():
+			if line is String and not vault.signed(line).is_empty(): continue      # for a newer launcher
 			info = "The update feed has a different publisher. Nothing was installed."
 			return false
 		if d.has("beta") or d.id in vault.RETIRED: continue
+		if not vault.fits(d):
+			ahead.append(vault.refusal(d))
+			continue
 		all[d.id] = d
 		# New games wait in the store until somebody wants them.
 		if vault.newer(d) and vault.installed.has(d.id) and not d.id in away: found[d.id] = d
@@ -198,7 +209,7 @@ func read_feed(text: String) -> bool:
 	var parts = []
 	for id in offers: parts.append(offers[id].title + " " + offers[id].version)
 	if latest != "": parts.append("Launcher " + latest)
-	info = "Everything is up to date." if parts.is_empty() else "Available:   " + "   •   ".join(parts)
+	info = ("Everything is up to date." if ahead.is_empty() else ahead[0]) if parts.is_empty() else "Available:   " + "   •   ".join(parts)
 	return true
 
 func verify_launcher(line: String) -> Dictionary:
@@ -243,6 +254,11 @@ func install_next():
 	for id in offers:
 		get_game(id)
 		return
+	for id in vault.installed:
+		if vault.needs_base(vault.installed[id]) and not broken.has(id):
+			broken[id] = true      # once by itself, after that when somebody plays it
+			mend(id)
+			return
 	if light and latest != "" and not restart_ready and FileAccess.get_file_as_string(PACKS + "dropped").strip_edges() != latest: download_launcher()
 
 # The store asks for a game; it comes as soon as nothing else is on its way.
@@ -270,30 +286,46 @@ func give_up(id: String):
 
 func get_game(id: String):
 	if busy or not offers.has(id) or get_parent().playing or get_parent().wifi.peer != null: return
-	begin(offers[id], false)
+	come(offers[id])
+
+# A game in two parts gets the big one first, so what is installed can be opened.
+func come(d: Dictionary):
+	var base_too: bool = vault.needs_base(d)
+	before = 0
+	after = int(d.size) if base_too and vault.newer(d) else 0
+	begin(d, base_too)
+
+# A big part that got lost or was damaged. The game itself is still here.
+func mend(id: String) -> bool:
+	if busy or not vault.installed.has(id) or not vault.needs_base(vault.installed[id]): return false
+	come(vault.installed[id])
+	return busy
 
 func get_media(id: String):
 	if busy or get_parent().playing or get_parent().wifi.peer != null: return
 	var d: Dictionary = vault.installed.get(id, {})
-	if not d.has("extra") or vault.has_media(d): return
+	if not d.has("extra") or vault.two_part(d) or vault.has_media(d): return
+	before = 0
+	after = 0
 	begin(d, true)
 
 func get_body_size() -> int:
-	return parts.total if stage == "game" else client.get_body_size()
+	return before + parts.total + after if stage == "game" else client.get_body_size()
 
 func get_downloaded_bytes() -> int:
 	if stage != "game": return client.get_downloaded_bytes()
-	if checking: return parts.total
-	return mini(parts.total, parts.done + maxi(0, client.get_downloaded_bytes()))
+	if checking: return before + parts.total
+	return before + mini(parts.total, parts.done + maxi(0, client.get_downloaded_bytes()))
 
 func begin(d: Dictionary, optional: bool):
 	current = d.id
-	info = "Downloading " + d.title + (" extras…" if optional else " " + d.version + "…")
+	info = "Downloading " + d.title + (" extras…" if optional and not vault.two_part(d) else " " + d.version + "…")
 	if not parts.start(d, optional, base, downloads):
 		interrupted("Cannot create a download. Check storage.")
 		return
 	var storage := parts.total - parts.done
 	if not optional: storage += int(d.size)
+	elif after: storage += after * 2
 	if parts.split: storage += parts.next_size()
 	if not vault.room(storage):
 		interrupted("Not enough storage. Free space and try again.")
@@ -310,7 +342,7 @@ func interrupted(message := "Download interrupted. Retry to resume completed par
 	stage = ""
 	parts.interrupt()
 	info = message
-	if not parts.extra: give_up(current)
+	if not parts.extra or vault.two_part(parts.spec): give_up(current)
 	if not wanted.is_empty(): install_next()
 	changed.emit()
 
@@ -367,6 +399,17 @@ func verify_step():
 	changed.emit()
 
 func finish_install(d: Dictionary):
+	if parts.extra and vault.two_part(d):
+		if not vault.commit_base(parts.file, d):
+			interrupted(vault.error)
+		elif vault.newer(d):
+			before = parts.total
+			after = 0
+			begin(d, false)
+		else:
+			info = d.title + " is whole again and ready to play."
+			install_next()
+		return
 	if parts.extra:
 		if vault.commit_media(parts.file, d):
 			info = d.title + " extras are ready for the next launch."

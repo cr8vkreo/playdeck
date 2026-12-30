@@ -15,6 +15,7 @@ var code:=""
 var pending:={}
 var status:="Play offline or connect to a host on the same Wi-Fi."
 var wanted:=""
+var big:=false               # its big part comes first
 var incoming:=PackedByteArray()
 var size:=-1
 var staged: FileAccess
@@ -100,6 +101,7 @@ func check(id:=""):
 		return
 	discard_partial()
 	wanted=id
+	big=id!="" and vault.needs_base(pending[id])
 	incoming.clear()
 	size=-1
 	next_check=Time.get_ticks_msec()+60000
@@ -128,6 +130,11 @@ func payload(request:String, client:Dictionary)->PackedByteArray:
 		var rows=[]
 		for d in vault.shared(): rows.append(d.header)
 		return JSON.stringify(rows).to_utf8_buffer()
+	# The big part of a game, by its hash.
+	if id.begins_with("base-"):
+		for d in vault.shared():
+			if vault.two_part(d) and id=="base-"+str(d.extra.sha256): client.source=FileAccess.open(vault.base_path(d),FileAccess.READ)
+		return data
 	if vault.installed.has(id) and not vault.installed[id].has("beta"):
 		var f := FileAccess.open(vault.installed[id].path, FileAccess.READ)
 		if f and f.get_length() <= vault.LIMIT: client.source = f
@@ -184,6 +191,10 @@ func received():
 		if not pending.has(wanted):
 			discard_partial()
 			return
+		if big:
+			if not vault.install_base(TEMP,pending[wanted]): notice(vault.error)
+			else: check(wanted)
+			return
 		if not vault.install_staged(TEMP,pending[wanted].header):
 			notice(vault.error)
 			return
@@ -198,6 +209,7 @@ func received():
 	for line in rows:
 		var d=vault.metadata(line) if line is String else {}
 		if d.is_empty():
+			if line is String and not vault.signed(line).is_empty(): continue      # for a newer launcher
 			notice("This library has a different publisher. Nothing was installed.")
 			return
 		if vault.newer(d) and not d.id in config.get_value("display","removed",[]): offers[d.id]=d
@@ -219,7 +231,7 @@ func _process(_dt):
 		return
 	if peer.get_status()!=StreamPeerTCP.STATUS_CONNECTED: return
 	if size==-1:
-		peer.put_data((code+" "+("*" if wanted=="" else wanted)+"\n").to_utf8_buffer())
+		peer.put_data((code+" "+("*" if wanted=="" else ("base-"+str(pending[wanted].extra.sha256) if big else wanted))+"\n").to_utf8_buffer())
 		size=-2
 	if size==-2:
 		if peer.get_available_bytes()<4: return
@@ -228,7 +240,7 @@ func _process(_dt):
 			fail()
 			return
 		if wanted != "" and size > 0:
-			if not pending.has(wanted) or size != pending[wanted].size + pending[wanted].header.length() + 1:
+			if not pending.has(wanted) or size != (int(pending[wanted].extra.size) if big else pending[wanted].size + pending[wanted].header.length() + 1):
 				fail()
 				return
 			if not vault.room(2 * size):

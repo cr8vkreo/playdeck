@@ -15,5 +15,7 @@ export_credentials.cfg
 *.tar.gz
 .DS_Store
 *.import
+# A native game (tools/native.py) keeps the choices made for each file.
+!games/*/**/*.import
 __pycache__/
 app/addons/webrtc_native/

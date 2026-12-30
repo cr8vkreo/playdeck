@@ -1,11 +1,11 @@
 #!/bin/bash
 # Beta builds and developer codes, published from a throwaway repository.
 set -u
-cd "$(dirname "$0")/.."; ROOT=$PWD; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+cd "$(dirname "$0")/.."; ROOT=$PWD; T=$(mktemp -d); export PYTHONDONTWRITEBYTECODE=1; trap 'rm -rf "$T"' EXIT
 bad=0; ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; bad=$((bad+1)); fi; }
 g() { git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@"; }
 openssl genrsa -out "$T/key.pem" 2048 2>/dev/null
-mkdir -p "$T/src/games/toy" "$T/out"; cp -r tools "$T/src/"; echo '{"developers": []}' > "$T/src/developers.json"
+mkdir -p "$T/src/games/toy" "$T/out"; cp -r tools "$T/src/"; rm -rf "$T/src/tools/__pycache__"; echo '{"developers": []}' > "$T/src/developers.json"
 cat > "$T/src/games/toy/game.json" <<J
 {"id":"toy","version":"1.0.0","build":3,"title":"Toy","genre":"g","players":"p","notes":"n","controls":"c"}
 J
@@ -29,7 +29,7 @@ ok "codes are only published as hashes" '[ "$(look "[x[\"games\"] for x in a]==[
 one=$(look 'b[0]["build"]'); run "Darius:AAAABBBBCCCC:*
 Mike:AAAABBBBDDDD:toy,other" > "$T/log"; ok "running again changes nothing" '[ "$(look "b[0][\"build\"]")" = "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
 g checkout -q beta/Mike; echo '; newer' >> games/toy/Ring.tscn; g commit -qam three; git push -q origin beta/Mike; g checkout -q main
-run "" >/dev/null; ok "a new change gets a higher build" '[ "$(look "b[0][\"build\"]")" -gt "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 1 ]'
+run "" >/dev/null; ok "a new change gets a higher build" '[ "$(look "b[0][\"build\"]")" -gt "$one" ] && [ "$(ls "$T/out/decks" | wc -l)" = 2 ]'
 g checkout -qb beta/pair main; for k in toy other; do echo '; pair' >> games/$k/Ring.tscn; done; g commit -qam pair; git push -q origin beta/pair; g checkout -q main; run "" >/dev/null
 pair() { look "[x[\"build\"] for x in b if x[\"id\"]==\"$1__pair\"][0]"; }; toy=$(pair toy); other=$(pair other); sum=$(sha256sum "$T"/out/decks/other__pair-*.deck)
 g checkout -q beta/pair; echo '; only this one' >> games/toy/Ring.tscn; GIT_COMMITTER_DATE="@$(($(date +%s) + 7200)) +0000" g commit -qam 'one of two'; git push -q origin beta/pair; g checkout -q main; run "" >/dev/null
