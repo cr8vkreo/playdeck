@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="ArrayMesh" path="res://world/grass/tuft.res" id="1_wxher"]
+[ext_resource type="ArrayMesh" path="res://world/grass/tuft.tres" id="1_wxher"]
 
 [sub_resource type="MultiMesh" id="MultiMesh_wxher"]
 transform_format = 1

@@ -32,7 +32,7 @@
 [ext_resource type="PackedScene" path="res://world/land/land.tscn" id="30_cnhcv"]
 [ext_resource type="PackedScene" path="res://world/light/evening.tscn" id="31_ykyqm"]
 [ext_resource type="PackedScene" path="res://world/grass/grass.tscn" id="32_km30k"]
-[ext_resource type="LightmapGIData" uid="uid://5g8hw0tq3045" path="res://world/arena.lmbake" id="33_2htcd"]
+[ext_resource type="LightmapGIData" path="res://world/arena_light.tres" id="33_2htcd"]
 
 [node name="Arena" type="Node3D" unique_id=2048303066]
 script = ExtResource("1_fa8gq")

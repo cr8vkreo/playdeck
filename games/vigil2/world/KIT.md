@@ -39,3 +39,6 @@ Use the **`.tscn`** of a piece, not its `.glb`: the `.glb` is only what one sees
 ## Sources
 `C:\Dev\CR8V-Assets\Blender_Files\Vigil_Reborn\world\`: `shapes.py`, `kit.py` (pieces), `land.py` (country, keep, Lamp), `build_arena.gd`, `build_grass.gd`, `build_fx.gd`, `clean_sky.py` (paints the jet trails out of the sky). A changed piece: `blender -b --factory-startup -P kit.py -- <...>/world/kit wall_a`.
 `land/ground.glb` is the one open mesh: a landscape without an underside.
+
+## Text resources only
+A file that points to other files (`res://...`) must be a text resource (`.tres`, `.tscn`): the packer moves the game to another folder and rewrites the paths, which it cannot do inside binary `.res` or `.lmbake` files. After each light bake: load `arena.lmbake`, save it with `ResourceSaver` as `arena_light.tres`, point `arena.tscn` to that one and delete the `.lmbake`. The same goes for `grass/tuft.tres`.
