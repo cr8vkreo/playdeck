@@ -1,0 +1,114 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/gate.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(0.8, 4.2, 1)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(0.8, 4.2, 1)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(2.4, 3.55, 0.08)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(2.4, 0.2, 1.04)
+
+[sub_resource type="BoxShape3D" id="s4"]
+size = Vector3(2.4, 0.65, 1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s5"]
+points = PackedVector3Array(3.2, 2.15, 0, 3.2, 3.35, 0, 3.2, 2.15, -1, 3.2, 3.35, -1, 3.141268, 2.52082, 0, 3.141268, 3.35, 0, 3.141268, 2.52082, -1, 3.141268, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s6"]
+points = PackedVector3Array(3.141268, 2.52082, 0, 3.141268, 3.35, 0, 3.141268, 2.52082, -1, 3.141268, 3.35, -1, 2.97082, 2.855342, 0, 2.97082, 3.35, 0, 2.97082, 2.855342, -1, 2.97082, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s7"]
+points = PackedVector3Array(2.97082, 2.855342, 0, 2.97082, 3.35, 0, 2.97082, 2.855342, -1, 2.97082, 3.35, -1, 2.705342, 3.12082, 0, 2.705342, 3.35, 0, 2.705342, 3.12082, -1, 2.705342, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s8"]
+points = PackedVector3Array(2.705342, 3.12082, 0, 2.705342, 3.35, 0, 2.705342, 3.12082, -1, 2.705342, 3.35, -1, 2.37082, 3.291268, 0, 2.37082, 3.35, 0, 2.37082, 3.291268, -1, 2.37082, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s9"]
+points = PackedVector3Array(2.37082, 3.291268, 0, 2.37082, 3.35, 0, 2.37082, 3.291268, -1, 2.37082, 3.35, -1, 2, 3.35, 0, 2, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s10"]
+points = PackedVector3Array(2, 3.35, 0, 2, 3.35, -1, 1.62918, 3.291268, 0, 1.62918, 3.35, 0, 1.62918, 3.291268, -1, 1.62918, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s11"]
+points = PackedVector3Array(1.62918, 3.291268, 0, 1.62918, 3.35, 0, 1.62918, 3.291268, -1, 1.62918, 3.35, -1, 1.294658, 3.12082, 0, 1.294658, 3.35, 0, 1.294658, 3.12082, -1, 1.294658, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s12"]
+points = PackedVector3Array(1.294658, 3.12082, 0, 1.294658, 3.35, 0, 1.294658, 3.12082, -1, 1.294658, 3.35, -1, 1.02918, 2.855342, 0, 1.02918, 3.35, 0, 1.02918, 2.855342, -1, 1.02918, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s13"]
+points = PackedVector3Array(1.02918, 2.855342, 0, 1.02918, 3.35, 0, 1.02918, 2.855342, -1, 1.02918, 3.35, -1, 0.858732, 2.52082, 0, 0.858732, 3.35, 0, 0.858732, 2.52082, -1, 0.858732, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s14"]
+points = PackedVector3Array(0.858732, 2.52082, 0, 0.858732, 3.35, 0, 0.858732, 2.52082, -1, 0.858732, 3.35, -1, 0.8, 2.15, 0, 0.8, 3.35, 0, 0.8, 2.15, -1, 0.8, 3.35, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s15"]
+points = PackedVector3Array(0, -0.2, 0.09, 0, 0.33, 0.09, 0, 0.42, -0.05, 0, 0.42, -0.95, 0, 0.33, -1.09, 0, -0.2, -1.09, 0.42, -0.2, 0.09, 0.42, 0.33, 0.09, 0.42, 0.42, -0.05, 0.42, 0.42, -0.95, 0.42, 0.33, -1.09, 0.42, -0.2, -1.09)
+
+[sub_resource type="ConvexPolygonShape3D" id="s16"]
+points = PackedVector3Array(3.58, -0.2, 0.09, 3.58, 0.33, 0.09, 3.58, 0.42, -0.05, 3.58, 0.42, -0.95, 3.58, 0.33, -1.09, 3.58, -0.2, -1.09, 4, -0.2, 0.09, 4, 0.33, 0.09, 4, 0.42, -0.05, 4, 0.42, -0.95, 4, 0.33, -1.09, 4, -0.2, -1.09)
+
+[node name="gate" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 1.9, -0.5)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 1.9, -0.5)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.575, -0.49)
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -0.1, -0.5)
+shape = SubResource("s3")
+
+[node name="Shape4" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 3.675, -0.5)
+shape = SubResource("s4")
+
+[node name="Shape5" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s5")
+
+[node name="Shape6" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s6")
+
+[node name="Shape7" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s7")
+
+[node name="Shape8" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s8")
+
+[node name="Shape9" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s9")
+
+[node name="Shape10" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s10")
+
+[node name="Shape11" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s11")
+
+[node name="Shape12" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s12")
+
+[node name="Shape13" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s13")
+
+[node name="Shape14" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s14")
+
+[node name="Shape15" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s15")
+
+[node name="Shape16" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s16")

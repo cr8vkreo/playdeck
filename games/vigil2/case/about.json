@@ -1,0 +1,7 @@
+{
+  "sub": "Hold the yard",
+  "tint": "c9a24a",
+  "pitch": "The new Vigil, rebuilt from the ground up. One castle yard at dusk, a great sword, an axe and a bow, and a drowned garrison that does not stop coming.",
+  "told": ["Great sword, axe and bow, each with its own moves", "Jump, roll, guard and strike back", "Break a foe's stance, then land the deep blow", "Soldiers and Tide Knights keep coming, up to three at once", "First piece of a bigger world: tell us how the fighting feels"],
+  "past": [["0.1.0", "First playable: the castle yard, three weapons, two foes, endless waves."]]
+}

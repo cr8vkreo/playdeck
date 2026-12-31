@@ -1,0 +1,65 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/battlement_d.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(4, 0.2, 1.12)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(0.5, 0.1, 1)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(0.5, 0.1, 1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s3"]
+points = PackedVector3Array(1, 0.1, 0, 1, 0.2, 0, 1, 0.1, -1, 1, 0.2, -1, 1.5, 0.1, 0, 1.5, 0.233219, 0, 1.5, 0.1, -1, 1.5, 0.233219, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s4"]
+points = PackedVector3Array(1.5, 0.1, 0, 1.5, 0.233219, 0, 1.5, 0.1, -1, 1.5, 0.233219, -1, 2, 0.1, 0, 2, 0.440137, 0, 2, 0.1, -1, 2, 0.440137, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s5"]
+points = PackedVector3Array(2, 0.1, 0, 2, 0.440137, 0, 2, 0.1, -1, 2, 0.440137, -1, 2.5, 0.1, 0, 2.5, 0.669519, 0, 2.5, 0.1, -1, 2.5, 0.669519, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s6"]
+points = PackedVector3Array(2.5, 0.1, 0, 2.5, 0.669519, 0, 2.5, 0.1, -1, 2.5, 0.669519, -1, 3, 0.1, 0, 3, 0.846486, 0, 3, 0.1, -1, 3, 0.846486, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s7"]
+points = PackedVector3Array(3, 0.1, 0, 3, 0.846486, 0, 3, 0.1, -1, 3, 0.846486, -1, 3.5, 0.1, 0, 3.5, 0.9, 0, 3.5, 0.1, -1, 3.5, 0.9, -1)
+
+[sub_resource type="BoxShape3D" id="s8"]
+size = Vector3(0.5, 0.8, 1)
+
+[node name="battlement_d" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.06, -0.5)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, 0.15, -0.5)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.15, -0.5)
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s3")
+
+[node name="Shape4" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s4")
+
+[node name="Shape5" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s5")
+
+[node name="Shape6" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s6")
+
+[node name="Shape7" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s7")
+
+[node name="Shape8" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 0.5, -0.5)
+shape = SubResource("s8")

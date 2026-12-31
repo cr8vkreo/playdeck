@@ -1,0 +1,35 @@
+[gd_resource type="Environment" format=3 uid="uid://beq0nfpx1mqsk"]
+
+[ext_resource type="Texture2D" uid="uid://pavusot42wlv" path="res://world/pics/sky.hdr" id="1"]
+
+[sub_resource type="PanoramaSkyMaterial" id="2"]
+panorama = ExtResource("1")
+energy_multiplier = 0.42
+
+[sub_resource type="Sky" id="3"]
+sky_material = SubResource("2")
+
+[resource]
+background_mode = 2
+sky = SubResource("3")
+sky_rotation = Vector3(0, -0.63, 0)
+ambient_light_source = 3
+ambient_light_color = Color(0.42, 0.55, 0.78, 1)
+ambient_light_sky_contribution = 0.6
+ambient_light_energy = 0.75
+tonemap_mode = 3
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 1.6
+ssao_light_affect = 0.15
+glow_enabled = true
+glow_intensity = 0.28
+glow_hdr_threshold = 2.4
+fog_enabled = true
+fog_light_color = Color(0.62, 0.68, 0.76, 1)
+fog_light_energy = 0.8
+fog_sun_scatter = 0.1
+fog_density = 0.0035
+fog_aerial_perspective = 0.6
+fog_sky_affect = 0.0

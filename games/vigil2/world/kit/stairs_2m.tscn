@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/stairs_2m.glb" id="1"]
+
+[sub_resource type="ConvexPolygonShape3D" id="s0"]
+points = PackedVector3Array(-1.5, 0, 0.16, -1.5, 0, -3.2, -1.5, 2, -3.2, -1.5, 2, -3.04, 1.5, 0, 0.16, 1.5, 0, -3.2, 1.5, 2, -3.2, 1.5, 2, -3.04)
+
+[node name="stairs_2m" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s0")

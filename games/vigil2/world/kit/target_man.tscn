@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/target_man.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(0.6, 0.25, 0.6)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(0.1, 1.9, 0.1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s2"]
+points = PackedVector3Array(0.18, 0.8, -0.03, 0.215, 1.36, -0.03, 0.18, 1.55, -0.03, 0.127279, 0.8, -0.157279, 0.152028, 1.36, -0.182028, 0.127279, 1.55, -0.157279, 0, 0.8, -0.21, 0, 1.36, -0.245, 0, 1.55, -0.21, -0.127279, 0.8, -0.157279, -0.152028, 1.36, -0.182028, -0.127279, 1.55, -0.157279, -0.18, 0.8, -0.03, -0.215, 1.36, -0.03, -0.18, 1.55, -0.03, -0.127279, 0.8, 0.097279, -0.152028, 1.36, 0.122028, -0.127279, 1.55, 0.097279, 0, 0.8, 0.15, 0, 1.36, 0.185, 0, 1.55, 0.15, 0.127279, 0.8, 0.097279, 0.152028, 1.36, 0.122028, 0.127279, 1.55, 0.097279)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(1.08, 0.12, 0.12)
+
+[node name="target_man" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+metadata/kind = "straw"
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.075, -0.06)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -0.06)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.42, 0)
+shape = SubResource("s3")

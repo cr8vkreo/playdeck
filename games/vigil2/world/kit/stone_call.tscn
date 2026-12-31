@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/stone_call.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(6.2, 0.24, 0.5)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(0.65, 0.67, 0.38)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(0.65, 0.67, 0.38)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(0.65, 0.67, 0.38)
+
+[node name="stone_call" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.58, 0)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.025, 0.135, 0)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.625, 0.135, 0)
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.225, 0.135, 0)
+shape = SubResource("s3")

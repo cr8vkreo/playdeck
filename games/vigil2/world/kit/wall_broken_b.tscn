@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/wall_broken_b.glb" id="1"]
+
+[sub_resource type="ConvexPolygonShape3D" id="s0"]
+points = PackedVector3Array(0, -0.2, -0.015, 0, 1.99, -0.015, 0, -0.2, -0.985, 0, 1.99, -0.985, 0.5, -0.2, -0.015, 0.5, 1.98249, -0.015, 0.5, -0.2, -0.985, 0.5, 1.98249, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s1"]
+points = PackedVector3Array(0.5, -0.2, -0.015, 0.5, 1.98249, -0.015, 0.5, -0.2, -0.985, 0.5, 1.98249, -0.985, 1, -0.2, -0.015, 1, 2.238971, -0.015, 1, -0.2, -0.985, 1, 2.238971, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s2"]
+points = PackedVector3Array(1, -0.2, -0.015, 1, 2.238971, -0.015, 1, -0.2, -0.985, 1, 2.238971, -0.985, 1.5, -0.2, -0.015, 1.5, 2.522454, -0.015, 1.5, -0.2, -0.985, 1.5, 2.522454, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s3"]
+points = PackedVector3Array(1.5, -0.2, -0.015, 1.5, 2.522454, -0.015, 1.5, -0.2, -0.985, 1.5, 2.522454, -0.985, 2, -0.2, -0.015, 2, 2.433923, -0.015, 2, -0.2, -0.985, 2, 2.433923, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s4"]
+points = PackedVector3Array(2, -0.2, -0.015, 2, 2.433923, -0.015, 2, -0.2, -0.985, 2, 2.433923, -0.985, 2.5, -0.2, -0.015, 2.5, 2.233782, -0.015, 2.5, -0.2, -0.985, 2.5, 2.233782, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s5"]
+points = PackedVector3Array(2.5, -0.2, -0.015, 2.5, 2.233782, -0.015, 2.5, -0.2, -0.985, 2.5, 2.233782, -0.985, 3, -0.2, -0.015, 3, 1.996391, -0.015, 3, -0.2, -0.985, 3, 1.996391, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s6"]
+points = PackedVector3Array(3, -0.2, -0.015, 3, 1.996391, -0.015, 3, -0.2, -0.985, 3, 1.996391, -0.985, 3.5, -0.2, -0.015, 3.5, 1.98706, -0.015, 3.5, -0.2, -0.985, 3.5, 1.98706, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s7"]
+points = PackedVector3Array(3.5, -0.2, -0.015, 3.5, 1.98706, -0.015, 3.5, -0.2, -0.985, 3.5, 1.98706, -0.985, 4, -0.2, -0.015, 4, 1.99, -0.015, 4, -0.2, -0.985, 4, 1.99, -0.985)
+
+[sub_resource type="ConvexPolygonShape3D" id="s8"]
+points = PackedVector3Array(0, -0.2, 0.09, 0, 0.33, 0.09, 0, 0.42, -0.05, 0, 0.42, -0.95, 0, 0.33, -1.09, 0, -0.2, -1.09, 4, -0.2, 0.09, 4, 0.33, 0.09, 4, 0.42, -0.05, 4, 0.42, -0.95, 4, 0.33, -1.09, 4, -0.2, -1.09)
+
+[node name="wall_broken_b" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s3")
+
+[node name="Shape4" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s4")
+
+[node name="Shape5" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s5")
+
+[node name="Shape6" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s6")
+
+[node name="Shape7" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s7")
+
+[node name="Shape8" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s8")

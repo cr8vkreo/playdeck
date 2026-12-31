@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/wall_b.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(1.51, 4.2, 0.992)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(1.65, 4.2, 0.992)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(0.84, 1.35, 0.992)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(0.84, 1.25, 0.992)
+
+[sub_resource type="ConvexPolygonShape3D" id="s4"]
+points = PackedVector3Array(1.51, 1.15, -0.012, 1.86, 1.15, -0.74, 1.86, 1.15, -1, 1.51, 1.15, -1, 1.51, 2.75, -0.012, 1.86, 2.75, -0.74, 1.86, 2.75, -1, 1.51, 2.75, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s5"]
+points = PackedVector3Array(2.35, 1.15, -0.012, 2, 1.15, -0.74, 2, 1.15, -1, 2.35, 1.15, -1, 2.35, 2.75, -0.012, 2, 2.75, -0.74, 2, 2.75, -1, 2.35, 2.75, -1)
+
+[sub_resource type="ConvexPolygonShape3D" id="s6"]
+points = PackedVector3Array(0, -0.2, 0.09, 0, 0.33, 0.09, 0, 0.42, -0.05, 0, 0.42, -0.95, 0, 0.33, -1.09, 0, -0.2, -1.09, 4, -0.2, 0.09, 4, 0.33, 0.09, 4, 0.42, -0.05, 4, 0.42, -0.95, 4, 0.33, -1.09, 4, -0.2, -1.09)
+
+[node name="wall_b" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.755, 1.9, -0.5)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.175, 1.9, -0.5)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.93, 0.475, -0.5)
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.93, 3.375, -0.5)
+shape = SubResource("s3")
+
+[node name="Shape4" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s4")
+
+[node name="Shape5" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s5")
+
+[node name="Shape6" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s6")

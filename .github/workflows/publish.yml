@@ -231,6 +231,10 @@ jobs:
             && godot --headless --export-release macOS "$RUNNER_TEMP/mac.zip" \
             && python3 ../tools/mac_name.py app "$RUNNER_TEMP/mac.zip" "$out/CR8V-Launcher-macOS.zip" "$name"; then :
           else rm -f "$out/CR8V-Launcher-macOS.zip"; echo "::warning::macOS export failed."; fi
+          # Godot's program for Apple chips needs macOS 13. Its Intel one runs from macOS 11, on Apple chips through Rosetta.
+          if godot --headless --export-release 'macOS older' "$RUNNER_TEMP/mac-older.zip" \
+            && python3 ../tools/mac_name.py app "$RUNNER_TEMP/mac-older.zip" "$out/CR8V-Launcher-macOS-older.zip" "$name"; then :
+          else rm -f "$out/CR8V-Launcher-macOS-older.zip"; echo "::warning::Export for older Macs failed."; fi
           ls -la "$out"
 
       - name: Publish the launcher release
@@ -243,7 +247,7 @@ jobs:
           # Upload whichever builds exist: Android needs the optional keystore
           # secrets, and Windows or macOS may fail to export.
           files=()
-          for name in CR8V-Launcher.pck Playdeck-Android.apk Playdeck-Linux.x86_64 CR8V-Launcher-Ubuntu.tar.gz CR8V-Launcher-Windows.zip CR8V-Launcher-macOS.zip; do
+          for name in CR8V-Launcher.pck Playdeck-Android.apk Playdeck-Linux.x86_64 CR8V-Launcher-Ubuntu.tar.gz CR8V-Launcher-Windows.zip CR8V-Launcher-macOS.zip CR8V-Launcher-macOS-older.zip; do
             if [ -f "$out/$name" ]; then files+=("$out/$name"); fi
           done
           if [ ${#files[@]} -eq 0 ]; then echo "::error::No launcher builds were produced."; exit 1; fi

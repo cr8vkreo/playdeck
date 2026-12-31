@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/target.glb" id="1"]
+
+[sub_resource type="ConvexPolygonShape3D" id="s0"]
+points = PackedVector3Array(0.61, 1.32, 0.1, 0.61, 1.32, -0.14, 0.528275, 1.625, 0.0695, 0.528275, 1.625, -0.1705, 0.305, 1.848276, 0.047172, 0.305, 1.848276, -0.192828, 0, 1.93, 0.039, 0, 1.93, -0.201, -0.305, 1.848276, 0.047172, -0.305, 1.848276, -0.192828, -0.528275, 1.625, 0.0695, -0.528275, 1.625, -0.1705, -0.61, 1.32, 0.1, -0.61, 1.32, -0.14, -0.528275, 1.015, 0.1305, -0.528275, 1.015, -0.1095, -0.305, 0.791725, 0.152828, -0.305, 0.791725, -0.087172, 0, 0.71, 0.161, 0, 0.71, -0.079, 0.305, 0.791725, 0.152828, 0.305, 0.791725, -0.087172, 0.528275, 1.015, 0.1305, 0.528275, 1.015, -0.1095)
+
+[sub_resource type="ConvexPolygonShape3D" id="s1"]
+points = PackedVector3Array(-0.67, 0, 0.03, -0.67, 0, -0.07, -0.45, 2.1, -0.12, -0.45, 2.1, -0.22, -0.55, 0.4, 0, -0.6, 0.4, -0.1)
+
+[node name="target" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+metadata/kind = "straw"
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s1")

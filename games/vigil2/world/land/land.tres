@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" load_steps=7 format=3]
+
+[ext_resource type="Shader" path="res://world/land/land.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://world/pics/turf_color.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://world/pics/turf_normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://world/pics/cliff_color.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://world/pics/cliff_normal.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://world/pics/noise.png" id="6"]
+
+[resource]
+resource_name = "land"
+shader = ExtResource("1")
+shader_parameter/turf = ExtResource("2")
+shader_parameter/turf_normal = ExtResource("3")
+shader_parameter/cliff = ExtResource("4")
+shader_parameter/cliff_normal = ExtResource("5")
+shader_parameter/noise = ExtResource("6")

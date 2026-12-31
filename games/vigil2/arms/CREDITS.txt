@@ -1,0 +1,8 @@
+arms/ : where everything comes from (Vigil Reborn)
+
+greatsword, axe, bow, arrow, shield
+  Shape and painting: own work.
+  Grain in the painting, all from Poly Haven, https://polyhaven.com , CC0 1.0:
+    "dark_wood", "brown_leather", "leather_white", "rusty_metal_04", "caban", "denim_fabric_03"  -  https://polyhaven.com/a/<name>
+
+CC0 text: https://creativecommons.org/publicdomain/zero/1.0/

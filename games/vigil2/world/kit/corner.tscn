@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/corner.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(2.976, 6.6, 2.976)
+
+[sub_resource type="ConvexPolygonShape3D" id="s1"]
+points = PackedVector3Array(-1.59, -0.2, 1.59, -1.59, 0.33, 1.59, -1.47, 0.42, 1.47, -1.59, -0.2, -1.59, -1.59, 0.33, -1.59, -1.47, 0.42, -1.47, 1.59, -0.2, 1.59, 1.59, 0.33, 1.59, 1.47, 0.42, 1.47, 1.59, -0.2, -1.59, 1.59, 0.33, -1.59, 1.47, 0.42, -1.47)
+
+[sub_resource type="BoxShape3D" id="s2"]
+size = Vector3(3.13, 0.2, 3.13)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(3.18, 1, 3.18)
+
+[sub_resource type="BoxShape3D" id="s4"]
+size = Vector3(2.976, 1.95, 2.976)
+
+[node name="corner" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 0)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.08, 0)
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.9, 0)
+shape = SubResource("s3")
+
+[node name="Shape4" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.375, 0)
+shape = SubResource("s4")

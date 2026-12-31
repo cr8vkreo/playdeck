@@ -1,0 +1,43 @@
+{
+	"note": "Who fights. body, size, health, stance, turning (radians a second), steady: small and large blows do not stop his own. mind: sight and wake in metres and seconds; keep: distance while he rests; wait: rest between two attacks from-to; run_from: farther away he runs; choose: blows by distance, with a weight (much) and how far beside his front you may be (angle, degrees; behind: only when you stay behind him that long); then: what follows, with its chance. Damage of the blows is what the player loses of 100.",
+	"straw": {"body": "straw", "size": 1.0, "health": 100000, "stance": 100000, "turning": 14},
+	"soldier": {
+		"body": "soldier", "size": 1.0, "health": 130, "stance": 40, "turning": 6.0, "steady": false,
+		"mind": {"sight": 16, "wake": 0.6, "keep": [2.6, 3.8], "wait": [0.35, 1.25], "run_from": 5.5, "choose": [
+			{"blow": "cut", "near": 0, "far": 2.5, "much": 4, "angle": 35},
+			{"blow": "pair1", "near": 0, "far": 2.3, "much": 3, "angle": 35, "then": ["pair2"], "chance": 1.0},
+			{"blow": "leap", "near": 3.0, "far": 5.0, "much": 2, "angle": 25},
+			{"blow": "", "near": 3.0, "far": 5.0, "much": 5, "angle": 180}]},
+		"weapon": {
+			"scene": "res://arms/axe.glb", "plain": "axe", "library": "axe", "damage": 1, "hands": 1,
+			"first": {"cut": "cut", "pair1": "pair1", "pair2": "pair2", "leap": "leap"},
+			"blows": {
+				"cut": {"anim": "swing_left", "from": "right, level", "windup": 0.6, "active": 0.14, "recovery": 0.8, "next": 1.54, "out": 1.54, "clip": [0, 0.57, 0.8, 1.0], "way": 1.2, "near": 1.1, "close": 0.75, "poise": [0.38, 0.32, 0.42], "step": [0.4, 0.66], "track": 220, "fixed": 0.2, "damage": 20, "stance": 12, "breath": 0, "strength": "small", "stop": 0.06},
+				"pair1": {"anim": "level_left", "from": "right, level", "windup": 0.55, "active": 0.14, "recovery": 0.3, "next": 0.69, "out": 0.99, "clip": [0, 0.51, 0.73, 1.15], "way": 1.0, "near": 1.35, "poise": [0.33, 0.3, 0.38], "step": [0.34, 0.6], "track": 220, "fixed": 0.2, "damage": 16, "stance": 10, "breath": 0, "strength": "small", "stop": 0.06},
+				"pair2": {"anim": "swing_right", "from": "left, level", "windup": 0.4, "active": 0.14, "recovery": 0.95, "next": 1.49, "out": 1.49, "clip": [0, 0.33, 0.55, 1.05], "way": 0.5, "near": 1.35, "poise": [0.12, 0.16, 0.22], "step": [0.12, 0.42], "track": 220, "fixed": 0.2, "damage": 18, "stance": 12, "breath": 0, "strength": "large", "stop": 0.06},
+				"leap": {"anim": "leap_in", "from": "above, out of a leap", "loose_feet": true, "firm": true, "windup": 0.8, "active": 0.16, "recovery": 1.2, "next": 2.16, "out": 2.16, "clip": [0, 0.83, 1.0, 2.3], "way": 3.8, "near": 1.25, "least": 0.4, "poise": [0.18, 0.26, 0.34], "step": [0.14, 0.8], "ease": 0.5, "track": 220, "fixed": 0.2, "damage": 28, "stance": 20, "breath": 0, "strength": "large", "stop": 0.06}
+			}
+		}
+	},
+	"knight": {
+		"body": "knight", "size": 1.139, "health": 420, "stance": 65, "turning": 2.6, "steady": true,
+		"mind": {"sight": 18, "wake": 0.8, "keep": [3.0, 4.4], "wait": [0.5, 1.5], "run_from": 8.0, "choose": [
+			{"blow": "slash", "near": 0, "far": 3.2, "much": 4, "angle": 40, "then": ["back"], "chance": 0.5},
+			{"blow": "sweep", "near": 0, "far": 2.9, "much": 3, "angle": 50},
+			{"blow": "chop", "near": 0, "far": 3.0, "much": 1.2, "angle": 30},
+			{"blow": "chop_late", "near": 0, "far": 3.0, "much": 1.2, "angle": 30},
+			{"blow": "turn", "near": 0, "far": 3.0, "much": 20, "angle": 180, "behind": 0.35}]},
+		"weapon": {
+			"scene": "res://arms/greatsword.glb", "plain": "greatsword", "library": "great", "damage": 1, "hands": 2, "firm": true,
+			"first": {"slash": "slash", "back": "back", "sweep": "sweep", "chop": "chop", "chop_late": "chop_late", "turn": "turn"},
+			"blows": {
+				"slash": {"anim": "down_left", "from": "right, above", "windup": 0.85, "active": 0.18, "recovery": 1.1, "next": 1.03, "out": 2.13, "clip": [0.09, 0.6, 0.75, 1.2], "way": 1.7, "near": 1.5, "poise": [0.46, 0.42, 0.62], "step": [0.5, 0.86], "track": 160, "fixed": 0.2, "damage": 30, "stance": 20, "breath": 0, "strength": "large", "stop": 0.08},
+				"back": {"anim": "back_right", "from": "left", "windup": 0.5, "active": 0.18, "recovery": 1.1, "next": 1.78, "out": 1.78, "clip": [0.12, 0.47, 0.62, 0.8], "way": 0.8, "near": 1.5, "poise": [0.3, 0.22, 0.3], "ease": 0.4, "track": 160, "fixed": 0.2, "damage": 30, "stance": 20, "breath": 0, "strength": "large", "stop": 0.08},
+				"sweep": {"anim": "low_right", "from": "left, low, full turn", "low": true, "windup": 0.9, "active": 0.22, "recovery": 1.3, "next": 2.42, "out": 2.42, "clip": [0.1, 0.56, 0.84, 1.5], "way": 1.2, "one": true, "near": 1.4, "poise": [0.3, 0.36, 0.62], "step": [0.4, 0.9], "track": 160, "fixed": 0.2, "damage": 28, "stance": 18, "breath": 0, "strength": "large", "stop": 0.08},
+				"chop": {"anim": "deep", "from": "above, both hands", "unguardable": true, "windup": 1.0, "active": 0.14, "recovery": 1.6, "next": 2.74, "out": 2.74, "clip": [0.1, 1.32, 1.52, 2.6], "way": 1.6, "near": 1.5, "poise": [0.45, 0.42, 0.66], "step": [0.62, 0.98], "ease": 0.5, "track": 160, "fixed": 0.2, "damage": 42, "stance": 40, "breath": 0, "strength": "down", "stop": 0.1},
+				"chop_late": {"anim": "deep", "from": "above, both hands", "unguardable": true, "windup": 1.35, "active": 0.14, "recovery": 1.6, "next": 3.09, "out": 3.09, "clip": [0.1, 1.32, 1.52, 2.6], "way": 1.6, "near": 1.5, "poise": [0.45, 0.42, 1.01], "step": [0.97, 1.33], "ease": 0.5, "track": 160, "fixed": 0.2, "damage": 42, "stance": 40, "breath": 0, "strength": "down", "stop": 0.1},
+				"turn": {"anim": "turn_right", "from": "left, full turn", "windup": 0.7, "active": 0.24, "recovery": 1.2, "next": 2.14, "out": 2.14, "clip": [0.05, 0.66, 0.9, 1.55], "way": 0.6, "near": 1.4, "poise": [0.18, 0.22, 0.36], "track": 420, "aside": -38, "fixed": 0.2, "damage": 32, "stance": 20, "breath": 0, "strength": "large", "stop": 0.08}
+			}
+		}
+	}
+}

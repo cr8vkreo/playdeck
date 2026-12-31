@@ -1,0 +1,7 @@
+{
+	"note": "Endless foes (play/waves.gd). steps: who comes together; after the last one it goes on from `again` (counted from 0). first, next: seconds until somebody comes at the beginning and after the last of a group fell; apart: between two of one group. most: alive at the same time. far: nobody appears nearer to the player than this, metres; seen_far: nor nearer than this where the camera sees him. gift_every: after so many fallen the player gets health and arrows (gift).",
+	"steps": [["soldier"], ["soldier", "soldier"], ["knight"], ["soldier", "knight"], ["soldier", "soldier", "knight"], ["knight", "knight"], ["soldier", "soldier", "soldier"]], "again": 3,
+	"first": 1.5, "next": 3.0, "apart": 1.2, "most": 3, "far": 10.0, "seen_far": 14.0,
+	"gift_every": 3, "gift": {"health": 40, "arrows": 5},
+	"bodies": {"soldier": 3, "knight": 2}
+}

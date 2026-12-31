@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" load_steps=9 format=3]
+
+[ext_resource type="Shader" path="res://world/kit/stone.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://world/pics/rubble_color.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://world/pics/rubble_normal.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://world/pics/rubble_surface.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://world/pics/slates_color.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://world/pics/slates_normal.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://world/pics/slates_surface.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://world/pics/noise.png" id="8"]
+
+[resource]
+resource_name = "rubble"
+shader = ExtResource("1")
+shader_parameter/color_a = ExtResource("2")
+shader_parameter/normal_a = ExtResource("3")
+shader_parameter/surface_a = ExtResource("4")
+shader_parameter/color_b = ExtResource("5")
+shader_parameter/normal_b = ExtResource("6")
+shader_parameter/surface_b = ExtResource("7")
+shader_parameter/noise = ExtResource("8")
+shader_parameter/two = true
+shader_parameter/tint = Color(0.93, 0.95, 0.98, 1)
+shader_parameter/tint_b = Color(0.67, 0.70, 0.75, 1)
+shader_parameter/grey = 0.5
+shader_parameter/relief = 1.0
+shader_parameter/shades = 0.0

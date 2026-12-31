@@ -1,0 +1,96 @@
+# Which clip shows which state. One line = one state. Change the line, run the three steps, done.
+# library/state | file under C:/Dev/CR8V-Assets/Animations | from s | contact s | to s | flags
+#   library: base = everybody; great = whoever holds a great sword, axe = whoever holds an axe, bow = whoever holds a bow. Its lines win over base.
+#   contact: the blade is right in front, seconds in the source file (0 = none). MEASURED.md says how it was found.
+#   flags: loop | drift (steady travel taken out: walking) | travel (its own way taken out and kept as metadata "way") | pin (hips stay over the feet)
+#          air (hips at one height, the game moves the body) | back (backwards) | at=0.4 (a loop begins there, so that all walking clips swing the left foot together)
+# Which part of a blow is wind-up, cut and recovery: play/data/moves.json, in seconds of the clip as it is here (after the cut).
+# THE THREE STEPS (Godot's own importer), in an empty project outside the repository with importer.gd in it. Raw Mixamo files never enter the repository.
+#   godot --headless --path IMPORT -s importer.gd -- setup <anim>/CLIPS.txt C:/Dev/CR8V-Assets/Animations
+#   godot --headless --path IMPORT --import
+#   godot --headless --path IMPORT -s importer.gd -- save <anim>/CLIPS.txt <anim>
+great/idle | Melee/Great_Sword/great_sword_idle.fbx | 0 | 0 | 0 | loop
+great/walk | Melee/Great_Sword/great_sword_walk.fbx | 0 | 0 | 0 | loop drift
+great/walk_back | Melee/Great_Sword/great_sword_walk_2.fbx | 0 | 0 | 0 | loop drift
+great/walk_left | Melee/Great_Sword/great_sword_strafe.fbx | 0 | 0 | 0 | loop drift at=0.825
+great/walk_right | Melee/Great_Sword/great_sword_strafe_2.fbx | 0 | 0 | 0 | loop drift at=0.25
+great/run | Melee/Great_Sword/great_sword_run_2.fbx | 0 | 0 | 0 | loop drift
+great/run_back | Melee/Great_Sword/great_sword_run.fbx | 0 | 0 | 0 | loop drift
+great/run_left | Melee/Great_Sword/great_sword_strafe_3.fbx | 0 | 0 | 0 | loop drift at=0.40
+great/run_right | Melee/Great_Sword/great_sword_strafe_4.fbx | 0 | 0 | 0 | loop drift at=0.525
+great/guard | Melee/Great_Sword/great_sword_blocking_2.fbx | 0 | 0 | 0 | loop
+great/jump | Melee/Great_Sword/great_sword_jump_2.fbx | 0.16 | 0 | 0.66 | air
+great/jump_run | Melee/Great_Sword/great_sword_jump.fbx | 0.02 | 0 | 0.60 | drift air
+great/down_left | Melee/Great_Sword/great_sword_slash.fbx | 0 | 0.66 | 0 |
+great/back_right | Melee/Great_Sword/great_sword_slash_2.fbx | 1.20 | 1.765 | 2.20 | travel
+great/hop_left | Melee/Great_Sword/great_sword_jump_attack.fbx | 0.60 | 1.10 | 1.45 | travel
+great/up_right | Melee/Great_Sword/great_sword_slash_3.fbx | 0 | 0.935 | 0 |
+great/chop | Melee/Great_Sword/great_sword_slash_2.fbx | 0.40 | 0.83 | 1.45 | travel
+great/turn_right | Melee/Great_Sword/great_sword_slash_4.fbx | 0 | 0.79 | 0 | travel
+great/spin_chop | Melee/Great_Sword/great_sword_high_spin_attack.fbx | 0.40 | 1.12 | 0 | travel
+great/slide | Melee/Great_Sword/great_sword_slide_attack.fbx | 0.60 | 1.285 | 0 | travel
+great/low_right | Melee/Axe/standing_melee_attack_360_low.fbx | 0.30 | 1.00 | 1.95 |
+great/leap_chop | Melee/Axe/standing_melee_run_jump_attack.fbx | 1.58 | 1.75 | 3.20 | pin
+axe/guard | Melee/Axe/standing_block_idle.fbx | 0 | 0 | 0 | loop
+axe/jump | Melee/Axe/standing_jump.fbx | 0.62 | 0 | 1.22 | air pin
+axe/jump_run | Locomotion/Unarmed/unarmed_jump_running.fbx | 0.10 | 0 | 0.70 | drift air
+axe/level_left | Melee/Axe/standing_melee_attack_horizontal.fbx | 0.35 | 0.95 | 1.70 |
+axe/level_right | Melee/Axe/standing_melee_combo_attack_ver_3.fbx | 1.25 | 1.67 | 2.40 |
+axe/rise_left | Melee/Axe/standing_melee_attack_backhand.fbx | 0.55 | 1.05 | 2.00 |
+axe/steep | Melee/Axe/standing_melee_attack_downward.fbx | 0.30 | 0.85 | 1.70 |
+axe/low_right | Melee/Axe/standing_melee_attack_360_low.fbx | 0.30 | 1.00 | 1.95 |
+axe/high_right | Melee/Axe/standing_melee_attack_360_high.fbx | 0.35 | 1.07 | 2.05 |
+axe/fall_chop | Melee/Axe/standing_melee_combo_attack_ver_2.fbx | 2.00 | 2.65 | 3.60 |
+axe/pass_left | Melee/Axe/standing_melee_combo_attack_ver_1.fbx | 1.40 | 1.98 | 2.70 | travel
+axe/swing_left | Melee/Axe/standing_melee_combo_attack_ver_2.fbx | 0.35 | 1.03 | 1.45 |
+axe/swing_right | Melee/Axe/standing_melee_combo_attack_ver_2.fbx | 1.20 | 1.63 | 2.30 |
+axe/leap_in | Melee/Axe/standing_melee_run_jump_attack.fbx | 0.85 | 1.75 | 3.30 | travel
+bow/idle | Archery/Longbow/standing_idle_01.fbx | 0 | 0 | 0 | loop
+bow/walk | Archery/Longbow/standing_walk_forward.fbx | 0 | 0 | 0 | loop drift
+bow/walk_back | Archery/Longbow/standing_walk_back.fbx | 0 | 0 | 0 | loop drift
+bow/walk_left | Archery/Longbow/standing_walk_left.fbx | 0 | 0 | 0 | loop drift
+bow/walk_right | Archery/Longbow/standing_walk_right.fbx | 0 | 0 | 0 | loop drift
+bow/run | Archery/Longbow/standing_run_forward.fbx | 0 | 0 | 0 | loop drift at=0.92
+bow/run_back | Archery/Longbow/standing_run_back.fbx | 0 | 0 | 0 | loop drift at=0.06
+bow/run_left | Archery/Longbow/standing_run_left.fbx | 0 | 0 | 0 | loop drift at=0.11
+bow/run_right | Archery/Longbow/standing_run_right.fbx | 0 | 0 | 0 | loop drift at=0.96
+bow/aim | Archery/Longbow/standing_aim_overdraw.fbx | 0 | 0 | 0 | loop
+bow/aim_walk | Archery/Longbow/standing_aim_walk_forward.fbx | 0 | 0 | 0 | loop drift
+bow/aim_back | Archery/Longbow/standing_aim_walk_back.fbx | 0 | 0 | 0 | loop drift
+bow/aim_left | Archery/Longbow/standing_aim_walk_left.fbx | 0 | 0 | 0 | loop drift
+bow/aim_right | Archery/Longbow/standing_aim_walk_right.fbx | 0 | 0 | 0 | loop drift
+bow/draw | Archery/Longbow/standing_draw_arrow.fbx | 0 | 0 | 0 |
+bow/loose | Archery/Longbow/standing_aim_recoil.fbx | 0 | 0 | 0 |
+bow/jump | Melee/Axe/standing_jump.fbx | 0.62 | 0 | 1.22 | air pin
+bow/jump_run | Locomotion/Unarmed/unarmed_jump_running.fbx | 0.10 | 0 | 0.70 | drift air
+base/idle | Melee/Axe/standing_idle.fbx | 0 | 0 | 0 | loop
+base/walk | Melee/Axe/standing_walk_forward.fbx | 0 | 0 | 0 | loop drift
+base/walk_back | Melee/Axe/standing_walk_back.fbx | 0 | 0 | 0 | loop drift
+base/walk_left | Melee/Axe/standing_walk_left.fbx | 0 | 0 | 0 | loop drift
+base/walk_right | Melee/Axe/standing_walk_right.fbx | 0 | 0 | 0 | loop drift
+base/run | Fantasy/Magic/standing_run_forward.fbx | 0 | 0 | 0 | loop drift
+base/run_back | Fantasy/Magic/standing_run_back.fbx | 0 | 0 | 0 | loop drift
+base/run_left | Fantasy/Magic/standing_run_left.fbx | 0 | 0 | 0 | loop drift
+base/run_right | Fantasy/Magic/standing_run_right.fbx | 0 | 0 | 0 | loop drift
+base/run_arms | Melee/Axe/standing_run_forward.fbx | 0 | 0 | 0 | loop drift
+base/sprint | Fantasy/Magic/standing_sprint_forward.fbx | 0 | 0 | 0 | loop drift
+base/roll | Archery/Longbow/standing_dive_forward.fbx | 0.05 | 0 | 1.50 | travel
+base/backstep | Archery/Longbow/standing_dodge_backward.fbx | 0.20 | 0 | 1.05 | travel
+base/land | Melee/Axe/standing_jump.fbx | 1.22 | 0 | 1.75 | pin
+base/small_front | Reactions/Hits_And_Deaths/standing_react_small_from_front.fbx | 0 | 0 | 0 |
+base/small_back | Reactions/Hits_And_Deaths/standing_react_small_from_back.fbx | 0 | 0 | 0 |
+base/small_left | Reactions/Hits_And_Deaths/standing_react_small_from_left.fbx | 0 | 0 | 0 |
+base/small_right | Reactions/Hits_And_Deaths/standing_react_small_from_right.fbx | 0 | 0 | 0 |
+base/large_front | Reactions/Hits_And_Deaths/standing_react_large_from_front.fbx | 0 | 0 | 0 | travel
+base/large_back | Reactions/Hits_And_Deaths/standing_react_large_from_back.fbx | 0 | 0 | 0 | travel
+base/large_left | Reactions/Hits_And_Deaths/standing_react_large_from_left.fbx | 0 | 0 | 0 | travel
+base/large_right | Reactions/Hits_And_Deaths/standing_react_large_from_right.fbx | 0 | 0 | 0 | travel
+base/down | Creatures/Mutant/mutant_dying.fbx | 1.00 | 0 | 3.60 | travel
+base/rise | Zombies/Classic/zombie_stand_up.fbx | 0.75 | 0 | 0 |
+base/deep | Melee/Great_Sword/great_sword_casting.fbx | 0.90 | 2.35 | 4.00 |
+base/open | Interactions/Farming_And_Carrying/kneeling_idle.fbx | 0 | 0 | 0 | loop
+base/change | Melee/Axe/unarmed_equip_over_shoulder.fbx | 0.30 | 0 | 1.40 |
+base/death_front | Reactions/Hits_And_Deaths/standing_react_death_backward.fbx | 1.30 | 0 | 0 | travel
+base/death_back | Reactions/Hits_And_Deaths/standing_react_death_forward.fbx | 0.90 | 0 | 0 | travel
+base/death_left | Reactions/Hits_And_Deaths/standing_react_death_right.fbx | 1.30 | 0 | 0 | travel
+base/death_right | Reactions/Hits_And_Deaths/standing_react_death_left.fbx | 1.30 | 0 | 0 | travel

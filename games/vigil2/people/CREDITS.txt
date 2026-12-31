@@ -1,0 +1,20 @@
+people/ : where everything comes from (Vigil Reborn)
+
+keeper/body.glb and its pictures
+  Body shape and weights: MakeHuman base mesh, shape targets and standard rig weights, by the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier). From MPFB2, https://github.com/makehumancommunity/mpfb2 . CC0 1.0
+  Skin picture (reworked): "young lightskinned male diffuse", MakeHuman system assets, same authors, https://static.makehumancommunity.org . CC0 1.0
+  Brows "eyebrow001", lashes "eyelashes01": MakeHuman system assets, same authors. CC0 1.0
+  Eyes, hair, skeleton fit to Godot's humanoid profile: own work.
+
+armour/keeper/ chest, arms, legs, belt
+  Shape and painting: own work, built over the MakeHuman body above (CC0 1.0).
+  Grain in the painting, all from Poly Haven, https://polyhaven.com , CC0 1.0:
+    "caban", "denim_fabric_03", "brown_leather", "leather_white", "rusty_metal_04"  -  https://polyhaven.com/a/<name>
+
+No Mixamo mesh is in any of these files.
+CC0 text: https://creativecommons.org/publicdomain/zero/1.0/
+
+The garrison soldier (soldier/) and the Tide Knight (knight/)
+- Own work for Vigil, built with the Keeper's scripts: jacket, kettle hat, mail, all armour, painting.
+- Body, face shapes, skin and eyes: MakeHuman, CC0 (the knight shows none of his body).
+- Surface grain in the painting: Poly Haven, CC0: caban, denim_fabric_03, brown_leather, leather_white, rusty_metal_04.

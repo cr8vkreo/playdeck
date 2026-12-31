@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/buttress.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(1.32, 0.57, 0.84)
+
+[sub_resource type="BoxShape3D" id="s1"]
+size = Vector3(1.152, 1.93, 0.73)
+
+[sub_resource type="ConvexPolygonShape3D" id="s2"]
+points = PackedVector3Array(-0.576, 2.29, 0.61, -0.576, 2.34, 0.61, -0.576, 2.72, 0.375, -0.576, 2.29, -0.12, -0.576, 2.72, -0.12, 0.576, 2.29, 0.61, 0.576, 2.34, 0.61, 0.576, 2.72, 0.375, 0.576, 2.29, -0.12, 0.576, 2.72, -0.12)
+
+[sub_resource type="BoxShape3D" id="s3"]
+size = Vector3(1.152, 0.74, 0.47)
+
+[sub_resource type="ConvexPolygonShape3D" id="s4"]
+points = PackedVector3Array(-0.576, 3.45, 0.35, -0.576, 3.5, 0.35, -0.576, 3.8, 0.115, -0.576, 3.45, -0.12, -0.576, 3.8, -0.12, 0.576, 3.45, 0.35, 0.576, 3.5, 0.35, 0.576, 3.8, 0.115, 0.576, 3.45, -0.12, 0.576, 3.8, -0.12)
+
+[node name="buttress" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.085, 0.3)
+shape = SubResource("s0")
+
+[node name="Shape1" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.335, 0.245)
+shape = SubResource("s1")
+
+[node name="Shape2" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s2")
+
+[node name="Shape3" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.09, 0.115)
+shape = SubResource("s3")
+
+[node name="Shape4" type="CollisionShape3D" parent="Solid"]
+shape = SubResource("s4")

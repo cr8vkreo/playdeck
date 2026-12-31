@@ -17,5 +17,6 @@ export_credentials.cfg
 *.import
 # A native game (tools/native.py) keeps the choices made for each file.
 !games/brutal/**/*.import
+!games/vigil2/**/*.import
 __pycache__/
 app/addons/webrtc_native/

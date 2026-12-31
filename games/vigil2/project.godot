@@ -1,0 +1,26 @@
+; The new Vigil as a Godot project of its own: open this folder in Godot 4.8 and press play.
+; tools/native.py packs it for the launcher, which decides about the window itself.
+config_version=5
+
+[application]
+
+config/name="Vigil Reborn"
+run/main_scene="res://Ring.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+common/physics_ticks_per_second=60
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_s3tc_bptc=true

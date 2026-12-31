@@ -1,0 +1,51 @@
+VIGIL REBORN: CREDITS
+
+Movement: Mixamo by Adobe (https://www.mixamo.com), clips converted for this game.
+Sounds and music: made for the first Vigil (tools/vigil).
+Engine: Godot, MIT licence (https://godotengine.org/license).
+Lettering: Alegreya and Grenze, SIL Open Font License (fonts/OFL-alegreya.txt, fonts/OFL-grenze.txt).
+
+CREDITS FOR world/ AND fx/
+
+All pictures come from Poly Haven (https://polyhaven.com), licence CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). No credit is required; we say thank you.
+Resized, colours evened out, roughness / hollows / height packed into one picture ("_surface").
+
+  rubble_*    Rough Block Wall       Rob Tuytel                              polyhaven.com/a/rough_block_wall
+  slates_*    Castle Wall Slates     Rob Tuytel                              polyhaven.com/a/castle_wall_slates
+  dressed_*   Rock 08                Rob Tuytel                              polyhaven.com/a/rock_08
+  earth_*     Rock Ground 02         Rob Tuytel                              polyhaven.com/a/rock_ground_02
+  wood_*      Medieval Wood          Rob Tuytel                              polyhaven.com/a/medieval_wood
+  straw_*     Reed Roof 03           Rob Tuytel                              polyhaven.com/a/reed_roof_03
+  roof_*      Roof Slates 02         Rob Tuytel                              polyhaven.com/a/roof_slates_02
+  turf_*      Forest Ground 01       Rob Tuytel                              polyhaven.com/a/forrest_ground_01
+  cliff_*     Rock Face 03           Dario Barresi, Rico Cilliers            polyhaven.com/a/rock_face_03
+  sky.hdr     Drackenstein Quarry (Pure Sky)   Andreas Mischok, Jarod Guest  polyhaven.com/a/drackenstein_quarry_puresky
+
+Made for this game: every model in kit/, land/ and grass/, all shaders, noise.png, fx/puff.png, fx/drop.png.
+The lettering on the calling stone is Grenze (fonts/OFL-grenze.txt, SIL Open Font License).
+
+people/ : where everything comes from (Vigil Reborn)
+
+keeper/body.glb and its pictures
+  Body shape and weights: MakeHuman base mesh, shape targets and standard rig weights, by the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier). From MPFB2, https://github.com/makehumancommunity/mpfb2 . CC0 1.0
+  Skin picture (reworked): "young lightskinned male diffuse", MakeHuman system assets, same authors, https://static.makehumancommunity.org . CC0 1.0
+  Brows "eyebrow001", lashes "eyelashes01": MakeHuman system assets, same authors. CC0 1.0
+  Eyes, hair, skeleton fit to Godot's humanoid profile: own work.
+
+armour/keeper/ chest, arms, legs, belt
+  Shape and painting: own work, built over the MakeHuman body above (CC0 1.0).
+  Grain in the painting, all from Poly Haven, https://polyhaven.com , CC0 1.0:
+    "caban", "denim_fabric_03", "brown_leather", "leather_white", "rusty_metal_04"  -  https://polyhaven.com/a/<name>
+
+No Mixamo mesh is in any of these files.
+CC0 text: https://creativecommons.org/publicdomain/zero/1.0/
+
+arms/ : where everything comes from (Vigil Reborn)
+
+greatsword, axe, bow, arrow, shield
+  Shape and painting: own work.
+  Grain in the painting, all from Poly Haven, https://polyhaven.com , CC0 1.0:
+    "dark_wood", "brown_leather", "leather_white", "rusty_metal_04", "caban", "denim_fabric_03"  -  https://polyhaven.com/a/<name>
+
+CC0 text: https://creativecommons.org/publicdomain/zero/1.0/

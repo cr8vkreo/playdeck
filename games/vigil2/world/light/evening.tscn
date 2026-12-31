@@ -1,0 +1,24 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Environment" path="res://world/light/evening.tres" id="1"]
+
+[node name="Evening" type="Node3D"]
+
+[node name="Air" type="WorldEnvironment" parent="."]
+environment = ExtResource("1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-23, -72, 0)
+light_color = Color(1, 0.87, 0.70, 1)
+light_energy = 2.6
+light_angular_distance = 0.0
+light_bake_mode = 2
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.2
+shadow_blur = 1.0
+directional_shadow_mode = 2
+directional_shadow_split_1 = 0.12
+directional_shadow_split_2 = 0.3
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 60.0

@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://fx/puff.png" id="1_jjhlt"]
+
+[sub_resource type="Curve" id="Curve_u0mhc"]
+_limits = [0.0, 2.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.08, 1), 0.0, 0.0, 0, 0, Vector2(0.35, 0.6), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 4
+
+[sub_resource type="CurveTexture" id="CurveTexture_4h6ps"]
+width = 64
+curve = SubResource("Curve_u0mhc")
+
+[sub_resource type="Curve" id="Curve_piliv"]
+_limits = [0.0, 2.0, 0.0, 1.0]
+_data = [Vector2(0, 0.35), 0.0, 0.0, 0, 0, Vector2(0.3, 0.8), 0.0, 0.0, 0, 0, Vector2(1, 1.25), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="CurveTexture_chopc"]
+width = 64
+curve = SubResource("Curve_piliv")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_th48w"]
+lifetime_randomness = 0.45
+emission_shape = 1
+emission_sphere_radius = 0.05
+angle_min = -180.0
+angle_max = 180.0
+direction = Vector3(0, 0, -1)
+spread = 70.0
+initial_velocity_min = 0.1
+initial_velocity_max = 0.5
+angular_velocity_min = -25.0
+angular_velocity_max = 25.0
+gravity = Vector3(0, 0.06, 0)
+damping_min = 1.0
+damping_max = 2.0
+scale_min = 0.5
+scale_curve = SubResource("CurveTexture_chopc")
+color = Color(0.62, 0.59, 0.53, 0.24)
+alpha_curve = SubResource("CurveTexture_4h6ps")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5wwo7"]
+transparency = 1
+cull_mode = 2
+shading_mode = 2
+specular_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_jjhlt")
+billboard_mode = 3
+proximity_fade_enabled = true
+proximity_fade_distance = 0.18
+
+[sub_resource type="QuadMesh" id="QuadMesh_45sv6"]
+material = SubResource("StandardMaterial3D_5wwo7")
+size = Vector2(0.24, 0.24)
+
+[node name="Step" type="GPUParticles3D" unique_id=1230514875]
+cast_shadow = 0
+gi_mode = 2
+emitting = false
+amount = 4
+lifetime = 0.6
+one_shot = true
+explosiveness = 0.94
+fixed_fps = 60
+process_material = SubResource("ParticleProcessMaterial_th48w")
+draw_pass_1 = SubResource("QuadMesh_45sv6")

@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/kit/ledge_2m_10.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="s0"]
+size = Vector3(9.992, 2.198, 4.992)
+
+[node name="ledge_2m_10" instance=ExtResource("1")]
+
+[node name="Solid" type="StaticBody3D" parent="."]
+
+[node name="Shape0" type="CollisionShape3D" parent="Solid"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.899, -2.5)
+shape = SubResource("s0")
