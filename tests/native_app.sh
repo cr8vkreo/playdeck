@@ -3,7 +3,10 @@
 # opening, leaving, updating and going back in one go, what they borrow, and
 # what is refused. Games in two parts, too: an update fetches only what changed. Once in the editor's engine, once in a finished program when
 # the export templates are there. Throwaway key, no network.
+# HUGE=1 tests/native_app.sh does something else: one game of 4.7 GB through all
+# of it. That takes some minutes and 20 GB of disk, which it gives back.
 set -eu
+export HUGE=${HUGE:-0}
 cd "$(dirname "$0")/.."; root=$PWD; tmp=$(mktemp -d); server=; trap 'kill $server 2>/dev/null || true; rm -rf "$tmp"' EXIT
 openssl genrsa -out "$tmp/k.pem" 2048 2>/dev/null
 cp -a app "$tmp/app"; openssl rsa -in "$tmp/k.pem" -pubout -out "$tmp/app/catalog.pub" 2>/dev/null
@@ -64,6 +67,17 @@ b1,b2=base(t/'base1.zip'),base(t/'base2.zip')
 rest(t/'base1.zip',t/'base1.zip','live',t/'d1.zip'); rest(t/'whole2.zip',t/'base1.zip','live',t/'d2.zip'); rest(t/'base2.zip',t/'base2.zip','later',t/'d3.zip')
 for n,at,b in [(1,'live',b1),(2,'live',b1),(3,'later',b2)]: deck(f'www/decks/duo-{n}.deck',t/f'd{n}.zip',id='duo',title='Duo',version=f'0.{n}.0',build=n,at=at,extra=b)
 (t/'alone').mkdir(); (t/'alone/duo.deck').write_bytes((www/'decks/duo-3.deck').read_bytes()); (t/'usb').mkdir(); (t/'usb/duo.deck').write_bytes((www/'decks/duo-3.deck').read_bytes()); (t/'usb'/f"base-{b2['sha256']}.zip").write_bytes((t/'base2.zip').read_bytes())
+if os.environ['HUGE']!='0':
+    # Every 64 KiB block has its number in it, so a wrong offset shows.
+    import shutil
+    shutil.rmtree(www/'releases'); big=t/'huge.zip'; shutil.copy(t/'base1.zip',big)
+    with zipfile.ZipFile(big,'a',zipfile.ZIP_STORED) as z:
+        with z.open(zipfile.ZipInfo('games/duo/live/huge.bin'),'w',force_zip64=True) as f:
+            for i in range(4700*16): f.write(i.to_bytes(8,'little')*8192)
+        z.writestr('games/duo/live/last.bin',b''.join(i.to_bytes(8,'little') for i in range(100000)))
+    with big.open('rb') as f: b1=dict(size=big.stat().st_size,sha256=hashlib.file_digest(f,'sha256').hexdigest())
+    for n in (1,2): deck(f'www/decks/duo-{n}.deck',t/f'd{n}.zip',id='duo',title='Duo',version=f'0.{n}.0',build=n,at='live',extra=b1)
+    (t/'stick').mkdir(); shutil.copy(www/'decks/duo-1.deck',t/'stick/duo.deck'); os.link(big,t/f"stick/base-{b1['sha256']}.zip")
 (t/'bases.json').write_text(json.dumps([b1,b2]))
 line=lambda n:(t/n).read_bytes().split(b'\n',1)[0].decode()
 def feed(name,**more): (t/name).write_text(json.dumps(dict(dict(format=1,games=[],launcher=''),**more)))
@@ -74,13 +88,23 @@ python3 tools/pack.py tests/sample "$tmp/old.deck" --key "$tmp/k.pem" >/dev/null
 [ -d "$tmp/app/.godot" ] || timeout 100 godot --headless --path "$tmp/app" --import >/dev/null 2>&1 || true
 cat > "$tmp/serve.py" <<'P'
 # Notes what is asked for. The second piece of a base fails the first time.
-import functools,http.server,sys
+import functools,http.server,os,re,sys
 seen=[]
 class S(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         seen.append(self.path); open(sys.argv[2],'a').write(self.path+'\n')
-        if self.path.endswith('part-001.bin') and seen.count(self.path)==1: return self.send_error(503)
+        if os.environ['HUGE']=='0' and self.path.endswith('part-001.bin') and seen.count(self.path)==1: return self.send_error(503)
+        big=re.fullmatch('/releases/content-[0-9a-f]{64}(?:-([0-9]+))?/part-([0-9]{3,}).bin',self.path)
+        if big and os.environ['HUGE']!='0': return self.piece(int(big[1] or 0),int(big[2]))
         super().do_GET()
+    def piece(self,release,n):
+        # Pieces of 5 MiB, so that there are more than 900. One breaks off in the middle.
+        size=5*2**20
+        if release!=n//900: return self.send_error(404)
+        with open(sys.argv[1]+'/../huge.zip','rb') as f: f.seek(n*size); data=f.read(size)
+        self.send_response(200); self.send_header('Content-Length',str(len(data))); self.end_headers()
+        if n==925 and seen.count(self.path)==1: self.wfile.write(data[:size//2]); self.wfile.flush(); return self.connection.close()
+        self.wfile.write(data)
     def log_message(self,*a): pass
 http.server.ThreadingHTTPServer(('127.0.0.1',int(sys.argv[3])),functools.partial(S,directory=sys.argv[1])).serve_forever()
 P
@@ -88,14 +112,14 @@ run() {
 	port=$((20000 + RANDOM % 20000)); : > "$tmp/asked"; rm -f "$tmp/stop"
 	python3 "$tmp/serve.py" "$tmp/www" "$tmp/asked" "$port" 2>/dev/null & server=$!
 	# Another device on the same Wi-Fi, with the game.
-	XDG_DATA_HOME="$tmp/$1-host" timeout 100 "${@:2}" "$tmp" --host >"$tmp/$1-host.log" 2>&1 & host=$!
-	XDG_DATA_HOME="$tmp/$1" timeout 90 "${@:2}" "$tmp" "http://127.0.0.1:$port/" >"$tmp/$1.log" 2>&1 || bad=1
+	XDG_DATA_HOME="$tmp/$1-host" timeout $((HUGE ? 1500 : 100)) "${@:2}" "$tmp" --host >"$tmp/$1-host.log" 2>&1 & host=$!
+	XDG_DATA_HOME="$tmp/$1" timeout $((HUGE ? 1500 : 90)) "${@:2}" "$tmp" "http://127.0.0.1:$port/" $([ $HUGE = 0 ] || echo --huge) >"$tmp/$1.log" 2>&1 || bad=1
 	touch "$tmp/stop"; wait $host || true; kill $server 2>/dev/null || true
-	 grep -E "^(PASS|FAIL|Engine|Native)|ERROR" -A1 "$tmp/$1.log" | grep -vE "^--|^WARNING" | sed "s/^/$1: /" | head -90
+	 grep -E "^(PASS|FAIL|TIME|Engine|Native)|ERROR" -A1 "$tmp/$1.log" | grep -vE "^--|^WARNING" | sed "s/^/$1: /" | head -90
 	if grep -q "invalid UID" "$tmp/$1.log"; then echo "$1: FAIL a uid:// number was not known"; bad=1; fi; }
 bad=0
 run editor godot --headless --path "$tmp/app" -s "$root/tests/native_app.gd" --
-if [ -n "$(ls "$HOME"/.local/share/godot/export_templates/4.8*/linux_release.x86_64 2>/dev/null)" ]; then
+if [ $HUGE = 0 ] && [ -n "$(ls "$HOME"/.local/share/godot/export_templates/4.8*/linux_release.x86_64 2>/dev/null)" ]; then
 	# A finished program runs no script from outside, so there the test is the
 	# program itself. That also gives the launcher a class name of its own to keep.
 	(echo "class_name NativeTest"; cat "$root/tests/native_app.gd") > "$tmp/app/native_test.gd"

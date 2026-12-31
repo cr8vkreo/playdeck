@@ -25,7 +25,7 @@ def open_copy(path, tmp):
                 n = P(i.filename)
                 if i.is_dir() or n.is_absolute() or '..' in n.parts or n.suffix.lower() not in KEEP | {'.md', '.py', '.blend', '.png', '.wav', '.godot'}: continue
                 total += i.file_size
-                if total > 1 << 30 or i.file_size > 128 << 20: raise SystemExit('ZIP exceeds 1 GiB total or 128 MiB per file.')
+                if i.file_size > 100 << 20 or total > shutil.disk_usage('.').free // 2: raise SystemExit('A file in the ZIP is over 100 MiB, the most GitHub takes, or the disk is too full for all of it.')
                 t = tmp / 'copy' / n; t.parent.mkdir(parents=True, exist_ok=True)
                 with z.open(i) as src, t.open('wb') as dst: shutil.copyfileobj(src, dst, 262144)
         path = tmp / 'copy'

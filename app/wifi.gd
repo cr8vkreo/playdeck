@@ -20,8 +20,12 @@ var incoming:=PackedByteArray()
 var size:=-1
 var staged: FileAccess
 var written := 0
+var digest: HashingContext      # of what comes in, without the line in front
+var line_left := 0
+var pulling := false
 const TEMP := "user://modules/lan.part"
 const BLOCK := 65536
+const HUGE := 0xFFFFFFFF      # the real size follows, in 8 bytes. Older launchers refuse it
 
 func discard_partial():
 	staged = null
@@ -83,6 +87,8 @@ func pair(ip:String,pin:String):
 	check()
 
 func forget():
+	if pulling: vault.stop()
+	pulling=false
 	discard_partial()
 	if peer: peer.disconnect_from_host()
 	peer=null
@@ -137,10 +143,27 @@ func payload(request:String, client:Dictionary)->PackedByteArray:
 		return data
 	if vault.installed.has(id) and not vault.installed[id].has("beta"):
 		var f := FileAccess.open(vault.installed[id].path, FileAccess.READ)
-		if f and f.get_length() <= vault.LIMIT: client.source = f
+		if f: client.source = f
 	return data
 
+# As much as the other side takes. During a game one block a frame is enough.
+func hand(c:Dictionary, now:int, until:int)->bool:
+	while true:
+		if c.offset == c.out.size():
+			if not c.has("source") or c.source.get_position() >= c.source.get_length(): return false
+			c.out = c.source.get_buffer(mini(BLOCK, c.source.get_length() - c.source.get_position()))
+			c.offset = 0
+			if c.out.is_empty(): return false
+		var sent=c.p.put_partial_data(c.out.slice(c.offset))
+		if sent[0]!=OK: return false
+		if sent[1]==0: return true
+		c.offset += sent[1]
+		c.time = now + 30000
+		if Time.get_ticks_usec()>=until: return true
+	return true
+
 func serve(now:int):
+	var until:=0 if get_parent().playing else Time.get_ticks_usec()+4000
 	if server.is_connection_available() and clients.size()<6:
 		var p=server.take_connection()
 		if local(p.get_connected_host()) and now>=cooldown:
@@ -162,24 +185,14 @@ func serve(now:int):
 			if not c.line.ends_with("\n"): continue
 			var body=payload(c.line.strip_edges(), c)
 			c.out.resize(4)
-			c.out.encode_u32(0, c.source.get_length() if c.has("source") else body.size())
+			var length: int = c.source.get_length() if c.has("source") else body.size()
+			c.out.encode_u32(0, mini(length, HUGE))
+			if length >= HUGE:
+				c.out.resize(12)
+				c.out.encode_u64(4, length)
 			c.out.append_array(body)
 			c.time=now+30000
-		if c.offset == c.out.size():
-			if not c.has("source") or c.source.get_position() >= c.source.get_length():
-				clients.remove_at(i)
-				continue
-			c.out = c.source.get_buffer(mini(BLOCK, c.source.get_length() - c.source.get_position()))
-			c.offset = 0
-			if c.out.is_empty():
-				clients.remove_at(i)
-				continue
-		if c.offset<c.out.size():
-			var sent=p.put_partial_data(c.out.slice(c.offset,c.offset+65536))
-			if sent[0]!=OK: clients.remove_at(i)
-			elif sent[1] > 0:
-				c.offset += sent[1]
-				c.time = now + 30000
+		if not hand(c,now,until): clients.remove_at(i)
 
 func received():
 	peer=null
@@ -191,11 +204,17 @@ func received():
 		if not pending.has(wanted):
 			discard_partial()
 			return
+		# Checked on the way in, so nothing has to be read again.
+		var d=pending[wanted]
+		if digest.finish().hex_encode()!=(d.extra.sha256 if big else d.sha256) or (not big and vault.inspect(TEMP).get("header")!=d.header):
+			discard_partial()
+			notice("Update rejected. Check the file or retry the transfer.")
+			return
 		if big:
-			if not vault.install_base(TEMP,pending[wanted]): notice(vault.error)
+			if not vault.commit_base(TEMP,d): notice(vault.error)
 			else: check(wanted)
 			return
-		if not vault.install_staged(TEMP,pending[wanted].header):
+		if not vault.commit_staged(TEMP,d):
 			notice(vault.error)
 			return
 		pending.erase(wanted)
@@ -225,6 +244,7 @@ func _process(_dt):
 	if not peer:
 		if address!="" and now>next_check and not get_parent().playing: check()
 		return
+	if pulling: return
 	peer.poll()
 	if peer.get_status() in [StreamPeerTCP.STATUS_NONE,StreamPeerTCP.STATUS_ERROR] or now>deadline:
 		fail()
@@ -236,14 +256,19 @@ func _process(_dt):
 	if size==-2:
 		if peer.get_available_bytes()<4: return
 		size=peer.get_u32()
-		if size>(vault.LIMIT if wanted!="" else 1048576):
+		if size==HUGE: size=-3
+	if size==-3:
+		if peer.get_available_bytes()<8: return
+		size=peer.get_u64()
+	if size>=0 and not staged and incoming.is_empty() and written==0:
+		if wanted=="" and size>1048576:
 			fail()
 			return
 		if wanted != "" and size > 0:
 			if not pending.has(wanted) or size != (int(pending[wanted].extra.size) if big else pending[wanted].size + pending[wanted].header.length() + 1):
 				fail()
 				return
-			if not vault.room(2 * size):
+			if not vault.room(size if big else 2 * size):
 				fail()
 				notice("Not enough storage to receive this game.")
 				return
@@ -251,17 +276,44 @@ func _process(_dt):
 			if not staged:
 				fail()
 				return
+			digest=HashingContext.new()
+			digest.start(HashingContext.HASH_SHA256)
+			line_left=0 if big else pending[wanted].header.length()+1
+			pulling=true
+			var good=await vault.apart(pull)
+			if good==null: return      # stopped meanwhile
+			pulling=false
+			if good: received()
+			else: fail()
+			return
 	var count=mini(BLOCK,mini(size-written,peer.get_available_bytes()))
 	if count>0:
 		var res=peer.get_data(count)
 		if res[0]!=OK:
 			fail()
 			return
-		if staged:
-			if not staged.store_buffer(res[1]):
-				fail()
-				return
-		else: incoming.append_array(res[1])
+		incoming.append_array(res[1])
 		written += count
 		deadline=now+9000
 	if written==size: received()
+
+# A game, on a thread: writing to the disk can take a moment.
+func pull()->bool:
+	vault.whole=size
+	var heard:=Time.get_ticks_msec()
+	while written<size and not vault.halt:
+		peer.poll()
+		var count=mini(4*BLOCK,mini(size-written,peer.get_available_bytes()))
+		if count<=0:
+			if peer.get_status()!=StreamPeerTCP.STATUS_CONNECTED or Time.get_ticks_msec()-heard>30000: return false
+			OS.delay_msec(2)
+			continue
+		var res=peer.get_data(count)
+		if res[0]!=OK or not staged.store_buffer(res[1]): return false
+		var skip:=mini(line_left,count)
+		line_left-=skip
+		if count>skip: digest.update(res[1].slice(skip) if skip else res[1])
+		written += count
+		vault.seen=written
+		heard=Time.get_ticks_msec()
+	return written==size

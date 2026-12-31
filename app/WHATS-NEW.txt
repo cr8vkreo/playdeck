@@ -1,1 +1,1 @@
-Games can now be packed by Godot itself: they open faster, bring their own covers, and an update only downloads what changed. A game can ask for Godot's better lighting, and CR8V Station starts itself again for it.
+No more size limit on games: a game can be as large as it needs to be. Large games are checked once when they arrive, so they start faster after that. Games built the new way choose their own frame rate instead of being held at 60. Macs on macOS 11 and 12 get their own download, the file ending in macOS-older.

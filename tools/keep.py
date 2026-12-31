@@ -47,6 +47,6 @@ def releases(out):
     gh = lambda *a: subprocess.run(['gh', *a, '--repo', os.environ['GITHUB_REPOSITORY']], check=True, capture_output=True, text=True).stdout
     for r in json.loads(gh('release', 'list', '--limit', '1000', '--json', 'tagName')):
         tag = r['tagName']
-        if re.fullmatch('content-[0-9a-f]{64}', tag) and tag not in used: gh('release', 'delete', tag, '--yes', '--cleanup-tag'); print('removed', tag)
+        if re.fullmatch('content-[0-9a-f]{64}(-[0-9]+)?', tag) and tag[:72] not in used: gh('release', 'delete', tag, '--yes', '--cleanup-tag'); print('removed', tag)
 
 if __name__ == '__main__': releases(P(sys.argv[1]))

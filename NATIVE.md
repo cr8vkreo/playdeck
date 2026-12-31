@@ -24,6 +24,14 @@ The workflow lets Godot export before the signing key is on the machine, then si
 
 A game over 4 MB goes out in two packs: the base with everything, once, and beside it the files that changed since. An update is only the second. When a third of the base has changed, a new base is made. `bases/` on the updates branch says what is in each. A file that was removed from the game stays in the base until then, so do not test for one that is gone.
 
+## How large a game may be
+
+As large as it needs to be. The launcher, the packer and the publisher have no maximum: a download is as long as its signed line says and needs that much free storage. Content goes to Releases in pieces of 16 MiB, 900 to a release (`content-<sha>`, then `content-<sha>-1` and so on), because GitHub takes 1000 files in one. The frame rate is the project's own choice (Application > Run > Max FPS); without one the screen decides.
+
+What does have a limit is GitHub itself: 100 MiB for a single source file in the repository, and the free disk of the machine that packs the games, which needs about three times the size of the game. Split a larger model or video before it gets there.
+
+Launchers before 0.41 do not list a game with a part over 512 MiB, so people update the launcher first.
+
 ## Going back
 
 - On one device: Updates, previous version.

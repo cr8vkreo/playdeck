@@ -649,7 +649,7 @@ func sheet_keys(e: Dictionary):
 	lib.label(68, 522, 480, 246, e.d.controls, 16, lib.TEXT, false, true).vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 func sheet_facts(e: Dictionary):
-	var rows := [["Version", "%s   (build %d)" % [e.d.version, e.d.build]], ["On this device", size_word(int(e.d.size) + (int(e.d.extra.size) if lib.vault.two_part(e.d) else 0))] if e.here and not e.newer else ["Download", size_word(lib.vault.cost(e.d))], ["Genre", str(e.d.genre).capitalize().replace("3d", "3D")], ["Players", str(e.d.players).capitalize()], ["Made by", "CR8V Games"], ["Safety", "Signed, and checked before every start"], ["Saves", "Kept, even if you remove the game"]]
+	var rows := [["Version", "%s   (build %d)" % [e.d.version, e.d.build]], ["On this device", size_word(int(e.d.size) + (int(e.d.extra.size) if lib.vault.two_part(e.d) else 0))] if e.here and not e.newer else ["Download", size_word(lib.vault.cost(e.d))], ["Genre", str(e.d.genre).capitalize().replace("3d", "3D")], ["Players", str(e.d.players).capitalize()], ["Made by", "CR8V Games"], ["Safety", "Signed, and checked when it arrives"], ["Saves", "Kept, even if you remove the game"]]
 	if e.here and not e.newer and e.d.has("extra") and not lib.vault.two_part(e.d):
 		rows.pop_back()
 		var ready: bool = lib.vault.has_media(e.d)
@@ -711,4 +711,5 @@ func tick(delta: float):
 		last_time = t
 	var k := clampf(now / float(all), 0.0, 1.0) if all > 0 else 0.0
 	bar.size.x = lerpf(bar.size.x, 22.0 + 340.0 * k, minf(1.0, delta * 9.0))
-	bar_word.text = "%d%%   ·   %s of %s   ·   %s/s" % [int(k * 100), size_word(now), size_word(all), size_word(int(speed))] if all > 0 else "Starting…"
+	if r.checking: bar_word.text = "Checking   ·   %d%%" % int(k * 100)
+	else: bar_word.text = "%d%%   ·   %s of %s   ·   %s/s" % [int(k * 100), size_word(now), size_word(all), size_word(int(speed))] if all > 0 else "Starting…"

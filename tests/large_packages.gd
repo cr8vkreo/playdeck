@@ -39,8 +39,16 @@ func run():
 	r.downloads = args[1] + "releases/"
 	r.set_auto(false)
 	assert(s.open_zip(tmp + "/demo.zip") != "")
-	assert(not Vault.valid_content({size = Vault.MAX_BODY + 1, sha256 = "a".repeat(64)}))
-	assert(Vault.valid_content({size = Vault.MAX_BODY, sha256 = "a".repeat(64)}))
+	for size in [0, -1, 1e300, NAN, "5", null]: assert(not Vault.valid_content({size = size, sha256 = "a".repeat(64)}))
+	assert(Vault.valid_content({size = 60.0 * 1024**3, sha256 = "a".repeat(64)}))
+	# Past piece 899 the next release has them.
+	var far := Parts.new()
+	assert(far.start({id = "far", build = 1, size = 40 * 1024**3, sha256 = "b".repeat(64), header = "x", delivery = "parts-v1"}, false, "", "D/"))
+	var tag := "D/content-" + "b".repeat(64)
+	for n in [[0, "/part-000.bin"], [899, "/part-899.bin"], [900, "-1/part-900.bin"], [1000, "-1/part-1000.bin"], [1800, "-2/part-1800.bin"]]:
+		far.done = n[0] * Parts.PIECE
+		assert(far.next_url() == tag + n[1])
+	DirAccess.remove_absolute(far.file)
 	var legacy := v.inspect(tmp + "/out/decks/toy-1.deck")
 	r.want(legacy)
 	await wait_for(r)

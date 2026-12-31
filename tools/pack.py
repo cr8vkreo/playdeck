@@ -29,7 +29,6 @@ assert not (args.game/"Ring.tscn").exists() or entry=="Ring.tscn"
 for field in ['title','genre','players','controls','notes','version']: assert isinstance(d[field],str)
 d['format']=1
 base=f"games/{d['id']}/{d['build']}/"
-MAX = 512 * 1024**2
 TEXT = {'.gd', '.tscn', '.gdshader', '.gdshaderinc', '.tres', '.json', '.txt'}
 MEDIA = {'.ogg', '.jpg', '.jpeg', '.woff2', '.png', '.webp', '.glb', '.wav', '.ttf', '.otf', '.bin'}
 BLOCK = 1024**2
@@ -45,8 +44,7 @@ def fingerprint(path):
         for piece in iter(lambda: src.read(BLOCK), b''):
             digest.update(piece)
     size = path.stat().st_size
-    if not 0 < size <= MAX:
-        raise SystemExit(f'{path.name} exceeds 512 MiB or is empty')
+    if not size: raise SystemExit(f'{path.name} is empty')
     return dict(size=size, sha256=digest.hexdigest())
 
 with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
@@ -59,7 +57,7 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         if ready:
             ready = P(ready) / f"{d['id']}-{d['build']}.zip"
             if not ready.is_file(): raise SystemExit(f'{ready.name} was not exported')
-            shutil.copy(ready, archive); more = ready.with_suffix('.json')
+            native.link(ready, archive); more = ready.with_suffix('.json')
             if more.is_file(): d.update(json.loads(more.read_text()))
             base_pack = ready.with_suffix('.base.zip')      # only when there is a new one
         elif os.environ.get('GITHUB_ACTIONS'): raise SystemExit('Godot never opens a project beside the signing key. Is .github/workflows/publish.yml on this branch the one from main?')
@@ -87,7 +85,6 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
             if f.suffix in MEDIA:
                 # Match writestr's deterministic file metadata on old packages.
                 item.file_size = f.stat().st_size
-                if item.file_size > MAX: raise SystemExit(f'{name} exceeds 512 MiB')
                 with f.open('rb') as src, z.open(item, 'w') as out:
                     shutil.copyfileobj(src, out, BLOCK)
             elif f.suffix in TEXT:
@@ -101,8 +98,6 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
     if d['size'] >= 32 * BLOCK:
         d['delivery'] = 'parts-v1'
     if extras:
-        if sum(P(path).stat().st_size for _, path in extras) > MAX:
-            raise SystemExit('Optional media exceed 512 MiB')
         pack = tmp / 'media.pck'
         spec = tmp / 'files.json'
         spec.write_text(json.dumps(extras))
@@ -110,7 +105,7 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         # Do not open the supplied game as a project or inherit signing secrets.
         env = {k: os.environ[k] for k in ('PATH','HOME','LANG') if k in os.environ}
         subprocess.run(['godot','--headless','--script',str(script),'--',str(spec),str(pack)],
-                       cwd=tmp, env=env, check=True, timeout=300)
+                       cwd=tmp, env=env, check=True, timeout=4 * 3600)
         d['extra'] = fingerprint(pack)
     meta=json.dumps(d,separators=(',',':'),sort_keys=True).encode()
     sig=subprocess.run(['openssl','dgst','-sha256','-sign',str(args.key)],input=meta,stdout=subprocess.PIPE,check=True).stdout
@@ -120,7 +115,7 @@ with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         out.write(header)
         shutil.copyfileobj(src,out,BLOCK)
     if extras: pack.replace(args.output.with_suffix('.pck'))
-    elif is_native and ready and base_pack.is_file(): shutil.copy(base_pack, args.output.with_suffix('.pck'))
+    elif is_native and ready and base_pack.is_file(): args.output.with_suffix('.pck').unlink(missing_ok=True); native.link(base_pack, args.output.with_suffix('.pck'))
     if shown: (tmp / 'case').replace(args.output.with_suffix('.case'))
     (tmp/'signed').replace(args.output)
 print(args.output, d['version'],d['size'])

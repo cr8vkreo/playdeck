@@ -1,6 +1,6 @@
 extends RefCounted
 # What a game made with Godot's own export needs from the program it runs in:
-# keys, physics rate, values all its shaders share, the names of its classes
+# keys, physics rate, frame rate, values all its shaders share, the names of its classes
 # and Godot's uid:// numbers of its files. The packer writes them into settings.cfg. They are lent while the
 # game is open and taken back when it is left.
 const CLASSES := "res://.godot/global_script_class_cache.cfg"
@@ -11,6 +11,7 @@ var ours := ProjectSettings.get_global_class_list()     # the launcher's own
 var actions := []            # added for the game
 var events := []             # added to actions the launcher has too
 var ticks := 0
+var frames := -1             # Engine.max_fps before the game, or -1
 var shared := {}             # shader globals, and what they hold
 var uids := {}               # number -> where it led before, mostly nowhere
 
@@ -25,6 +26,8 @@ static func tidy(path: String, folder: String) -> bool:
 # After the files are there and before the scene is loaded.
 func lend(folder: String):
 	put_back()
+	frames = Engine.max_fps
+	Engine.max_fps = 0       # as fast as the screen shows them, unless the project says otherwise
 	var cfg := ConfigFile.new()
 	if not FileAccess.file_exists(folder + "settings.cfg") or cfg.load(folder + "settings.cfg") != OK: return
 	for action in cfg.get_section_keys("input") if cfg.has_section("input") else []:
@@ -39,6 +42,7 @@ func lend(folder: String):
 			if not e is InputEvent or InputMap.action_has_event(action, e): continue
 			InputMap.action_add_event(action, e)
 			if not action in actions: events.append([action, e])
+	Engine.max_fps = maxi(0, int(cfg.get_value("display", "max_fps", 0)))
 	var rate := int(cfg.get_value("physics", "ticks", 0))
 	if rate > 0:
 		ticks = Engine.physics_ticks_per_second
@@ -81,6 +85,8 @@ func name_classes(list: Array):
 func put_back():
 	for action in actions: InputMap.erase_action(action)
 	for e in events: InputMap.action_erase_event(e[0], e[1])
+	if frames >= 0: Engine.max_fps = frames
+	frames = -1
 	if ticks: Engine.physics_ticks_per_second = ticks
 	for name in shared: RenderingServer.global_shader_parameter_remove(name)
 	for id in uids:

@@ -1,13 +1,8 @@
 # Larger games and demo imports
 
-Target CR8V Station 0.38.0 and Godot 4.8 Standard. Update the launcher before distributing the first large game. The new limits apply to games installed through Station. Opening a standalone project in the Godot editor is independent of those limits.
+This is about the older packages. New games are ordinary Godot projects, see [NATIVE.md](NATIVE.md).
 
-| Item | Budget |
-| --- | --- |
-| Signed game | 512 MiB ZIP payload plus a header under 8 KiB |
-| Optional media | One native PCK per build, up to 512 MiB |
-| Developer ZIP | 1 GiB expanded, 128 MiB per file, up to 32,768 entries in a standard single-volume ZIP |
-| Launcher | 512 MiB per downloadable file |
+Station sets no maximum for a game, its optional media or a developer copy; free storage decides. In a developer copy Godot's ZIP tools read no single file over 2 GB from a ZIP (pick the folder instead) and pack none over 4 GB. Launchers before 0.41 take at most 512 MiB per file and do not list a larger game. What GitHub allows is in NATIVE.md.
 
 ## Adapt a demo
 
@@ -49,4 +44,4 @@ Budget for a signed deck, another copy of its ZIP for mounting, a temporary part
 
 ## Tests
 
-Run `python3 tests/large_packages.py` with Godot, Python 3.11+ and OpenSSL on PATH. It uses a throwaway signing key, temporary game, mock release storage, loopback HTTP and local TCP. Run `DECK_TEST_MIB=511 python3 tests/large_packages.py` to approach the cap with several GiB of free space. Run `bash tests/betas.sh` for beta publishing. Test the first production candidate on Android for memory, real network behavior and loading time.
+Run `python3 tests/large_packages.py` with Godot, Python 3.11+ and OpenSSL on PATH. It uses a throwaway signing key, temporary game, mock release storage, loopback HTTP and local TCP. `DECK_TEST_MIB=2000 python3 tests/large_packages.py` does the same with a large one. Run `bash tests/betas.sh` for beta publishing. Test the first production candidate on Android for memory, real network behavior and loading time.

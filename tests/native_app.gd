@@ -5,7 +5,14 @@ var lib
 func expect(ok: bool, story: String):
 	print("PASS " if ok else "FAIL ", story)
 	bad += int(not ok)
+var worst := 0          # longest frame in ms since it was set to 0
+var last := 0
 func _initialize(): go.call_deferred()
+func _process(_dt):
+	var now := Time.get_ticks_msec()
+	if last: worst = maxi(worst, now - last)
+	last = now
+	return false
 func text(path): return FileAccess.get_file_as_string(path)
 func keys() -> Array: return InputMap.action_get_events("ui_accept").map(func (e): return e.as_text())
 func play(id: String):
@@ -130,13 +137,123 @@ func two_parts():
 	lib.studio.bring_in(project)
 	expect(lib.studio.asking == "" and "press F5" in lib.studio.word, "a Godot project as own copy: " + lib.studio.word)
 
+func took(what: String, from: int):
+	print("TIME %s: %.1f s, longest frame %d ms" % [what, (Time.get_ticks_msec() - from) / 1000.0, worst])
+	worst = 0
+
+# Waits until the new launcher has drawn, so that opening it is not in the times.
+func start_anew():
+	lib.free()
+	lib = load("res://Library.tscn").instantiate()
+	root.add_child(lib)
+	lib.releases.base = OS.get_cmdline_user_args()[1]
+	lib.releases.downloads = lib.releases.base + "releases/"
+	lib.releases.parts.piece = 5 * 1024 * 1024
+	for i in 5: await process_frame
+	worst = 0
+
+func numbers_right(folder: String) -> bool:
+	var data := FileAccess.get_file_as_bytes(folder + "last.bin")
+	if data.size() != 800000: return false
+	for i in 100000:
+		if data.decode_u64(i * 8) != i: return false
+	var f := FileAccess.open(folder + "huge.bin", FileAccess.READ)
+	return f != null and f.get_length() == 4700 * 1048576 and f.get_64() == 0
+
+func memory() -> String:
+	var out := []
+	OS.execute("cat", ["/proc/%d/status" % OS.get_process_id()], out)
+	for line in "".join(out).split("\n"): if line.begins_with("VmHWM"): return line.trim_prefix("VmHWM:").strip_edges()
+	return "unknown"
+
+# HUGE=1: one game of 4.7 GB, in 940 pieces.
+func huge():
+	print("TIME memory at the start: ", memory())
+	await start_anew()
+	var r = lib.releases
+	var size := int(JSON.parse_string(text(tmp + "/bases.json"))[0].size)
+	expect(r.read_feed(text(tmp + "/duo1.json")), "a feed with a game of %s" % lib.store.size_word(size))
+	r.want(r.shelf.duo)
+	worst = 0
+	var t := Time.get_ticks_msec()
+	await rest(func (): return not r.busy, 900000)
+	took("download up to piece 925", t)
+	var list := asked()
+	expect(not lib.vault.installed.has("duo") and list[-1].ends_with("-1/part-925.bin") and FileAccess.get_size(r.parts.file) == 925 * 5 * 1048576, "cut off past 4 GB, in the second release: " + r.info)
+	# The program ended while it was adding a piece.
+	var f := FileAccess.open(r.parts.file, FileAccess.READ_WRITE)
+	f.seek_end(); f.store_string("half a piece"); f.close()
+	await start_anew(); r = lib.releases
+	r.read_feed(text(tmp + "/duo1.json"))
+	r.want(r.shelf.duo)
+	expect(r.get_downloaded_bytes() == 925 * 5 * 1048576, "after a new start it goes on from there")
+	worst = 0
+	t = Time.get_ticks_msec()
+	await rest(func (): return r.checking, 200000)
+	took("the rest", t)
+	t = Time.get_ticks_msec()
+	var before := -1
+	var rises := true
+	while r.checking:
+		var now: int = r.get_downloaded_bytes()
+		rises = rises and now >= before and r.get_body_size() == size
+		before = now
+		await process_frame
+	took("checking", t)
+	expect(rises and before > 0, "the bar shows the checking")
+	await rest(func (): return not r.busy)
+	var v = lib.vault
+	expect(v.installed.has("duo") and asked().size() == list.size() + (ceili(size / 5242880.0) - 925) + 1, "installed, and no other piece came twice")
+	for n in ["first", "second"]:
+		t = Time.get_ticks_msec(); worst = 0
+		await play("duo")
+		took(n + " start of the game", t)
+		expect(lib.game != null and lib.game.answer()[0] == 1 and numbers_right("res://games/duo/live/"), "it opens, and its last file is right")
+		await leave()
+	t = Time.get_ticks_usec()
+	load("res://vault.gd").new()
+	print("TIME reading the installed games at a start: %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	r.read_feed(text(tmp + "/duo2.json"))
+	expect(v.cost(r.offers.duo) < 20000, "an update of %d bytes" % v.cost(r.offers.duo))
+	r.install_next()
+	await rest(func (): return not r.busy)
+	await play("duo")
+	expect(lib.game != null and lib.game.answer()[0] == 2 and numbers_right("res://games/duo/live/"), "the update plays")
+	await leave()
+	v.rollback("duo")
+	await play("duo")
+	expect(lib.game != null and lib.game.answer()[0] == 1 and numbers_right("res://games/duo/live/"), "and the build before it")
+	await leave()
+	lib.put_away("duo")
+	await start_anew(); v = lib.vault
+	expect(bases().is_empty() and not FileAccess.file_exists("user://duo-1.zip"), "taken off, its space is free with the next start")
+	worst = 0; t = Time.get_ticks_msec()
+	var stick := tmp + "/stick/duo.deck"
+	expect(await lib.take_in(stick, v.inspect(stick)) and not v.needs_base(v.installed.duo), "from a stick " + v.error)
+	took("copying and checking from a stick", t)
+	lib.put_away("duo")
+	expect(bases().is_empty(), "taken off without having been played, it is gone at once")
+	await rest(func (): return FileAccess.file_exists(tmp + "/host-ready"), 200000)
+	lib.wifi.pair("127.0.0.1", "123456")
+	await rest(func (): return lib.wifi.peer == null)
+	worst = 0; t = Time.get_ticks_msec()
+	if lib.wifi.pending.has("duo"): lib.wifi.check("duo")
+	await rest(func (): return lib.wifi.peer == null, 900000)
+	took("over the Wi-Fi", t)
+	expect(v.installed.has("duo") and not v.needs_base(v.installed.duo), "over the Wi-Fi: " + lib.wifi.status)
+	await play("duo")
+	expect(lib.game != null and numbers_right("res://games/duo/live/"), "and it plays")
+	await leave()
+	print("TIME most memory: ", memory())
+
 func host():
 	lib = load("res://Library.tscn").instantiate()
 	root.add_child(lib)
 	await process_frame
-	print("Host ", lib.vault.install_path(tmp + "/usb/duo.deck"), " ", lib.vault.error)
+	print("Host ", lib.vault.install_path(tmp + ("/stick" if DirAccess.dir_exists_absolute(tmp + "/stick") else "/usb") + "/duo.deck"), " ", lib.vault.error)
 	lib.wifi.host_code = "123456"
 	lib.wifi.share("127.0.0.1")
+	FileAccess.open(tmp + "/host-ready", FileAccess.WRITE).store_string("x")
 	while not FileAccess.file_exists(tmp + "/stop"): await process_frame
 	quit()
 
@@ -146,6 +263,11 @@ func go():
 	lib = load("res://Library.tscn").instantiate()
 	root.add_child(lib)
 	await process_frame
+	if "--huge" in OS.get_cmdline_user_args():
+		await huge()
+		print("Native failures ", bad)
+		quit(bad)
+		return
 	var v = lib.vault
 	var before := [Engine.physics_ticks_per_second, keys(), InputMap.get_actions().size()]
 	print("Engine ", Engine.get_version_info().string, ", template ", OS.has_feature("template"), ", release ", not OS.is_debug_build())
@@ -158,6 +280,7 @@ func go():
 	var got: Array = lib.game.answer()
 	expect(got.slice(0, 5) == [1, 2, true, 1.0, 32], "classes, raw files and pictures work " + str(got))
 	expect(got[5] and got[6] == 90, "with its keys and its physics rate")
+	expect(Engine.max_fps == 0, "and as many pictures a second as the screen shows")
 	expect(is_equal_approx(InputMap.action_get_deadzone("natty_jump"), 0.35) and InputMap.action_get_events("natty_jump")[0].physical_keycode == KEY_J, "as its project has them")
 	expect(keys().size() == before[1].size() + 1, "the launcher's own keys stay beside the game's")
 	expect(text("user://saves/natty/mark.txt") == "1", "it saves in its own folder")
@@ -199,6 +322,28 @@ func go():
 	expect(v.install_path(tmp + "/odd.deck"), "a package with a file too many")
 	await play("odd")
 	expect(lib.game == null and not lib.playing, "does not open")
+	DirAccess.make_dir_absolute("user://fps")
+	FileAccess.open("user://fps/settings.cfg", FileAccess.WRITE).store_string("[display]\nmax_fps=144\n")
+	var own_rate := Engine.max_fps
+	v.native.lend("user://fps/")
+	var lent := Engine.max_fps
+	v.native.put_back()
+	expect(lent == 144 and Engine.max_fps == own_rate, "a game that names a frame rate gets it, and the launcher its own back")
+	# A file is read through once, then only when it is not what it was.
+	v.held.clear(); v.mounted.clear()
+	var was: int = v.seen
+	await play("natty"); await leave()
+	expect(v.seen == was, "another start reads nothing of the package again")
+	var top: int = v.installed.natty.build
+	var spoilt := FileAccess.open(v.installed.natty.path, FileAccess.READ_WRITE)
+	spoilt.seek(3000); spoilt.store_string("damaged"); spoilt.close()
+	DirAccess.remove_absolute(v.zip_of("natty"))
+	v.held.clear(); v.mounted.clear()
+	await play("natty")
+	expect(lib.game == null and not lib.playing and v.installed.natty.build < top, "a damaged package does not open, and the build before it is back")
+	await play("natty")
+	expect(lib.game != null, "which plays")
+	await leave()
 	# A game with another renderer: the program is started again for it, see app/over.gd.
 	expect(v.inspect(tmp + "/bright.deck").get("renderer") == "forward_plus" and not v.inspect(tmp + "/strange.deck").has("renderer"), "a game may name its renderer, one that Godot has")
 	var over = load("res://over.gd")
@@ -226,7 +371,7 @@ func go():
 	await two_parts()
 	expect(v.install_path(tmp + "/old.deck"), "the old kind of package installs")
 	await play("sample")
-	expect(lib.game != null and "thrown" in lib.game and Engine.physics_ticks_per_second == before[0] and v.native.actions.is_empty(), "and opens as before")
+	expect(lib.game != null and "thrown" in lib.game and Engine.max_fps == 60 and Engine.physics_ticks_per_second == before[0] and v.native.actions.is_empty(), "and opens as before")
 	await leave()
 	expect(not lib.studio.workable().has("natty") and lib.studio.hand_out("natty", tmp) == "" and "project folder" in lib.studio.word, "no editable copy of a finished game, and it says why")
 	print("Native failures ", bad)

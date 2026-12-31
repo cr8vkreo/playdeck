@@ -58,6 +58,16 @@ def renderer(folder):
     if how not in ('gl_compatibility', 'mobile', 'forward_plus'): raise SystemExit(f'project.godot: unknown renderer {how}')
     return how
 
+def link(src, to):
+    """A second name for the same file, or a copy where that cannot be: large games should not need the disk twice."""
+    try: os.link(src, to)
+    except OSError: shutil.copy(src, to)
+
+def add(src, item, to):
+    """One file from one ZIP into another, a piece at a time."""
+    new = zipfile.ZipInfo(item.filename); new.compress_type = zipfile.ZIP_DEFLATED; new.file_size = item.file_size
+    with src.open(item) as a, to.open(new, 'w') as b: shutil.copyfileobj(a, b, 1024**2)
+
 def next_build(was, at): return max(at, was['build'] + 1) if was else at
 
 def section(text, name):
@@ -84,7 +94,7 @@ def refuse(folder, names):
 
 def godot(project, *args):
     env = {k: os.environ[k] for k in ('PATH', 'HOME', 'LANG') if k in os.environ}      # never a secret
-    r = subprocess.run(['godot', '--headless', '--path', str(project), *args], env=env, capture_output=True, text=True, timeout=900)
+    r = subprocess.run(['godot', '--headless', '--path', str(project), *args], env=env, capture_output=True, text=True, timeout=4 * 3600)
     log = r.stdout + r.stderr; bad = [x for x in log.splitlines() if re.search(r'SCRIPT ERROR|Parse Error|Failed to load|Error importing|Cannot export', x)]
     if r.returncode or bad: raise SystemExit('Godot could not pack the game: ' + (' | '.join(bad[:4]) or log[-600:]))
     return log
@@ -115,7 +125,7 @@ def export(folder, gid, at, out):
                 s = (folder / n).read_text(encoding='utf-8'); to.write_text('[remap]\n' + ''.join(x + '\n' for x in section(s, 'remap').splitlines() if re.match('(importer|importer_version|type)=', x)) + f'\n[deps]\nsource_file="res://{base}{n[:-7]}"\n\n[params]\n' + text(section(s, 'params')) + '\n', encoding='utf-8', newline='\n')
             elif P(n).suffix in TEXT:
                 to.write_text(text((folder / n).read_text(encoding='utf-8')), encoding='utf-8', newline='\n')
-            else: shutil.copy(folder / n, to)
+            else: link((folder / n).resolve(), to)      # Godot only reads these
         own = (folder / 'project.godot').read_text(encoding='utf-8') if (folder / 'project.godot').is_file() else ''
         parts = {k: section(own, k) for k in ('importer_defaults', 'shader_globals')}
         (p / 'project.godot').write_text('config_version=5\n[application]\nconfig/name="pack"\n[rendering]\nrenderer/rendering_method="' + renderer(folder) + '"\nrenderer/rendering_method.mobile="gl_compatibility"\ntextures/vram_compression/import_s3tc_bptc=true\n' + ''.join(f'[{k}]\n{text(v)}\n' for k, v in parts.items() if v), encoding='utf-8')
@@ -123,8 +133,9 @@ def export(folder, gid, at, out):
         godot(p, '--import')
         # The settings of the game that matter while it runs. The launcher lends them to it.
         ticks = re.search(r'^common/physics_ticks_per_second=(\d+)', section(own, 'physics'), re.M); known = p / '.godot/global_script_class_cache.cfg'
+        fps = re.search(r'^run/max_fps=(\d+)', section(own, 'application'), re.M)
         classes = re.search(r'^list=.*', known.read_text(encoding='utf-8'), re.M | re.S) if known.is_file() else None
-        lend = {'input': text(section(own, 'input')), 'shader_globals': parts['shader_globals'] and text(parts['shader_globals']), 'physics': f'ticks={ticks.group(1)}' if ticks else '', 'classes': classes.group().strip() if classes else '',
+        lend = {'input': text(section(own, 'input')), 'shader_globals': parts['shader_globals'] and text(parts['shader_globals']), 'physics': f'ticks={ticks.group(1)}' if ticks else '', 'display': f'max_fps={fps.group(1)}' if fps else '', 'classes': classes.group().strip() if classes else '',
                 'uids': 'list=' + json.dumps({k: v for k, v in uids(p / '.godot/uid_cache.bin') if k.startswith('res://' + base)}, indent=0)}
         (p / base / 'settings.cfg').write_text(''.join(f'[{k}]\n{v}\n\n' for k, v in lend.items() if v), encoding='utf-8')
         made = P(t) / 'made.zip'
@@ -136,7 +147,8 @@ def export(folder, gid, at, out):
             for i in z.infolist():
                 if i.filename in ('project.binary', 'export_presets.cfg', '.godot/uid_cache.bin', '.godot/global_script_class_cache.cfg', '.godot/extension_list.cfg'): continue
                 if not i.filename.startswith((base, '.godot/imported/', '.godot/exported/')): raise SystemExit(f'Unexpected file in the export: {i.filename}')
-                c.writestr(zipfile.ZipInfo(i.filename), z.read(i), zipfile.ZIP_DEFLATED)
+                add(z, i, c)
+        made.unlink()
         # Godot gives the parts of a scene new random numbers each time. Whether one is still the same shows in the file it came from.
         made_of = {}
         for n in names:
@@ -165,13 +177,13 @@ def split(folder, gid, build, out, base):
         now = contents(whole, export(folder, gid, base['at'], whole)); changed = [n for n in now if now[n][0] != base['files'].get(n) or n.endswith('/settings.cfg')]
         if sum(now[n][1] for n in changed) <= max(SPLIT, base['extra']['size'] // 3):
             with zipfile.ZipFile(whole) as z, zipfile.ZipFile(to, 'w', zipfile.ZIP_DEFLATED) as c:
-                for n in changed: c.writestr(zipfile.ZipInfo(n), z.read(n), zipfile.ZIP_DEFLATED)
+                for n in changed: add(z, z.getinfo(n), c)
             whole.unlink(); (out / f'{name}.json').write_text(json.dumps({'at': base['at'], 'extra': base['extra']})); return
     now = contents(whole, export(folder, gid, build, whole))
     if whole.stat().st_size <= SPLIT: whole.rename(to); return
     with zipfile.ZipFile(whole) as z, zipfile.ZipFile(to, 'w', zipfile.ZIP_DEFLATED) as c:
         for n in now:
-            if n.endswith('/settings.cfg'): c.writestr(zipfile.ZipInfo(n), z.read(n), zipfile.ZIP_DEFLATED)
+            if n.endswith('/settings.cfg'): add(z, z.getinfo(n), c)
     with whole.open('rb') as src: extra = {'size': whole.stat().st_size, 'sha256': hashlib.file_digest(src, 'sha256').hexdigest()}
     whole.rename(out / f'{name}.base.zip'); (out / f'{name}.json').write_text(json.dumps({'at': str(build), 'extra': extra}))
     (out / f'{name}.base.json').write_text(json.dumps({'at': str(build), 'engine': engine(), 'extra': extra, 'files': {n: v[0] for n, v in now.items()}}, indent=0, sort_keys=True))

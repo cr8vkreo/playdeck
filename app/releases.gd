@@ -20,6 +20,7 @@ const DOWNLOADS = "https://github.com/" + REPO + "/releases/download/"
 const PACK := "CR8V-Launcher.pck"
 const PACKS := "user://launcher/"
 const FILES = {"Android": "Playdeck-Android.apk", "Linux": "Playdeck-Linux.x86_64", "Windows": "CR8V-Launcher-Windows.zip", "macOS": "CR8V-Launcher-macOS.zip"}
+const OLDER_MAC = "CR8V-Launcher-macOS-older.zip"       # Intel only: any Mac from macOS 11, Apple chips through Rosetta
 const EVERY := 10 * 60 * 1000
 const FEED_LIMIT := 262144
 const APP_LIMIT := 512 * 1024 * 1024
@@ -44,8 +45,8 @@ var before := 0            # bytes of a game that came with its other part, and
 var after := 0             # those that come once this part is here
 var client := HTTPRequest.new()
 var parts := preload("parts.gd").new()
-var checking: FileAccess
-var digest: HashingContext
+var checking := false         # the whole file is read through, on a thread
+var shown := -1              # what the bar says while a piece is added
 var vault
 var studio
 var relay                    # relay.gd
@@ -72,7 +73,8 @@ func setup(cfg: ConfigFile, v):
 	vault = v
 	auto = settings.get_value("online", "auto", true)
 	client.timeout = 60
-	client.download_chunk_size = 512 * 1024
+	client.download_chunk_size = 4 * 1024 * 1024
+	client.use_threads = true      # else it reads once a frame, a quarter as fast
 	through_proxy(client)
 	client.max_redirects = 4
 	add_child(client)
@@ -104,9 +106,6 @@ func set_auto(value: bool):
 	changed.emit()
 
 func _process(_dt):
-	if checking:
-		verify_step()
-		return
 	if not online or busy or get_parent().table.on() or get_parent().playing or (restart_ready and offers.is_empty()): return
 	if Time.get_ticks_msec() >= next_check: check()
 
@@ -152,7 +151,13 @@ func done(result: int, status: int, _headers, body: PackedByteArray):
 				read.emit()
 				install_next()
 		"game":
-			if not parts.accept():
+			busy = true
+			stage = kind
+			shown = get_downloaded_bytes()
+			var ok = await vault.apart(parts.accept)
+			shown = -1
+			if ok == null: return      # stopped meanwhile
+			if not ok:
 				interrupted()
 				return
 			if parts.done < parts.total:
@@ -271,8 +276,9 @@ func want(d: Dictionary):
 func unwant(id: String):
 	if stage == "game" and current == id:
 		client.cancel_request()
-		checking = null
-		digest = null
+		vault.stop()
+		checking = false
+		shown = -1
 		parts.interrupt()
 		busy = false
 		stage = ""
@@ -310,11 +316,13 @@ func get_media(id: String):
 	begin(d, true)
 
 func get_body_size() -> int:
+	if checking: return vault.whole
 	return before + parts.total + after if stage == "game" else client.get_body_size()
 
 func get_downloaded_bytes() -> int:
 	if stage != "game": return client.get_downloaded_bytes()
-	if checking: return before + parts.total
+	if checking: return vault.seen
+	if shown >= 0: return shown
 	return before + mini(parts.total, parts.done + maxi(0, client.get_downloaded_bytes()))
 
 func begin(d: Dictionary, optional: bool):
@@ -357,46 +365,31 @@ func got_game():
 		# Only use the freshly verified, signed fields for the commit.
 		parts.spec = verified
 		off = verified.header.length() + 1
-	checking = FileAccess.open(parts.file, FileAccess.READ)
-	var length := int(d.extra.size) if parts.extra else int(d.size)
-	if not checking or checking.get_length() != length + off:
+	var content: Dictionary = d.extra if parts.extra else d
+	var file := FileAccess.open(parts.file, FileAccess.READ)
+	if not file or file.get_length() != int(content.size) + off:
 		reject_file()
 		return
-	checking.seek(off)
-	digest = HashingContext.new()
-	digest.start(HashingContext.HASH_SHA256)
+	file = null
 	stage = "game"
 	busy = true
-	info = "Verifying " + d.title + "…"
+	checking = true
+	info = "Checking " + d.title + "…"
+	changed.emit()
+	var good = await vault.apart(vault.matches.bind(parts.file, content.sha256, off))
+	if good == null: return      # stopped meanwhile
+	checking = false
+	if not good:
+		reject_file()
+		return
+	stage = ""
+	busy = false
+	finish_install(parts.spec)
 	changed.emit()
 
 func reject_file():
-	checking = null
-	digest = null
 	DirAccess.remove_absolute(parts.file)
 	interrupted("Update rejected. The file did not match its signature.")
-
-func verify_step():
-	# Slice the work across frames, especially on slow Android flash storage.
-	var until := Time.get_ticks_usec() + 4000
-	while checking.get_position() < checking.get_length():
-		var count := mini(262144, checking.get_length() - checking.get_position())
-		var buf := checking.get_buffer(count)
-		if buf.size() != count:
-			reject_file()
-			return
-		digest.update(buf)
-		if Time.get_ticks_usec() >= until: return
-	var d: Dictionary = parts.spec
-	checking = null
-	if digest.finish().hex_encode() != (d.extra.sha256 if parts.extra else d.sha256):
-		reject_file()
-		return
-	digest = null
-	stage = ""
-	busy = false
-	finish_install(d)
-	changed.emit()
 
 func finish_install(d: Dictionary):
 	if parts.extra and vault.two_part(d):
@@ -509,5 +502,5 @@ func restart():
 
 func browse():
 	var target = "https://github.com/" + REPO + "/releases/latest"
-	if not launcher.is_empty(): target = DOWNLOADS + "v" + launcher.version + "/" + FILES[platform]
+	if not launcher.is_empty(): target = DOWNLOADS + "v" + launcher.version + "/" + (OLDER_MAC if platform == "macOS" and Engine.get_architecture_name() == "x86_64" else FILES[platform])
 	OS.shell_open(target)

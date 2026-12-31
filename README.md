@@ -30,7 +30,7 @@ The packer creates a signed metadata line followed by a ZIP. It signs game ID, b
 
 New games are ordinary Godot projects packed by Godot itself: see [NATIVE.md](NATIVE.md). What follows is the older kind of package.
 
-Use a self-contained 1280 × 800 Godot 4.8 scene called Ring.tscn or specify an entry .tscn in game.json. The root needs a script. Use relative resource references or simple res:// paths and user:// save filenames. The packer supports GDScript, text scenes and resources, shaders, JSON, text, and raw media. Each signed deck supports a 512 MiB ZIP payload and one optional native media pack up to 512 MiB. See [larger games and demo imports](PACKAGES.md) for paths, supported formats and download behavior. New games need their own input handling and use the default cover until integrated. The two bundled games have custom touch controls. The launcher owns the scene tree, back action and frame limit. Return to the library through the overlay rather than quitting.
+Use a self-contained 1280 × 800 Godot 4.8 scene called Ring.tscn or specify an entry .tscn in game.json. The root needs a script. Use relative resource references or simple res:// paths and user:// save filenames. The packer supports GDScript, text scenes and resources, shaders, JSON, text, and raw media. A game may be as large as it needs to be. See [larger games and demo imports](PACKAGES.md) for paths, supported formats and download behavior. New games need their own input handling and use the default cover until integrated. The two bundled games have custom touch controls. The launcher owns the scene tree, back action and frame limit. Return to the library through the overlay rather than quitting.
 
 ## Verify and export
 

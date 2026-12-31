@@ -109,6 +109,8 @@ var picker: FileDialog
 var inbox := ""
 var next_scan := 0
 var stamps := {}
+const SMALL := 4 * 1024 * 1024
+var taking := ""             # a game that is being copied in from a file
 
 var click := AudioStreamPlayer.new()
 var tap: AudioStreamWAV
@@ -628,6 +630,8 @@ func told_of(id) -> Array:
 	var mine = cases.own(str(id)).get("told", [])
 	return mine if not mine.is_empty() or store.Flipside.TOLD.has(base_of(id)) else cases.kin(base_of(id)).get("told", [])
 
+func _exit_tree(): vault.stop()
+
 func _notification(what):
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if lock.visible: lock.press("del")
@@ -671,7 +675,7 @@ func use_update():
 		releases.restart()
 
 func resting(now: int) -> bool:
-	return moving.stage == "" and releases.restart_ready and not releases.busy and not playing and tab == 0 and not details and not party.live() and not table.on() and not quick.on and wifi.peer == null and not lock.visible and not chat.showing and not guide.showing and not adder.visible and not invite.visible and not account.syncing and now - touched_at > REST
+	return moving.stage == "" and taking == "" and releases.restart_ready and not releases.busy and not playing and tab == 0 and not details and not party.live() and not table.on() and not quick.on and wifi.peer == null and not lock.visible and not chat.showing and not guide.showing and not adder.visible and not invite.visible and not account.syncing and now - touched_at > REST
 
 func watch_update():
 	var now := Time.get_ticks_msec()
@@ -2571,12 +2575,17 @@ func pick_place(what):
 		picker.queue_free()
 		match what:
 			"out":
-				var folder = studio.hand_out(studio.pick, path)
-				if folder != "":
+				studio.say("Writing your copy…")
+				var folder = await vault.apart(studio.hand_out.bind(studio.pick, path))
+				if folder:
 					studio.say("Your copy is in " + folder)
 					OS.shell_open(folder)
-			"save": studio.save_copy(path)
-			_: studio.bring_in(path)
+			"save":
+				studio.say("Saving…")
+				vault.apart(studio.save_copy.bind(path))
+			_:
+				studio.say("Reading it…")
+				vault.apart(studio.bring_in.bind(path))
 	picker.file_selected.connect(chosen)
 	picker.dir_selected.connect(chosen)
 	picker.canceled.connect(picker.queue_free)
@@ -3587,26 +3596,57 @@ func _process(_dt):
 		if absf(way) > 0.2: persona_turn += way * _dt * 3.0
 		persona_live.rotation.y = persona_turn + 0.10 * sin(Time.get_ticks_msec() * 0.0009)
 		persona_live.scale = Vector3(1.0 - 0.004 * sin(Time.get_ticks_msec() * 0.0022), 1.0 + 0.008 * sin(Time.get_ticks_msec() * 0.0022), 1.0)
-	if not playing and releases.busy and is_instance_valid(progress_label):
-		var size = releases.get_body_size()
-		if size > 0 and releases.stage != "feed":
-			progress_label.text = releases.info + "    " + str(int(100.0 * releases.get_downloaded_bytes() / size)) + "%"
-	if table.on() or inbox == "" or playing or wifi.peer or releases.stage == "game" or Time.get_ticks_msec() < next_scan: return
+	if not playing and is_instance_valid(progress_label) and under_way() != "": progress_label.text = under_way()
+	if table.on() or inbox == "" or playing or taking != "" or wifi.peer or releases.stage == "game" or Time.get_ticks_msec() < next_scan: return
 	next_scan = Time.get_ticks_msec() + 5000
+	look_in_folder()
+
+# What comes in right now, and how much of it is here.
+func under_way() -> String:
+	var said = ""
+	var now = 0
+	var all = 0
+	if taking != "":
+		said = taking
+		now = vault.seen
+		all = vault.whole
+	elif releases.busy and releases.stage != "feed":
+		said = releases.info
+		now = releases.get_downloaded_bytes()
+		all = releases.get_body_size()
+	elif wifi.peer and wifi.wanted != "":
+		said = wifi.status
+		now = wifi.written
+		all = wifi.size
+	return said + "    " + str(int(100.0 * now / all)) + "%" if all > 0 else ""
+
+# Copies a game in from a file and checks it, while everything else goes on.
+func take_in(path, d) -> bool:
+	# A small one is here before the next picture.
+	if d.get("size", 0) < SMALL and not vault.needs_base(d): return vault.install_path(path)
+	taking = "Checking " + str(d.get("title", "the file")) + "…"
+	var ready = await vault.apart(vault.stage.bind(path))
+	taking = ""
+	return ready != null and vault.settle(ready)
+
+func look_in_folder():
 	var dir = DirAccess.open(inbox)
 	if not dir: return
 	for name in dir.get_files():
 		if not name.ends_with(".deck"): continue
 		var path = inbox.path_join(name)
-		var stamp = FileAccess.get_modified_time(path)
-		if stamps.get(name) == stamp: continue
 		var d = vault.inspect(path)
-		if d.is_empty(): continue
-		if vault.newer(d) and vault.needs_base(d) and vault.beside(d, path) == "": continue      # its big part may still be on the way
+		if d.is_empty() or not vault.newer(d): continue
+		var part = vault.beside(d, path)
+		if vault.needs_base(d) and part == "": continue      # its big part may still be on the way
+		# A part that is still being copied has its full size already. It is tried again when it changes.
+		var stamp = [FileAccess.get_modified_time(path), FileAccess.get_modified_time(part) if part != "" else 0]
+		if stamps.get(name) == stamp: continue
 		stamps[name] = stamp
-		if vault.newer(d) and vault.install_path(path):
+		if await take_in(path, d):
 			wifi.pending.erase(d.id)
 			wifi.notice(d.title + "  " + d.version + " installed from your folder.")
+		if playing: return
 
 func browse():
 	picker = FileDialog.new()
@@ -3621,19 +3661,20 @@ func browse():
 	picker.popup_centered_ratio(0.8)
 
 func dropped(paths):
-	if table.on() or playing or wifi.peer or releases.stage == "game" or paths.is_empty(): return
+	if table.on() or playing or taking != "" or wifi.peer or releases.stage == "game" or paths.is_empty(): return
+	change(1)
 	for f in paths:
 		if f.ends_with(".deck"):
 			var d = vault.inspect(f)
-			if vault.install_path(f):
+			if await take_in(f, d):
 				wifi.pending.erase(d.id)
 				wifi.status = d.title + "  " + d.version + " installed. Share it on Wi-Fi."
 			else: wifi.status = vault.error
-	change(1)
+	if tab == 1 and not playing: refresh()
 
 func launch():
 	if playing or not vault.installed.has(selected): return
-	if (wifi.peer and wifi.wanted != "") or releases.stage in ["game", "launcher"]:
+	if (wifi.peer and wifi.wanted != "") or taking != "" or releases.stage in ["game", "launcher"]:
 		note = "Installing an update. Wait for it to finish."
 		refresh()
 		return
@@ -3719,12 +3760,10 @@ func mend():
 # Loads on threads behind the disc, and swaps once the screen is dark.
 func load_slowly():
 	var id = selected
-	var work = Thread.new()
-	work.start(vault.unpack.bind(id))
-	while work.is_alive(): await get_tree().process_frame
+	var whole = await vault.apart(vault.unpack.bind(id))
 	vault.error = "Unable to open this build. Restore the previous version under Updates."
 	var made = null
-	if work.wait_to_finish():
+	if whole:
 		var path = vault.mount(id)
 		if path != "" and ResourceLoader.load_threaded_request(path) == OK:
 			while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
@@ -3737,15 +3776,18 @@ func load_slowly():
 func start_game():
 	await get_tree().process_frame
 	game = await load_slowly() if is_instance_valid(splash) else vault.open_game(selected)
+	if not game and vault.damaged.is_empty(): await vault.apart(vault.recheck.bind(selected))
 	if is_instance_valid(splash): splash.queue_free()
 	ui.hide()
 	if not game:
+		vault.clear_damaged()
 		vault.native.put_back()
 		playing = false
 		straight = false
 		note = vault.error
 		home.enter()
 		ui.show()
+		if not vault.installed.has(selected): selected = "ringside"
 		if vault.needs_base(vault.installed[selected]): mend()
 		else: refresh()
 		return
@@ -3753,7 +3795,8 @@ func start_game():
 	home.hide()
 	backdrop.hide()
 	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	Engine.max_fps = 60
+	# Games made with Godot's export bring their own, see native.gd.
+	if vault.installed[selected].get("format", 1) != 2: Engine.max_fps = 60
 	add_child(game)
 	move_child(ears, -1)
 	if base_of(selected) == "ringside" and low:
@@ -3852,5 +3895,4 @@ func sync_home():
 	if tab != 0: return
 	var tile = home.current()
 	if tile.get("cat", "") == "games" and vault.installed.has(tile.key): selected = tile.key
-	if releases.busy and releases.get_body_size() > 0 and releases.stage != "feed":
-		home.status = releases.info + "    " + str(int(100.0 * releases.get_downloaded_bytes() / releases.get_body_size())) + "%"
+	if under_way() != "" and (releases.busy or taking != ""): home.status = under_way()

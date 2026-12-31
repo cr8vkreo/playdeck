@@ -1,7 +1,9 @@
 extends RefCounted
 # A completed .part prefix survives a disconnect. Never expose it to the loader.
 const PIECE := 16 * 1024 * 1024
+const EACH := 900            # pieces in one release. GitHub takes 1000 files; tools/publish_media.py counts the same way
 const ROOT := "user://download/"
+var piece := PIECE           # another size only for tests
 var file := ""
 var prefix := ""
 var total := 0
@@ -28,27 +30,32 @@ func start(d: Dictionary, optional: bool, base: String, downloads: String) -> bo
 		url = base + "decks/" + tag + ".deck"
 		total += d.header.length() + 1
 		return true
-	url = downloads + "content-" + body.sha256 + "/"
+	url = downloads + "content-" + body.sha256
 	if FileAccess.file_exists(file):
 		var src := FileAccess.open(file, FileAccess.READ)
 		if not src: return false
 		var n := src.get_length() - prefix.length()
-		if n > 0 and n <= total and (n == total or n % PIECE == 0) and src.get_buffer(prefix.length()) == prefix.to_ascii_buffer():
-			done = n
-			return true
+		if n > 0 and n <= total and src.get_buffer(prefix.length()) == prefix.to_ascii_buffer():
+			src.close()
+			# A piece that was being added when the program ended is not whole.
+			done = n if n == total else n - n % piece
+			var end := FileAccess.open(file, FileAccess.READ_WRITE)
+			return done == n or (end != null and end.resize(prefix.length() + done) == OK)
 	var dst := FileAccess.open(file, FileAccess.WRITE)
 	if not dst: return false
 	if prefix != "": dst.store_buffer(prefix.to_ascii_buffer())
 	return dst.get_position() == prefix.length()
 
 func next_url() -> String:
-	return url + ("part-%03d.bin" % int(done / PIECE)) if split else url
+	if not split: return url
+	var n := int(done / piece)
+	return url + ("-%d" % int(n / EACH) if n >= EACH else "") + "/part-%03d.bin" % n
 
 func next_file() -> String:
 	return file + ".piece" if split else file
 
 func next_size() -> int:
-	return mini(PIECE, total - done) if split else total
+	return mini(piece, total - done) if split else total
 
 func accept() -> bool:
 	var src := FileAccess.open(next_file(), FileAccess.READ)

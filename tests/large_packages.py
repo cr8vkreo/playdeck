@@ -48,10 +48,12 @@ with tempfile.TemporaryDirectory() as directory:
         z.writestr('a.bin',bytes(36<<20))
         z.writestr('b.bin',bytes(36<<20))
     (out/'feed.json').write_text(json.dumps(dict(format=1,games=[line],beta=[],launcher='')))
-    def fake_upload(tag,parts):
+    def fake_upload(tag,wanted,batches):
         destination=out/'releases'/tag
         destination.mkdir(parents=True)
-        for part in parts: shutil.copy(part,destination)
+        for some in batches:
+            for part in some: shutil.copy(part,destination)
+        assert {p.name:p.stat().st_size for p in destination.iterdir()}==wanted
     publish(out,fake_upload)
     assert not (decks/'toy-2.deck').exists() and (decks/'toy-1.deck').exists()
     with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Server,directory=str(out))) as server:

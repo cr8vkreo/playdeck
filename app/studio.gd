@@ -21,7 +21,7 @@ const COPIES := "user://copies/"
 const TEXTS := ["gd", "tscn", "gdshader", "gdshaderinc", "tres", "json", "txt"]
 const WHOLE := ["ogg", "jpg", "jpeg", "woff2", "png", "webp", "wav", "glb", "ttf", "otf", "bin"]
 const EXTRA := ["md", "blend", "py", "sh"]     # sources that travel along, never into a build
-const MOST := 1024 * 1024 * 1024
+const LARGEST := 2147483647                    # Godot's ZIPReader cannot read a larger file out of a ZIP
 var settings: ConfigFile
 var vault
 var betas := {}          # id -> signed description, from the feed
@@ -143,7 +143,12 @@ func turn(on: bool):
 
 func say(text: String):
 	word = text
-	changed.emit()
+	tell()
+
+# Zips are read and written on a thread, the page belongs to the main one.
+func tell():
+	if OS.get_thread_caller_id() == OS.get_main_thread_id(): changed.emit()
+	else: changed.emit.call_deferred()
 
 # ---- Betas -----------------------------------------------------------------
 
@@ -191,8 +196,8 @@ static func title_of(d: Dictionary) -> String:
 func hand_out(id: String, where: String) -> String:
 	# What Godot exported cannot be edited any more: its project has the originals.
 	if vault.installed.has(id) and vault.installed[id].get("format", 1) == 2: return fail("This game is already finished by Godot. Its project folder is the one to edit.")
-	if not vault.installed.has(id) or not vault.unpack(id): return fail("That game could not be read.")
-	var d = vault.installed[id]
+	var d = vault.installed.get(id, {})
+	if d.is_empty() or not vault.sound(d.path, d.sha256, d.header.length() + 1): return fail("That game could not be read.")
 	var stem: String = (title_of(d) + " " + str(d.version)).validate_filename()
 	var out := where.path_join(stem)
 	var n := 2
@@ -201,7 +206,7 @@ func hand_out(id: String, where: String) -> String:
 		n += 1
 	if DirAccess.make_dir_recursive_absolute(out) != OK: return fail("That folder cannot be written to.")
 	var zip := ZIPReader.new()
-	if zip.open(vault.zip_of(id)) != OK: return fail("That game could not be read.")
+	if zip.open(d.path) != OK: return fail("That game could not be read.")
 	var inside := "games/" + id + "/" + str(d.build) + "/"
 	for name in zip.get_files():
 		var file := name.trim_prefix(inside)
@@ -283,10 +288,11 @@ func bring_in(path: String):
 	if d.error != "": return say(d.error)
 	asking = d.folder
 	word = ""
-	changed.emit()
+	tell()
 
-# ZIPReader inflates one whole entry. Preflight the central directory before
-# allocating any output. Bound individual files even if the total is legal.
+# What a ZIP says it holds, unpacked. -1: not a whole ZIP, -2: one file in it is
+# too large for Godot. ZIPReader never gives more than is said here, so with
+# that much room on the disk nothing can fill it. Large ZIPs say it in 8 bytes.
 static func expanded_size(path: String) -> int:
 	var src := FileAccess.open(path, FileAccess.READ)
 	if not src or src.get_length() < 22: return -1
@@ -297,8 +303,20 @@ static func expanded_size(path: String) -> int:
 		if tail.decode_u32(i) != 0x06054b50 or i + 22 + tail.decode_u16(i + 20) != n: continue
 		var amount := tail.decode_u16(i + 10)
 		var offset := tail.decode_u32(i + 16)
+		var length_all := tail.decode_u32(i + 12)
 		var end := src.get_length() - n + i
-		if amount > 32768 or offset + tail.decode_u32(i + 12) != end: return -1
+		src.seek(maxi(0, end - 20))
+		if end >= 76 and src.get_32() == 0x07064b50:
+			src.get_32()
+			end = src.get_64()
+			if end < 0 or end > src.get_length() - 56: return -1
+			src.seek(end)
+			var last := src.get_buffer(56)
+			if last.decode_u32(0) != 0x06064b50: return -1
+			amount = last.decode_s64(32)
+			length_all = last.decode_s64(40)
+			offset = last.decode_s64(48)
+		if amount < 0 or offset < 0 or length_all < 0 or offset + length_all != end: return -1
 		src.seek(offset)
 		var total := 0
 		for j in amount:
@@ -306,26 +324,23 @@ static func expanded_size(path: String) -> int:
 			var row := src.get_buffer(46)
 			if row.size() != 46 or row.decode_u32(0) != 0x02014b50: return -1
 			var length := row.decode_u32(24)
-			if length > 128 * 1024 * 1024: return -1
+			if length > LARGEST: return -2
 			total += length
-			if total > MOST: return -1
 			src.seek(src.get_position() + row.decode_u16(28) + row.decode_u16(30) + row.decode_u16(32))
 		return total if src.get_position() == end else -1
 	return -1
 
 func open_zip(path: String) -> String:
 	var needed := expanded_size(path)
-	if needed < 0: return fail("Check the ZIP. Use a standard archive up to 1 GiB expanded and 128 MiB per file.")
+	if needed == -2: return fail("One file in that ZIP is larger than 2 GB. Unpack it yourself and pick the folder.")
+	if needed < 0: return fail("That ZIP is damaged or not a standard one.")
 	if not vault.room(needed): return fail("Not enough storage to unpack this game.")
 	var zip := ZIPReader.new()
 	if zip.open(path) != OK: return fail("That file is not a zip.")
 	var out := COPIES + path.get_file().get_basename().validate_filename() + "-" + str(int(Time.get_unix_time_from_system()))
-	var total := 0
 	for name in zip.get_files():
 		if name.ends_with("/") or not safe(name) or not name.get_extension().to_lower() in TEXTS + WHOLE + EXTRA + ["godot"]: continue
 		var data := zip.read_file(name)
-		total += data.size()
-		if total > MOST: return fail("That zip is too big for a game copy.")
 		if not put(out.path_join(name), data): return fail("There is not enough room to unpack it.")
 	return ProjectSettings.globalize_path(out)
 
@@ -379,12 +394,16 @@ static func pack_folder(d: Dictionary, target: String) -> bool:
 			var data := src.get_as_text().replace("res://", "res://" + inside).replace("user://", "user://saves/" + d.id + "/").to_utf8_buffer()
 			if zip.write_file(data) != OK: return false
 		else:
-			while src.get_position() < src.get_length():
-				var n := mini(262144, src.get_length() - src.get_position())
-				var buf := src.get_buffer(n)
-				if buf.size() != n or zip.write_file(buf) != OK: return false
+			if not pour(src, zip): return false
 		if zip.close_file() != OK: return false
 	return zip.close() == OK
+
+static func pour(src: FileAccess, zip: ZIPPacker) -> bool:
+	while src.get_position() < src.get_length():
+		var n := mini(262144, src.get_length() - src.get_position())
+		var buf := src.get_buffer(n)
+		if buf.size() != n or zip.write_file(buf) != OK: return false
+	return true
 
 # One file to send: the whole folder, sources too, without Godot's caches.
 func save_copy(path: String):
@@ -394,8 +413,7 @@ func save_copy(path: String):
 	if ok:
 		for file in files_of(copy):
 			if not file.get_extension().to_lower() in TEXTS + WHOLE + EXTRA + ["godot"]: continue
-			zip.start_file(copy.get_file().path_join(file))
-			ok = ok and zip.write_file(FileAccess.get_file_as_bytes(copy.path_join(file))) == OK
-			zip.close_file()
+			var src := FileAccess.open(copy.path_join(file), FileAccess.READ)
+			ok = ok and src != null and zip.start_file(copy.get_file().path_join(file)) == OK and pour(src, zip) and zip.close_file() == OK
 		ok = zip.close() == OK and ok
 	say("Saved: " + path.get_file() + ". Send it any way you like." if ok else "It could not be saved there.")

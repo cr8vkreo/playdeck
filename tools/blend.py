@@ -13,7 +13,7 @@ import pathlib, re, sys
 import bpy
 GAMES = pathlib.Path(__file__).resolve().parent.parent / 'games'
 CREDIT = re.compile('attribution|licen[cs]e|credit|author', re.I)
-MOST = 128 * 1024**2          # what one file in a developer copy may weigh
+MOST = 100 * 1024**2          # GitHub takes no larger file into a repository
 
 def family(objects):
     found = []
@@ -55,7 +55,7 @@ def send(game, name, objects=None, animations=True, quality=85, folder=None):
         bpy.ops.export_scene.gltf(filepath=str(part), export_format='GLB', use_selection=True, export_yup=True,
             export_apply=not keys, export_animations=animations, export_image_format='JPEG', export_image_quality=quality,
             export_cameras=False, export_lights=False)
-        if part.stat().st_size > MOST: raise ValueError(f'{name} is over 128 MiB: use smaller textures or fewer faces')
+        if part.stat().st_size > MOST: raise ValueError(f'{name} is over 100 MiB: use smaller textures or fewer faces')
         part.replace(out)
     finally:
         part.unlink(missing_ok=True)
