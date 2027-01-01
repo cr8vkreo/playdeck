@@ -1,0 +1,137 @@
+{
+ "brutal__next": [
+  {
+   "build": 29977675,
+   "case": {
+    "sha256": "85feadd87a988db54aefff5cbffa2b8c1f7003b30e02acfcdac07cc0b969ceae",
+    "size": 2625266
+   },
+   "extra": {
+    "sha256": "fe0498e29087601389f2caaf235c77a68680035ba4b2628775e385efe7a0924a",
+    "size": 27235676
+   },
+   "sha256": "ed0a71a65787ff208018155817147941c72ffc215c760dabf1c7d48ad4716f98",
+   "version": "0.1.1"
+  },
+  {
+   "build": 29976981,
+   "sha256": "a9010ca7e51cad236c53c8ecdd83cd55ab4fde505988f341befa4e16733577c0",
+   "version": "0.1.0"
+  }
+ ],
+ "clash__next": [
+  {
+   "build": 29976981,
+   "sha256": "20c1c3ddc8039395167b7d05af7ac21b0501c97faff643feb8defe80d944e742",
+   "version": "0.7.1"
+  }
+ ],
+ "hoops__next": [
+  {
+   "build": 29976981,
+   "sha256": "5a9280681f5a21b3209291c96a1881a303825743db4948e0e841856028562566",
+   "version": "0.6.0"
+  }
+ ],
+ "lantern__next": [
+  {
+   "build": 29976981,
+   "sha256": "add1b45f913fe5d8c7d7e9184803ac267e90d1f43bbdf63866070b609f921d0f",
+   "version": "0.2.3"
+  }
+ ],
+ "post__next": [
+  {
+   "build": 29976981,
+   "sha256": "eee8e3b3a6f9760ea0eb9fca1d83c0bfe48e189e185e73bbb716be508efa70d4",
+   "version": "0.2.3"
+  }
+ ],
+ "recoil__next": [
+  {
+   "build": 29976981,
+   "sha256": "74c23f0e1441161b4558cb18ecca272c92a38d201176affa64a298293c4f214d",
+   "version": "0.8.3"
+  }
+ ],
+ "redline": [
+  {
+   "build": 28,
+   "sha256": "d6dd63b444807b4db624c3c243c9c7cdb45a82803b5e8d576fee3f53c398a0cd",
+   "version": "0.18.2"
+  }
+ ],
+ "ringside": [
+  {
+   "build": 58,
+   "sha256": "92f304272172ebc9633d0ba8c2893e54a7b0402340bc28d0c557a5e30b4fe271",
+   "version": "0.9.22"
+  },
+  {
+   "build": 57,
+   "sha256": "6769317ba117c8433f916bfdee5f2dd1627e810b8baa584ac9ea0dd784621f95",
+   "version": "0.9.21"
+  },
+  {
+   "build": 56,
+   "sha256": "562af49054097d5ef7b5ddfcd25174cdf4e6bb0334db497c07d720c28b216211",
+   "version": "0.9.20"
+  }
+ ],
+ "runback__next": [
+  {
+   "build": 29976981,
+   "sha256": "6be56cf6a9f70f72a0559622e597a7b925ec9a4860e8818edd68220937e33d60",
+   "version": "0.1.4"
+  }
+ ],
+ "scraps__next": [
+  {
+   "build": 29976981,
+   "sha256": "a7dab061fd24ab1f95f8664bd3c995231b50507d6e92bb8a66c1cc5b4410f458",
+   "version": "0.2.3"
+  }
+ ],
+ "vigil2__next": [
+  {
+   "build": 29980516,
+   "case": {
+    "sha256": "f79805cc08252f287f7edd044615d28c01e962d3401971e8f0efb43e091f80c5",
+    "size": 3122310
+   },
+   "extra": {
+    "sha256": "8b2b321d8dac98d1bb2654d7b8bc8770ab8e748887b3217b27b0a96155cbf027",
+    "size": 216189420
+   },
+   "sha256": "f54f331365ba1c59bbad075c2a6bae75f168f704f118aa7451c7fd25e8f99c21",
+   "version": "0.2.0"
+  },
+  {
+   "build": 29979019,
+   "case": {
+    "sha256": "f79805cc08252f287f7edd044615d28c01e962d3401971e8f0efb43e091f80c5",
+    "size": 3122310
+   },
+   "extra": {
+    "sha256": "b446eef0cb4571465a50a3f4089687a5a0954961c1485fe47047dd680ac5c98d",
+    "size": 153701878
+   },
+   "sha256": "251a6c02ff4e2a3e7bb67b989232e9f6e06f3104d97423b71c3448166f8caca7",
+   "version": "0.1.0"
+  }
+ ],
+ "vigil__next": [
+  {
+   "build": 29976981,
+   "sha256": "b545aae6f6869c0ecf0dbbbc9b6e63a4d15d86922551661091135bdfe4c428a1",
+   "version": "0.5.4"
+  }
+ ],
+ "wheelies__next": [
+  {
+   "build": 29976981,
+   "sha256": "b96d96153e2878bf8052dd2e98706b6e291275852781753d1485d96227b6e200",
+   "version": "0.6.1"
+  }
+ ]
+}
