@@ -1,7 +1,7 @@
 extends SceneTree
 # Measures the running game and holds it against its own tables (PLAN 2.2 to 2.4). Presses are given on a tick, places are read from the skeleton after all modifiers.
 #   godot --headless --path . --fixed-fps 60 -s check_feel.gd -- PART [axe] [seed=1]
-# PART: move jump roll blows answer routes feet touch guard camera hands press change bow stance death rate speed; foes: windups dodge low stone minds soldier knight both endless [minutes=30] half_hour (of the game, about 5 minutes)
+# PART: move jump roll blows answer routes feet touch guard camera hands press change late cover bow stance death rate speed; foes: windups dodge low stone ledges minds soldier knight both endless [minutes=30] half_hour (of the game, about 5 minutes)
 # axe: the same with the axe (blows answer routes feet touch). soldier, knight, both: whole fights, a plain player who rolls and strikes in the rests, seed= other dice.
 # rate prints a line for each tick that matters: run it with --fixed-fps 30, 60 and 144 and compare. touch wants --fixed-fps 240. speed needs a window: no --headless, no --fixed-fps.
 # Ends with "BAD n" and exit code 1 when something is outside its limit.
@@ -159,6 +159,51 @@ func change() -> void:
 		await place(FIELD); p.orders.press(w); var was: Vector3 = marks.lf.global_position
 		for i in 40: await process_frame; worst = maxf(worst, marks.lf.global_position.distance_to(was) * 60.0); was = marks.lf.global_position
 	most("fastest foot while changing", worst, 4.0, "m/s")
+# A press for another weapon early in a blow waits for its end; a blow pressed while the weapons change waits for that (also with the bow in the hand).
+func late() -> void:
+	foe.position = Vector3(-15, 0, 15); foe.home = foe.position
+	for w: String in ["great", "axe"]:
+		if p.weapon != w: p.orders.press(w); await wait(40)
+		for id: String in ["light1", "light3", "heavy", "heavy_full"]:
+			for after: int in [1, 12]:
+				if p.weapon != w: p.orders.press(w); await wait(40)
+				await place(ROOM); await open(id); p.orders.heavy = id == "heavy_full"; await wait(after); p.orders.press("axe" if w == "great" else "great"); await until(func() -> bool: return p.state != "blow", 300); p.orders.heavy = false; await wait(45); tell("%s %s, change pressed %.2f after: has it" % [w, id, after * TICK], float(p.weapon != w), 1, 0, "")
+	var hands_: Array = [0, 0]
+	for i in range(1, 31, 2):
+		p.orders.press("bow"); await wait(45); await place(ROOM); p.orders.press("great"); await wait(i); p.orders.press("light"); var drawn := [0]; var ear := func(_w: Node3D, _x: float) -> void: drawn[0] += 1
+		ring.events.drew.connect(ear); await wait(1); await until(func() -> bool: return p.state == "blow", 40); ring.events.drew.disconnect(ear); hands_[0] += int(p.blow_id == "light1" and p.weapon == "great"); hands_[1] += drawn[0]; await until(func() -> bool: return p.state == "ground", 200)
+	tell("from the bow to the sword and light 0.02-0.48 later: struck", hands_[0], 15, 0, "of 15"); tell("   shots begun", hands_[1], 0, 0, "")
+# Locked on and nearer than 3 m, while the foe winds up: how much of his chest, head, arms and weapon the player's own body hides from the camera.
+func cover() -> void:
+	ring.eye.set_process(true); var sorts := ["soldier", "knight"]; if Moves.foes.has("ithrane"): sorts.append("ithrane")
+	for m: Array in sorts.map(func(s: String) -> Array: return [s, true]) + sorts.map(func(s: String) -> Array: return [s, false]):
+		var sort: String = m[0]; p.fresh(Vector3(0, 0, 4), PI); ring.stone.call_up(sort); var f := his(sort); f.mind.target = p; f.mind.awake = true; var near := 4.2 if f.tall > 2.5 else 3.0; var n := 0; var hid := {"any of him" = 0, chest = 0, head = 0, hand = 0, elbow = 0, weapon = 0}; var out := 0; var all := 0; var low := 9.0; var react := {}; var used := {}; var dice := RandomNumberGenerator.new(); dice.seed = dice_
+		for i in 60 * 90:
+			p.health = 100.0; p.stance = 0.0; f.health = f.health_all; f.stance = 0.0; if m[1]: plain([f], react, dice, used)
+			else: p.orders.foe = f; p.orders.way = Vector3.ZERO; p.react = {}; if p.state != "ground": p.go("ground")
+			if ring.eye.foe != f: ring.eye.take(f)
+			await physics_frame
+			if p.position.distance_to(f.position) > near or f.state != "blow" or f.t > f.blow.windup or p.state in ["down", "rise"]: continue
+			n += 1; low = minf(low, ring.eye.position.y - p.position.y); var b: Array = f.figure.blade(); var spots := {chest = f.figure.capsules()[1][1], head = f.figure.bone("Head").origin, hand = b[0], elbow = f.figure.bone("RightLowerArm").origin, weapon = (b[1] + b[2]) / 2}
+			spots["any of him"] = f.figure.bone("Hips").origin.lerp(spots.chest, 0.5)
+			for k: String in spots: hid[k] += int(hidden_by(spots[k]))
+			if not hidden_by(spots["any of him"]) and ["chest", "head", "elbow", "hand"].any(func(k: String) -> bool: return hidden_by(spots[k])): hid["any of him"] += 1
+			all += 1; if not Rect2(Vector2.ZERO, root.get_visible_rect().size).has_point(ring.eye.unproject_position(b[0])) or ring.eye.is_position_behind(b[0]): out += 1
+		print("   %s, the player %s: %d ticks of wind-ups nearer than %.1f m; hidden: %s; hand outside the picture %.0f%%; camera at least %.2f above his feet" % [sort, "fights" if m[1] else "stands still", n, near, ", ".join(hid.keys().map(func(k: String) -> String: return "%s %.0f%%" % [k, 100.0 * hid[k] / maxi(1, n)])), 100.0 * out / maxi(1, n), low])
+		for k: String in ["chest", "hand", "weapon"]: most("%s: %s hidden" % [sort, k], 100.0 * hid[k] / maxi(1, n), 25.0, "%")
+func hidden_by(at_: Vector3) -> bool:          # by his body, or by his arms
+	var c: Vector3 = ring.eye.global_position; var parts: Array = p.figure.capsules(); for s: String in ["Left", "Right"]: parts.append([p.figure.bone(s + "UpperArm").origin, p.figure.bone(s + "LowerArm").origin, 0.07]); parts.append([p.figure.bone(s + "LowerArm").origin, p.figure.bone(s + "Hand").origin, 0.06])
+	return parts.any(func(q: Array) -> bool: var two := Geometry3D.get_closest_points_between_segments(c, at_, q[0], q[1]); return two[0].distance_to(two[1]) < q[2])
+# He stands where no stairs lead: on the 3 m block and the western ledge. They do not stand below and wait to be shot; they go out of his sight, and come when he comes down.
+func ledges() -> void:
+	for sort: String in ["soldier", "knight"]:
+		for at_: Vector3 in [Vector3(-16, 3, -13.2), Vector3(-8.5, 2, -13.2)]:
+			ring.stone.call_up(sort); await place(at_, 0.0); var f := his(sort); f.fresh(Vector3(-6, 0, -6), PI); f.mind.target = p; f.mind.awake = true; var seen := 0; var moved := 0.0
+			for i in 900:
+				p.position = at_; p.velocity = Vector3.ZERO; p.health = 100.0; var was := f.position; await physics_frame
+				if i >= 420: seen += int(f.mind.sees()); moved += f.position.distance_to(was)
+			print("   %s, he at %s: waits at %s, in sight %.0f%% of 8 s, walks %.1f m" % [sort, at_, f.position.snappedf(0.1), seen / 4.8, moved]); most("%s in sight of a man up there" % sort, seen / 4.8, 10.0, "%")
+			await place(Vector3(0, 0, 6)); f.mind.awake = true; var n := await until(func() -> bool: p.health = 100.0; p.stance = 0.0; return f.position.distance_to(p.position) < 3.0, 1200); most("   comes again when he is down", n * TICK, 15.0, "s")
 # Stance of foes: how much opens them, how long, and the deep blow.
 func stance() -> void:
 	for sort: String in ["soldier", "knight"]:

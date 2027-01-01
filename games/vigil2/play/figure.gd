@@ -14,6 +14,8 @@ const Cord := preload("bones/string.gd")
 const PALM := Vector3(0.0, 0.085, 0.03); const BLADE := Vector3(0.86, 0.5, -0.05); const EDGE := Vector3(-0.35, 0.55, -0.76)
 const BOW_UP := Vector3(-0.94, 0.14, -0.30); const BOW_AHEAD := Vector3(0.26, 0.93, -0.26)          # the bow in the left hand: its upper limb, where it shoots
 const DRAW := {nocked = 0.60, full = 1.03, loose = 0.17, again = 0.22, fast = 1.35}          # seconds of the clips draw and loose; after the loosing the next arrow comes; speed of that
+const MOUTH := Vector3(0.08, 0.02, 0.17)          # the wrist, seen from the bone of the head, when he drinks
+const TO_MOUTH := Quaternion(-0.732924, 0.487606, 0.468909, -0.072026)          # and how the hand is turned then
 const SLIP := 0.10          # metres the left hand may slide up the grip when the arm is too short
 const RATE := {small = 1.6, large = 1.25, down = 1.25, rise = 1.95, dead = 1.35, open = 1.0}
 const LEAN := 7.0; const LOOK := {chest = 25.0, head = 60.0}
@@ -24,15 +26,15 @@ static var libs := {}
 var who: Node3D; var body: Node3D; var bones: Skeleton3D; var player := AnimationPlayer.new(); var tree := AnimationTree.new(); var graph: AnimationNodeBlendTree
 var kit := "k"; var lib := "base"; var hold: BoneAttachment3D; var arm: Node3D; var mount: Transform3D; var in_body: Transform3D; var grip := []          # weapon; hand to weapon; body to skeleton; [Base, Tip] on the weapon
 var between: Between; var flinch: Flinch; var feet: Feet; var aim: Aim; var cord: Cord; var tip := Vector3.INF; var set_now := ""; var set_t := 9.0; var pins := {}; var chest: LookAtModifier3D; var head: LookAtModifier3D; var hand_ik: TwoBoneIK3D; var hand_at := Marker3D.new(); var elbow := Marker3D.new(); var eyes := Marker3D.new()
-var slots := [{}, {}, {}]; var slot := -1; var upper := {}; var uppers := [{}, {}]; var up_slot := 0; var shown := "k"; var over := 0.0; var was_state := "ground"; var place_now := Vector2.ZERO; var hand_much := 1.0; var slip := 0.0; var short := 0.0          # metres that are missing to the grip even so
+var slots := [{}, {}, {}]; var slot := -1; var upper := {}; var uppers := [{}, {}]; var up_slot := 0; var shown := "k"; var over := 0.0; var was_state := "ground"; var place_now := Vector2.ZERO; var hand_much := 1.0; var slip := 0.0; var lifted := 0.0; var drank := false; var short := 0.0          # the flask hand; metres that are missing to the grip even so
 var last := Transform3D(); var now := Transform3D(); var lean := Vector2.ZERO; var lean_last := Vector2.ZERO; var yaw_last := 0.0; var pace_last := 0.0; var tremble := 0.0; var tremble_way := Vector3.RIGHT; var guard := 0.0; var fresh := true; var sunk := 0.0          # metres into the ground, a body that goes away
-var ids := {}
+var flask: Node3D; var ids := {}; var also := Callable()          # also: what else is moved with each tick before the pose is kept (wings)
 
 func build(who_: Node3D) -> void:
 	who = who_; top_level = true; var file := "res://people/%s/body.glb" % who.body
 	body = (load(file) as PackedScene).instantiate() if who.body != "" and ResourceLoader.exists(file) else Puppet.make(who.tall, who.body); add_child(body)
 	bones = body.find_children("*", "Skeleton3D", true, false)[0]; bones.name = "GeneralSkeleton"; bones.owner = body; bones.unique_name_in_owner = true
-	for b: String in ["Hips", "Neck", "Head", "RightHand", "LeftHand", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot", "LeftToes", "RightToes", "LeftLowerArm", "RightLowerArm", "LeftUpperArm", "RightUpperArm"]:
+	for b: String in ["Hips", "Neck", "Head", "RightHand", "LeftHand", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot", "LeftToes", "RightToes", "LeftLowerArm", "RightLowerArm", "LeftUpperArm", "RightUpperArm", "Spine", "Chest", "UpperChest"]:
 		ids[b] = bones.find_bone(b); if ids[b] < 0: push_warning("SKELETON: %s has no bone %s" % [who.body, b])
 	bones.motion_scale = bones.get_bone_global_rest(ids.Hips).origin.y; var up: Node3D = bones
 	while up != body: in_body = up.transform * in_body; up = up.get_parent()
@@ -48,11 +50,14 @@ func arms() -> void:
 	var w: Dictionary = who.table(); arm = (load(w.scene) as PackedScene).instantiate() if ResourceLoader.exists(w.scene) else PlainArms.make(w.plain)
 	var y := BLADE.normalized(); var x := (EDGE - y * EDGE.dot(y)).normalized()
 	if hold.bone_name == "LeftHand": var z := BOW_AHEAD.normalized(); y = (BOW_UP - z * BOW_UP.dot(z)).normalized(); x = y.cross(z)
-	mount = Transform3D(Basis(x, y, x.cross(y)), PALM)
+	mount = Transform3D(Basis(x, y, x.cross(y)), PALM * (who.tall / 1.8))
 	mount = mount.scaled_local(Vector3.ONE * (who.tall / 1.8)); hold.add_child(arm); arm.transform = mount          # a larger man, a larger weapon
 	if cord: cord.gone(); tip = Vector3.INF
 	if who.bow.has() and cord: cord.build(self)
 	for n: String in ["Base", "Tip", "Grip2"]: var e := arm.find_child(n, true, false) as Node3D; grip.append(place_in(e, arm) if e else Vector3.UP * {Base = 0.2, Tip = 1.4, Grip2 = -0.2}[n])
+func bottle() -> Node3D:          # plain: glass and a cork, in the left hand
+	var a := BoneAttachment3D.new(); bones.add_child(a); a.bone_name = "LeftHand"; var n := Node3D.new(); a.add_child(n); n.position = PALM + Vector3(0, 0, 0.02); for p: Array in [[0.034, 0.10, 0.0, Color("c8642a")], [0.014, 0.05, 0.07, Color("6b4a2c")]]: var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = p[0]; c.bottom_radius = p[0]; c.height = p[1]; c.radial_segments = 12; m.mesh = c; m.position = Vector3(p[2], 0, 0); m.rotation.z = -PI / 2; var q := StandardMaterial3D.new(); q.albedo_color = p[3]; q.roughness = 0.25; m.material_override = q; n.add_child(m)
+	return a
 func place_in(n: Node3D, top: Node3D) -> Vector3:
 	var t := n.transform; var up := n.get_parent() as Node3D
 	while up and up != top: t = up.transform * t; up = up.get_parent() as Node3D
@@ -126,7 +131,22 @@ func tick(dt: float) -> void:
 	over = move_toward(over, 0.0 if upper.is_empty() else 1.0, dt / (0.18 if upper.is_empty() else 0.06 if not who.bow.raised() else 0.10)); tree.set("parameters/over/blend_amount", over)
 	guard = move_toward(guard, 1.0 if who.guard_t > 0.0 else 0.0, dt / 0.08); var c: Array = Tree_.own(Tree_.CARRY, lib)
 	for k: String in Tree_.KITS: tree.set("parameters/%s_guard/blend_amount" % k, guard); tree.set("parameters/%s_carry/blend_amount" % k, smoothstep(c[1], c[2], place_now.length() if c[1] < 4.0 else place_now.y) if who.weapon != "" else 0.0)
-	tree.advance(dt); between.keep(bones, fresh); fresh = false; attention(dt)
+	tree.advance(dt); stoop(); lay(); if also.is_valid(): also.call(dt)
+	between.keep(bones, fresh); fresh = false; attention(dt)
+# The trunk bends forward with a blow, in with the wind-up and out with the rest. In the tick, not as a modifier: the blade that is seen is the one that hits.
+func stoop() -> void:
+	if who.state != "blow" or not who.blow.has("stoop"): return
+	var b: Dictionary = who.blow; var x: float = who.since(); var cut: float = b.windup + b.active; var much: float = deg_to_rad(b.stoop) / 3 * smoothstep(0.0, b.windup * 0.6, x) * (1.0 - smoothstep(cut + b.recovery * 0.3, cut + b.recovery - b.get("ease", 0.20), x)); if much < 0.001: return
+	for n: String in ["Spine", "Chest", "UpperChest"]: turn_bone(ids[n], Basis(Vector3.RIGHT, much) * bones.get_bone_global_pose(ids[n]).basis)
+# A long blade that would go through the floor lies on it: the right hand turns up, the left one follows by itself. blow.floor: how deep it may cut in, metres.
+func lay() -> void:
+	if who.state != "blow" or not who.blow.has("floor"): return
+	for i in 2:
+		var b := blade(); var low: float = who.position.y - who.blow.floor; var d: Vector3 = b[2] - b[0]; var long := d.length(); if b[2].y >= low: return
+		var y: float = (low - b[0].y) / long; var out: Vector3 = (d * Vector3(1, 0, 1)).normalized() * sqrt(1.0 - y * y) + Vector3.UP * y; var k := (now * in_body).basis.orthonormalized(); if not out.is_normalized(): return          # it points straight down
+		turn_bone(ids.RightHand, k.inverse() * Basis(Quaternion(d.normalized(), out)) * k * bones.get_bone_global_pose(ids.RightHand).basis)
+# Turns a bone and nothing else: the clips have no tracks for size, so a size written here would stay and grow from tick to tick.
+func turn_bone(id: int, goal: Basis) -> void: bones.set_bone_pose_rotation(id, (bones.get_bone_global_pose(bones.get_bone_parent(id)).basis.orthonormalized().inverse() * goal.orthonormalized()).get_rotation_quaternion())
 func to(at: float, dt: float) -> void: var s: Dictionary = slots[slot]; s.rate = clampf((at - s.at) / dt, 0.0, 2.5); s.at = clampf(at, 0.0, s.long)
 func pose(dt: float) -> void:
 	var s: String = who.state
@@ -144,8 +164,9 @@ func pose(dt: float) -> void:
 				upper.at = who.clip_time()
 			elif who.t < who.all_of() + who.held - who.blow.get("ease", 0.20): to(who.clip_time(), dt)
 			else: legs(who.blow.get("ease", 0.20))
-		"hurt", "down", "rise", "dead": to(who.t * RATE.get(who.react.strength, 1.0), dt)
-		"open": to(fmod(who.t, slots[slot].long - 0.1), dt)
+		"rise" when who.kneels: if was_state != "rise": legs(who.react.time * 0.8)
+		"hurt", "down", "rise", "dead" when not (s == "dead" and who.kneels): to(who.t * RATE.get(who.react.strength, 1.0), dt)
+		"open", "come", "kneel", "dead": to(fmod(who.t, slots[slot].long - 0.1), dt)
 	if s == "land": to(who.t * 1.4, dt)
 	was_state = s
 	var v: Vector3 = who.velocity.rotated(Vector3.UP, -who.yaw); var at: Vector2 = Vector2(v.x, v.z) * (1.8 / who.tall) if s == "ground" or s == "blow" and walks() else Vector2.ZERO; var much := 1.0; var L: Dictionary = Tree_.own(Tree_.LEGS, set_now if Tree_.LEGS.has(set_now) else lib); var F: String = "run" if L.has("run") else "aim"
@@ -197,9 +218,12 @@ func attention(dt: float) -> void:
 	head.influence = move_toward(head.influence, (1.0 if free else 0.6) if see else 0.0, dt * 5); chest.influence = move_toward(chest.influence, 0.7 if see and free else 0.0, dt * 12)
 	var c: String = slots[slot].get("clip", "") if slot >= 0 and not walks() else ""; if upper.get("clip", "") == "change": c = "change"
 	var one: bool = who.table().get("hands", 1) == 1 and not (who.state == "blow" and who.blow.get("both", false)) or who.state == "blow" and who.blow.get("one", false)
-	var goal := 0.0 if one or ONE_HAND.any(func(o: String) -> bool: return c.begins_with(o)) else 1.0; if goal < hand_much or hand_much == 1.0 or short < 0.03: hand_much = move_toward(hand_much, goal, dt / 0.12)          # it takes hold again when it can reach
+	if who.flask.on and flask == null: flask = bottle()
+	if flask: flask.visible = who.flask.on
+	var goal := 1.0 if who.flask.on else 0.0 if one or ONE_HAND.any(func(o: String) -> bool: return c.begins_with(o)) else 1.0; if goal < hand_much or hand_much == 1.0 or short < 0.03: hand_much = move_toward(hand_much, goal, dt / 0.12)          # it takes hold again when it can reach
 	if hand_ik: hand_ik.influence = hand_much
-	feet.loose = who.in_air() or who.state in ["roll", "down", "rise", "open", "dead"] or who.state == "blow" and who.blow.get("loose_feet", false); feet.moving = who.state == "ground" and who.pace > 0.3
+	lifted = move_toward(lifted, who.flask.raised(), dt * 10); drank = who.flask.on or lifted > 0.0 or drank and hand_much > 0.0 and who.state != "blow"          # struck while he drinks: the hand comes down, it does not jump
+	feet.loose = who.in_air() or who.state in ["roll", "down", "rise", "open", "dead", "come", "kneel"] or who.state == "blow" and who.blow.get("loose_feet", false); feet.moving = who.state == "ground" and who.pace > 0.3
 
 # The hand goes over the shoulder with one weapon and comes back with the other.
 func change_weapon() -> void:
@@ -224,10 +248,16 @@ func _process(_dt: float) -> void:
 	var f := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0); var l := lean_last.lerp(lean, f); transform = Transform3D(now.basis if last.basis.is_equal_approx(now.basis) else Basis(last.basis.get_rotation_quaternion().slerp(now.basis.get_rotation_quaternion(), f)), last.origin.lerp(now.origin, f) + Vector3.DOWN * sunk)
 	if who.stop > 0 and tremble > 0.0: position += tremble_way * tremble * (1.0 if who.ticks % 4 < 2 else -1.0)
 	body.rotation = Vector3(l.y, 0, l.x); between.part = f
+# The left hand brings the flask to the mouth and comes back to the grip.
+func sip(l: Transform3D) -> void:
+	var s: float = who.tall / 1.8; var h := bones.global_transform * bones.get_bone_global_pose(ids.Head); var mouth := h.origin + h.basis.orthonormalized() * (MOUTH * s); var from: Vector3 = hand_at.global_position if who.table().get("hands", 1) == 2 else l.origin; var m := lifted
+	hand_at.global_position = from.lerp(mouth, m)
+	var turned := l.basis.get_rotation_quaternion().slerp(h.basis.get_rotation_quaternion() * TO_MOUTH, m); turn_bone(ids.LeftHand, Basis(bones.global_basis.get_rotation_quaternion().inverse() * turned))          # keep.gd remembers it
 # The left hand goes to the second grip of the weapon, wherever the right one carries it (called by the modifier just before the arm is bent).
 func reach_grip() -> void:
 	var w := bones.global_transform; var h := w * bones.get_bone_global_pose(ids.RightHand) * mount; var l := w * bones.get_bone_global_pose(ids.LeftHand)
-	var s := w * bones.get_bone_global_pose(ids.LeftUpperArm).origin; var e := w * bones.get_bone_global_pose(ids.LeftLowerArm).origin; var arm_long := (s.distance_to(e) + e.distance_to(l.origin)) * 0.997; var palm := l.basis.orthonormalized() * PALM; slip = 0.0
+	var s := w * bones.get_bone_global_pose(ids.LeftUpperArm).origin; var e := w * bones.get_bone_global_pose(ids.LeftLowerArm).origin; var arm_long := (s.distance_to(e) + e.distance_to(l.origin)) * 0.997; var palm: Vector3 = l.basis.orthonormalized() * PALM * (who.tall / 1.8); slip = 0.0
 	hand_at.global_position = h * (grip[2] as Vector3) - palm; hand_at.global_basis = l.basis.orthonormalized()
 	while slip < SLIP and s.distance_to(hand_at.global_position) > arm_long: slip += 0.01; hand_at.global_position = h * ((grip[2] as Vector3) + Vector3.UP * slip) - palm          # arm at its end: the hand slides up the grip
+	if drank: sip(l)
 	short = maxf(0.0, s.distance_to(hand_at.global_position) - arm_long); var mid := (s + l.origin) / 2; elbow.global_position = e + ((e - mid).normalized() if e.distance_to(mid) > 0.02 else Vector3.DOWN) * 0.4

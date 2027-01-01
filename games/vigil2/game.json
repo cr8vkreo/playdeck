@@ -1,13 +1,13 @@
 {
   "id": "vigil2",
-  "version": "0.1.0",
-  "build": 1,
+  "version": "0.2.0",
+  "build": 2,
   "native": true,
   "title": "Vigil Reborn",
   "genre": "ACTION RPG",
   "players": "1 PLAYER",
-  "notes": "FIRST VERSION, made to find out how the fighting feels. A castle yard at dusk, a great sword, an axe and a bow, and soldiers and Tide Knights that keep coming. Jump, roll, guard, break their stance and land the deep blow. The stone beside the start calls single foes to practise on. The old Vigil stays beside it.",
-  "controls": "Left stick moves, right stick looks. RB light, RT heavy (hold to charge), LB guard or aim, A jumps, B rolls (hold to sprint), R3 locks on, D-pad right changes weapon. Keyboard: WASD and mouse, left button light, F heavy, right button guard or aim, Space jumps, Shift rolls (hold to sprint), Q locks on, 1 2 3 weapons, Esc pauses.",
+  "notes": "THE FIRST BOSS: Ithrane, a winged thing with a glaive and rings full of eyes. Stand at the mark with its name, left of the start, and press Y on the controller or E on the keyboard to call it. This is the first half of the fight; the second is still to come. You now carry a flask: X on the controller or R on the keyboard drinks, so pick your moment. The camera and changing weapons in the middle of a fight also work better.",
+  "controls": "Left stick moves, right stick looks. RB light, RT heavy (hold to charge), LB guard or aim, A jumps, B rolls (hold to sprint), R3 locks on, D-pad right changes weapon, X drinks. Keyboard: WASD and mouse, left button light, F heavy, right button guard or aim, Space jumps, Shift rolls (hold to sprint), Q locks on, 1 2 3 weapons, R drinks, Esc pauses.",
   "exclude": [
     "anim/importer.gd"
   ]

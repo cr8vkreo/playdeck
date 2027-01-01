@@ -25,7 +25,7 @@ func begin(what: String) -> void:
 	if who.state != "ground": who.go("ground")
 	id = what; shot = who.table().shots[what]; t = 0.0; loosed = -1.0; told = false; power = 0.0; who.sprinting = false; who.pivot = 0.0; aim(); who.events.drew.emit(who, 0.0)
 func tick(dt: float) -> void:
-	if not has() or who.state != "ground" or not who.swap.is_empty():
+	if not has() or who.state != "ground" or not who.swap.is_empty() or who.flask.on:
 		if raised(): drop()
 	else:
 		up = who.orders.guard and who.guard_open <= 0.0; up_t = up_t + dt if up else 0.0
@@ -72,5 +72,5 @@ func lead(f: Node3D, from: Vector3, fast: float) -> Vector3:
 func loose() -> void:
 	aim(); loosed = t; arrows -= 1; who.spend(shot.breath)
 	var from := base(); var tip: Vector3 = from + dir * float(b.ahead) * (who.tall / 1.8)
-	who.flights.launch(who, from, tip, dir * speed(), {by = who, damage = who.table().damage * float(shot.damage) * power, stance = float(shot.stance) * power, strength = shot.strength if power > 0.9 else "small", seconds = b.stop})
+	who.flights.launch(who, from, tip, dir * speed(), {by = who, damage = who.table().damage * float(shot.damage) * power, stance = float(shot.stance) * power, strength = shot.strength if power > 0.9 else "small", arrow = true, seconds = b.stop})
 	who.events.loosed.emit(who, power, tip, dir)

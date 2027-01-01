@@ -9,8 +9,9 @@ const LEGS := {          # <weapon>_aim: with the bow raised
 	bow = {idle = Vector2(0, 0), walk = Vector2(0, 1.11), walk_back = Vector2(0, -0.91), walk_left = Vector2(1.43, 0), walk_right = Vector2(-1.53, 0), run = Vector2(0, 3.48), run_back = Vector2(0, -2.78), run_left = Vector2(3.09, 0), run_right = Vector2(-3.11, 0), sprint = Vector2(0, 5.65)},
 	bow_aim = {aim = Vector2(0, 0), aim_walk = Vector2(0, 1.11), aim_back = Vector2(0, -0.91), aim_left = Vector2(1.43, 0), aim_right = Vector2(-1.41, 0)},
 	great = {idle = Vector2(0, 0), walk = Vector2(0, 1.11), walk_back = Vector2(0, -1.03), walk_left = Vector2(1.18, 0), walk_right = Vector2(-1.27, 0), run = Vector2(0, 4.37), run_back = Vector2(0, -2.64), run_left = Vector2(2.40, 0), run_right = Vector2(-3.16, 0), sprint = Vector2(0, 5.65)},
+	ithrane = {idle = Vector2(0, 0), walk = Vector2(0, 1.11), walk_back = Vector2(0, -1.03), walk_left = Vector2(1.18, 0), walk_right = Vector2(-1.27, 0), run = Vector2(0, 4.37), run_back = Vector2(0, -2.64), run_left = Vector2(2.40, 0), run_right = Vector2(-3.16, 0)},          # the great sword's, without a sprint
 	base = {idle = Vector2(0, 0), walk = Vector2(0, 1.05), walk_back = Vector2(0, -0.95), walk_left = Vector2(0.97, 0), walk_right = Vector2(-1.09, 0), run = Vector2(0, 3.93), run_back = Vector2(0, -3.25), run_left = Vector2(3.51, 0), run_right = Vector2(-3.95, 0), sprint = Vector2(0, 5.65)}}
-const CARRY := {bow = ["run", 3.6, 5.2], great = ["run", 4.36, 4.6], base = ["run_arms", 1.6, 3.0]}          # whose arms, from which speed on
+const CARRY := {bow = ["run", 3.6, 5.2], great = ["run", 4.36, 4.6], ithrane = ["run", 4.36, 4.6], base = ["run_arms", 1.6, 3.0]}          # whose arms, from which speed on
 const ARMS := ["Spine", "Chest", "UpperChest", "Neck", "Head", "Shoulder", "UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little"]
 
 static func full(player: AnimationPlayer, lib: String, clip: String) -> String:          # the weapon's own clip wins over the common one

@@ -7,6 +7,7 @@ const Figure := preload("figure.gd")
 const Blade := preload("blade.gd")
 const Pain := preload("pain.gd")
 const Bow := preload("bow.gd")
+const Flask := preload("flask.gd")
 const NEAR := 0.0001
 const WORLD := 1; const BODIES := 2          # collision layers
 
@@ -25,10 +26,11 @@ var speed_up := 0.0; var apex := 0.0; var take_off := 0.0; var jumped := false; 
 var roll := {}; var roll_way := Vector3.ZERO; var rolled_ago := 9.0
 var push := Vector3.ZERO; var push_line := PackedFloat32Array(); var react := {}; var counter := 0.0; var guard_t := 0.0; var guard_open := 0.0
 var last_blade: Array = []; var ticks := 0
-var bow := Bow.new(); var flights: Node3D          # shooting; the arrows of the arena
+var bow := Bow.new(); var flights: Node3D; var circles: Node3D; var flask := Flask.new()          # shooting; the arrows of the arena, what runs over its floor (wave.gd)
+var unmoved := false; var kneels := false; var stance_mend := 0.0; var stance_rest := 0.0          # a boss: only a broken stance stops him, then he kneels and stands up again; his own mending (0: as everybody)
 
 func build(events_: Node, at: Vector3, yaw_: float, body_ := "", weapon_ := "great", size := 1.0) -> void:
-	bow.who = self; bow.arrows = feel.bow.start; events = events_; position = at; yaw = yaw_; body = body_; weapon = weapon_; tall = 1.8 * size; half = 0.35 * size; turning = feel.walk.turn_locked; apex = at.y
+	flask.who = self; flask.left = feel.flask.sips; bow.who = self; bow.arrows = feel.bow.start; events = events_; position = at; yaw = yaw_; body = body_; weapon = weapon_; tall = 1.8 * size; half = 0.35 * size; turning = feel.walk.turn_locked; apex = at.y
 	collision_layer = BODIES; collision_mask = WORLD | BODIES; floor_max_angle = deg_to_rad(feel.walk.slope); floor_snap_length = 0.35; safe_margin = 0.005
 	var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = half; s.height = tall; c.shape = s; c.position.y = tall / 2; add_child(c)
 	figure = Figure.new(); add_child(figure); figure.build(self)
@@ -42,19 +44,19 @@ func open_one() -> Node3D:          # somebody fallen open, near and in front: t
 # As new, at a place. away: not there at all until called.
 func fresh(at: Vector3, yaw_: float) -> void:
 	end_cut(); position = at; yaw = yaw_; velocity = Vector3.ZERO; pace = 0.0; health = health_all; breath = feel.breath.all; breath_wait = 0.0; stance = 0.0; stop = 0; guard_t = 0.0; guard_open = 0.0; counter = 0.0; pivot = 0.0; sprinting = false
-	apex = at.y; speed_up = 0.0; jumped = false; blow = {}; blow_id = ""; react = {}; swap = {}; orders.forget(); orders.way = Vector3.ZERO; go("ground"); bow.fresh(); figure.again(); visible = true; collision_layer = BODIES; set_physics_process(true); figure.set_process(true)
+	apex = at.y; speed_up = 0.0; jumped = false; blow = {}; blow_id = ""; react = {}; swap = {}; orders.forget(); orders.way = Vector3.ZERO; go("ground"); bow.fresh(); flask.fresh(); figure.again(); visible = true; collision_layer = BODIES; set_physics_process(true); figure.set_process(true)
 func away() -> void: fresh(position, yaw); go("away"); visible = false; collision_layer = 0; set_physics_process(false); figure.set_process(false)
 func in_air() -> bool: return state == "air" or state == "blow" and blow.get("air", false) and fall_t < 0.0
 func table() -> Dictionary: return Moves.weapons[weapon] if weapon != "" else {}
-func safe() -> bool: return state == "roll" and t < roll.safe - NEAR or state in ["down", "rise", "dead", "away"] or state == "blow" and blow.get("sure", false)
+func safe() -> bool: return state == "roll" and t < roll.safe - NEAR or state in ["down", "dead", "away"] or state == "rise" and not kneels or state == "blow" and blow.get("sure", false)
 func alive() -> bool: return health > 0.0 and state != "away"
 func foe() -> Node3D: return orders.foe if is_instance_valid(orders.foe) else null
 
 func _physics_process(dt: float) -> void:
-	ticks += 1; if stop == 0: orders.tick(dt, feel.press.kept_blow if orders.pressed in ["light", "heavy"] else feel.press.kept)          # what is pressed in a hit stop is kept until it is over
+	ticks += 1; if stop == 0 and not (state == "blow" and changes()): orders.tick(dt, feel.press.kept_blow if orders.pressed in ["light", "heavy"] else feel.press.kept)          # what is pressed in a hit stop is kept until it is over, another weapon to the end of the blow
 	if stop > 0: stop -= 1; figure.still(); return
 	t += dt; landed_ago += dt; rolled_ago += dt; counter = maxf(0.0, counter - dt); guard_open = maxf(0.0, guard_open - dt)
-	mend(dt); bow.tick(dt); act(); if not swap.is_empty(): change(dt)
+	mend(dt); bow.tick(dt); flask.tick(dt); act(); if not swap.is_empty(): change(dt)
 	match state:
 		"ground": walk(dt)
 		"air": fly(dt)
@@ -65,14 +67,14 @@ func _physics_process(dt: float) -> void:
 	figure.tick(dt)
 	if state == "blow": sweep()
 
-func go(to: String) -> void: state = to; t = 0.0; if to != "ground": bow.drop()
+func go(to: String) -> void: state = to; t = 0.0; if to != "ground": bow.drop(); flask.drop()
 
 # ---- Breath and stance
 func mend(dt: float) -> void:
 	breath_wait -= dt; stance_wait -= dt; var guarding := guard_t > 0.0
 	if sprinting and foes_awake: spend(feel.breath.sprint * dt, true)
 	elif breath_wait <= 0.0: breath = minf(feel.breath.all, breath + (feel.breath.back_guard if guarding else feel.breath.back) * dt)
-	if stance_wait <= 0.0 and state != "open": stance = maxf(0.0, stance - feel.stance.mend * dt)
+	if stance_wait <= 0.0 and state != "open": stance = maxf(0.0, stance - (stance_mend if stance_mend > 0.0 else float(feel.stance.mend)) * dt)
 func spend(much: float, slowly := false) -> void:
 	breath = maxf(feel.breath.lowest, breath - much); breath_wait = maxf(breath_wait, feel.breath.wait_empty if breath <= 0.0 and not slowly else feel.breath.wait)
 
@@ -81,19 +83,21 @@ func act() -> void:
 	if not alive(): return
 	var p := orders.pressed
 	if state == "blow" and t < feel.press.mind and p == "roll" and not blow.get("air", false): start_roll(); return          # a change of mind
+	if p == "drink" and swap.is_empty() and may("out"): flask.begin(); return
 	if p == "" or breath <= 0.0: return
 	match p:
 		"roll": if may("out"): start_roll()
 		"jump":
 			if state == "air" and not jumped and t < feel.jump.after_edge - NEAR: start_jump(true)
 			elif may("out") and (landed_ago > dt_near() or orders.age <= feel.jump.before_land): start_jump(false)
-		"light", "heavy" when bow.has(): if may("next"): bow.press(p)
+		"light", "heavy" when bow.has(): if swap.is_empty() and may("next"): bow.press(p)
 		"light", "heavy": if weapon != "" and swap.is_empty() and may("next"): start_blow(choose(p))
 		"drink": pass
 		_:
-			if p == "next" or p in bag:
-				if state == "ground" and bow.allows("out") or may("out"): take_up(p)
+			if changes():
+				if state == "ground" and bow.allows("out") and flask.allows("out") or may("out"): take_up(p)
 			elif table().get("first", {}).has(p) and may("next"): start_blow(table().first[p])
+func changes() -> bool: return orders.pressed != "" and (orders.pressed == "next" or orders.pressed in bag)
 func may_rise() -> bool: return bag.size() > 0 and t >= feel.react.up_after and orders.pressed in ["roll", "jump"]
 # Another weapon: over the shoulder with one, back with the other. No blow meanwhile; walking, rolling and jumping go on.
 func take_up(p: String) -> void:
@@ -107,7 +111,7 @@ func dt_near() -> float: return 0.02
 func since() -> float: return t - held          # of the blow, without the time it was held at the top
 func may(what: String) -> bool:
 	match state:
-		"ground": return guard_open <= 0.0 and bow.allows(what)
+		"ground": return guard_open <= 0.0 and bow.allows(what) and flask.allows(what)
 		"air": return what == "next" and t > feel.jump.squat + NEAR
 		"land": return what == "out" and t >= feel.jump.land_roll - NEAR and orders.pressed == "roll"
 		"roll": return t >= roll.out - NEAR
@@ -130,10 +134,11 @@ func brake(dt: float) -> void: pace = move_toward(pace, 0.0, feel.walk.run / fee
 func toward(angle: float, rate: float, dt: float) -> void: yaw = rotate_toward(yaw, angle, rate * dt)
 func walk(dt: float) -> void:
 	var w: Dictionary = feel.walk; var much := minf(1.0, orders.way.length()); var way := orders.way.normalized() if much > 0.05 else Vector3.ZERO; var eyes := foe()
-	var guarding := orders.guard and weapon != "" and not bow.has() and swap.is_empty() and guard_open <= 0.0 and not orders.sprint; guard_t = guard_t + dt if guarding else 0.0
-	sprinting = orders.sprint and not bow.raised() and way != Vector3.ZERO and (breath > 0.0 and (sprinting or breath > 10.0) or not foes_awake)
+	var guarding := orders.guard and weapon != "" and not bow.has() and swap.is_empty() and guard_open <= 0.0 and not orders.sprint and not flask.on; guard_t = guard_t + dt if guarding else 0.0
+	sprinting = orders.sprint and not bow.raised() and not flask.on and way != Vector3.ZERO and (breath > 0.0 and (sprinting or breath > 10.0) or not foes_awake)
 	var want: float = 0.0 if way == Vector3.ZERO else w.sprint if sprinting else w.guard if guarding else w.walk if much < w.walk_stick else w.run
 	if guard_open > 0.0: want = 0.0
+	if flask.on: want = minf(want, feel.flask.walk)
 	if bow.raised():          # the body looks along the arrow, the legs go anywhere
 		toward(atan2(bow.dir.x, bow.dir.z), feel.bow.turn, dt); want = minf(want, feel.bow.walk); var over := (velocity * Vector3(1, 0, 1)).move_toward(way * want, (w.run / w.start if want > pace else w.run / w.stop) * dt); pace = over.length(); step(over, dt); return
 	if eyes and not sprinting:          # eyes on the foe, the legs go anywhere
@@ -249,7 +254,9 @@ func strike(dt: float) -> void:
 	if falls and strike_t < 0.0 and t >= blow.windup - NEAR and (fall_t >= 0.0 or reaches_ground(0.10)): strike_t = t
 	var on: bool = strike_t >= 0.0 and t < strike_t + blow.active - NEAR if falls else Moves.active(blow, x)
 	if not whoosh and (strike_t >= 0.0 if falls else x >= blow.windup - feel.blow.whoosh - NEAR): whoosh = true; events.swung.emit(self, weapon, blow_id, blow.strength)
-	if on != cutting: cutting = on; events.cut.emit(self, blow_id, on)
+	if on != cutting:
+		cutting = on; events.cut.emit(self, blow_id, on)
+		if on and blow.has("wave"): circles.send(self, blow.wave, hurt_now)
 	if t >= all_of() + held - NEAR: go("ground"); blow = {}; blow_id = ""
 func end_cut() -> void: if cutting: cutting = false; events.cut.emit(self, blow_id, false)
 func reaches_ground(within: float) -> bool:
@@ -273,7 +280,7 @@ func room(way: float) -> float:
 # ---- The blade that is seen is the blade that hits
 func sweep() -> void:
 	var now := figure.blade()
-	if cutting and last_blade.size() > 0:
+	if cutting and last_blade.size() > 0 and not blow.get("bare", false):          # bare: no blade in it, only what runs out from him
 		var found := []
 		for m: Node3D in mates:
 			if m == self or hurt_now.has(m) or not m.alive(): continue
@@ -281,7 +288,7 @@ func sweep() -> void:
 			if not h.is_empty() and not (blow.get("low", false) and m.feet_up() > 0.35): h.whom = m; found.append(h)
 		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.part < b.part)
 		for h: Dictionary in found:
-			var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.2, h.place, WORLD)
+			var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * tall * 0.67, h.place, WORLD)
 			if get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): land_on(h)
 		if not walled:
 			var ray := PhysicsRayQueryParameters3D.create(now[0], now[2], WORLD); var r := get_world_3d().direct_space_state.intersect_ray(ray)

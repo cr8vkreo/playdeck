@@ -10,6 +10,7 @@ func listen(ring: Node) -> void:
 ```
 From `ring`: `events`, `player`, `foes`, `eye` (the camera; `eye.foe` = locked on), `hands` (`hands.pads` = last touched a controller), `arena`, `stone` (`stone.called`, signal `near_mark(who)`: the player stands at the mark that calls `who`, "" when he leaves it; Use calls), `waves` (`waves.on` = endless foes run, `waves.beaten`).
 The bow: `player.bow.has()` it is in his hand, `up` he aims (show the cross in the middle of the screen, the arrow goes there and falls a little on the way), `drawing()`, `power` 0 to 1, `arrows`. Stand-in for all of it: `play/plain/bars.gd`.
+The flask: `player.flask.left` sips, `flask.on` he drinks (`flask.t` seconds since the button; `flask.f` its numbers).
 From `player` and each foe: `health`, `health_all`, `breath` (may go to -20), `stance`, `stance_all`, `state`, `weapon`, `tall`, `bag` (weapons he carries), `sort` and `mind` (foes only: "straw", "soldier", "knight"; `mind.awake` = he has seen the player), `figure` (`figure.arm` = the weapon, `figure.blade()` = [grip, Base, Tip] in the world).
 
 ## Signals of `ring.events`
@@ -37,7 +38,22 @@ All are sent in the rules' tick, 60 a second. Places and directions are in the w
 | `took(id)` | picked up. Now only `"arrow"`: one of his own, whole again (every second one that hit). Other things: step 2 | |
 | `came(who)` | an endless foe appears, at least 10 m away, 14 m if in sight | |
 | `beaten(count)` | endless foes: how many fell in this life. 0 = it begins again | |
-| `healed(who, much)` | endless foes: after every third one the player gets 40 health (`much` = what he really gained) and 5 arrows | |
+| `healed(who, much)` | the player gained health: a sip from the flask (45), or endless foes: after every third one 40 and 5 arrows. `much` = what he really gained | |
+| `sipped(left)` | the flask: a sip went down, 0.75 after the button (`left` = sips that are left, just before `healed`); full again, when somebody is called at the stone and after death (3); he wanted to drink and it is empty (0 once more) | |
+| `entered(who)` | Ithrane gets up from its knee: now name, bar and music. 2.2 after it was called; after a death when the player comes within 12 m or shoots. It strikes 1.3 later at the earliest | |
+| `phase(who, n)` | it changes: 2 = second phase. **Not sent yet**, comes with step B2 | |
+| `sign(who, on)` | before the one blow with a false rhythm: `false` all eyes of the rings shut (the blow begins), `true` they spring open, always 0.40 before the blade comes: roll now. Nothing else uses it | |
+| `waved(kind, place, from, to, speed)` | something runs out over the floor in a circle | `kind` "quake" the ring of fire (0.35 high), "beat" the wings, "land" it came down; `from`, `to` radius in metres; `speed` metres a second, 0 = the whole circle at once, for 0.10 |
+| `marked(place, radius, seconds)` | here something lands in so many seconds: Ithrane, when it is called (1.7) and in its flight (0.30, from then on the place no longer changes) | |
+
+## Ithrane (`play/foes/ithrane.gd`), and what replaces the plain figure
+`sort` is "ithrane", `state` also "come" (falls from the sky, lands 1.7, on its knee until 2.2) and "kneel" (waits after a death). `readied`, `swung`, `cut`, `struck` come as with every foe; names of the blows: reap, back, fall, fall_held, fall_end, mow, quake, descent, beat. `veiled()`: the second pair of wings is before it, arrows do 0.3.
+Each file is taken as soon as it is there, one by one, no code needed:
+- `people/ithrane/body.glb`: **3.50 m tall itself**, rules as below. Until then a plain figure.
+- `people/ithrane/wings.glb`: clips `folded`, `veil`, `open`, `beat`, `glide`, `torn` for the wing bones of body.glb (`Wing1L_a` ...), on the skeleton `%GeneralSkeleton`, as AnimationLibrary or scene. Used only when the body has the bone `Wing1L_a`; otherwise six boxes. They must not move the 52 bones of the body.
+- `people/ithrane/ring_outer.glb`, `ring_inner.glb`: origin in the middle, axis +Z; a ShaderMaterial with the value `eyelid` (0 shut, 1 wide).
+- `arms/ithrane.glb`: in the player's size (`Base` y 0.10, `Tip` 1.80, `Grip2` -0.20); the game draws it 1.944 times larger.
+- The ring of fire is a plain orange band until `fx/fx.gd` has a function named `waved`; the dark disc under it when it flies is drawn by `foes/ithrane_look.gd`.
 
 ## Body: `people/<name>/body.glb` (the player is `keeper`, the foes `soldier` and `knight`)
 - One `Skeleton3D` with the bone names of Godot's `SkeletonProfileHumanoid` (`Hips`, `Spine`, ... all fingers). In a glb the names must already be these, or be mapped by the import's BoneMap. The names the game cannot do without: Hips, Neck, Head, both Hand, UpperArm, LowerArm, UpperLeg, LowerLeg, Foot, Toes. A missing one gives a warning `SKELETON:`.
@@ -56,5 +72,6 @@ All are sent in the rules' tick, 60 a second. Places and directions are in the w
 - **Sockets**: the hands have them, made by the game. Nothing to put into the body file. A place on back or hip for a second weapon comes with step 2.
 
 ## Arena
-A scene with empties `Start`, `Foe_<kind>_<n>` (kinds: `data/foes.json`) and, if foes are to be called, `Stone_soldier`, `Stone_knight`, `Stone_both`, `Stone_nobody`, `Stone_endless` (this one runs when the player enters; if it is missing, one without letters is put beside the first mark, 1.2 m further); without them every foe is there from the beginning. Foes find their way over everything solid by Godot's navigation, baked when the arena starts (their -Z does not matter, their **+Z** is where he looks), solid things on collision layer 1. `Ring.tscn` opens `world/arena.tscn`; the plain yard: `-- --arena=res://play/yard/Yard.tscn`.
+A scene with empties `Start`, `Foe_<kind>_<n>` (kinds: `data/foes.json`) and, if foes are to be called, `Stone_soldier`, `Stone_knight`, `Stone_both`, `Stone_nobody`, `Stone_ithrane` (if it is missing it is put at (-3.9, 0, 7.2)), `Stone_endless` (this one runs when the player enters; if it is missing, one without letters is put beside the first mark, 1.2 m further); without them every foe is there from the beginning. Foes find their way over everything solid by Godot's navigation, baked when the arena starts (their -Z does not matter, their **+Z** is where he looks), solid things on collision layer 1. `Ring.tscn` opens `world/arena.tscn`; the plain yard: `-- --arena=res://play/yard/Yard.tscn`.
+Ithrane comes down at `Foe_ithrane_1`, or at (0, 0, -6) when there is none.
 **Endless foes** (`data/waves.json`) come from empties `Come_*` if the arena has any, for example in a gate, on the floor where one can walk; never nearer than 10 m to the player. Without them, and while he is near all of them, from any floor out of his sight that leads to him.

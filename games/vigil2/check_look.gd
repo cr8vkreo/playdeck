@@ -3,11 +3,11 @@ extends SceneTree
 #   godot --path . --fixed-fps 60 -s check_look.gd -- OUT.jpg ORDERS [from=0.0] [every=0.05] [count=24] [columns=8] [view=side|front|back|game] [near=1.0] [at=x,y,z] [straw=no]
 # ORDERS: second:what, separated by commas. what: light heavy jump roll, hold / let (heavy), draw / loose (light held and let go), look/x/y (turn the camera, degrees), way/x/z (stick, in the world; 0/0 = let go), sprint, walk, guard, open, lock, axe, great,
 #   foe/cut (a blow of the foe, by name), fall (he falls open), hit/small|large|down, die.
-# foe=soldier|knight: he stands before the player instead of the straw men and does nothing by himself (mind=yes: he fights); hud=yes: with the bars; call/endless: as at the stone; of=foe: the camera follows him; apart=1.9; with=axe or bow: the player's weapon.
+# foe=soldier|knight|ithrane: he stands before the player instead of the straw men and does nothing by himself (mind=yes: he fights); hud=yes: with the bars; call/endless: as at the stone; of=foe: the camera follows him; apart=1.9; with=axe or bow: the player's weapon.
 #   check_look.gd -- C:/tmp/a.jpg 0.1:light,0.6:light,1.1:light
 const Pain := preload("res://play/pain.gd")
 const TILE := Vector2i(300, 300)
-var ring: Node; var them: Node3D; var opt := {from = "0.0", every = "0.05", count = "24", columns = "8", view = "side", near = "1.0", at = "", straw = "yes", size = "300", foe = "", mind = "", of = "", apart = "1.9", with = "", hud = ""}
+var ring: Node; var them: Node3D; var them_ground := 0.0; var opt := {from = "0.0", every = "0.05", count = "24", columns = "8", view = "side", near = "1.0", at = "", straw = "yes", size = "300", foe = "", mind = "", of = "", apart = "1.9", with = "", hud = ""}
 func _initialize() -> void: run.call_deferred()
 func run() -> void:
 	var a := OS.get_cmdline_user_args(); var out := a[0]; var orders := []
@@ -30,7 +30,7 @@ func run() -> void:
 			if o[0] >= t - 0.0001 and o[0] < t + 1.0 / 60 - 0.0001: give(p, o[1])
 		await process_frame
 		if opt.view != "game":
-			var way: Vector3 = {side = Vector3(1, 0.12, -0.25), front = Vector3(0.3, 0.15, -1), back = Vector3(0.25, 0.3, 1)}[opt.view]; cam.position = seen.figure.position + Vector3.UP * 1.1 + way.normalized() * 8.5 / float(opt.near); cam.look_at(seen.figure.position + Vector3.UP * 1.1)
+			var way: Vector3 = {side = Vector3(1, 0.12, -0.25), front = Vector3(0.3, 0.15, -1), back = Vector3(0.25, 0.3, 1)}[opt.view]; var big_: float = seen.tall / 1.8; var mid: Vector3 = seen.figure.position * Vector3(1, 0, 1) + Vector3.UP * (1.1 * big_ + them_ground); cam.position = mid + way.normalized() * 8.5 * big_ / float(opt.near); cam.look_at(mid)
 		if t >= from - 0.0001 + n * every:
 			n += 1; await RenderingServer.frame_post_draw; var i := root.get_texture().get_image(); i.resize(tile.x, tile.y, Image.INTERPOLATE_BILINEAR); i.convert(Image.FORMAT_RGB8); shots.append(i)
 		t += 1.0 / 60
@@ -49,7 +49,7 @@ func give(p: Node3D, what: String) -> void:
 		"walk": p.orders.sprint = false
 		"guard": p.orders.guard = true
 		"open": p.orders.guard = false
-		"lock": p.orders.foe = them if them else ring.foes[0]
+		"lock": p.orders.foe = them if them else ring.foes[0]; if opt.view == "game": ring.eye.take(p.orders.foe)
 		"foe": them.orders.press(what.get_slice("/", 1))
 		"fall": Pain.give_way(them, {by = p, direction = p.forward()}, "open")
 		"hit": Pain.receive(p, {by = them if them else ring.foes[0], damage = 5.0, stance = 5.0, strength = what.get_slice("/", 1), place = p.position + Vector3.UP, direction = Vector3(-1, 0, 0.3), seconds = 0.06})

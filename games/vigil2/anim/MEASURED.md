@@ -100,3 +100,22 @@ Routes now, side measured in the game by `check_feel.gd -- routes`: L L L = RL L
 
 - Fully drawn the hands are 0.66 apart, the line between them 3 degrees beside and 3 below straight ahead. Spine, Chest and UpperChest turn by a third each until that line is the way of the arrow (`bones/aim.gd`); left over: 2.2 degrees at most, measured in the game looking level, 35 degrees up and 31 down.
 - The bow in the left hand: upper limb (-0.94, 0.14, -0.30), target (0.26, 0.93, -0.26) in the axes of the bone, middle of the grip as in the right hand (0, 0.085, 0.03).
+
+## Ithrane (B0, B1), library `ithrane`
+Measured in the game, 3.5 m tall, glaive, with the way of each blow, a man of 1.80 standing straight ahead. Metres between the middles (`check_ithrane.gd -- reach`).
+
+| Blow | Clip, stoop | Hits from-to | Remark |
+|---|---|---|---|
+| `reap` | `swing_left`, **26** | 1.5-5.5 | with 8 the blade passes over a man at 1.5; with 22 it hit 16 of 20 |
+| `back` | `swing_right`, 8 | 1.5-5.75 | |
+| `fall`, `fall_held`, `fall_end` | `deep`, 8 | 2.0-6.75 | |
+| `mow` | `low_right`, 0 | 2.25-6.25 | |
+| `quake` | `fall_chop`, 16 | 2.25-6.5, the blade alone | the ring starts 0.45 after the cut begins |
+| `descent` | `leap_in`, 0 | 0.75-7.25 | lands 2.4 short of him, a circle of 1.4 round the feet hits as well |
+
+- Without `floor` the long blade went up to 1.9 m into the ground in Fall, Quake and Descent. Now the right hand is turned until the blade lies on the floor (`figure.gd`, `lay`): 0.14 at the deepest.
+- `area2` (Wingbeat) is good: bent forward with crossed arms 0.90-1.50, opens 1.55-1.78. Held at 1.15.
+- `area1`: a low stroke, then from above into the ground at 1.40-1.50. Not used.
+- `power` (Gaze): he stands, blade upright before the face. The blade is **not** planted.
+- `roar` (change of phase): arms wide 2.0-3.2.
+- Nobody drinks in our collection: the left hand is brought to the mouth by `TwoBoneIK3D` (`figure.gd`, `sip`), wrist (0.08, 0.02, 0.17) in the axes of the head.

@@ -6,3 +6,6 @@ greatsword, axe, bow, arrow, shield
     "dark_wood", "brown_leather", "leather_white", "rusty_metal_04", "caban", "denim_fabric_03"  -  https://polyhaven.com/a/<name>
 
 CC0 text: https://creativecommons.org/publicdomain/zero/1.0/
+
+ithrane (the glaive)
+  Shape and painting: own work. Grain in the painting: Poly Haven, CC0 1.0, as above.

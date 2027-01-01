@@ -1,6 +1,6 @@
 extends RefCounted
 # Plain weapons until arms/<name>.glb is there, by the same agreement: grip of the right hand at the origin, blade along +Y, edges to +X and -X, empties Grip2, Base, Tip.
-static func make(what: String) -> Node3D: return axe() if what == "axe" else bow() if what == "bow" else greatsword()
+static func make(what: String) -> Node3D: return axe() if what == "axe" else glaive() if what == "glaive" else bow() if what == "bow" else greatsword()
 static func bow() -> Node3D:          # grip of the left hand at the origin, limbs along +Y and -Y, shoots towards +Z; the game draws the string from Top to Bottom
 	var n := Node3D.new(); var wood := paint(Color("6b4a2c"), 0.6, 0.0); var dark := paint(Color("2b2623"), 0.8, 0.0); var line := [Vector3(0, 0, 0), Vector3(0, 0.12, 0.005), Vector3(0, 0.30, 0.0), Vector3(0, 0.48, -0.05), Vector3(0, 0.62, -0.135), Vector3(0, 0.68, -0.165)]
 	for s: float in [1.0, -1.0]:
@@ -20,6 +20,11 @@ static func axe() -> Node3D:          # shaft along +Y, its edge to +X
 	for s: float in [1.0, -1.0]: for q: Array in [[Vector3(0.03, 0.71, 0.018 * s), Vector3(0.21, 0.82, 0), Vector3(0.03, 0.60, 0.018 * s)], [Vector3(0.03, 0.60, 0.018 * s), Vector3(0.21, 0.82, 0), Vector3(0.235, 0.66, 0)], [Vector3(0.03, 0.60, 0.018 * s), Vector3(0.235, 0.66, 0), Vector3(0.20, 0.48, 0)]]: for v: Vector3 in q: t.add_vertex(v)
 	t.generate_normals(); var e := MeshInstance3D.new(); e.mesh = t.commit(); e.material_override = steel; n.add_child(e)
 	for m_: Array in [["Grip2", -0.18], ["Base", 0.42], ["Tip", 0.82]]: var m := Marker3D.new(); m.name = m_[0]; m.position.y = m_[1]; n.add_child(m)
+	return n
+static func glaive() -> Node3D:          # Ithrane's, in the player's size: a hooked pole, 2.1 long
+	var n := Node3D.new(); var steel := paint(Color("8e6b32"), 0.4, 0.8); var dark := paint(Color("2a2420"), 0.6, 0.6)
+	box(n, Vector3(0.035, 1.50, 0.035), Vector3(0, 0.43, 0), dark); box(n, Vector3(0.11, 0.56, 0.016), Vector3(0.02, 1.42, 0), steel); box(n, Vector3(0.05, 0.14, 0.014), Vector3(0.0, 1.73, 0), steel); box(n, Vector3(0.20, 0.045, 0.02), Vector3(-0.10, 1.20, 0), steel); box(n, Vector3(0.05, 0.14, 0.02), Vector3(-0.19, 1.13, 0), steel)
+	for e: Array in [["Grip2", -0.2], ["Base", 0.10], ["Tip", 1.80]]: var m := Marker3D.new(); m.name = e[0]; m.position.y = e[1]; n.add_child(m)
 	return n
 static func greatsword() -> Node3D:
 	var n := Node3D.new(); var steel := paint(Color("b9c0c8"), 0.35, 0.9); var dark := paint(Color("2b2623"), 0.8, 0.0); var brass := paint(Color("8a7748"), 0.5, 0.8)

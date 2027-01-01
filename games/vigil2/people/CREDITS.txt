@@ -18,3 +18,9 @@ The garrison soldier (soldier/) and the Tide Knight (knight/)
 - Own work for Vigil, built with the Keeper's scripts: jacket, kettle hat, mail, all armour, painting.
 - Body, face shapes, skin and eyes: MakeHuman, CC0 (the knight shows none of his body).
 - Surface grain in the painting: Poly Haven, CC0: caban, denim_fabric_03, brown_leather, leather_white, rusty_metal_04.
+
+Ithrane (ithrane/)
+- Own work for Vigil: armour, horns, wings, feathers and their picture, rings and eyes, all painting, shaders, the six wing clips.
+- Body shape, face shape and weights: MakeHuman base mesh, shape targets and rig weights, by the MakeHuman team (from MPFB2, see above), stretched and reworked. CC0 1.0
+- Surface grain in the painting: Poly Haven, CC0: brown_leather, leather_white, caban, denim_fabric_03, rusty_metal_04.
+- No Mixamo mesh.
